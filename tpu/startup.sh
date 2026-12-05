@@ -59,6 +59,10 @@ export HF_HOME="/mnt/data/hf-cache"
 if [[ -f /usr/lib/x86_64-linux-gnu/libtcmalloc_minimal.so.4 ]]; then
   export LD_PRELOAD="/usr/lib/x86_64-linux-gnu/libtcmalloc_minimal.so.4"
 fi
+if [[ -n "${HOME:-}" && ! -f "${HOME}/.netrc" && -f /mnt/data/.wandb_netrc ]]; then
+  cp /mnt/data/.wandb_netrc "${HOME}/.netrc"
+  chmod 600 "${HOME}/.netrc"
+fi
 PROFILE
 sudo chmod 644 /etc/profile.d/softwhere-uv.sh
 

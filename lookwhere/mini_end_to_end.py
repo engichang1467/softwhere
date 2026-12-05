@@ -37,6 +37,13 @@ from softwhere_experiment_utils import (
     image_transform,
     load_batch,
 )
+from wandb_xprof import (
+    StepPerfTracker,
+    XProfCapture,
+    init_wandb_run,
+    is_wandb_active,
+    log_checkpoint_artifact as _log_checkpoint_artifact,
+)
 
 
 WANDB_TAGS = [
@@ -76,6 +83,11 @@ def parse_args():
     parser.add_argument("--log-every", type=int, default=25)
     parser.add_argument("--compile", action="store_true",
                         help="compile student selector with torch.compile (backend='tpu' on TPU)")
+    parser.add_argument("--xprof", dest="xprof", action="store_true", default=None,
+                        help="enable XProf / PyTorch profiling capture")
+    parser.add_argument("--no-xprof", dest="xprof", action="store_false",
+                        help="disable XProf profiling capture")
+    parser.add_argument("--wandb-name", default=None)
     return parser.parse_args()
 
 
@@ -106,25 +118,21 @@ def wandb_config(args, device, grid, k, image_count, out):
     return config
 
 
-def init_wandb(args, device, grid, k, image_count, out) -> wandb.sdk.wandb_run.Run:
-    """Initialize wandb, following the Open-TokenLearner training pattern."""
-    run = wandb.init(
-        project=os.environ.get("WANDB_PROJECT", "softwhere"),
-        entity=os.environ.get("WANDB_ENTITY"),
-        name=os.environ.get("WANDB_NAME") or Path(out).stem,
-        group=os.environ.get("WANDB_GROUP"),
-        tags=WANDB_TAGS or None,
+def init_wandb(args, device, grid, k, image_count, out):
+    """Initialize wandb with unified TPU hardware monitoring and offline fallback."""
+    run_name = args.wandb_name or os.environ.get("WANDB_NAME") or Path(out).stem
+    return init_wandb_run(
+        name=run_name,
         job_type="mini-end-to-end-train",
+        device=device,
         config=wandb_config(args, device, grid, k, image_count, out),
-        mode=os.environ.get("WANDB_MODE", "online"),
+        tags=[*WANDB_TAGS, f"variant:{args.variant}", f"sr:{args.tl_sr_mode}", f"S:{args.num_tokens}"],
     )
-    run.define_metric("train/step")
-    run.define_metric("train/*", step_metric="train/step")
-    run.define_metric("final/*")
-    return run
 
 
-def log_training_metrics(run, step, loss, parts, grad_norm, opt):
+def log_training_metrics(run, step, loss, parts, grad_norm, opt, step_perf=None):
+    if not is_wandb_active(run):
+        return
     metrics = {
         "train/step": step,
         "train/total_loss": loss.detach().float().item(),
@@ -135,6 +143,8 @@ def log_training_metrics(run, step, loss, parts, grad_norm, opt):
         f"train/{name}_loss": value.detach().float().item()
         for name, value in parts.items()
     })
+    if step_perf:
+        metrics.update(step_perf)
     wandb.log(metrics)
     run.summary.update({
         key.replace("train/", "final/"): value
@@ -144,12 +154,13 @@ def log_training_metrics(run, step, loss, parts, grad_norm, opt):
 
 
 def log_checkpoint_artifact(run, out, args, k, final_metrics):
-    if not WANDB_LOG_ARTIFACT or os.environ.get("WANDB_MODE") == "disabled":
+    if not WANDB_LOG_ARTIFACT or not is_wandb_active(run):
         return
     metadata = {key.replace("final/", ""): value for key, value in final_metrics.items()}
-    artifact = wandb.Artifact(
-        name=f"softwhere-mini-e2e-{run.id}",
-        type="model",
+    _log_checkpoint_artifact(
+        run,
+        out,
+        artifact_prefix="softwhere-mini-e2e",
         metadata={
             "variant": args.variant,
             "num_tokens": args.num_tokens,
@@ -158,8 +169,6 @@ def log_checkpoint_artifact(run, out, args, k, final_metrics):
             **metadata,
         },
     )
-    artifact.add_file(out, name=Path(out).name)
-    run.log_artifact(artifact, aliases=["latest"])
 
 
 def make_softwhere(args, device, k, is_cls=True):
@@ -279,42 +288,55 @@ def main():
         opt = torch.optim.AdamW(head.parameters(), lr=args.lr, weight_decay=args.weight_decay)
         print(f"training SoftWhere head on {len(paths)} images, steps={args.steps}, k={k}, tl_sr_mode={args.tl_sr_mode}")
 
+        tracker = StepPerfTracker(device=device, warmup_steps=3, sync_every=max(1, args.log_every))
+        run_label = args.wandb_name or Path(out).stem
         final_metrics = {
             "final/steps": args.steps,
             "final/image_count": len(paths),
             "final/k": k,
         }
-        for step in range(args.steps):
-            idx = torch.randint(0, len(paths), (args.batch_size,))
-            batch_paths = [paths[i] for i in idx.tolist()]
-            images = load_batch(batch_paths, transform, device)
-            with amp_autocast(device, dtype=torch.bfloat16):
-                loss, parts = train_step(args, teacher, student, images, k)
-            loss.backward()
-            grad_norm = torch.nn.utils.clip_grad_norm_(head.parameters(), 1.0)
-            opt.step()
-            opt.zero_grad()
+        with XProfCapture(device=device, run_name=run_label, total_steps=args.steps, enabled=args.xprof) as xprof:
+            for step in range(args.steps):
+                tracker.start_step()
+                with xprof.step_context(step, label="mini_e2e_step"):
+                    idx = torch.randint(0, len(paths), (args.batch_size,))
+                    batch_paths = [paths[i] for i in idx.tolist()]
+                    images = load_batch(batch_paths, transform, device)
+                    with amp_autocast(device, dtype=torch.bfloat16):
+                        loss, parts = train_step(args, teacher, student, images, k)
+                    loss.backward()
+                    grad_norm = torch.nn.utils.clip_grad_norm_(head.parameters(), 1.0)
+                    opt.step()
+                    opt.zero_grad(set_to_none=True)
 
-            final_metrics = {
-                "final/total_loss": loss.detach().float().item(),
-                "final/grad_norm": float(grad_norm.detach().float().item()),
-                "final/lr": opt.param_groups[0]["lr"],
-                "final/steps": args.steps,
-                "final/image_count": len(paths),
-                "final/k": k,
-            }
-            final_metrics.update({
-                f"final/{name}_loss": value.detach().float().item()
-                for name, value in parts.items()
-            })
+                is_log_step = (args.log_every > 0 and step % args.log_every == 0) or step == args.steps - 1
+                step_perf = tracker.end_step(step, args.batch_size, force_sync=is_log_step)
 
-            if args.log_every > 0 and (step % args.log_every == 0 or step == args.steps - 1):
-                msg = " ".join(f"{name}={value.detach().float().item():.4f}" for name, value in parts.items())
-                print(f"step={step:05d} total={loss.detach().float().item():.4f} {msg}")
-                log_training_metrics(run, step, loss, parts, grad_norm, opt)
+                if is_log_step:
+                    final_metrics = {
+                        "final/total_loss": loss.detach().float().item(),
+                        "final/grad_norm": float(grad_norm.detach().float().item()),
+                        "final/lr": opt.param_groups[0]["lr"],
+                        "final/steps": args.steps,
+                        "final/image_count": len(paths),
+                        "final/k": k,
+                    }
+                    final_metrics.update({
+                        f"final/{name}_loss": value.detach().float().item()
+                        for name, value in parts.items()
+                    })
+                    msg = " ".join(f"{name}={value.detach().float().item():.4f}" for name, value in parts.items())
+                    print(
+                        f"step={step:05d} total={loss.detach().float().item():.4f} {msg} "
+                        f"({step_perf['perf/step_ms']:.1f} ms)"
+                    )
+                    log_training_metrics(run, step, loss, parts, grad_norm, opt, step_perf=step_perf)
 
-        wandb.log(final_metrics)
-        run.summary.update(final_metrics)
+            xprof.log_to_wandb(run, perf_tracker=tracker, title=run_label)
+
+        if is_wandb_active(run):
+            wandb.log(final_metrics)
+            run.summary.update(final_metrics)
 
         save_checkpoint_cpu(cpu_state_dict(head), out)
         print(f"saved {out}")

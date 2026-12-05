@@ -203,6 +203,75 @@ make tpu-top VM_NAME=softwhere-spot-1t ZONE=europe-west4-a
 ./tpu/watch_tpu_top.sh --tpu-info --name softwhere-spot-1t --zone europe-west4-a
 ```
 
+## Weights & Biases + XProf Performance Charts
+
+Every SoftWhere experiment (`exp1`–`exp7`, `lookwhere/distill_decompose.py`,
+`lookwhere/finetune_imagenet.py`, and `Open-TokenLearner/train.py` / `eval.py`)
+logs full results and **TPU/GPU XProf performance telemetry** to Weights &
+Biases via `lookwhere/wandb_xprof.py`.
+
+### 1. Log In Once (Persists Across Spot Preemptions)
+
+```bash
+# On the TPU VM or locally (copies ~/.netrc to /mnt/data/.wandb_netrc when /mnt/data exists):
+make wandb-login
+
+# Optional: point every run at your shared team workspace:
+export WANDB_ENTITY="your-team"
+export WANDB_PROJECT="softwhere"
+```
+
+If no W&B credentials are configured yet, scripts never block on interactive
+prompts — they automatically log in `WANDB_MODE=offline` under
+`personal/wandb/` and can be uploaded later with `make wandb-sync`. Pass
+`WANDB_MODE=disabled` to turn off logging completely.
+
+### 2. What Gets Logged for Teammates
+
+- **Live TPU System Metrics (`system/tpu.*`):** `wandb` (`>=0.27`) automatically
+  streams TPU TensorCore utilization, duty cycle, HBM usage/capacity, and HLO
+  queue metrics at 2-second sampling resolution (`WANDB_STATS_INTERVAL=2.0`).
+- **XProf Performance Charts (`xprof/*` & `perf/*`):** On TPU runs, `XProfCapture`
+  captures a bounded post-warmup window (default 10 steady-state steps) with
+  `torch.profiler.profile(..., activities=[CPU, TPU], experimental_config=TpuProfilerConfig(...))`,
+  parses the `.xplane.pb` programmatically via `xprof.convert.raw_to_tool_data`,
+  and logs:
+  - `xprof/dashboard` — 4-panel chart (TPU Active vs Idle + HLO categories,
+    Hardware Roofline Model, Top 12 HLO Ops by self-time, and HBM Memory Timeline)
+  - `xprof/roofline` — standalone log-log TPU v6e Roofline chart (`946.7 TFLOP/s`
+    peak compute, `1,525.5 GB/s` HBM ceiling, `578 FLOP/B` ridge point)
+  - `perf/step_latency` — per-step latency & throughput curve separating initial
+    XLA compile warmup from steady-state `p50`/`p95`
+  - Scalar comparison KPIs (`xprof/duty_cycle_pct`, `xprof/idle_time_pct`,
+    `xprof/measured_gflops`, `xprof/hbm_bw_gibs`, `xprof/roofline_efficiency_pct`,
+    `xprof/peak_hbm_gib`, `perf/p50_step_ms`, `perf/steady_imgs_per_sec`) so
+    teammates can plot optimization gains run-over-run in W&B
+  - Interactive `wandb.Table`s (`xprof/top_hlo_ops_table`, `xprof/roofline_ops_table`,
+    `xprof/category_breakdown_table`, and ranked `xprof/recommendations_table`)
+  - Raw `.xplane.pb` trace bundle uploaded as a versioned `xprof-profile` W&B Artifact
+- **Experiment Results:** Training/distillation loss curves, ADE20K coverage
+  recall & policy ablation bar charts, NMS robustness sweep coverage curves +
+  CSVs, multi-foveal saliency PNGs (`experiment_softwhere.py`), and `.pt`
+  checkpoint artifacts, automatically grouped per `run_exp*.sh` invocation via
+  `WANDB_GROUP`.
+
+### 3. Opening the Full Interactive XProf UI
+
+```bash
+# On the TPU VM or local machine:
+make xprof
+
+# From your laptop, tunnel the TPU VM's XProf UI to http://localhost:6006:
+make xprof-remote VM_NAME=softwhere-spot-1t ZONE=europe-west4-a
+
+# Any teammate can pull any run's raw trace directly from W&B and open XProf locally:
+./tpu/view_xprof.sh --artifact <entity>/softwhere/xprof-<run_id>:latest
+```
+
+Tune XProf capture via environment variables or CLI flags (`--xprof` / `--no-xprof`):
+`SOFTWHERE_XPROF=1|0`, `SOFTWHERE_XPROF_START_STEP=15`, `SOFTWHERE_XPROF_STEPS=10`,
+`WANDB_LOG_XPROF_ARTIFACT=1|0`.
+
 ## Current Experiment Workflow
 
 Use the Makefile from the top-level `softwhere` directory:
@@ -225,6 +294,8 @@ Targets:
 | `make verify-tpu` | `tpu/verify_tpu.py` | Run TorchTPU device, bf16 matmul, and TokenLearner-SR forward/backward smoke test. |
 | `make test` | `uv run --no-sync pytest` | Run unit and TorchTPU compatibility test suite. |
 | `make tpu-top` / `tpu-top-window` / `tpu-tmux` | `tpu/watch_tpu_top.sh`, `tpu/attach_tmux.sh` | Stream live `tpu-top` inline, in a dedicated local terminal window, or in split `tmux`. |
+| `make xprof` / `make xprof-remote` | `tpu/view_xprof.sh` | Launch interactive XProf UI locally (`personal/xprof`), via SSH tunnel, or from a W&B artifact (`--artifact`). |
+| `make wandb-login` / `make wandb-sync` | `wandb login` / `wandb sync` | Authenticate W&B (persisted on `/mnt/data/.wandb_netrc` across Spot preemptions) or upload offline runs. |
 | `make exp1` | `run_exp1_resolution_parity.sh` | Train/evaluate TokenLearner-SR with `diversity=1`; creates `softwhere_head_v10_sr_div1.pt`. |
 | `make exp2` | `run_exp2_selection_policy_ablation.sh` | Compare aggregate, per-map top-k, per-map NMS, distance penalty, random, and LookWhere. |
 | `make exp3` | `run_exp3_nms_robustness_div1.sh` | Sweep NMS distance and patch budget for the `div1` head. |
@@ -314,13 +385,16 @@ classification or segmentation numbers.
 
 ## Current Limitations
 
-- **Live TPU validation pending first VM launch:** TorchTPU execution,
-  `tpu_dist` multi-chip collectives, `torch.compile(backend="tpu")`, and
-  `tpu-top` streaming have been validated locally via CPU unit tests, `uv`
-  dry-run lockfile resolution, and shell/syntax checks; run `make verify-tpu`
-  and `./tpu/run_tpu_dist.sh tpu/verify_tpu.py` on your first Spot
-  `ct6e-standard-1t` and `ct6e-standard-4t` VMs to confirm end-to-end TPU
-  runtime behavior.
+- **Multi-chip (`ct6e-standard-4t`) & full online W&B run validation pending:**
+  Single-chip TPU v6e (`ct6e-standard-1t`) execution (`make verify-tpu`,
+  `make test`, live `tpu-top` in split `tmux`, `make exp1`, and native
+  `.xplane.pb` XProf capture + `xprof.convert.raw_to_tool_data` extraction) has
+  been verified on GCP `europe-west4-a`, while the W&B + XProf charting pipeline
+  (`lookwhere/wandb_xprof.py`) has been verified locally via pytest and offline
+  W&B runs; run `make wandb-login && make exp1` on your next TPU VM launch to
+  stream live runs and XProf dashboards to your team workspace, and validate
+  multi-chip `tpu_dist` on `ct6e-standard-4t` with
+  `./tpu/run_tpu_dist.sh tpu/verify_tpu.py`.
 - **Downstream LookWhere harnesses not yet implemented:** The repo currently
   covers diagnostic coverage experiments (`exp1`–`exp7`), `lookwhere/finetune_imagenet.py`,
   and `Open-TokenLearner/train.py`. Full 518×518 ImageNet-1k PyTorch pretraining

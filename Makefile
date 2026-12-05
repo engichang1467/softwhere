@@ -8,7 +8,7 @@ ZONE ?= europe-west4-a
 export PY
 
 .PHONY: help prepare prepare-tpu prepare-cuda prepare-cpu verify-tpu \
-        tpu-top tpu-top-window tpu-tmux test \
+        tpu-top tpu-top-window tpu-tmux xprof xprof-remote wandb-login wandb-sync test \
         all coverage e2e exp1 exp2 exp3 exp4 exp5 exp6 exp7
 
 help:
@@ -22,10 +22,14 @@ help:
 	@echo "  make verify-tpu       Run TorchTPU device/bf16/TokenLearner smoke test"
 	@echo "  make test             Run pytest unit & TorchTPU compatibility tests"
 	@echo
-	@echo "TPU monitoring (set VM_NAME=<vm> or configure tpu/config.env):"
+	@echo "TPU monitoring, W&B, & XProf (set VM_NAME=<vm> or configure tpu/config.env):"
 	@echo "  make tpu-top          Attach live tpu-top dashboard in current terminal"
 	@echo "  make tpu-top-window   Open tpu-top in a dedicated local terminal window"
 	@echo "  make tpu-tmux         Attach/create split tmux session with live tpu-top"
+	@echo "  make xprof            Launch local interactive XProf UI (http://localhost:6006)"
+	@echo "  make xprof-remote     Launch XProf on TPU VM with SSH port forwarding"
+	@echo "  make wandb-login      Log into W&B and persist credentials on /mnt/data"
+	@echo "  make wandb-sync       Upload any offline W&B runs in personal/wandb"
 	@echo
 	@echo "Experiments:"
 	@echo "  make exp1             Resolution-parity TokenLearner-SR"
@@ -69,6 +73,27 @@ tpu-top-window:
 
 tpu-tmux:
 	./tpu/attach_tmux.sh
+
+xprof:
+	./tpu/view_xprof.sh
+
+xprof-remote:
+	./tpu/view_xprof.sh --remote
+
+wandb-login:
+	"$(CURDIR)/.venv/bin/wandb" login
+	@if [[ -d /mnt/data && -f "$$HOME/.netrc" ]]; then \
+		cp "$$HOME/.netrc" /mnt/data/.wandb_netrc && chmod 600 /mnt/data/.wandb_netrc && \
+		echo "Persisted W&B credentials to /mnt/data/.wandb_netrc (survives Spot preemptions)."; \
+	fi
+
+wandb-sync:
+	@shopt -s nullglob; dirs=(personal/wandb/offline-run-* personal/wandb/wandb/offline-run-*); \
+	if [[ $${#dirs[@]} -eq 0 ]]; then \
+		echo "No offline W&B runs found under personal/wandb."; \
+	else \
+		"$(CURDIR)/.venv/bin/wandb" sync "$${dirs[@]}"; \
+	fi
 
 test:
 	uv run --no-sync pytest

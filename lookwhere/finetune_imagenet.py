@@ -1,8 +1,10 @@
 import argparse
 import math
+from pathlib import Path
 
 import timm
 import torch
+import wandb
 from datasets import load_dataset
 from torch.nn import CrossEntropyLoss
 from torch.nn.parallel import DistributedDataParallel as DDP
@@ -24,6 +26,13 @@ from device_utils import (
 )
 from modeling import LookWhereDownstream
 from utils import adjust_learning_rate, get_learning_rates
+from wandb_xprof import (
+    StepPerfTracker,
+    XProfCapture,
+    init_wandb_run,
+    is_wandb_active,
+    log_checkpoint_artifact,
+)
 
 
 class DINOv2(torch.nn.Module):
@@ -61,6 +70,10 @@ def parse_args():
     parser.add_argument("--compile", action="store_true",
                         help="compile model with torch.compile (backend='tpu' on TPU)")
     parser.add_argument("--log-file", default=None)
+    parser.add_argument("--log-every", type=int, default=50)
+    parser.add_argument("--xprof", dest="xprof", action="store_true", default=None)
+    parser.add_argument("--no-xprof", dest="xprof", action="store_false")
+    parser.add_argument("--wandb-name", default=None)
     return parser.parse_args()
 
 
@@ -121,66 +134,136 @@ def train(dist_ctx, model, args, log_file):
     ce_loss = CrossEntropyLoss()
     step_counter = 0
 
-    for epoch in range(args.epochs):
-        if train_sampler is not None:
-            train_sampler.set_epoch(epoch)
-        model.train()
-        losses = []
-        current_lr = args.lr
-        iterator = tqdm(train_loader, disable=not dist_ctx.is_main)
-        for batch_images, batch_labels in iterator:
-            batch_images = batch_images.to(device, non_blocking=pin_memory)
-            batch_labels = batch_labels.to(device, non_blocking=pin_memory)
+    run_name = args.wandb_name or Path(log_file).stem
+    cfg = {
+        **vars(args),
+        "checkpoint": Path(args.checkpoint).name if args.checkpoint else None,
+        "world_size": dist_ctx.world_size,
+        "distributed_backend": dist_ctx.backend,
+        "total_steps": total_steps,
+    }
 
-            with amp_autocast(device):
-                logits = model(batch_images)
-                loss = ce_loss(logits, batch_labels)
+    with init_wandb_run(
+        name=run_name,
+        job_type="imagenet-finetune",
+        device=device,
+        config=cfg,
+        tags=["baseline-dinov2" if args.baseline_dinov2 else "lookwhere", f"k:{args.k}"],
+        enabled=dist_ctx.is_main,
+    ) as run:
+        tracker = StepPerfTracker(device=device, warmup_steps=3, sync_every=max(1, args.log_every))
+        xprof_enabled = False if not dist_ctx.is_main else args.xprof
+        xprof_logged = False
+        best_acc = 0.0
 
-            scaler.scale(loss).backward()
-            losses.append(loss.detach().float().cpu().item())
+        with XProfCapture(
+            device=device,
+            run_name=run_name,
+            total_steps=max(1, len(train_loader)),
+            enabled=xprof_enabled,
+            start_step=min(20, max(2, len(train_loader) // 10)),
+            active_steps=10,
+        ) as xprof:
+            for epoch in range(args.epochs):
+                if train_sampler is not None:
+                    train_sampler.set_epoch(epoch)
+                model.train()
+                losses = []
+                current_lr = args.lr
+                iterator = tqdm(train_loader, disable=not dist_ctx.is_main)
+                for batch_images, batch_labels in iterator:
+                    tracker.start_step()
+                    with xprof.step_context(step_counter if epoch == 0 else -1, label="finetune_step"):
+                        batch_images = batch_images.to(device, non_blocking=pin_memory)
+                        batch_labels = batch_labels.to(device, non_blocking=pin_memory)
 
-            new_lr = adjust_learning_rate(step_counter, sched_config)
-            for param_group in optimizer.param_groups:
-                param_group["lr"] = new_lr
+                        with amp_autocast(device):
+                            logits = model(batch_images)
+                            loss = ce_loss(logits, batch_labels)
 
-            current_lr = list(get_learning_rates(optimizer=optimizer).values())[0]
-            scaler.unscale_(optimizer)
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            scaler.step(optimizer)
-            scaler.update()
-            optimizer.zero_grad(set_to_none=True)
-            step_counter += 1
+                        scaler.scale(loss).backward()
 
-        model.eval()
-        correct = 0
-        total = 0
-        with torch.no_grad():
-            for batch_images, batch_labels in val_loader:
-                batch_images = batch_images.to(device, non_blocking=pin_memory)
-                batch_labels = batch_labels.to(device, non_blocking=pin_memory)
+                        new_lr = adjust_learning_rate(step_counter, sched_config)
+                        for param_group in optimizer.param_groups:
+                            param_group["lr"] = new_lr
 
-                with amp_autocast(device):
-                    logits = model(batch_images)
+                        current_lr = list(get_learning_rates(optimizer=optimizer).values())[0]
+                        scaler.unscale_(optimizer)
+                        grad_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                        scaler.step(optimizer)
+                        scaler.update()
+                        optimizer.zero_grad(set_to_none=True)
 
-                correct += int((logits.argmax(dim=-1) == batch_labels).sum().item())
-                total += int(batch_labels.size(0))
+                    is_log_step = args.log_every > 0 and step_counter % args.log_every == 0
+                    step_perf = tracker.end_step(
+                        step_counter, args.batch_size * dist_ctx.world_size, force_sync=is_log_step
+                    )
+                    loss_val = loss.detach().float().cpu().item()
+                    losses.append(loss_val)
 
-        # SPMD-safe reduction across all ranks when running distributed.
-        stats = torch.tensor([correct, total], dtype=torch.float64, device=device)
-        all_reduce_sum(stats)
-        accuracy = float(stats[0].item() / max(1.0, stats[1].item()))
-        mean_loss = float(torch.tensor(losses, dtype=torch.float64).mean().item()) if losses else 0.0
+                    if dist_ctx.is_main and is_wandb_active(run) and is_log_step:
+                        wandb.log({
+                            "train/step": step_counter,
+                            "train/loss": loss_val,
+                            "train/lr": current_lr,
+                            "train/grad_norm": float(grad_norm.detach().float().item()),
+                            "train/epoch": epoch,
+                            **step_perf,
+                        })
+                    step_counter += 1
+
+                if epoch == 0 and dist_ctx.is_main and not xprof_logged:
+                    xprof.log_to_wandb(run, perf_tracker=tracker, title=f"{run_name} (epoch 0)")
+                    xprof_logged = True
+
+                model.eval()
+                correct = 0
+                total = 0
+                with torch.no_grad():
+                    for batch_images, batch_labels in val_loader:
+                        batch_images = batch_images.to(device, non_blocking=pin_memory)
+                        batch_labels = batch_labels.to(device, non_blocking=pin_memory)
+
+                        with amp_autocast(device):
+                            logits = model(batch_images)
+
+                        correct += int((logits.argmax(dim=-1) == batch_labels).sum().item())
+                        total += int(batch_labels.size(0))
+
+                # SPMD-safe reduction across all ranks when running distributed.
+                stats = torch.tensor([correct, total], dtype=torch.float64, device=device)
+                all_reduce_sum(stats)
+                accuracy = float(stats[0].item() / max(1.0, stats[1].item()))
+                mean_loss = float(torch.tensor(losses, dtype=torch.float64).mean().item()) if losses else 0.0
+
+                if dist_ctx.is_main:
+                    print(epoch, accuracy, mean_loss, current_lr)
+                    with open(log_file, "a") as f:
+                        print(
+                            f"epoch={epoch}, val_acc={accuracy}, train_loss={mean_loss}, current_lr={current_lr}",
+                            file=f,
+                        )
+                    if is_wandb_active(run):
+                        best_acc = max(best_acc, accuracy)
+                        wandb.log({
+                            "train/step": step_counter,
+                            "eval/epoch": epoch,
+                            "eval/val_top1": accuracy,
+                            "eval/train_epoch_loss": mean_loss,
+                            "eval/lr": current_lr,
+                        })
+                        run.summary["eval/best_val_top1"] = best_acc
+                        run.summary["eval/last_val_top1"] = accuracy
 
         if dist_ctx.is_main:
-            print(epoch, accuracy, mean_loss, current_lr)
-            with open(log_file, "a") as f:
-                print(
-                    f"epoch={epoch}, val_acc={accuracy}, train_loss={mean_loss}, current_lr={current_lr}",
-                    file=f,
-                )
-
-    if dist_ctx.is_main:
-        save_checkpoint_cpu(cpu_state_dict(model), log_file.replace(".txt", ".pt"))
+            ckpt_out = log_file.replace(".txt", ".pt")
+            save_checkpoint_cpu(cpu_state_dict(model), ckpt_out)
+            log_checkpoint_artifact(
+                run,
+                ckpt_out,
+                artifact_prefix="imagenet-finetune",
+                metadata={"epochs": args.epochs, "best_val_top1": best_acc, "k": args.k},
+            )
 
 
 def main():

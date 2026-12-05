@@ -1,4 +1,5 @@
 personal/
+wandb/
 tpu/config.env
 
 # Byte-compiled / optimized / DLL files

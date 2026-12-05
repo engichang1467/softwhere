@@ -42,6 +42,13 @@ from tokenlearner.device import (
     save_checkpoint_cpu,
     seed_all,
 )
+from tokenlearner.xprof_wandb import (
+    is_wandb_active,
+    make_step_tracker,
+    make_wandb_settings,
+    make_xprof_capture,
+    resolve_wandb_mode,
+)
 
 
 def load_config(path: str) -> dict[str, Any]:
@@ -210,16 +217,19 @@ def evaluate(
 def init_wandb(cfg: dict[str, Any], run_name: str, resume_run_id: str | None) -> wandb.sdk.wandb_run.Run:
     """Initialize a wandb run from the ``wandb:`` config section."""
     w = cfg.get("wandb", {}) or {}
+    mode = resolve_wandb_mode(os.environ.get("WANDB_MODE") or w.get("mode"))
     return wandb.init(
-        project=w.get("project", "opentokenlearner"),
-        entity=w.get("entity"),
+        project=os.environ.get("WANDB_PROJECT") or w.get("project", "opentokenlearner"),
+        entity=os.environ.get("WANDB_ENTITY") or w.get("entity"),
+        group=os.environ.get("WANDB_GROUP") or w.get("group"),
         name=run_name,
         tags=w.get("tags"),
-        mode=os.environ.get("WANDB_MODE", w.get("mode", "online")),
+        mode=mode,
         config=cfg,
         job_type="train",
         id=resume_run_id,
         resume="allow" if resume_run_id else None,
+        settings=make_wandb_settings() if mode != "disabled" else None,
     )
 
 
@@ -231,6 +241,8 @@ def main() -> None:
     parser.add_argument("--run-name", default=None, help="wandb run name (defaults to output dir basename)")
     parser.add_argument("--device", default=None, help="optional backend/device override (default: softwhere_config.py)")
     parser.add_argument("--compile", action="store_true", help="compile model with torch.compile (backend='tpu' on TPU)")
+    parser.add_argument("--xprof", dest="xprof", action="store_true", default=None, help="enable XProf / PyTorch profiling capture")
+    parser.add_argument("--no-xprof", dest="xprof", action="store_false", help="disable XProf profiling capture")
     args = parser.parse_args()
 
     cfg = load_config(args.config)
@@ -356,74 +368,100 @@ def main() -> None:
                     out_dir / "last.pt",
                 )
 
-            for epoch in range(start_epoch, epochs):
-                if isinstance(train_loader.sampler, DistributedSampler):
-                    train_loader.sampler.set_epoch(epoch)
-                model.train()
-                t0 = time.time()
-                optimizer.zero_grad(set_to_none=True)
-                running_loss = 0.0
-                micro = 0
-                for images, targets in train_loader:
-                    images = images.to(device, non_blocking=non_blocking)
-                    targets = targets.to(device, non_blocking=non_blocking)
-
-                    with amp_autocast(device, enabled=mixed_precision):
-                        logits = model(images)
-                        loss = (
-                            compute_loss(loss_type, logits, targets, num_classes, label_smoothing)
-                            / accum_steps
-                        )
-
-                    scaler.scale(loss).backward()
-                    running_loss += loss.detach().float().item()
-                    micro += 1
-                    if micro % accum_steps != 0:
-                        continue
-
-                    lr = lr_at_step(
-                        global_step,
-                        total_steps,
-                        warmup_steps,
-                        train_cfg["base_lr"],
-                        train_cfg["min_lr"],
-                        lr_schedule,
-                    )
-                    for g in optimizer.param_groups:
-                        g["lr"] = lr
-
-                    if train_cfg.get("grad_clip_norm"):
-                        scaler.unscale_(optimizer)
-                        nn.utils.clip_grad_norm_(model.parameters(), train_cfg["grad_clip_norm"])
-                    scaler.step(optimizer)
-                    scaler.update()
+            tracker = make_step_tracker(device=device, warmup_steps=3, sync_every=max(1, log_freq))
+            xprof_enabled = False if not dist_ctx.is_main else args.xprof
+            xprof_logged = False
+            with make_xprof_capture(
+                device=device,
+                run_name=run_name,
+                total_steps=max(1, steps_per_epoch),
+                enabled=xprof_enabled,
+                profile_dir=out_dir / "xprof",
+            ) as xprof:
+                for epoch in range(start_epoch, epochs):
+                    if isinstance(train_loader.sampler, DistributedSampler):
+                        train_loader.sampler.set_epoch(epoch)
+                    model.train()
+                    t0 = time.time()
                     optimizer.zero_grad(set_to_none=True)
-
-                    if dist_ctx.is_main and run is not None and global_step % log_freq == 0:
-                        wandb.log(
-                            {"train/loss": running_loss, "train/lr": lr, "epoch": epoch},
-                            step=global_step,
-                        )
                     running_loss = 0.0
-                    global_step += 1
+                    micro = 0
+                    for images, targets in train_loader:
+                        if micro % accum_steps == 0:
+                            tracker.start_step()
+                        with xprof.step_context(
+                            global_step if (epoch == start_epoch and micro % accum_steps == 0) else -1,
+                            label="otl_train_step",
+                        ):
+                            images = images.to(device, non_blocking=non_blocking)
+                            targets = targets.to(device, non_blocking=non_blocking)
 
-                    if eval_steps and global_step % eval_steps == 0:
-                        acc = evaluate_and_log(global_step, epoch)
-                        if dist_ctx.is_main:
-                            print(f"step {global_step:7d}  lr {lr:.2e}  val_top1 {acc:.4f}")
-                    if checkpoint_steps and global_step % checkpoint_steps == 0:
+                            with amp_autocast(device, enabled=mixed_precision):
+                                logits = model(images)
+                                loss = (
+                                    compute_loss(loss_type, logits, targets, num_classes, label_smoothing)
+                                    / accum_steps
+                                )
+
+                            scaler.scale(loss).backward()
+                            running_loss += loss.detach().float().item()
+                            micro += 1
+                            if micro % accum_steps != 0:
+                                continue
+
+                            lr = lr_at_step(
+                                global_step,
+                                total_steps,
+                                warmup_steps,
+                                train_cfg["base_lr"],
+                                train_cfg["min_lr"],
+                                lr_schedule,
+                            )
+                            for g in optimizer.param_groups:
+                                g["lr"] = lr
+
+                            if train_cfg.get("grad_clip_norm"):
+                                scaler.unscale_(optimizer)
+                                nn.utils.clip_grad_norm_(model.parameters(), train_cfg["grad_clip_norm"])
+                            scaler.step(optimizer)
+                            scaler.update()
+                            optimizer.zero_grad(set_to_none=True)
+
+                        is_log = global_step % log_freq == 0
+                        step_perf = tracker.end_step(
+                            global_step,
+                            train_cfg["batch_size"] * accum_steps * dist_ctx.world_size,
+                            force_sync=is_log,
+                        )
+                        if dist_ctx.is_main and is_wandb_active(run) and is_log:
+                            wandb.log(
+                                {"train/loss": running_loss, "train/lr": lr, "epoch": epoch, **step_perf},
+                                step=global_step,
+                            )
+                        running_loss = 0.0
+                        global_step += 1
+
+                        if eval_steps and global_step % eval_steps == 0:
+                            acc = evaluate_and_log(global_step, epoch)
+                            if dist_ctx.is_main:
+                                print(f"step {global_step:7d}  lr {lr:.2e}  val_top1 {acc:.4f}")
+                        if checkpoint_steps and global_step % checkpoint_steps == 0:
+                            save_checkpoint(epoch, global_step)
+
+                    if epoch == start_epoch and dist_ctx.is_main and not xprof_logged:
+                        xprof.log_to_wandb(run, perf_tracker=tracker, title=f"{run_name} (epoch {epoch})")
+                        xprof_logged = True
+
+                    epoch_time = time.time() - t0
+                    acc = last_acc if eval_steps else evaluate_and_log(global_step, epoch)
+                    if dist_ctx.is_main:
+                        print(
+                            f"epoch {epoch:3d}  lr {lr:.2e}  val_top1 {acc:.4f}  time {epoch_time:.1f}s"
+                        )
+                        if is_wandb_active(run):
+                            wandb.log({"epoch": epoch, "epoch_time_s": epoch_time}, step=global_step)
+                    if not checkpoint_steps:
                         save_checkpoint(epoch, global_step)
-
-                epoch_time = time.time() - t0
-                acc = last_acc if eval_steps else evaluate_and_log(global_step, epoch)
-                if dist_ctx.is_main:
-                    print(
-                        f"epoch {epoch:3d}  lr {lr:.2e}  val_top1 {acc:.4f}  time {epoch_time:.1f}s"
-                    )
-                    if run is not None:
-                        wandb.log({"epoch": epoch, "epoch_time_s": epoch_time}, step=global_step)
-                if not checkpoint_steps:
-                    save_checkpoint(epoch, global_step)
 
             evaluate_and_log(global_step, epochs - 1)
             save_checkpoint(epochs - 1, global_step)

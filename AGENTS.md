@@ -9,9 +9,9 @@ Keep all edits inside the `softwhere` repository root:
 - `softwhere_config.py` — single-constant hardware switch (`ACCELERATOR_BACKEND = "tpu" | "cuda" | "cpu" | "auto"`) and `AMP_DTYPE_BY_BACKEND`.
 - `pyproject.toml`, `.python-version`, `uv.lock` — Python 3.12 `uv` environment definition with mutually exclusive `tpu`, `cuda`, and `cpu` extras. Keep legacy `requirements.txt` untouched unless explicitly asked.
 - `experiment_env.sh`, `Makefile`, `run_exp1_*.sh`–`run_exp7_*.sh` — experiment wrappers and environment/data preparation.
-- `lookwhere/` — LookWhere + SoftWhere PyTorch code (`device_utils.py`, `modeling.py`, diagnostic scripts, `finetune_imagenet.py`). Do **not** port or break archival `lookwhere/original_jax_tpu_pretraining/`.
-- `Open-TokenLearner/` — TokenLearner PyTorch package (`tokenlearner/device.py`, `train.py`, `eval.py`). Keep `Open-TokenLearner` self-contained so it still imports standalone outside `softwhere`.
-- `tpu/` — GCP TPU v6e (`europe-west4-a`) provisioning (`preflight.sh`, `create_disk.sh`, `startup.sh`, `create_spot.sh`, `create_flex_start.sh`), monitoring (`watch_tpu_top.sh`, `attach_tmux.sh`), multi-chip launcher (`run_tpu_dist.sh`), and smoke test (`verify_tpu.py`). Never commit `tpu/config.env` (gitignored).
+- `lookwhere/` — LookWhere + SoftWhere PyTorch code (`device_utils.py`, `wandb_xprof.py`, `modeling.py`, diagnostic scripts, `finetune_imagenet.py`). Do **not** port or break archival `lookwhere/original_jax_tpu_pretraining/`.
+- `Open-TokenLearner/` — TokenLearner PyTorch package (`tokenlearner/device.py`, `tokenlearner/xprof_wandb.py`, `train.py`, `eval.py`). Keep `Open-TokenLearner` self-contained so it still imports standalone outside `softwhere`.
+- `tpu/` — GCP TPU v6e (`europe-west4-a`) provisioning (`preflight.sh`, `create_disk.sh`, `startup.sh`, `create_spot.sh`, `create_flex_start.sh`), monitoring (`watch_tpu_top.sh`, `attach_tmux.sh`, `view_xprof.sh`), multi-chip launcher (`run_tpu_dist.sh`), and smoke test (`verify_tpu.py`). Never commit `tpu/config.env` (gitignored).
 - `tests/` — pytest compatibility and regression suite.
 
 ## Hardware Switching & `uv` Rules
@@ -36,6 +36,7 @@ When writing or editing PyTorch code in `lookwhere/` or `Open-TokenLearner/`:
 - Keep random-baseline `torch.Generator` instances on CPU (`torch.Generator().manual_seed(0)`) so cross-device runs stay deterministic.
 - Save checkpoints detached on CPU and load with `map_location="cpu"` so checkpoints move seamlessly between TPU v6e, CUDA GPUs, and CPU.
 - For multi-chip `torchrun` training, use `init_distributed()` (`tpu_dist` on TPU, `nccl` on CUDA, `gloo` on CPU), keep all collective operations SPMD-safe across every rank, gate checkpoint saving / wandb logging on `dist_ctx.is_main`, and keep `torch.compile(..., backend="tpu")` opt-in behind `--compile`.
+- Use `lookwhere/wandb_xprof.py` (`init_wandb_run`, `StepPerfTracker`, `XProfCapture`, `log_bar_comparison`, `log_nms_sweep_results`, `log_checkpoint_artifact`) for all W&B runs and XProf profiling. Warm up outside `XProfCapture`, wrap profiled steps with `xprof.step_context()` so `synchronize()` runs inside `record_function` before `prof.step()`, and never use deprecated `wandb sync --sync-tensorboard`.
 
 ## GCP TPU v6e (`europe-west4-a`) Operations
 

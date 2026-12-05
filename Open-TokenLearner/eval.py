@@ -14,6 +14,7 @@ import torch
 import wandb
 
 from tokenlearner.device import resolve_device
+from tokenlearner.xprof_wandb import make_wandb_settings, resolve_wandb_mode
 from train import build_loaders, build_model, evaluate, load_config
 
 
@@ -36,14 +37,17 @@ def main() -> None:
 
     w = cfg.get("wandb", {}) or {}
     run_name = args.run_name or f"eval-{Path(args.checkpoint).stem}"
+    mode = resolve_wandb_mode(os.environ.get("WANDB_MODE") or w.get("mode"))
     with wandb.init(
-        project=w.get("project", "opentokenlearner"),
-        entity=w.get("entity"),
+        project=os.environ.get("WANDB_PROJECT") or w.get("project", "opentokenlearner"),
+        entity=os.environ.get("WANDB_ENTITY") or w.get("entity"),
+        group=os.environ.get("WANDB_GROUP") or w.get("group"),
         name=run_name,
         tags=(w.get("tags") or []) + ["eval"],
-        mode=os.environ.get("WANDB_MODE", w.get("mode", "online")),
+        mode=mode,
         config={**cfg, "eval_checkpoint": args.checkpoint, "train_run_id": ckpt.get("wandb_run_id")},
         job_type="eval",
+        settings=make_wandb_settings() if mode != "disabled" else None,
     ) as run:
         acc = evaluate(
             model,

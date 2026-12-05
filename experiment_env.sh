@@ -103,6 +103,17 @@ softwhere_config() {
   LOG_DIR="${LOG_DIR:-$SOFTWHERE_DIR/personal/logs}"
   SKIP_ADE20K="${SKIP_ADE20K:-0}"
 
+  # Weights & Biases + XProf defaults (override via env vars).
+  export WANDB_PROJECT="${WANDB_PROJECT:-softwhere}"
+  export WANDB_DIR="${WANDB_DIR:-$SOFTWHERE_DIR/personal/wandb}"
+  export SOFTWHERE_XPROF_DIR="${SOFTWHERE_XPROF_DIR:-$SOFTWHERE_DIR/personal/xprof}"
+
+  # Restore persisted W&B credentials across Spot TPU VM recreations.
+  if [[ -n "${HOME:-}" && ! -f "${HOME}/.netrc" && -f /mnt/data/.wandb_netrc ]]; then
+    cp /mnt/data/.wandb_netrc "${HOME}/.netrc"
+    chmod 600 "${HOME}/.netrc"
+  fi
+
   # Data URLs.
   CKPT_URL="${CKPT_URL:-https://huggingface.co/antofuller/lookwhere/resolve/main/lookwhere_dinov2.pt}"
   IMAGENETTE_URL="${IMAGENETTE_URL:-https://s3.amazonaws.com/fast-ai-imageclas/imagenette2-320.tgz}"
@@ -219,6 +230,12 @@ softwhere_init() {
   softwhere_config
   start_log "$experiment_name"
 
+  # Group all sub-runs invoked inside one run_exp*.sh script under a single W&B group.
+  export WANDB_GROUP="${WANDB_GROUP:-${experiment_name}_$(date +%Y%m%d_%H%M%S)}"
+  if [[ -z "${WANDB_TAGS:-}" ]]; then
+    export WANDB_TAGS="$experiment_name"
+  fi
+
   log "$experiment_name"
   echo "SOFTWHERE_DIR=$SOFTWHERE_DIR"
   echo "LW_DIR=$LW_DIR"
@@ -228,6 +245,8 @@ softwhere_init() {
   if [[ -n "${CUDA_VISIBLE_DEVICES:-}" ]]; then
     echo "CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"
   fi
+  echo "WANDB_PROJECT=$WANDB_PROJECT WANDB_GROUP=$WANDB_GROUP WANDB_MODE=${WANDB_MODE:-auto}"
+  echo "SOFTWHERE_XPROF=${SOFTWHERE_XPROF:-auto} SOFTWHERE_XPROF_DIR=$SOFTWHERE_XPROF_DIR"
   echo "LOG_FILE=$LOG_FILE"
 
   if [[ "${SOFTWHERE_AUTO_PREPARE:-0}" == "1" ]]; then

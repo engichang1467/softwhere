@@ -20,6 +20,7 @@ foveal regions), not learned saliency.
 Run:  .venv/bin/python experiment_softwhere.py [--distilled softwhere_head_v10.pt]
 """
 import argparse
+from pathlib import Path
 
 import matplotlib
 
@@ -27,11 +28,13 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
+import wandb
 from PIL import Image
 from torchvision import transforms
 
 from device_utils import load_state_dict_cpu, resolve_device
 from modeling import LookWhereDownstream
+from wandb_xprof import init_wandb_run, is_wandb_active
 
 # ----------------------------- settings -----------------------------
 checkpoint = "lookwhere_dinov2.pt"
@@ -51,6 +54,7 @@ parser.add_argument("--variant", choices=["auto", "v10", "v11"], default="auto")
 parser.add_argument("--num-tokens", type=int, default=num_tokens)
 parser.add_argument("--tl-agg", choices=["max", "mean", "logsumexp"], default="max")
 parser.add_argument("--tl-sr-mode", choices=["none", "conv"], default="none")
+parser.add_argument("--wandb-name", default=None)
 args = parser.parse_args()
 
 num_patches = (high_res_img_size // 14) ** 2
@@ -127,6 +131,7 @@ def render(variant):
     fig.savefig(out_path, dpi=130, bbox_inches="tight")
     plt.close(fig)
     print(f"saved {out_path}  (input + LookWhere + agg + {S} foveal maps)")
+    return out_path, tag
 
 
 variants = ["v10", "v11"]
@@ -134,5 +139,33 @@ if args.variant != "auto":
     variants = [args.variant]
 elif args.distilled:  # infer single variant from filename to load matching weights
     variants = ["v11" if "v11" in args.distilled else "v10"]
-for v in variants:
-    render(v)
+
+run_name = args.wandb_name or (
+    f"viz_{Path(args.distilled).stem}" if args.distilled else f"viz_untrained_{'_'.join(variants)}"
+)
+cfg = {
+    "image": Path(args.image).name,
+    "distilled": Path(args.distilled).name if args.distilled else None,
+    "variants": variants,
+    "num_tokens": args.num_tokens,
+    "tl_agg": args.tl_agg,
+    "tl_sr_mode": args.tl_sr_mode,
+    "k": k,
+}
+
+with init_wandb_run(
+    name=run_name,
+    job_type="visualization",
+    device=device,
+    config=cfg,
+    tags=[f"sr:{args.tl_sr_mode}", f"S:{args.num_tokens}"],
+) as run:
+    gallery = []
+    for v in variants:
+        out_path, tag = render(v)
+        if is_wandb_active(run):
+            img_obj = wandb.Image(out_path, caption=f"{v} ({tag}, sr={args.tl_sr_mode}, S={args.num_tokens})")
+            wandb.log({f"viz/multi_foveal_{v}": img_obj})
+            gallery.append(img_obj)
+    if is_wandb_active(run) and gallery:
+        wandb.log({"viz/gallery": gallery})

@@ -15,6 +15,7 @@ import numpy as np
 import torch
 from PIL import Image
 
+from device_utils import load_state_dict_cpu, resolve_device
 from modeling import LookWhereDownstream
 from softwhere_experiment_utils import (
     DEFAULT_HIGH_RES,
@@ -74,14 +75,14 @@ def make_student(args, device, k):
         tl_agg=args.tl_agg,
         tl_sr_mode=args.tl_sr_mode,
     )
-    model.selector.head.load_state_dict(torch.load(args.distilled, map_location=device, weights_only=True))
+    model.selector.head.load_state_dict(load_state_dict_cpu(args.distilled))
     model.eval()
     return model
 
 
 def main():
     args = parse_args()
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    device = resolve_device()
     grid = DEFAULT_HIGH_RES // 14
     num_patches = grid * grid
     k = int(args.k_ratio * num_patches)
@@ -98,7 +99,7 @@ def main():
 
     scores = {policy: [] for policy in args.policies}
     n_multi = 0
-    rng = torch.Generator(device=device).manual_seed(0)
+    rng = torch.Generator().manual_seed(0)
 
     with torch.no_grad():
         for path in img_paths:
@@ -113,7 +114,7 @@ def main():
             lw_scores = lookwhere.selector(x)["selector_map"][0]
             sw_scores = softwhere.selector(x)["selector_map"][0]
             maps_s = foveal_maps_at_grid(softwhere.selector.head, grid)[0]
-            random_scores = torch.rand(num_patches, generator=rng, device=device)
+            random_scores = torch.rand(num_patches, generator=rng)
 
             selections = {
                 "lookwhere_single": topk_set(lw_scores, k),

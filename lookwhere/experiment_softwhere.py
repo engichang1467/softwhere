@@ -30,6 +30,7 @@ import torch
 from PIL import Image
 from torchvision import transforms
 
+from device_utils import load_state_dict_cpu, resolve_device
 from modeling import LookWhereDownstream
 
 # ----------------------------- settings -----------------------------
@@ -38,7 +39,7 @@ image_path = "ice_cream.jpg"
 high_res_img_size = 518
 k_ratio = 0.10
 num_tokens = 4
-device = "cuda" if torch.cuda.is_available() else "cpu"
+device = resolve_device()
 # ---------------------------------------------------------------------
 
 parser = argparse.ArgumentParser()
@@ -99,7 +100,7 @@ def render(variant):
                                 tl_agg=args.tl_agg, tl_sr_mode=args.tl_sr_mode)
     tag = "untrained"
     if args.distilled:
-        sd = torch.load(args.distilled, map_location=device, weights_only=True)
+        sd = load_state_dict_cpu(args.distilled)
         lw_tl.selector.head.load_state_dict(sd)
         tag = "distilled"
     lw_tl.eval()

@@ -24,6 +24,7 @@ import numpy as np
 import torch
 from PIL import Image
 
+from device_utils import load_state_dict_cpu, resolve_device
 from modeling import LookWhereDownstream
 from softwhere_experiment_utils import (
     DEFAULT_HIGH_RES,
@@ -95,7 +96,7 @@ def make_softwhere(args, spec, device, k):
         tl_agg=args.tl_agg,
         tl_sr_mode=spec.tl_sr_mode,
     )
-    model.selector.head.load_state_dict(torch.load(spec.path, map_location=device, weights_only=True))
+    model.selector.head.load_state_dict(load_state_dict_cpu(spec.path))
     model.eval()
     return model
 
@@ -106,7 +107,7 @@ def mean_or_nan(values):
 
 def main():
     args = parse_args()
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    device = resolve_device()
     grid = DEFAULT_HIGH_RES // 14
     num_patches = grid * grid
     extra_ks = [int(r * num_patches) for r in args.k_ratios]
@@ -127,7 +128,7 @@ def main():
     }
 
     rows = []
-    rng = torch.Generator(device=device).manual_seed(0)
+    rng = torch.Generator().manual_seed(0)
     print(f"evaluating {len(img_paths)} ADE20K images, k_values={k_values}, nms={args.nms_dists}")
 
     with torch.no_grad():
@@ -144,7 +145,7 @@ def main():
 
                 x = load_batch([path], transform, device)
                 lw_scores = lookwhere.selector(x)["selector_map"][0]
-                random_scores = torch.rand(num_patches, generator=rng, device=device)
+                random_scores = torch.rand(num_patches, generator=rng)
                 lookwhere_rec = object_recall(comps, topk_set(lw_scores, k))
                 random_rec = object_recall(comps, topk_set(random_scores, k))
 

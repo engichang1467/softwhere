@@ -34,13 +34,14 @@ from PIL import Image
 from scipy import ndimage
 from torchvision import transforms
 
+from device_utils import load_state_dict_cpu, resolve_device
 from modeling import LookWhereDownstream
 
 checkpoint = "lookwhere_dinov2.pt"
 high_res_img_size = 518
 k_ratio = 0.10
 ade_root = "ade_data/ADEChallengeData2016"
-device = "cuda" if torch.cuda.is_available() else "cpu"
+device = resolve_device()
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--variant", default="v10", choices=["v10", "v11"])
@@ -102,7 +103,7 @@ def connected_components(labels):
 
 
 def topk_set(scores_1d, kk):
-    return set(torch.topk(scores_1d, k=kk).indices.tolist())
+    return set(torch.topk(scores_1d, k=kk).indices.detach().cpu().tolist())
 
 
 def multifoveal_set(maps_s):  # maps_s: (S, num_patches)
@@ -135,7 +136,7 @@ lw_mlp.eval()
 lw_tl = LookWhereDownstream(checkpoint, high_res_size=high_res_img_size, num_classes=0,
                             k=k, is_cls=True, device=device, head_type="tokenlearner",
                             num_tokens=S, tl_variant=args.variant, tl_agg="max")
-lw_tl.selector.head.load_state_dict(torch.load(args.distilled, map_location=device, weights_only=True))
+lw_tl.selector.head.load_state_dict(load_state_dict_cpu(args.distilled))
 lw_tl.eval()
 
 img_paths = sorted(glob.glob(os.path.join(ade_root, "images/validation/*.jpg")))[: args.n_images]
@@ -145,7 +146,7 @@ print(f"ADE20K val: {len(img_paths)} images, k={k}/{num_patches}, S={S}, "
 
 acc = {"single": [], "agg": [], "multifoveal": [], "random": []}
 n_multi = 0
-rng = torch.Generator(device=device).manual_seed(0)
+rng = torch.Generator().manual_seed(0)
 with torch.no_grad():
     for p in img_paths:
         mask_p = os.path.join(ade_root, "annotations/validation",
@@ -167,7 +168,7 @@ with torch.no_grad():
         acc["single"].append(object_recall(comps, topk_set(single, k)))
         acc["agg"].append(object_recall(comps, topk_set(agg, k)))
         acc["multifoveal"].append(object_recall(comps, multifoveal_set(maps_s)))
-        rand = torch.rand(num_patches, generator=rng, device=device)
+        rand = torch.rand(num_patches, generator=rng)
         acc["random"].append(object_recall(comps, topk_set(rand, k)))
 
 print(f"\nmulti-object images evaluated: {n_multi}/{len(img_paths)}")

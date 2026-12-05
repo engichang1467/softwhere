@@ -26,14 +26,16 @@ import torch
 from PIL import Image
 from torchvision import transforms
 
+from device_utils import load_state_dict_cpu, resolve_device
 from modeling import LookWhereDownstream
+from softwhere_experiment_utils import default_imagenette_val
 
 # ----------------------------- settings -----------------------------
 checkpoint = "lookwhere_dinov2.pt"
 high_res_img_size = 518
 k_ratio = 0.10
-imagenette_val = "/home/michael/ProjectE2/OpenTokenLearner/data/imagenette2-320/val"
-device = "cuda" if torch.cuda.is_available() else "cpu"
+imagenette_val = str(default_imagenette_val())
+device = resolve_device()
 # ---------------------------------------------------------------------
 
 parser = argparse.ArgumentParser()
@@ -72,8 +74,7 @@ lw_tl = LookWhereDownstream(checkpoint, high_res_size=high_res_img_size, num_cla
                             k=k, is_cls=True, device=device, head_type="tokenlearner",
                             num_tokens=args.num_tokens, tl_variant=args.variant, tl_agg="max")
 if args.distilled:
-    lw_tl.selector.head.load_state_dict(
-        torch.load(args.distilled, map_location=device, weights_only=True))
+    lw_tl.selector.head.load_state_dict(load_state_dict_cpu(args.distilled))
     print(f"loaded distilled head: {args.distilled}")
 else:
     print("using RANDOM (untrained) head")

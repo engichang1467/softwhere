@@ -9,6 +9,7 @@
 #
 # Bootstrap usage:
 #   ./experiment_env.sh prepare
+#   BACKEND=cuda ./experiment_env.sh prepare
 #   SOFTWHERE_AUTO_PREPARE=1 ./run_exp1_resolution_parity.sh
 
 set -euo pipefail
@@ -33,22 +34,74 @@ need() {
   command -v "$1" >/dev/null 2>&1 || die "required tool not found: $1"
 }
 
-softwhere_config() {
+softwhere_read_config_backend() {
+  local cfg_file="$SOFTWHERE_DIR/softwhere_config.py"
+  if [[ -f "$cfg_file" ]]; then
+    local val
+    val="$(awk -F= '/^[[:space:]]*ACCELERATOR_BACKEND[[:space:]]*(:[^=]*)?=/{
+      v=$2
+      sub(/#.*/, "", v)
+      gsub(/["'\''[:space:]]/, "", v)
+      print tolower(v)
+      exit
+    }' "$cfg_file")"
+    if [[ -n "$val" ]]; then
+      printf '%s\n' "$val"
+      return
+    fi
+  fi
+  printf '%s\n' "auto"
+}
 
+softwhere_resolve_backend() {
+  local requested="${1:-auto}"
+  case "$requested" in
+    tpu|cuda|cpu)
+      printf '%s\n' "$requested"
+      ;;
+    auto)
+      if [[ -n "${TORCH_TPU_TOPOLOGY:-}" || -n "${TPU_NAME:-}" || -e /dev/vfio/0 || -e /dev/accel0 ]]; then
+        printf '%s\n' "tpu"
+      elif command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then
+        printf '%s\n' "cuda"
+      else
+        printf '%s\n' "cpu"
+      fi
+      ;;
+    *)
+      die "unsupported BACKEND='$requested' (expected tpu, cuda, cpu, or auto)"
+      ;;
+  esac
+}
+
+softwhere_config() {
   # Directory layout. SOFTWHERE_BASE is kept for compatibility with reproduce.sh.
   SOFTWHERE_DIR="${SOFTWHERE_DIR:-${SOFTWHERE_BASE:-$_SOFTWHERE_ENV_DIR}}"
   LW_DIR="${LW_DIR:-$SOFTWHERE_DIR/lookwhere}"
   OTL_PATH="${OTL_PATH:-$SOFTWHERE_DIR/Open-TokenLearner}"
   VENV="${VENV:-$SOFTWHERE_DIR/.venv}"
-  REQ="${REQ:-$SOFTWHERE_DIR/requirements.txt}"
   PY_VERSION="${PY_VERSION:-3.12}"
   PY="${PY:-$VENV/bin/python}"
+
+  # Hardware backend: env override -> softwhere_config.py ACCELERATOR_BACKEND.
+  local cfg_backend
+  cfg_backend="$(softwhere_read_config_backend)"
+  BACKEND="${BACKEND:-${SOFTWHERE_BACKEND:-$cfg_backend}}"
+  RESOLVED_BACKEND="$(softwhere_resolve_backend "$BACKEND")"
+
+  export SOFTWHERE_BACKEND="$BACKEND"
+  export OTL_PATH
+
+  # Only set a default CUDA_VISIBLE_DEVICES when running on CUDA.
+  if [[ "$RESOLVED_BACKEND" == "cuda" ]]; then
+    export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
+  elif [[ -n "${CUDA_VISIBLE_DEVICES:-}" ]]; then
+    export CUDA_VISIBLE_DEVICES
+  fi
 
   # Runtime knobs.
   LOG_DIR="${LOG_DIR:-$SOFTWHERE_DIR/personal/logs}"
   SKIP_ADE20K="${SKIP_ADE20K:-0}"
-  export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
-  export OTL_PATH
 
   # Data URLs.
   CKPT_URL="${CKPT_URL:-https://huggingface.co/antofuller/lookwhere/resolve/main/lookwhere_dinov2.pt}"
@@ -81,20 +134,21 @@ fetch() {
   curl -fL --retry 3 -C - -o "$dest" "$url" || die "download failed: $url"
 }
 
-
 softwhere_install_uv_env() {
   need uv
-  [[ -f "$REQ" ]] || die "requirements file not found: $REQ"
+  [[ -f "$SOFTWHERE_DIR/pyproject.toml" ]] || die "pyproject.toml not found in $SOFTWHERE_DIR"
 
-  log "creating uv venv ($VENV) with python $PY_VERSION"
-  [[ -d "$VENV" ]] || uv venv --python="$PY_VERSION" "$VENV"
+  log "syncing uv environment ($VENV) with python $PY_VERSION and extra '$RESOLVED_BACKEND'"
+  local sync_args=(--python "$PY_VERSION" --extra "$RESOLVED_BACKEND")
+  if [[ -f "$SOFTWHERE_DIR/uv.lock" ]]; then
+    sync_args=(--frozen "${sync_args[@]}")
+  fi
 
-  log "installing dependencies from $(basename "$REQ")"
-  uv pip install --no-deps --python "$VENV/bin/python" -r "$REQ"
+  (cd "$SOFTWHERE_DIR" && UV_PROJECT_ENVIRONMENT="$VENV" uv sync "${sync_args[@]}")
 
   PY="$VENV/bin/python"
   export PY
-  ok "environment ready: $("$PY" -c 'import torch; print("torch", torch.__version__)')"
+  ok "environment ready: $("$PY" -c 'import torch; acc = torch.accelerator.current_accelerator() if hasattr(torch, "accelerator") and torch.accelerator.is_available() else "cpu"; print("torch", torch.__version__, "| accelerator:", acc)')"
 }
 
 softwhere_prepare_data() {
@@ -141,7 +195,6 @@ softwhere_prepare() {
   need unzip
   need tar
   need uv
-  [[ -f "$REQ" ]] || die "requirements file not found: $REQ"
 
   mkdir -p "$SOFTWHERE_DIR"
 
@@ -150,8 +203,10 @@ softwhere_prepare() {
   echo "LW_DIR=$LW_DIR"
   echo "OTL_PATH=$OTL_PATH"
   echo "VENV=$VENV"
-  echo "REQ=$REQ"
-  echo "CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"
+  echo "BACKEND=$BACKEND (resolved: $RESOLVED_BACKEND)"
+  if [[ -n "${CUDA_VISIBLE_DEVICES:-}" ]]; then
+    echo "CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"
+  fi
   echo "SKIP_ADE20K=$SKIP_ADE20K"
 
   softwhere_install_uv_env
@@ -169,7 +224,10 @@ softwhere_init() {
   echo "LW_DIR=$LW_DIR"
   echo "PY=$PY"
   echo "OTL_PATH=$OTL_PATH"
-  echo "CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"
+  echo "BACKEND=$BACKEND (resolved: $RESOLVED_BACKEND)"
+  if [[ -n "${CUDA_VISIBLE_DEVICES:-}" ]]; then
+    echo "CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"
+  fi
   echo "LOG_FILE=$LOG_FILE"
 
   if [[ "${SOFTWHERE_AUTO_PREPARE:-0}" == "1" ]]; then
@@ -196,14 +254,17 @@ require_lw_file() {
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
   softwhere_config
-  start_log "prepare"
 
   case "${1:-prepare}" in
     prepare|prep|bootstrap)
+      start_log "prepare"
       softwhere_prepare
       ;;
+    print-backend)
+      printf '%s\n' "$RESOLVED_BACKEND"
+      ;;
     *)
-      die "usage: $0 [prepare]"
+      die "usage: $0 [prepare|print-backend]"
       ;;
   esac
 fi

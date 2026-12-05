@@ -1,0 +1,74 @@
+[project]
+name = "softwhere"
+version = "0.1.0"
+description = "SoftWhere multi-foveal TokenLearner selector for LookWhere (TorchTPU and CUDA)"
+readme = "README.md"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "timm>=1.0.27",
+    "einops>=0.8.2",
+    "safetensors>=0.7.0",
+    "datasets>=4.8.5",
+    "pandas>=3.0.3",
+    "pyarrow>=24.0.0",
+    "numpy>=2.4.0",
+    "scipy>=1.17.0",
+    "huggingface-hub>=1.17.0",
+    "wandb>=0.27.0",
+    "matplotlib>=3.10.0",
+    "pillow>=12.0.0",
+    "pyyaml>=6.0.3",
+    "tqdm>=4.67.0",
+    "pytest>=9.0.0",
+]
+
+[project.optional-dependencies]
+tpu = [
+    "torch>=2.11.0",
+    "torchvision>=0.26.0",
+    "torch-tpu>=0.3.0",
+]
+cuda = [
+    "torch>=2.11.0",
+    "torchvision>=0.26.0",
+]
+cpu = [
+    "torch>=2.11.0",
+    "torchvision>=0.26.0",
+]
+
+[tool.uv]
+package = false
+conflicts = [
+    [
+        { extra = "tpu" },
+        { extra = "cuda" },
+        { extra = "cpu" },
+    ],
+]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "tpu" },
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu130", extra = "cuda" },
+]
+torchvision = [
+    { index = "pytorch-cpu", extra = "tpu" },
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu130", extra = "cuda" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "Open-TokenLearner/tests"]
+pythonpath = [".", "lookwhere", "Open-TokenLearner"]

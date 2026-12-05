@@ -16,6 +16,13 @@ import torch
 import torch.nn.functional as F
 from PIL import Image
 
+from device_utils import (
+    amp_autocast,
+    cpu_state_dict,
+    load_state_dict_cpu,
+    resolve_device,
+    save_checkpoint_cpu,
+)
 from modeling import LookWhereDownstream
 from softwhere_experiment_utils import (
     DEFAULT_HIGH_RES,
@@ -111,7 +118,7 @@ def distill(args, device, grid, k):
 
     for step in range(args.steps):
         idx = torch.randint(0, len(images), (args.batch_size,), device=device)
-        with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=device.startswith("cuda")):
+        with amp_autocast(device, dtype=torch.bfloat16):
             s_map = student.selector(images[idx])["selector_map"]
             loss = F.kl_div(
                 F.log_softmax(s_map / args.temp, dim=-1),
@@ -128,7 +135,7 @@ def distill(args, device, grid, k):
             print(f"  step {step:4d}  loss={loss.item():.5f}")
 
     out = output_name(args)
-    torch.save(head.state_dict(), out)
+    save_checkpoint_cpu(cpu_state_dict(head), out)
     print(f"saved {out}")
     return out
 
@@ -140,7 +147,7 @@ def evaluate_teacher_agreement(args, device, k, distilled):
 
     teacher = LookWhereDownstream(args.checkpoint, DEFAULT_HIGH_RES, 0, k, True, device, head_type="mlp")
     student = make_model(args, device, k)
-    student.selector.head.load_state_dict(torch.load(distilled, map_location=device, weights_only=True))
+    student.selector.head.load_state_dict(load_state_dict_cpu(distilled))
     teacher.eval()
     student.eval()
 
@@ -175,13 +182,13 @@ def evaluate_ade20k(args, device, grid, k, distilled):
     transform = image_transform(DEFAULT_HIGH_RES)
     teacher = LookWhereDownstream(args.checkpoint, DEFAULT_HIGH_RES, 0, k, True, device, head_type="mlp")
     student = make_model(args, device, k)
-    student.selector.head.load_state_dict(torch.load(distilled, map_location=device, weights_only=True))
+    student.selector.head.load_state_dict(load_state_dict_cpu(distilled))
     teacher.eval()
     student.eval()
 
     acc = {"lookwhere": [], "softwhere_agg": [], "softwhere_multifoveal": [], "random": []}
     n_multi = 0
-    rng = torch.Generator(device=device).manual_seed(0)
+    rng = torch.Generator().manual_seed(0)
     with torch.no_grad():
         for path in img_paths:
             mask_path = ade_root / "annotations/validation" / Path(path).with_suffix(".png").name
@@ -194,7 +201,7 @@ def evaluate_ade20k(args, device, grid, k, distilled):
             single = teacher.selector(x)["selector_map"][0]
             agg = student.selector(x)["selector_map"][0]
             maps_s = foveal_maps_at_grid(student.selector.head, grid)[0]
-            random_scores = torch.rand(grid * grid, generator=rng, device=device)
+            random_scores = torch.rand(grid * grid, generator=rng)
 
             acc["lookwhere"].append(object_recall(comps, topk_set(single, k)))
             acc["softwhere_agg"].append(object_recall(comps, topk_set(agg, k)))
@@ -209,7 +216,7 @@ def evaluate_ade20k(args, device, grid, k, distilled):
 
 def main():
     args = parse_args()
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    device = resolve_device()
     grid = DEFAULT_HIGH_RES // 14
     k = int(0.10 * grid * grid)
     distilled = args.distilled

@@ -1,0 +1,68 @@
+# AGENTS.md — SoftWhere
+
+Operational guide for Droid and other coding agents working inside `/home/cataluna84/Documents/Workspace/softwhere`.
+
+## Scope & Repository Layout
+
+Keep all edits inside the `softwhere` repository root:
+
+- `softwhere_config.py` — single-constant hardware switch (`ACCELERATOR_BACKEND = "tpu" | "cuda" | "cpu" | "auto"`) and `AMP_DTYPE_BY_BACKEND`.
+- `pyproject.toml`, `.python-version`, `uv.lock` — Python 3.12 `uv` environment definition with mutually exclusive `tpu`, `cuda`, and `cpu` extras. Keep legacy `requirements.txt` untouched unless explicitly asked.
+- `experiment_env.sh`, `Makefile`, `run_exp1_*.sh`–`run_exp7_*.sh` — experiment wrappers and environment/data preparation.
+- `lookwhere/` — LookWhere + SoftWhere PyTorch code (`device_utils.py`, `modeling.py`, diagnostic scripts, `finetune_imagenet.py`). Do **not** port or break archival `lookwhere/original_jax_tpu_pretraining/`.
+- `Open-TokenLearner/` — TokenLearner PyTorch package (`tokenlearner/device.py`, `train.py`, `eval.py`). Keep `Open-TokenLearner` self-contained so it still imports standalone outside `softwhere`.
+- `tpu/` — GCP TPU v6e (`europe-west4-a`) provisioning (`preflight.sh`, `create_disk.sh`, `startup.sh`, `create_spot.sh`, `create_flex_start.sh`), monitoring (`watch_tpu_top.sh`, `attach_tmux.sh`), multi-chip launcher (`run_tpu_dist.sh`), and smoke test (`verify_tpu.py`). Never commit `tpu/config.env` (gitignored).
+- `tests/` — pytest compatibility and regression suite.
+
+## Hardware Switching & `uv` Rules
+
+1. **Single source of truth:** Read the default hardware backend from `softwhere_config.py` (`ACCELERATOR_BACKEND`). Support one-off overrides via `SOFTWHERE_BACKEND`, `BACKEND`, or `SOFTWHERE_DEVICE`.
+2. **Mutually exclusive `uv` extras:** Never mix `torch-tpu` and CUDA `torch` wheels in `.venv`.
+   - TPU VM: `uv sync --frozen --extra tpu` (installs CPU `torch`/`torchvision` + `torch-tpu` + `libtpu`).
+   - NVIDIA GPU: `uv sync --frozen --extra cuda` (installs `cu130` `torch`/`torchvision`).
+   - Local CPU / CI: `uv sync --frozen --extra cpu`.
+3. **Lockfile hygiene:** Whenever dependencies in `pyproject.toml` change, regenerate `uv.lock` with `uv lock` and verify all three extras resolve cleanly (`uv sync --frozen --extra <tpu|cuda|cpu> --dry-run`).
+4. **`tpu-top` isolation:** `tpu-top` pulls in `jax` and must **never** be added to `pyproject.toml` or installed into `.venv`. Install it only via `uv tool install --python 3.12 tpu-top` (automated by `tpu/startup.sh` into `/mnt/data/bin`).
+
+## TorchTPU / Device-Agnostic Coding Standards
+
+When writing or editing PyTorch code in `lookwhere/` or `Open-TokenLearner/`:
+
+- Use `lookwhere/device_utils.py` (or `Open-TokenLearner/tokenlearner/device.py` inside `Open-TokenLearner/`).
+- **Never** hardcode `"cuda"`, `torch.cuda.amp.autocast`, `torch.cuda.amp.GradScaler`, `torch.cuda.manual_seed_all`, or machine-specific paths (`/home/...`).
+- Use `resolve_device()`, `amp_autocast(device)`, `make_grad_scaler(device)`, `seed_all(seed, device)`, `synchronize(device)`, `save_checkpoint_cpu()`, and `load_state_dict_cpu()`.
+- Always fail loudly if an explicitly requested backend (`tpu` or `cuda`) is unavailable; do not silently fall back to CPU.
+- Set `DataLoader(..., pin_memory=(device.type == "cuda"))`.
+- Keep random-baseline `torch.Generator` instances on CPU (`torch.Generator().manual_seed(0)`) so cross-device runs stay deterministic.
+- Save checkpoints detached on CPU and load with `map_location="cpu"` so checkpoints move seamlessly between TPU v6e, CUDA GPUs, and CPU.
+- For multi-chip `torchrun` training, use `init_distributed()` (`tpu_dist` on TPU, `nccl` on CUDA, `gloo` on CPU), keep all collective operations SPMD-safe across every rank, gate checkpoint saving / wandb logging on `dist_ctx.is_main`, and keep `torch.compile(..., backend="tpu")` opt-in behind `--compile`.
+
+## GCP TPU v6e (`europe-west4-a`) Operations
+
+- Start development and smoke tests on **Spot** (`ct6e-standard-1t`, then `ct6e-standard-4t`); run multi-day training on **FLEX_START** (`ct6e-standard-4t`, up to `168h`).
+- Always pass `--boot-disk-size=100GB` and persist datasets, caches, and checkpoints on a `hyperdisk-balanced` (or `hyperdisk-ml`) disk mounted at `/mnt/data` — GCE TPU VMs cannot be stopped/paused and must be deleted when idle.
+- Monitor live TPU utilization via `make tpu-top-window`, `make tpu-tmux`, or `make tpu-top`.
+- Never execute destructive GCP commands or commit secrets/project IDs in `tpu/config.env`.
+
+## Validation Commands
+
+Run these checks before committing changes:
+
+```bash
+# Local CPU environment & tests
+uv sync --frozen --extra cpu
+uv run --no-sync pytest
+
+# Verify uv lockfile resolution across all three hardware extras
+uv sync --frozen --extra tpu --dry-run
+uv sync --frozen --extra cuda --dry-run
+uv sync --frozen --extra cpu --dry-run
+
+# Syntax check all shell scripts and Python files
+bash -n experiment_env.sh run_exp*.sh tpu/*.sh
+.venv/bin/python -m py_compile softwhere_config.py tpu/verify_tpu.py lookwhere/*.py Open-TokenLearner/*.py Open-TokenLearner/tokenlearner/*.py
+
+# On a live TPU v6e VM
+make verify-tpu
+./tpu/run_tpu_dist.sh tpu/verify_tpu.py
+```

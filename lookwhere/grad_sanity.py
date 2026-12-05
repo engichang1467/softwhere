@@ -26,6 +26,7 @@ Run:  .venv/bin/python grad_sanity.py
 """
 import torch
 
+from device_utils import resolve_device
 from modeling import LookWhereDownstream
 
 # ----------------------------- settings -----------------------------
@@ -36,7 +37,7 @@ tl_variant = "v10"           # v10 (sigmoid) or v11 (softmax)
 num_tokens = 4
 tau = 0.0                    # soft-gate threshold (on the importance map)
 temp = 1.0                   # soft-gate temperature
-device = "cuda" if torch.cuda.is_available() else "cpu"
+device = resolve_device()
 # ---------------------------------------------------------------------
 
 num_patches = (high_res_img_size // 14) ** 2

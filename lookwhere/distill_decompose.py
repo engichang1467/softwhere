@@ -30,14 +30,21 @@ import torch.nn.functional as F
 from PIL import Image
 from torchvision import transforms
 
+from device_utils import (
+    amp_autocast,
+    cpu_state_dict,
+    resolve_device,
+    save_checkpoint_cpu,
+)
 from modeling import LookWhereDownstream
+from softwhere_experiment_utils import default_imagenette_val
 
 # ----------------------------- settings -----------------------------
 checkpoint = "lookwhere_dinov2.pt"
 high_res_img_size = 518
 k_ratio = 0.10
-imagenette_val = "/home/michael/ProjectE2/OpenTokenLearner/data/imagenette2-320/val"
-device = "cuda" if torch.cuda.is_available() else "cpu"
+imagenette_val = str(default_imagenette_val())
+device = resolve_device()
 # ---------------------------------------------------------------------
 
 parser = argparse.ArgumentParser()
@@ -115,7 +122,7 @@ def diversity_loss(attn):
 
 for step in range(args.steps):
     idx = torch.randint(0, len(images), (args.batch_size,), device=device)
-    with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+    with amp_autocast(device, dtype=torch.bfloat16):
         student = lw_tl.selector(images[idx])["selector_map"]   # (B, grid*grid)
         s_logdist = F.log_softmax(student / args.temp, dim=-1)
         loss = F.kl_div(s_logdist, t_dist[idx], reduction="batchmean")
@@ -131,6 +138,6 @@ for step in range(args.steps):
 # filename tags variant + diversity weight so a sweep does not overwrite.
 div_tag = f"_div{args.diversity:g}"
 out = f"softwhere_head_{args.variant}{div_tag}{args.tag}.pt"
-torch.save(head.state_dict(), out)
+save_checkpoint_cpu(cpu_state_dict(head), out)
 print(f"\nsaved distilled head -> {out}")
 print(f"render with:  .venv/bin/python experiment_softwhere.py --distilled {out}")

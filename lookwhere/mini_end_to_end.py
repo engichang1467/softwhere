@@ -21,6 +21,14 @@ import torch
 import torch.nn.functional as F
 import wandb
 
+from device_utils import (
+    amp_autocast,
+    cpu_state_dict,
+    load_state_dict_cpu,
+    maybe_compile,
+    resolve_device,
+    save_checkpoint_cpu,
+)
 from modeling import LookWhereDownstream
 from softwhere_experiment_utils import (
     DEFAULT_HIGH_RES,
@@ -66,6 +74,8 @@ def parse_args():
                         help="optional distilled TokenLearner head checkpoint")
     parser.add_argument("--out", default=None)
     parser.add_argument("--log-every", type=int, default=25)
+    parser.add_argument("--compile", action="store_true",
+                        help="compile student selector with torch.compile (backend='tpu' on TPU)")
     return parser.parse_args()
 
 
@@ -88,7 +98,7 @@ def wandb_config(args, device, grid, k, image_count, out):
         "output_checkpoint": Path(out).name,
         "image_glob_provided": args.image_glob is not None,
         "image_count": image_count,
-        "device": device,
+        "device": str(device),
         "high_res": DEFAULT_HIGH_RES,
         "grid": grid,
         "k": k,
@@ -240,7 +250,7 @@ def train_step(args, teacher, student, images, k):
 
 def main():
     args = parse_args()
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    device = resolve_device()
     grid = DEFAULT_HIGH_RES // 14
     k = int(args.k_ratio * grid * grid)
     out = default_output_path(args)
@@ -258,11 +268,13 @@ def main():
 
         student = make_softwhere(args, device, k, is_cls=True)
         if args.init_head:
-            student.selector.head.load_state_dict(torch.load(args.init_head, map_location=device, weights_only=True))
+            student.selector.head.load_state_dict(load_state_dict_cpu(args.init_head))
             print(f"initialized head from {args.init_head}")
         head = freeze_for_head_training(student)
         student.eval()
         student.selector.train()
+        if args.compile:
+            student.selector = maybe_compile(student.selector, device, enable=True)
 
         opt = torch.optim.AdamW(head.parameters(), lr=args.lr, weight_decay=args.weight_decay)
         print(f"training SoftWhere head on {len(paths)} images, steps={args.steps}, k={k}, tl_sr_mode={args.tl_sr_mode}")
@@ -276,7 +288,7 @@ def main():
             idx = torch.randint(0, len(paths), (args.batch_size,))
             batch_paths = [paths[i] for i in idx.tolist()]
             images = load_batch(batch_paths, transform, device)
-            with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=device.startswith("cuda")):
+            with amp_autocast(device, dtype=torch.bfloat16):
                 loss, parts = train_step(args, teacher, student, images, k)
             loss.backward()
             grad_norm = torch.nn.utils.clip_grad_norm_(head.parameters(), 1.0)
@@ -304,7 +316,7 @@ def main():
         wandb.log(final_metrics)
         run.summary.update(final_metrics)
 
-        torch.save(head.state_dict(), out)
+        save_checkpoint_cpu(cpu_state_dict(head), out)
         print(f"saved {out}")
         log_checkpoint_artifact(run, out, args, k, final_metrics)
 

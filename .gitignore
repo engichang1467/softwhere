@@ -1,4 +1,5 @@
 personal/
+tpu/config.env
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

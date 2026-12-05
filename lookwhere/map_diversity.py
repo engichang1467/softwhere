@@ -25,15 +25,15 @@ import torch.nn.functional as F
 from PIL import Image
 from torchvision import transforms
 
+from device_utils import load_state_dict_cpu, resolve_device
 from modeling import LookWhereDownstream
+from softwhere_experiment_utils import default_imagenette_val
 
 checkpoint = "lookwhere_dinov2.pt"
 high_res_img_size = 518
 k_ratio = 0.10
-imagenette_val = os.path.join(
-    os.environ.get("OTL_PATH", "/home/michael/ProjectE2/OpenTokenLearner"),
-    "data/imagenette2-320/val")
-device = "cuda" if torch.cuda.is_available() else "cpu"
+imagenette_val = str(default_imagenette_val())
+device = resolve_device()
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--variant", default="v10", choices=["v10", "v11"])
@@ -107,7 +107,7 @@ print(f"{'div_w':>6} {'fidelity_KL':>12} {'overlap':>9} {'diversity':>10} {'agre
 print("-" * 52)
 for hp in heads:
     w = float(re.search(r"div([0-9]+(?:\.[0-9]+)?)", hp).group(1))
-    lw_tl.selector.head.load_state_dict(torch.load(hp, map_location=device, weights_only=True))
+    lw_tl.selector.head.load_state_dict(load_state_dict_cpu(hp))
     kls, overlaps, recalls, n = [], [], [], 0
     with torch.no_grad():
         for bi, b in enumerate(batches()):

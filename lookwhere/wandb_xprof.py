@@ -681,8 +681,9 @@ def parse_xprof_payloads(
 
             snaps = alloc.get("memoryProfileSnapshots") or []
             if snaps:
-                t0_ps = _safe_float(snaps[0].get("timeOffsetPs"))
-                for snap in snaps:
+                sorted_snaps = sorted(snaps, key=lambda s: _safe_float(s.get("timeOffsetPs")))
+                t0_ps = _safe_float(sorted_snaps[0].get("timeOffsetPs"))
+                for snap in sorted_snaps:
                     agg = snap.get("aggregationStats") or {}
                     t_ms = (_safe_float(snap.get("timeOffsetPs")) - t0_ps) / 1e9
                     heap_gib = _safe_float(agg.get("heapAllocatedBytes")) / _BYTES_PER_GIB
@@ -965,9 +966,10 @@ def render_xprof_dashboard(
 
     # Panel 4: HBM Memory Timeline
     if mem_tl:
-        t_ms = [p["time_ms"] for p in mem_tl]
-        heap = [p["heap_gib"] for p in mem_tl]
-        total = [p["total_gib"] for p in mem_tl]
+        sorted_mem_tl = sorted(mem_tl, key=lambda p: p["time_ms"])
+        t_ms = [p["time_ms"] for p in sorted_mem_tl]
+        heap = [p["heap_gib"] for p in sorted_mem_tl]
+        total = [p["total_gib"] for p in sorted_mem_tl]
         peak_gib = summ.get("xprof/peak_hbm_gib", max(total) if total else 0.0)
         cap_gib = summ.get("xprof/hbm_capacity_gib", 0.0)
         ax_mem.fill_between(t_ms, 0, heap, color="#3b82f6", alpha=0.35, label="Heap Allocated (GiB)")

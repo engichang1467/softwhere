@@ -297,6 +297,8 @@ def test_parse_xprof_payloads_and_render_charts(tmp_path):
     assert len(parsed["roofline_ops"]) == 2
     assert len(parsed["framework_ops"]) == 1  # IDLE filtered out
     assert len(parsed["memory_timeline"]) == 2
+    assert parsed["memory_timeline"][0]["time_ms"] == pytest.approx(0.0)
+    assert parsed["memory_timeline"][1]["time_ms"] == pytest.approx(24.0)
 
     recs = wandb_xprof.generate_optimization_recommendations(parsed)
     assert any(r["priority"] == "P0" and "idle" in r["bottleneck"].lower() for r in recs)
@@ -390,6 +392,49 @@ def test_xprof_capture_and_experiment_charts_offline_wandb(monkeypatch, tmp_path
     # Ensure offline wandb run directory was created inside tmp_path/wandb
     offline_runs = list((tmp_path / "wandb").rglob("offline-run-*"))
     assert len(offline_runs) >= 1
+
+
+def test_parse_xprof_memory_timeline_sorted_by_timestamp(tmp_path):
+    _, _, _, _, memory_profile = _sample_tpu_v6e_payloads()
+    # Real XProf TPU v6e memory_profile snapshots arrive out of chronological order
+    # (often ordered by allocation size); ensure timeline is sorted and anchored at 0 ms.
+    memory_profile["memoryProfilePerAllocator"]["0"]["memoryProfileSnapshots"] = [
+        {
+            "timeOffsetPs": "31500000000",
+            "aggregationStats": {
+                "heapAllocatedBytes": "20971520",
+                "stackReservedBytes": "6455296",
+                "peakBytesInUse": "27426816",
+            },
+        },
+        {
+            "timeOffsetPs": "34500000000",
+            "aggregationStats": {
+                "heapAllocatedBytes": "31457280",
+                "stackReservedBytes": "6455296",
+                "peakBytesInUse": "37912576",
+            },
+        },
+        {
+            "timeOffsetPs": "24500000000",
+            "aggregationStats": {
+                "heapAllocatedBytes": "10485760",
+                "stackReservedBytes": "6455296",
+                "peakBytesInUse": "16941056",
+            },
+        },
+    ]
+    parsed = wandb_xprof.parse_xprof_payloads(memory_profile=memory_profile)
+    tl = parsed["memory_timeline"]
+    assert [p["time_ms"] for p in tl] == pytest.approx([0.0, 7.0, 10.0])
+    assert [p["heap_gib"] for p in tl] == pytest.approx(
+        [10485760 / (1024.0**3), 20971520 / (1024.0**3), 31457280 / (1024.0**3)]
+    )
+    # Also confirm render_xprof_dashboard handles unsorted memory_timeline defensively
+    parsed_unsorted = dict(parsed)
+    parsed_unsorted["memory_timeline"] = list(reversed(tl))
+    dash = wandb_xprof.render_xprof_dashboard(parsed_unsorted, tmp_path / "dash_sorted.png", run_title="Sorted HBM")
+    assert dash is not None and dash.is_file() and dash.stat().st_size > 5000
 
 
 def test_load_dotenv_normalizes_lowercase_wandb_api_key(monkeypatch, tmp_path):

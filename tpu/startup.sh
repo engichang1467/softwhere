@@ -31,10 +31,10 @@ fi
 
 mkdir -p "$MOUNT_DIR/bin" "$MOUNT_DIR/uv-cache" "$MOUNT_DIR/uv-tools" "$MOUNT_DIR/uv-python" "$MOUNT_DIR/hf-cache"
 
-echo "==> [softwhere startup] Installing base system tools (tmux, git, curl, unzip)"
-if ! command -v tmux >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1 || ! command -v unzip >/dev/null 2>&1; then
+echo "==> [softwhere startup] Installing base system tools (tmux, make, git, curl, unzip, libtcmalloc-minimal4)"
+if ! command -v tmux >/dev/null 2>&1 || ! command -v make >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1 || ! command -v unzip >/dev/null 2>&1 || [[ ! -f /usr/lib/x86_64-linux-gnu/libtcmalloc_minimal.so.4 ]]; then
   sudo apt-get update -qq
-  sudo apt-get install -y -qq tmux git curl unzip
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq tmux make git curl unzip libtcmalloc-minimal4
 fi
 
 export PATH="$MOUNT_DIR/bin:$PATH"
@@ -56,6 +56,9 @@ export UV_TOOL_DIR="/mnt/data/uv-tools"
 export UV_TOOL_BIN_DIR="/mnt/data/bin"
 export UV_PYTHON_INSTALL_DIR="/mnt/data/uv-python"
 export HF_HOME="/mnt/data/hf-cache"
+if [[ -f /usr/lib/x86_64-linux-gnu/libtcmalloc_minimal.so.4 ]]; then
+  export LD_PRELOAD="/usr/lib/x86_64-linux-gnu/libtcmalloc_minimal.so.4"
+fi
 PROFILE
 sudo chmod 644 /etc/profile.d/softwhere-uv.sh
 
@@ -66,6 +69,9 @@ fi
 if [[ ! -x "$MOUNT_DIR/bin/tpu-info" ]]; then
   uv tool install --python 3.12 tpu-info || echo "WARN: tpu-info install failed; retry manually with 'uv tool install --python 3.12 tpu-info'"
 fi
+
+# startup.sh runs as root; allow regular SSH users to reuse shared uv/hf caches
+sudo chmod -R a+rwX "$MOUNT_DIR/uv-cache" "$MOUNT_DIR/uv-tools" "$MOUNT_DIR/uv-python" "$MOUNT_DIR/hf-cache" "$MOUNT_DIR/bin"
 
 if [[ -f "$MOUNT_DIR/softwhere/pyproject.toml" ]]; then
   echo "==> [softwhere startup] Syncing TorchTPU environment in $MOUNT_DIR/softwhere"

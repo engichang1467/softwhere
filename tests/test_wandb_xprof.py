@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -389,6 +390,21 @@ def test_xprof_capture_and_experiment_charts_offline_wandb(monkeypatch, tmp_path
     # Ensure offline wandb run directory was created inside tmp_path/wandb
     offline_runs = list((tmp_path / "wandb").rglob("offline-run-*"))
     assert len(offline_runs) >= 1
+
+
+def test_load_dotenv_normalizes_lowercase_wandb_api_key(monkeypatch, tmp_path):
+    monkeypatch.delenv("WANDB_API_KEY", raising=False)
+    monkeypatch.delenv("wandb_api_key", raising=False)
+    monkeypatch.delenv("WANDB_MODE", raising=False)
+    monkeypatch.delenv("WANDB_ENTITY", raising=False)
+    env_file = tmp_path / ".env"
+    env_file.write_text('wandb_api_key="dummy-test-token-123"\nwandb_entity=my-team\n', encoding="utf-8")
+
+    loaded = wandb_xprof.load_dotenv_files([env_file])
+    assert env_file in loaded
+    assert os.environ.get("WANDB_API_KEY") == "dummy-test-token-123"
+    assert os.environ.get("WANDB_ENTITY") == "my-team"
+    assert wandb_xprof.resolve_wandb_mode() == "online"
 
 
 def test_open_tokenlearner_xprof_bridge(monkeypatch):

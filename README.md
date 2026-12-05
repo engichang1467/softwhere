@@ -213,12 +213,13 @@ Biases via `lookwhere/wandb_xprof.py`.
 ### 1. Log In Once (Persists Across Spot Preemptions)
 
 ```bash
-# On the TPU VM or locally (copies ~/.netrc to /mnt/data/.wandb_netrc when /mnt/data exists):
+# Option A: put your key in gitignored `.env` (supports `WANDB_API_KEY` or lowercase `wandb_api_key`):
+#   WANDB_API_KEY=...
+#   WANDB_ENTITY=your-team
+#   WANDB_PROJECT=softwhere
+#
+# Option B: interactive login (copies ~/.netrc to /mnt/data/.wandb_netrc when /mnt/data exists):
 make wandb-login
-
-# Optional: point every run at your shared team workspace:
-export WANDB_ENTITY="your-team"
-export WANDB_PROJECT="softwhere"
 ```
 
 If no W&B credentials are configured yet, scripts never block on interactive

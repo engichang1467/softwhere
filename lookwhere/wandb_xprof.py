@@ -94,8 +94,57 @@ def _git_info() -> dict[str, str | None]:
     return info
 
 
+def load_dotenv_files(extra_paths: list[str | Path] | None = None) -> list[Path]:
+    """Load `.env` files into `os.environ` without overwriting existing vars.
+
+    Normalizes lowercase `wandb_*` keys (such as `wandb_api_key`) to uppercase
+    `WANDB_*` so the `wandb` SDK picks them up automatically. Never prints values.
+    """
+    candidates: list[Path] = []
+    if extra_paths:
+        candidates.extend(Path(p) for p in extra_paths)
+    candidates.extend([
+        _REPO_ROOT / ".env",
+        Path("/mnt/data/softwhere/.env"),
+        Path("/mnt/data/.env"),
+    ])
+    loaded: list[Path] = []
+    seen: set[Path] = set()
+    for path in candidates:
+        try:
+            resolved = path.resolve()
+        except OSError:
+            resolved = path
+        if resolved in seen or not path.is_file():
+            continue
+        seen.add(resolved)
+        try:
+            content = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        for raw_line in content.splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            if line.startswith("export "):
+                line = line[len("export "):].strip()
+            key, val = line.split("=", 1)
+            key = key.strip()
+            val = val.strip()
+            if not key:
+                continue
+            if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+                val = val[1:-1]
+            os.environ.setdefault(key, val)
+            if key.lower().startswith("wandb_"):
+                os.environ.setdefault(key.upper(), val)
+        loaded.append(path)
+    return loaded
+
+
 def has_wandb_credentials() -> bool:
     """Return True when W&B API credentials are available without prompting."""
+    load_dotenv_files()
     if os.environ.get("WANDB_API_KEY", "").strip():
         return True
     candidates = [

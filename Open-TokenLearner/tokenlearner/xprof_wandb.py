@@ -35,9 +35,33 @@ def _try_import_softwhere_wandb_xprof():
 _SW = _try_import_softwhere_wandb_xprof()
 
 
+def _load_local_dotenv() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    for path in (repo_root / ".env", Path("/mnt/data/softwhere/.env"), Path("/mnt/data/.env")):
+        if not path.is_file():
+            continue
+        try:
+            for raw_line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                if line.startswith("export "):
+                    line = line[len("export "):].strip()
+                k, v = line.split("=", 1)
+                k = k.strip()
+                v = v.strip().strip("'\"")
+                if k:
+                    os.environ.setdefault(k, v)
+                    if k.lower().startswith("wandb_"):
+                        os.environ.setdefault(k.upper(), v)
+        except OSError:
+            continue
+
+
 def resolve_wandb_mode(explicit_mode: str | None = None) -> str:
     if _SW is not None:
         return _SW.resolve_wandb_mode(explicit_mode)
+    _load_local_dotenv()
     raw = explicit_mode or os.environ.get("WANDB_MODE")
     if raw and raw.strip():
         return raw.strip().lower()

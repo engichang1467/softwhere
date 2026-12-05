@@ -103,6 +103,32 @@ softwhere_config() {
   LOG_DIR="${LOG_DIR:-$SOFTWHERE_DIR/personal/logs}"
   SKIP_ADE20K="${SKIP_ADE20K:-0}"
 
+  # Load gitignored .env (supports both WANDB_API_KEY and lowercase wandb_api_key)
+  # without ever printing secret values.
+  local env_file
+  for env_file in "$SOFTWHERE_DIR/.env" /mnt/data/softwhere/.env /mnt/data/.env; do
+    if [[ -f "$env_file" ]]; then
+      while IFS= read -r raw_line || [[ -n "$raw_line" ]]; do
+        raw_line="${raw_line%$'\r'}"
+        [[ -z "$raw_line" || "$raw_line" =~ ^[[:space:]]*# || "$raw_line" != *=* ]] && continue
+        raw_line="${raw_line#export }"
+        local k="${raw_line%%=*}"
+        local v="${raw_line#*=}"
+        k="$(printf '%s' "$k" | tr -d '[:space:]')"
+        v="${v#\"}" ; v="${v%\"}"
+        v="${v#\'}" ; v="${v%\'}"
+        [[ -z "$k" ]] && continue
+        local upper_k
+        upper_k="$(printf '%s' "$k" | tr '[:lower:]' '[:upper:]')"
+        if [[ "$upper_k" == WANDB_* && -z "${!upper_k:-}" ]]; then
+          export "$upper_k=$v"
+        elif [[ "$k" =~ ^[A-Za-z_][A-Za-z0-9_]*$ && -z "${!k:-}" ]]; then
+          export "$k=$v"
+        fi
+      done < "$env_file"
+    fi
+  done
+
   # Weights & Biases + XProf defaults (override via env vars).
   export WANDB_PROJECT="${WANDB_PROJECT:-softwhere}"
   export WANDB_DIR="${WANDB_DIR:-$SOFTWHERE_DIR/personal/wandb}"

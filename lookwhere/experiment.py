@@ -16,6 +16,7 @@ import numpy as np
 from PIL import Image
 from torchvision import transforms
 
+from device_utils import resolve_device
 from modeling import LookWhereDownstream
 
 # ----------------------------- user settings -----------------------------
@@ -25,7 +26,7 @@ high_res_img_size = 518              # must be divisible by 14
 k_ratio = 0.10                       # fraction of patches the extractor sees (0-1)
 num_classes = 0                      # 0 = return features; >0 attaches a linear head
 is_classification = True             # True: CLS/img-level; False: per-patch/segmentation
-device = "cuda" if torch.cuda.is_available() else "cpu"
+device = resolve_device()
 # --------------------------------------------------------------------------
 
 assert high_res_img_size % 14 == 0

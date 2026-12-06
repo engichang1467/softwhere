@@ -13,8 +13,10 @@ from pathlib import Path
 
 import numpy as np
 import torch
+import wandb
 from PIL import Image
 
+from device_utils import load_state_dict_cpu, resolve_device
 from modeling import LookWhereDownstream
 from softwhere_experiment_utils import (
     DEFAULT_HIGH_RES,
@@ -29,6 +31,13 @@ from softwhere_experiment_utils import (
     select_per_map_nms,
     select_per_map_topk,
     topk_set,
+)
+from wandb_xprof import (
+    StepPerfTracker,
+    XProfCapture,
+    init_wandb_run,
+    is_wandb_active,
+    log_bar_comparison,
 )
 
 
@@ -57,6 +66,9 @@ def parse_args():
         "distance_penalty",
         "random",
     ])
+    parser.add_argument("--xprof", dest="xprof", action="store_true", default=None)
+    parser.add_argument("--no-xprof", dest="xprof", action="store_false")
+    parser.add_argument("--wandb-name", default=None)
     return parser.parse_args()
 
 
@@ -74,14 +86,14 @@ def make_student(args, device, k):
         tl_agg=args.tl_agg,
         tl_sr_mode=args.tl_sr_mode,
     )
-    model.selector.head.load_state_dict(torch.load(args.distilled, map_location=device, weights_only=True))
+    model.selector.head.load_state_dict(load_state_dict_cpu(args.distilled))
     model.eval()
     return model
 
 
 def main():
     args = parse_args()
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    device = resolve_device()
     grid = DEFAULT_HIGH_RES // 14
     num_patches = grid * grid
     k = int(args.k_ratio * num_patches)
@@ -91,48 +103,111 @@ def main():
     if not img_paths:
         raise SystemExit(f"no ADE20K validation images found under {ade_root}")
 
-    transform = image_transform(DEFAULT_HIGH_RES)
-    lookwhere = LookWhereDownstream(args.checkpoint, DEFAULT_HIGH_RES, 0, k, True, device, head_type="mlp")
-    softwhere = make_student(args, device, k)
-    lookwhere.eval()
+    run_name = args.wandb_name or f"policy_ablation_{Path(args.distilled).stem}"
+    cfg = {
+        **vars(args),
+        "checkpoint": Path(args.checkpoint).name,
+        "distilled": Path(args.distilled).name,
+        "grid": grid,
+        "k": k,
+        "num_patches": num_patches,
+    }
 
-    scores = {policy: [] for policy in args.policies}
-    n_multi = 0
-    rng = torch.Generator(device=device).manual_seed(0)
+    with init_wandb_run(
+        name=run_name,
+        job_type="selection-policy-ablation",
+        device=device,
+        config=cfg,
+        tags=[f"variant:{args.variant}", f"sr:{args.tl_sr_mode}", f"S:{args.num_tokens}"],
+    ) as run:
+        transform = image_transform(DEFAULT_HIGH_RES)
+        lookwhere = LookWhereDownstream(args.checkpoint, DEFAULT_HIGH_RES, 0, k, True, device, head_type="mlp")
+        softwhere = make_student(args, device, k)
+        lookwhere.eval()
 
-    with torch.no_grad():
-        for path in img_paths:
-            mask_path = ade_root / "annotations/validation" / Path(path).with_suffix(".png").name
-            labels = mask_to_patch_labels(Image.open(mask_path), DEFAULT_HIGH_RES)
-            comps = connected_components(labels, args.min_obj_patches, args.max_obj_patches)
-            if len(comps) < args.min_objects:
-                continue
-            n_multi += 1
+        scores = {policy: [] for policy in args.policies}
+        n_multi = 0
+        rng = torch.Generator().manual_seed(0)
+        tracker = StepPerfTracker(device=device, warmup_steps=3, sync_every=50)
 
-            x = load_batch([path], transform, device)
-            lw_scores = lookwhere.selector(x)["selector_map"][0]
-            sw_scores = softwhere.selector(x)["selector_map"][0]
-            maps_s = foveal_maps_at_grid(softwhere.selector.head, grid)[0]
-            random_scores = torch.rand(num_patches, generator=rng, device=device)
+        with XProfCapture(
+            device=device,
+            run_name=run_name,
+            total_steps=max(1, min(len(img_paths), 60)),
+            enabled=args.xprof,
+            start_step=5,
+            active_steps=10,
+        ) as xprof:
+            with torch.no_grad():
+                for path in img_paths:
+                    mask_path = ade_root / "annotations/validation" / Path(path).with_suffix(".png").name
+                    labels = mask_to_patch_labels(Image.open(mask_path), DEFAULT_HIGH_RES)
+                    comps = connected_components(labels, args.min_obj_patches, args.max_obj_patches)
+                    if len(comps) < args.min_objects:
+                        continue
+                    step_idx = n_multi
+                    n_multi += 1
 
-            selections = {
-                "lookwhere_single": topk_set(lw_scores, k),
-                "softwhere_agg": topk_set(sw_scores, k),
-                "per_map_topk": select_per_map_topk(maps_s, k),
-                "per_map_nms": select_per_map_nms(maps_s, k, grid, args.nms_dist),
-                "distance_penalty": select_distance_penalty(
-                    sw_scores, k, grid, args.distance_penalty, args.distance_radius),
-                "random": topk_set(random_scores, k),
+                    tracker.start_step()
+                    with xprof.step_context(step_idx, label="policy_ablation_step"):
+                        x = load_batch([path], transform, device)
+                        lw_scores = lookwhere.selector(x)["selector_map"][0]
+                        sw_scores = softwhere.selector(x)["selector_map"][0]
+                        maps_s = foveal_maps_at_grid(softwhere.selector.head, grid)[0]
+                    tracker.end_step(step_idx, 1)
+                    random_scores = torch.rand(num_patches, generator=rng)
+
+                    selections = {
+                        "lookwhere_single": topk_set(lw_scores, k),
+                        "softwhere_agg": topk_set(sw_scores, k),
+                        "per_map_topk": select_per_map_topk(maps_s, k),
+                        "per_map_nms": select_per_map_nms(maps_s, k, grid, args.nms_dist),
+                        "distance_penalty": select_distance_penalty(
+                            sw_scores, k, grid, args.distance_penalty, args.distance_radius),
+                        "random": topk_set(random_scores, k),
+                    }
+                    for policy in args.policies:
+                        scores[policy].append(object_recall(comps, selections[policy]))
+
+            xprof.log_to_wandb(run, perf_tracker=tracker, title=run_name)
+
+        print(f"ADE20K multi-object images evaluated: {n_multi}/{len(img_paths)}")
+        print(f"k={k}/{num_patches}, S={args.num_tokens}, tl_sr_mode={args.tl_sr_mode}")
+        print("\npolicy,object_recall")
+        means = {}
+        for policy in args.policies:
+            val = float(np.mean(scores[policy])) if scores[policy] else float("nan")
+            means[policy] = val
+            print(f"{policy},{val:.4f}")
+
+        if is_wandb_active(run):
+            lw_base = means.get("lookwhere_single")
+            best_policy = max(means, key=lambda p: means[p])
+            metrics = {
+                "eval/n_multi": n_multi,
+                "eval/n_total": len(img_paths),
+                "eval/best_policy": best_policy,
+                "eval/best_recall": means[best_policy],
             }
-            for policy in args.policies:
-                scores[policy].append(object_recall(comps, selections[policy]))
-
-    print(f"ADE20K multi-object images evaluated: {n_multi}/{len(img_paths)}")
-    print(f"k={k}/{num_patches}, S={args.num_tokens}, tl_sr_mode={args.tl_sr_mode}")
-    print("\npolicy,object_recall")
-    for policy in args.policies:
-        vals = scores[policy]
-        print(f"{policy},{np.mean(vals):.4f}")
+            for policy, val in means.items():
+                metrics[f"eval/policy/{policy}"] = val
+                if lw_base is not None:
+                    metrics[f"eval/delta_vs_lookwhere/{policy}"] = val - lw_base
+            if lw_base is not None:
+                metrics["eval/best_margin_vs_lookwhere"] = means[best_policy] - lw_base
+            wandb.log(metrics)
+            run.summary.update(metrics)
+            log_bar_comparison(
+                run,
+                chart_key="eval/policy_ablation_chart",
+                table_key="eval/policy_ablation_table",
+                title=f"Selection-Policy Ablation (ADE20K) — {Path(args.distilled).stem}",
+                ylabel="Object-Level Coverage Recall",
+                labels=list(means.keys()),
+                values=list(means.values()),
+                baseline_value=lw_base,
+                baseline_label="LookWhere single-map",
+            )
 
 
 if __name__ == "__main__":

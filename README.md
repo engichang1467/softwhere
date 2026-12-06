@@ -15,43 +15,263 @@ coverage tuning.
 ```text
 softwhere/
   SoftWhere_Proposal.pdf          # current proposal writeup
-  Makefile                        # experiment entrypoints
+  softwhere_config.py             # single-constant TPU <-> GPU hardware switch
+  pyproject.toml / uv.lock        # clean uv environment specs (tpu / cuda / cpu extras)
+  .python-version                 # pinned Python 3.12
+  Makefile                        # experiment, uv, and TPU monitoring entrypoints
+  experiment_env.sh               # shared runner, uv sync, and logging helper
   run_exp*.sh                     # one wrapper per experiment
-  experiment_env.sh               # shared runner/logging helper
-  requirements.txt                # pinned shared environment
-  lookwhere/                      # LookWhere fork + SoftWhere experiment code
-  Open-TokenLearner/              # TokenLearner fork
+  requirements.txt                # legacy pinned CUDA environment reference
+  tpu/                            # GCP TPU v6e (europe-west4-a) provisioning, tpu-top, and tpu_dist scripts
+  lookwhere/                      # LookWhere fork + SoftWhere experiment code (TorchTPU + CUDA + CPU)
+  Open-TokenLearner/              # TokenLearner fork (TorchTPU + CUDA + CPU)
+  tests/                          # unit and TorchTPU compatibility tests
+  AGENTS.md                       # operational guide for coding agents (Droid)
   personal/results/               # curated experiment notes and interpretations
 ```
 
-## Setup
+## Setup (`uv`)
 
-Create or reuse the shared Python environment from `requirements.txt`:
+SoftWhere uses [`uv`](https://docs.astral.sh/uv/) with Python 3.12 and three
+mutually exclusive hardware extras defined in `pyproject.toml`:
+
+- `--extra tpu`: CPU `torch`/`torchvision` + PyPI `torch-tpu` (`>=0.3.0`) for Google Cloud TPU v6e (zero CUDA wheels)
+- `--extra cuda`: CUDA 13 `torch`/`torchvision` for NVIDIA GPUs
+- `--extra cpu`: CPU-only `torch`/`torchvision` for local testing and unit tests
+
+By default, `softwhere_config.py` sets `ACCELERATOR_BACKEND = "tpu"`.
 
 ```bash
 cd softwhere
-uv venv --python=3.12 .venv
-uv pip install --no-deps --python .venv/bin/python -r requirements.txt
+
+# Sync environment for the backend configured in softwhere_config.py and prepare checkpoint/data:
+make prepare
+
+# Or target a specific hardware extra explicitly:
+make prepare-tpu     # Google Cloud TPU v6e (TorchTPU)
+make prepare-cuda    # NVIDIA GPU (CUDA)
+make prepare-cpu     # CPU-only (local dev / pytest)
+
+# Run only uv sync without downloading checkpoints/datasets:
+uv sync --frozen --extra tpu   # or --extra cuda / --extra cpu
 ```
 
-The experiment wrappers default to:
-
-```text
-PY=./.venv/bin/python
-CUDA_VISIBLE_DEVICES=0
-OTL_PATH=./Open-TokenLearner
-```
-
-Override any of these when invoking `make`, for example:
+Run the test suite locally on CPU:
 
 ```bash
-make exp6 CUDA_VISIBLE_DEVICES=0 STEPS=500
+uv sync --frozen --extra cpu
+make test
 ```
 
-The LookWhere checkpoint, Imagenette, and ADE20K data should already be present
-if you ran `make prepare`. Run `make prepare` to clone/update the repos,
-install the uv environment, and prepare the checkpoint/data without launching an
-experiment.
+## Switching Between TPUs and GPUs
+
+SoftWhere is designed around a **single-constant hardware switch** so you can
+move back and forth between Google Cloud TPUs (TorchTPU) and NVIDIA GPUs (CUDA)
+without hunting through scripts.
+
+### 1. Persistent Repo-Wide Switch (`softwhere_config.py`)
+
+Edit one line in `softwhere_config.py`:
+
+```python
+# Switch between "tpu", "cuda", "cpu", or "auto"
+ACCELERATOR_BACKEND: str = "tpu"   # <-- change to "cuda" for NVIDIA GPUs
+```
+
+Then re-sync `.venv` so the matching PyTorch wheel index is installed (fast when
+cached by `uv`):
+
+```bash
+# After setting ACCELERATOR_BACKEND = "cuda":
+uv sync --frozen --extra cuda
+# or:
+make prepare-cuda
+
+# After setting ACCELERATOR_BACKEND = "tpu":
+uv sync --frozen --extra tpu
+# or:
+make prepare-tpu
+```
+
+> **Note for older CUDA GPUs (Turing / Volta, e.g. RTX 2070):**
+> `AMP_DTYPE_BY_BACKEND["cuda"]` defaults to `"bfloat16"`. If you run on a
+> pre-Ampere GPU without native bf16 support, change
+> `AMP_DTYPE_BY_BACKEND["cuda"]` in `softwhere_config.py` to `"float16"` (or
+> pass `SOFTWHERE_AMP_DTYPE=float16`). `make_grad_scaler()` automatically enables
+> `torch.amp.GradScaler("cuda")` only for CUDA `float16`.
+
+### 2. One-Off Command Overrides (Without Editing Any File)
+
+Override the configured backend for a single shell invocation:
+
+```bash
+# Run on a GPU without changing softwhere_config.py
+SOFTWHERE_BACKEND=cuda CUDA_VISIBLE_DEVICES=0 make exp1
+
+# Force a specific PyTorch device or AMP dtype
+SOFTWHERE_DEVICE=cuda:1 SOFTWHERE_AMP_DTYPE=float16 make exp6 STEPS=500
+
+# Run a script on CPU for quick debugging
+SOFTWHERE_BACKEND=cpu .venv/bin/python tpu/verify_tpu.py
+```
+
+Resolution precedence is:
+`CLI --device` / `SOFTWHERE_DEVICE` -> `SOFTWHERE_BACKEND` / `BACKEND` -> `softwhere_config.ACCELERATOR_BACKEND`.
+
+Explicitly configuring `"tpu"` or `"cuda"` **fails loudly** with an actionable
+message if that hardware is unavailable instead of silently falling back to CPU.
+
+### 3. Automatic Runtime Differences Between TPU and GPU
+
+| Behavior | `ACCELERATOR_BACKEND = "tpu"` (TorchTPU) | `ACCELERATOR_BACKEND = "cuda"` (NVIDIA GPU) |
+|---|---|---|
+| `uv` extra | `uv sync --frozen --extra tpu` (`torch` CPU + `torch-tpu`) | `uv sync --frozen --extra cuda` (`torch` cu130) |
+| Device | `torch.device("tpu")` via `torch.accelerator` | `torch.device("cuda")` (`CUDA_VISIBLE_DEVICES` defaulted to `0`) |
+| Mixed precision | `torch.amp.autocast("tpu", dtype=torch.bfloat16)` | `torch.amp.autocast("cuda", dtype=torch.bfloat16)` (or `float16`) |
+| `GradScaler` | Disabled (no-op scaler) | Disabled for `bfloat16`; enabled for `float16` |
+| `DataLoader.pin_memory` | `False` (CUDA-only optimization) | `True` |
+| Distributed (`torchrun`) | `tpu_dist` via `./tpu/run_tpu_dist.sh` | `nccl` via `torchrun --nproc_per_node=<N>` |
+| `torch.compile` (`--compile`) | `torch.compile(model, backend="tpu")` | `torch.compile(model)` (Inductor) |
+| Checkpoints | Always detached and saved on CPU (`map_location="cpu"`) | Same — checkpoints move freely between TPU, GPU, and CPU |
+| Live monitoring | `make tpu-top-window` / `make tpu-tmux` / `make tpu-top` | `nvidia-smi` / `nvtop` |
+
+## TPU v6e Quickstart (`europe-west4-a`)
+
+Scripts under `tpu/` follow the Google Cloud TPU Builders Program Compute Engine
+workflow for **TPU v6e (Trillium)** in **`europe-west4-a`**.
+
+### 1. Pre-flight & Persistent Hyperdisk
+
+```bash
+cp tpu/config.env.example tpu/config.env
+# Edit tpu/config.env and set PROJECT_ID to your net-new GCP project
+
+./tpu/preflight.sh      # Enables Compute + TPU APIs and runs tpu_diagnostic.py
+./tpu/create_disk.sh    # Creates a 200GB hyperdisk-balanced volume in europe-west4-a
+```
+
+> Compute Engine TPU v6e VMs **cannot be paused/restarted** (delete them when
+> idle) and require **`hyperdisk-balanced`** or **`hyperdisk-ml`** (standard
+> `pd-balanced`/`pd-ssd` is unsupported on v6e). `tpu/startup.sh` automatically
+> mounts your Hyperdisk at `/mnt/data`, stores `uv` caches and isolated
+> `tpu-top` binaries there, and syncs `/mnt/data/softwhere/.venv`.
+
+### 2. Recommended Slice Sizing & Provisioning
+
+| Phase | Provisioning | Machine / Topology | Slices | Command |
+|---|---|---|---:|---|
+| **1. Port & Smoke** | `SPOT` | `ct6e-standard-1t` (1 chip, 32 GiB HBM) | 1 | `./tpu/create_spot.sh` |
+| **2. Multi-Chip & kNN** | `SPOT` | `ct6e-standard-4t` (4 chips, 128 GiB HBM) | 1 | `./tpu/create_spot.sh --name softwhere-spot-4t --machine-type ct6e-standard-4t` |
+| **3. Full Training** | `FLEX_START` (up to `168h`) | `ct6e-standard-4t` (4 chips) | 1 per run (2–4 for sweeps) | `./tpu/create_flex_start.sh --name softwhere-train-1 --max-run-duration 72h` |
+| **3b. Optional Scale-Up** | `FLEX_START` MIG | `4x4` (4 × `ct6e-standard-4t`, 16 chips) | 1 multi-host | `./tpu/create_flex_start.sh --name softwhere-train-4x4 --multi-host 4x4 --max-run-duration 72h` |
+
+Pass `--dry-run` to any provisioning script (`create_disk.sh`, `create_spot.sh`,
+`create_flex_start.sh`) to inspect the exact `gcloud` commands first.
+
+### 3. First Smoke Test on the TPU VM
+
+```bash
+# On the TPU VM (after cloning/copying softwhere into /mnt/data/softwhere):
+cd /mnt/data/softwhere
+make prepare-tpu SKIP_ADE20K=1
+make verify-tpu
+
+# Multi-chip distributed verification on ct6e-standard-4t:
+./tpu/run_tpu_dist.sh tpu/verify_tpu.py
+./tpu/run_tpu_dist.sh Open-TokenLearner/train.py --config Open-TokenLearner/configs/vit_b16_imagenette.yaml
+```
+
+### 4. Live `tpu-top` Monitoring in a Terminal Window
+
+`tpu-top` depends on `jax`, so `tpu/startup.sh` installs `tpu-top` and
+`tpu-info` **isolated via `uv tool install --python 3.12 tpu-top`** into
+`/mnt/data/bin` — keeping them completely separate from TorchTPU's `.venv`.
+
+From your local workstation:
+
+```bash
+# Open a dedicated local terminal window streaming live tpu-top over SSH:
+make tpu-top-window VM_NAME=softwhere-spot-1t ZONE=europe-west4-a
+
+# Or attach to a persistent split tmux session (top pane: live tpu-top, bottom pane: shell):
+make tpu-tmux VM_NAME=softwhere-spot-1t ZONE=europe-west4-a
+
+# Or run tpu-top inline in the current terminal:
+make tpu-top VM_NAME=softwhere-spot-1t ZONE=europe-west4-a
+
+# Fallback to Google's tpu-info --streaming CLI:
+./tpu/watch_tpu_top.sh --tpu-info --name softwhere-spot-1t --zone europe-west4-a
+```
+
+## Weights & Biases + XProf Performance Charts
+
+Every SoftWhere experiment (`exp1`–`exp7`, `lookwhere/distill_decompose.py`,
+`lookwhere/finetune_imagenet.py`, and `Open-TokenLearner/train.py` / `eval.py`)
+logs full results and **TPU/GPU XProf performance telemetry** to Weights &
+Biases via `lookwhere/wandb_xprof.py`.
+
+### 1. Log In Once (Persists Across Spot Preemptions)
+
+```bash
+# Option A: put your key in gitignored `.env` (supports `WANDB_API_KEY` or lowercase `wandb_api_key`):
+#   WANDB_API_KEY=...
+#   WANDB_ENTITY=your-team
+#   WANDB_PROJECT=softwhere
+#
+# Option B: interactive login (copies ~/.netrc to /mnt/data/.wandb_netrc when /mnt/data exists):
+make wandb-login
+```
+
+If no W&B credentials are configured yet, scripts never block on interactive
+prompts — they automatically log in `WANDB_MODE=offline` under
+`personal/wandb/` and can be uploaded later with `make wandb-sync`. Pass
+`WANDB_MODE=disabled` to turn off logging completely.
+
+### 2. What Gets Logged for Teammates
+
+- **Live TPU System Metrics (`system/tpu.*`):** `wandb` (`>=0.27`) automatically
+  streams TPU TensorCore utilization, duty cycle, HBM usage/capacity, and HLO
+  queue metrics at 2-second sampling resolution (`WANDB_STATS_INTERVAL=2.0`).
+- **XProf Performance Charts (`xprof/*` & `perf/*`):** On TPU runs, `XProfCapture`
+  captures a bounded post-warmup window (default 10 steady-state steps) with
+  `torch.profiler.profile(..., activities=[CPU, TPU], experimental_config=TpuProfilerConfig(...))`,
+  parses the `.xplane.pb` programmatically via `xprof.convert.raw_to_tool_data`,
+  and logs:
+  - `xprof/dashboard` — 4-panel chart (TPU Active vs Idle + HLO categories,
+    Hardware Roofline Model, Top 12 HLO Ops by self-time, and HBM Memory Timeline)
+  - `xprof/roofline` — standalone log-log TPU v6e Roofline chart (`946.7 TFLOP/s`
+    peak compute, `1,525.5 GB/s` HBM ceiling, `578 FLOP/B` ridge point)
+  - `perf/step_latency` — per-step latency & throughput curve separating initial
+    XLA compile warmup from steady-state `p50`/`p95`
+  - Scalar comparison KPIs (`xprof/duty_cycle_pct`, `xprof/idle_time_pct`,
+    `xprof/measured_gflops`, `xprof/hbm_bw_gibs`, `xprof/roofline_efficiency_pct`,
+    `xprof/peak_hbm_gib`, `perf/p50_step_ms`, `perf/steady_imgs_per_sec`) so
+    teammates can plot optimization gains run-over-run in W&B
+  - Interactive `wandb.Table`s (`xprof/top_hlo_ops_table`, `xprof/roofline_ops_table`,
+    `xprof/category_breakdown_table`, and ranked `xprof/recommendations_table`)
+  - Raw `.xplane.pb` trace bundle uploaded as a versioned `xprof-profile` W&B Artifact
+- **Experiment Results:** Training/distillation loss curves, ADE20K coverage
+  recall & policy ablation bar charts, NMS robustness sweep coverage curves +
+  CSVs, multi-foveal saliency PNGs (`experiment_softwhere.py`), and `.pt`
+  checkpoint artifacts, automatically grouped per `run_exp*.sh` invocation via
+  `WANDB_GROUP`.
+
+### 3. Opening the Full Interactive XProf UI
+
+```bash
+# On the TPU VM or local machine:
+make xprof
+
+# From your laptop, tunnel the TPU VM's XProf UI to http://localhost:6006:
+make xprof-remote VM_NAME=softwhere-spot-1t ZONE=europe-west4-a
+
+# Any teammate can pull any run's raw trace directly from W&B and open XProf locally:
+./tpu/view_xprof.sh --artifact <entity>/softwhere/xprof-<run_id>:latest
+```
+
+Tune XProf capture via environment variables or CLI flags (`--xprof` / `--no-xprof`):
+`SOFTWHERE_XPROF=1|0`, `SOFTWHERE_XPROF_START_STEP=15`, `SOFTWHERE_XPROF_STEPS=10`,
+`WANDB_LOG_XPROF_ARTIFACT=1|0`.
 
 ## Current Experiment Workflow
 
@@ -68,7 +288,15 @@ Targets:
 
 | Target | Script | Purpose |
 |---|---|---|
-| `make prepare` | `experiment_env.sh prepare` | install the shared uv environment, and prepare checkpoint/data. |
+| `make prepare` | `experiment_env.sh prepare` | Sync `uv` env for `softwhere_config.py` backend and prepare checkpoint/data. |
+| `make prepare-tpu` | `BACKEND=tpu ./experiment_env.sh prepare` | Sync `uv` env with `--extra tpu` and prepare checkpoint/data. |
+| `make prepare-cuda` | `BACKEND=cuda ./experiment_env.sh prepare` | Sync `uv` env with `--extra cuda` and prepare checkpoint/data. |
+| `make prepare-cpu` | `BACKEND=cpu ./experiment_env.sh prepare` | Sync `uv` env with `--extra cpu` and prepare checkpoint/data. |
+| `make verify-tpu` | `tpu/verify_tpu.py` | Run TorchTPU device, bf16 matmul, and TokenLearner-SR forward/backward smoke test. |
+| `make test` | `uv run --no-sync pytest` | Run unit and TorchTPU compatibility test suite. |
+| `make tpu-top` / `tpu-top-window` / `tpu-tmux` | `tpu/watch_tpu_top.sh`, `tpu/attach_tmux.sh` | Stream live `tpu-top` inline, in a dedicated local terminal window, or in split `tmux`. |
+| `make xprof` / `make xprof-remote` | `tpu/view_xprof.sh` | Launch interactive XProf UI locally (`personal/xprof`), via SSH tunnel, or from a W&B artifact (`--artifact`). |
+| `make wandb-login` / `make wandb-sync` | `wandb login` / `wandb sync` | Authenticate W&B (persisted on `/mnt/data/.wandb_netrc` across Spot preemptions) or upload offline runs. |
 | `make exp1` | `run_exp1_resolution_parity.sh` | Train/evaluate TokenLearner-SR with `diversity=1`; creates `softwhere_head_v10_sr_div1.pt`. |
 | `make exp2` | `run_exp2_selection_policy_ablation.sh` | Compare aggregate, per-map top-k, per-map NMS, distance penalty, random, and LookWhere. |
 | `make exp3` | `run_exp3_nms_robustness_div1.sh` | Sweep NMS distance and patch budget for the `div1` head. |
@@ -155,6 +383,38 @@ Sanity-check metrics for the mini E2E CLS head:
 
 These are object-coverage diagnostics, not final LookWhere-comparable kNN
 classification or segmentation numbers.
+
+## Current Limitations
+
+- **Multi-chip (`ct6e-standard-4t`) & full online W&B run validation pending:**
+  Single-chip TPU v6e (`ct6e-standard-1t`) execution (`make verify-tpu`,
+  `make test`, live `tpu-top` in split `tmux`, `make exp1`, and native
+  `.xplane.pb` XProf capture + `xprof.convert.raw_to_tool_data` extraction) has
+  been verified on GCP `europe-west4-a`, while the W&B + XProf charting pipeline
+  (`lookwhere/wandb_xprof.py`) has been verified locally via pytest and offline
+  W&B runs; run `make wandb-login && make exp1` on your next TPU VM launch to
+  stream live runs and XProf dashboards to your team workspace, and validate
+  multi-chip `tpu_dist` on `ct6e-standard-4t` with
+  `./tpu/run_tpu_dist.sh tpu/verify_tpu.py`.
+- **Downstream LookWhere harnesses not yet implemented:** The repo currently
+  covers diagnostic coverage experiments (`exp1`–`exp7`), `lookwhere/finetune_imagenet.py`,
+  and `Open-TokenLearner/train.py`. Full 518×518 ImageNet-1k PyTorch pretraining
+  and downstream LookWhere-comparable kNN classification (ImageNet-HR) and kNN
+  segmentation (ADE20K) evaluation harnesses described in `SoftWhere_Proposal.pdf`
+  are the next milestone.
+- **Archival JAX code untouched:** `lookwhere/original_jax_tpu_pretraining/` is
+  retained as upstream reference JAX/Flax code and is intentionally outside the
+  TorchTPU migration.
+- **Compute Engine TPU v6e VM lifecycle:** GCE TPU VMs cannot be stopped/paused
+  and restarted — delete VMs when idle and keep code, caches, datasets, and
+  checkpoints on a persistent `hyperdisk-balanced` / `hyperdisk-ml` volume or
+  GCS bucket.
+- **`tpu-top` must stay isolated from `.venv`:** Because `tpu-top` depends on
+  `jax`, always install it via `uv tool install --python 3.12 tpu-top` (as
+  automated in `tpu/startup.sh`), never inside the TorchTPU `.venv`.
+- **Large datasets not auto-downloaded:** `make prepare` fetches the pretrained
+  LookWhere checkpoint, Imagenette-320, and ADE20K val; full ImageNet-1k must be
+  staged manually on Hyperdisk or GCS.
 
 ## References
 

@@ -38,3 +38,17 @@ make imagenet-h5-train
 Smoke runs in shared memory. All fit checkpoints, public metric journals and profile receipts remain on the persistent volume. Require per-rank allocator high-water marks before starting production. Report training rate using valid global examples divided by the slowest rank's window time. Keep validation, profiling, durability and telemetry costs separate. Training K averages eight stochastic draws, with global per-draw padding and first-draw classification CE. Validation always uses the complete selector after dense warmup. Report actual sparsity separately from the 10% keep target.
 
 For interruption recovery, keep the original group, private W&B identity, committed index, journal and both rolling slots together. Verify the last committed step and that the interruption is understood. Run `bash tpu/run_imagenet_study.sh --check-resume "personal/$WANDB_GROUP"` and rerun only `make imagenet-h5-train` on the same commit and inputs. The early check repeats when resuming at update 1,920. Stop on a failed stability or memory check. Never reset the pointer to bypass a failure. Keep the paused PR #40 directory intact.
+
+## Verification and reporting
+
+Use the reporting revision of PR #42 on the workstation. Leave the TPU pinned to the measured commit. Copy the private group and `tpu/observe41.py` output into a protected directory. The observer reads four chip rows from the existing tpu-top pane. The report sorts samples by timestamp and shows gaps. Keep the original profile launcher log for per-phase event-limit warnings. The stored raw profile and the parser output can have different coverage.
+
+```bash
+uv run --env-file .env --no-sync python -m tools.imagenet_verify42 --root "$GROUP_DIR" --final --output "$PRIVATE/readback.json"
+uv run --no-sync python -m tools.imagenet_summary42 "$GROUP_DIR" --strict
+uv run --no-sync python -m tools.imagenet_report42 "$GROUP_DIR" --observations "$PRIVATE"/h5-train-*.ndjson --output "$PRIVATE/report" --strict --elapsed-seconds "$WALL_SECONDS" --usd-per-chip-hour "$RATE"
+```
+
+Use a new output path each time. Set elapsed seconds from the fit launcher including startup, validation, writes and any retries. Use the [regional Trillium Flex-start price](https://cloud.google.com/tpu/pricing) per chip-hour as a planning rate. Report idle time, profiles and disk charges separately. During training omit `--strict` and `--final`, label all metrics provisional, and check which history fields have reached W&B. A live audit can tolerate indexing delays. Require both strict checks, the final launch receipt and all four profile receipts before claiming completion.
+
+Only publish reviewed aggregate figures, the PDF and summary JSON. Preserve separate links to verified W&B runs, profiles and milestone weights. Do not publish the private group, licensed examples, row identifiers or rolling optimizer states.

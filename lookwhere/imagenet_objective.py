@@ -25,9 +25,7 @@ from tools.imagenet_schedule import workload
 
 DINO_SHA256 = "c24ecfb4a1d8ca79193f6b9efcffc461872a09ddac43a0931357e4802931a006"
 _PLAN = workload()
-_WARM = _PLAN["warm"]["updates"]
-_RL = _PLAN["rl"]["updates"]
-_TOTAL = _WARM + _RL
+_H5_PLAN = workload(32)
 
 
 def build_model(path: Path):
@@ -65,18 +63,20 @@ def _lr(index, duration, peak):
     return 1e-6 + 0.5 * (peak - 1e-6) * (1 + math.cos(math.pi * progress))
 
 
-def schedule(step: int) -> dict:
+def schedule(step: int, *, h5: bool = False) -> dict:
     """Absolute zero-based update. The extractor schedule spans both phases."""
-    if type(step) is not int or not 0 <= step < _TOTAL:
-        raise ValueError(f"Expected update index in [0, {_TOTAL})")
-    lr = _lr(step, _TOTAL, 5e-5)
-    if step < _WARM:
+    plan = _H5_PLAN if h5 else _PLAN
+    warm, rl, total = (plan[key]["updates"] for key in ("warm", "rl", "total"))
+    if type(step) is not int or not 0 <= step < total:
+        raise ValueError(f"Expected update index in [0, {total})")
+    lr = _lr(step, total, 1e-4 if h5 else 5e-5)
+    if step < warm:
         return dict(grid=0, lr_selector=0.0, lr_extractor=lr, weight_decay=0.01,
                     temperature=1.0, entropy_coeff=0.0)
-    index = step - _WARM
-    grid = next(stage["grid"] for stage in _PLAN["rl"]["stages"] if index < stage["stop_update"])
-    remaining = (_RL - 1 - index) / (_RL - 1)
-    return dict(grid=grid, lr_selector=_lr(index, _RL, 2e-5), lr_extractor=lr,
+    index = step - warm
+    grid = next(stage["grid"] for stage in plan["rl"]["stages"] if index < stage["stop_update"])
+    remaining = (rl - 1 - index) / (rl - 1)
+    return dict(grid=grid, lr_selector=_lr(index, rl, 2e-5), lr_extractor=lr,
                 weight_decay=0.02, temperature=0.3 + 0.7 * remaining,
                 entropy_coeff=0.1 + 0.4 * remaining)
 
@@ -118,15 +118,20 @@ def _dense(model, opts, images, labels, valid, ctx):
                 extractor_norm=norm * count, selector_norm=count.new_zeros(()))
 
 
-def update(model, opts, images, labels, valid, ctx, step: int, seed: int) -> dict:
+def update(model, opts, images, labels, valid, ctx, step: int, seed: int, *, h5: bool = False) -> dict:
     """One update with detached local sums. All ranks participate, including empty tails."""
-    plan = schedule(step)
+    plan = schedule(step, h5=h5)
     _configure(model, opts, plan)
     if not plan["grid"]:
         return _dense(model, opts, images, labels, valid, ctx)
     levels = tuple(g for g in grpo._LEVELS if g <= plan["grid"])
-    generator = torch.Generator(device="cpu").manual_seed((seed * _TOTAL + step) * ctx.world_size + ctx.rank)
+    total = (_H5_PLAN if h5 else _PLAN)["total"]["updates"]
+    generator = torch.Generator(device="cpu").manual_seed((seed * total + step) * ctx.world_size + ctx.rank)
     uniforms = torch.rand(len(images), grpo._GROUP, sum(g * g for g in levels),
                           device="cpu", dtype=torch.float32, generator=generator)
-    return grpo.step(model, opts, images, labels, valid, uniforms, 0.2, ctx,
-                     levels=levels, entropy_coeff=plan["entropy_coeff"])
+    options = dict(levels=levels, entropy_coeff=plan["entropy_coeff"])
+    if h5:
+        # The PR41 worker imports this objective. Defer that dependency until H5 GRPO.
+        from lookwhere.imagenet_perf import _device_pack
+        options["pack_fn"] = _device_pack
+    return grpo.step(model, opts, images, labels, valid, uniforms, 0.2, ctx, **options)

@@ -24,25 +24,39 @@ from tpu.rank_checkpoint import state_digest
 
 
 _SCHEDULE = workload()
-_FINAL = _SCHEDULE["total"]["updates"]
-_MILESTONES = {_SCHEDULE["warm"]["updates"]: "warmup", _FINAL: "final"}
+_MILESTONES = {"warm": "warmup", "total": "final"}
 _SAMPLING = ("temperature", "logit_offset")
 
 
-def _step(completed):
-    if type(completed) is not int or not 1 <= completed <= _FINAL:
+def _schedule(config):
+    if not isinstance(config, dict):
+        raise ValueError("Expected immutable recovery config")
+    schedule = workload(32) if config.get("recipe") == "h5-b128" else _SCHEDULE
+    # Legacy callers may omit batch_per_rank. H5 must declare its larger batch.
+    batch = config.get("batch_per_rank", _SCHEDULE["batch_per_rank"])
+    total = config.get("global_batch", schedule["global_batch"])
+    if (type(batch) is not int or batch != schedule["batch_per_rank"]
+            or type(total) is not int or total != schedule["global_batch"]):
+        raise ValueError("ImageNet recovery batch does not match recipe")
+    return schedule
+
+
+def _step(completed, schedule=_SCHEDULE):
+    if type(completed) is not int or not 1 <= completed <= schedule["total"]["updates"]:
         raise ValueError("Invalid completed ImageNet update count")
 
 
-def _protocol(model, opts, config, ctx):
+def _protocol(model, opts, config, ctx, schedule=None):
     """Optimizer.load_state_dict matches by position, so bind positions to parameter names."""
-    if not isinstance(config, dict) or len(opts) != 2:
-        raise ValueError("Expected immutable config and selector/extractor optimizers")
+    if schedule is None:
+        schedule = _schedule(config)
+    if len(opts) != 2:
+        raise ValueError("Expected selector/extractor optimizers")
     names = {id(p): name for name, p in model.named_parameters()}
     layout = [(type(opt).__module__, type(opt).__qualname__,
                [[names[id(p)] for p in group["params"]] for group in opt.param_groups]) for opt in opts]
     tensors = {k: (tuple(t.shape), str(t.dtype)) for k, t in model.state_dict().items()}
-    return state_digest(dict(version=1, schedule=_SCHEDULE, world_size=ctx.world_size, config=config,
+    return state_digest(dict(version=1, schedule=schedule, world_size=ctx.world_size, config=config,
                              tensors=tensors, optimizers=layout))
 
 
@@ -95,7 +109,7 @@ def _sync_dir(root):
         os.close(fd)
 
 
-def _index(root, protocol):
+def _index(root, protocol, schedule=_SCHEDULE):
     if root.is_symlink() or root.parent.is_symlink():
         raise ValueError("Recovery directory must not be a symlink")
     try:
@@ -107,7 +121,7 @@ def _index(root, protocol):
         raise ValueError("Invalid recovery index SHA-256")
     if index.get("protocol_sha256") != protocol:
         raise ValueError("Changed ImageNet recovery protocol or config")
-    _step(index.get("completed"))
+    _step(index.get("completed"), schedule)
     if type(index.get("slot")) is not int or index["slot"] not in (0, 1):
         raise ValueError("Invalid recovery slot")
     return index
@@ -121,8 +135,8 @@ def _write(path, state):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def _commit(root, state, digest):
-    previous = _index(root, state["protocol_sha256"])
+def _commit(root, state, digest, schedule=_SCHEDULE):
+    previous = _index(root, state["protocol_sha256"], schedule)
     completed = state["completed"]
     if previous and completed <= previous["completed"]:
         if completed == previous["completed"] and digest == previous["state_sha256"]:
@@ -134,8 +148,9 @@ def _commit(root, state, digest):
     slot = 1 - previous["slot"] if previous else 0
     checksum = _write(root / f"checkpoint-{slot}.pt", state)
     milestones = previous["milestones"] if previous else {}
-    if completed in _MILESTONES:
-        name = _MILESTONES[completed]
+    for phase, name in _MILESTONES.items():
+        if completed != schedule[phase]["updates"]:
+            continue
         pending = root / ".weights.tmp"
         milestones[name] = dict(sha256=_write(pending, state["model"]), **state["sampling"])
         os.replace(pending, root / f"{name}.pt")
@@ -153,16 +168,17 @@ def _commit(root, state, digest):
 def save(output: Path, model, opts, completed: int, config: dict, ctx) -> None:
     """Commit one completed optimizer boundary after comparing all replicas."""
     def prepare():
-        _step(completed)
-        state = _snapshot(model, opts, completed, _protocol(model, opts, config, ctx))
+        schedule = _schedule(config)
+        _step(completed, schedule)
+        state = _snapshot(model, opts, completed, _protocol(model, opts, config, ctx, schedule))
         digest = state_digest(state)
-        return state, digest
+        return (state, schedule), digest
 
-    state, digest = _collective(ctx, prepare)
+    (state, schedule), digest = _collective(ctx, prepare)
 
     def publish():
         if ctx.is_main:
-            _commit(Path(output) / "recovery", state, digest)
+            _commit(Path(output) / "recovery", state, digest, schedule)
         return None, digest
 
     _collective(ctx, publish)
@@ -188,8 +204,9 @@ def restore(output: Path, model, opts, config: dict, ctx) -> int:
     """Load the committed generation on every rank. Only an absent pointer means step zero."""
     def resume():
         root = Path(output) / "recovery"
-        protocol = _protocol(model, opts, config, ctx)
-        index = _index(root, protocol)
+        schedule = _schedule(config)
+        protocol = _protocol(model, opts, config, ctx, schedule)
+        index = _index(root, protocol, schedule)
         if index is None:
             return 0, protocol
         state = _check_files(root, index, load=True)

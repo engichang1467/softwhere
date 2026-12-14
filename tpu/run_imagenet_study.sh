@@ -44,6 +44,12 @@ esac
 : "${DINO_WEIGHTS:?Set DINO_WEIGHTS to the pretrained model.safetensors}"
 : "${WANDB_GROUP:?Select a unique group for this fit}"
 [[ $WANDB_GROUP =~ ^in1k-[a-z0-9-]{6,50}$ ]]
+recipe=${IMAGENET_RECIPE:-reference}
+case "$recipe" in
+    reference) [[ $WANDB_GROUP != in1k-h5-* ]] || exit 2 ;;
+    h5-b128) [[ $WANDB_GROUP == in1k-h5-?* ]] || exit 2 ;;
+    *) echo "Unknown ImageNet recipe" >&2; exit 2 ;;
+esac
 mountpoint -q /mnt/data
 [[ $(findmnt -rn -o TARGET --target "$PWD") == /mnt/data ]]
 [[ $(findmnt -rn -o TARGET --target "$IMAGENET_PACK") == /dev/shm ]]
@@ -90,8 +96,12 @@ export WANDB_DIR="$PWD/$out/wandb" WANDB_CACHE_DIR="$scratch/cache" WANDB_DATA_D
 mkdir -p "$WANDB_DIR" "$WANDB_CACHE_DIR" "$WANDB_DATA_DIR"
 log="$out/$mode-$(date -u +%Y%m%dT%H%M%S).log"
 echo "$(date -u -Iseconds) $mode $head"
-./tpu/run_tpu_dist.sh lookwhere/imagenet_train.py --mode "$mode" --data "$IMAGENET_PACK" \
-    --weights "$DINO_WEIGHTS" --output "$out/$mode" > "$log" 2>&1
+destination="$out/$mode"
+if [[ $recipe == h5-b128 && $mode == smoke ]]; then
+    destination="$scratch/smoke"
+fi
+./tpu/run_tpu_dist.sh lookwhere/imagenet_train.py --mode "$mode" --recipe "$recipe" --data "$IMAGENET_PACK" \
+    --weights "$DINO_WEIGHTS" --output "$destination" > "$log" 2>&1
 for rank in 0 1 2 3; do
     grep -aFq "Completed ImageNet $mode rank=$rank" "$log"
 done

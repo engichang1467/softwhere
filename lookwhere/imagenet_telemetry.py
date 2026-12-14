@@ -18,7 +18,7 @@ import wandb_xprof as wb
 from tools.imagenet_schedule import workload
 
 _PLAN = workload()
-_MILESTONES = {_PLAN["warm"]["updates"]: "warmup", _PLAN["total"]["updates"]: "final"}
+_H5 = "h5-b128"
 
 
 # Never forward a CLI namespace, environment, dataset paths or samples to W&B.
@@ -35,12 +35,19 @@ def _number(x):
     return isinstance(x, (int, float)) and math.isfinite(x)
 
 
+def _milestones(plan):
+    return {plan["warm"]["updates"]: "warmup", plan["total"]["updates"]: "final"}
+
+
 def _config(config):
     public = {}
     for k, v in config.items():
         if not re.fullmatch(r"[a-zA-Z]\w*", k) or _PRIVATE.search(k):
             continue
-        if _number(v):
+        if k == "recipe":
+            if v == _H5:
+                public[k] = v
+        elif _number(v):
             public[k] = v
         elif k in {"grid_stages", "grids"} and isinstance(v, (list, tuple)) and all(map(_number, v)):
             public[k] = v
@@ -67,13 +74,15 @@ def _merge(history, row):
     history.setdefault(step, {}).update(row)
 
 
-def _validate(row):
-    if type(row.get("step")) is not int or row["step"] < 0:
+def _validate(row, plan=_PLAN):
+    if type(row.get("step")) is not int or not 0 <= row["step"] <= plan["total"]["updates"]:
         raise ValueError("Invalid journal update")
     for key, value in row.items():
         if _PRIVATE.search(key) or not re.fullmatch(r"[a-zA-Z][\w/.-]*", key):
             raise ValueError("Expected a public metric name")
-        if key == "checkpoint/milestone" and value == _MILESTONES.get(row["step"]) and value:
+        if key == "checkpoint/milestone":
+            if not value or value != _milestones(plan).get(row["step"]):
+                raise ValueError("Invalid journal milestone")
             continue
         if key in {"phase", "train/phase"} and isinstance(value, str) and _PHASE.fullmatch(value):
             continue
@@ -81,7 +90,7 @@ def _validate(row):
             raise ValueError("Log only finite aggregate metrics and public phase labels")
 
 
-def _read_history(path):
+def _read_history(path, plan=_PLAN):
     history = {}
     if path.is_symlink():
         raise ValueError("Expected a private training journal")
@@ -92,12 +101,12 @@ def _read_history(path):
                     f.truncate(f.tell() - len(line))  # interrupted final append
                     break
                 row = json.loads(line)
-                _validate(row)
+                _validate(row, plan)
                 _merge(history, row)
     return history
 
 
-def _progress(history, path):
+def _progress(history, path, plan=_PLAN):
     panels = [
         ("Training CE (first mask in GRPO)", ("train/loss", "train/ce")),
         ("Validation accuracy (%)", ("val/top1_pct", "val/top5_pct")),
@@ -123,18 +132,19 @@ def _progress(history, path):
     fig, axes = plt.subplots(rows, 2, figsize=(12, 3 * rows + .5), layout="constrained", squeeze=False)
     try:
         end = next(reversed(history))
-        title = f"ImageNet-1K   /   LookThere     •     {end:,} completed global updates"
+        label = "LookThere" if plan["global_batch"] == _PLAN["global_batch"] else f"LookThere H5 B{plan['global_batch']}"
+        title = f"ImageNet-1K   /   {label}     •     {end:,} completed global updates"
         if series["val/top1_pct"]:
             title += f"     •     Latest validation top-1 {series['val/top1_pct'][-1][1]:.2f}%"
         fig.suptitle(title, weight="bold")
-        if end > _PLAN["warm"]["updates"]:
+        if end > plan["warm"]["updates"]:
             fig.supxlabel("Global update     •     Dotted lines mark GRPO grid transitions (6, 18, 37)", fontsize=10)
         for ax, (title, keys) in zip(axes.flat, panels):
             for key, color in zip(keys, ("#155e91", "#b94717")):
                 if xy := series[key]:
                     ax.plot(*zip(*xy), color=color, lw=1.25, label=key, marker="." if len(xy) < 100 else None)
-            for stage in _PLAN["rl"]["stages"]:
-                boundary = _PLAN["warm"]["updates"] + stage["start_update"]
+            for stage in plan["rl"]["stages"]:
+                boundary = plan["warm"]["updates"] + stage["start_update"]
                 if boundary < end:
                     ax.axvline(boundary, ls=":", color="#697786", lw=.8)
             ax.set_xlim(-.01 * max(1, end), 1.01 * max(1, end))
@@ -208,6 +218,8 @@ class Tracker:
     def __init__(self, output: Path, config: dict, ctx, *, enabled=True):
         self.output, self.ctx = Path(output), ctx
         self.config = _config(config)
+        self.plan = workload(32) if self.config.get("recipe") == _H5 else _PLAN
+        self.milestones = _milestones(self.plan)
         self.mode = os.getenv("WANDB_MODE", "").strip().lower() if enabled else "disabled"
         self.enabled = self.mode != "disabled"
         self.history = None
@@ -255,9 +267,12 @@ class Tracker:
 
     def _start_training(self):
         self.output.mkdir(parents=True, exist_ok=True)
-        history = _read_history(self.output / "history.ndjson")
         path = self.output / "telemetry.json"
         prior = json.loads(path.read_text()) if path.exists() else {}
+        recipe = self.config.get("recipe")
+        if prior and prior.get("recipe") != recipe:
+            raise ValueError("Training receipt belongs to another recipe")
+        history = _read_history(self.output / "history.ndjson", self.plan)
         run_id = prior["run_id"] if prior else uuid4().hex[:12]
         if not re.fullmatch("[0-9a-f]{12}", run_id):
             raise ValueError("Invalid training receipt ID")
@@ -266,6 +281,8 @@ class Tracker:
         confirmed = prior.get("confirmed_milestones", {}) if url and prior.get("wandb_url") == url else {}
         self.receipt = dict(run_id=run_id, wandb_url=url, success=None, confirmed_milestones=confirmed,
                             wandb_mode=self.run.settings.mode if self.run is not None else "disabled")
+        if recipe:
+            self.receipt["recipe"] = recipe
         _write(path, self.receipt)
         self.history = history
         if self.run is not None:
@@ -273,7 +290,7 @@ class Tracker:
                 self.run.define_metric(prefix + "/*", step_metric="train/step")
 
     def _milestone(self, step):
-        name = _MILESTONES[step]
+        name = self.milestones[step]
         confirmed = self.receipt["confirmed_milestones"]
         prior = confirmed.get(name, {})
         if name in self.submitted or (prior.get("step") == step and prior.get("id") and prior.get("url")):
@@ -305,7 +322,7 @@ class Tracker:
         checkpoint = values.pop("checkpoint/path", None)
         milestone = values.get("checkpoint/milestone")
         if milestone or checkpoint is not None:
-            name = _MILESTONES.get(step)
+            name = self.milestones.get(step)
             expected = self.output / "recovery" / f"{name}.pt"
             if not name or milestone not in (True, name) or (checkpoint is not None and Path(checkpoint) != expected):
                 raise ValueError("Expected committed warmup or final ImageNet weights")
@@ -313,7 +330,7 @@ class Tracker:
         if "step" in values or "train/step" in values:
             raise ValueError("Pass the global update as step")
         row = {"step": step, **values}
-        _validate(row)
+        _validate(row, self.plan)
         starting = self.history is None
         if starting:
             self._start_training()
@@ -331,7 +348,7 @@ class Tracker:
         # The journal can be durable before the upload. A restored update may
         # already be beyond the milestone and never emit its event again.
         if starting:
-            for boundary, name in _MILESTONES.items():
+            for boundary, name in self.milestones.items():
                 if boundary <= step and (self.output / "recovery" / f"{name}.pt").is_file():
                     self._milestone(boundary)
         if milestone:
@@ -348,7 +365,7 @@ class Tracker:
         capture = wb.XProfCapture(ctx.device, "imagenet-" + phase, 8, start_step=3, active_steps=5,
                                   enabled=None if ctx.is_main else False, profile_dir=directory)
         perf = wb.StepPerfTracker(ctx.device, warmup_steps=3)
-        batch = self.config.get("batch_per_rank", 16)
+        batch = self.config.get("batch_per_rank", self.plan["batch_per_rank"])
 
         def measure(i):
             perf.start_step()
@@ -400,7 +417,7 @@ class Tracker:
                 summary["final/best_top1_pct"] = max(summary.get("final/best_top1_pct", 0), row["val/top1_pct"])
         path = self.output / "telemetry.json"
         chart = self.output / "progress.png"
-        ready = _progress(self.history, chart)
+        ready = _progress(self.history, chart, self.plan)
         _write(path, {**self.receipt, "success": success, "summary": summary})
         if self.run is not None:
             if ready:

@@ -21,3 +21,20 @@ Four ranks × 32 inputs give 10,010 updates per epoch. Each last batch has 15 va
 - At update 1,920 save and reload the production state. Require finite statistics, correct sample totals and at least 10% measured memory headroom on every chip. Screen for H6-like collapse using a fixed 5,000-image train-only probe with five examples per class beyond the parent exposure prefix, excluding the pilot holdouts, repeated byte groups and official validation matches. Require FP32 probe accuracy above 1% and cross-entropy below 6.80. Compare the same checkpoint under BF16 input transport with a paired whole-image 95% lower bound of at least −0.50 pp for top-1 (20,000 draws, seed 42). Stop on failure without substituting H6. Passing this probe cannot establish training precision parity or ADE20K recall.
 - Preserve the sealed training order. The probe rows subsequently enter training and cannot serve as final test data. Evaluate the fixed schedule on all 50,000 official validation images, with a separate 49,201-image byte-disjoint sensitivity result. Do not select epochs or hyperparameters from official validation.
 - Save every 1,000 updates and at epoch and stage boundaries, plus initial and early checks. Retain both rolling slots and immutable dense and final weights. Track actual phase rates, checkpoints, HBM, duty cycle, realized K, fallback and failures. Publish complete and partial results separately, with W&B, profile links and all final charts. Require a new capacity decision if the existing host expires.
+
+## Reproduction and recovery
+
+Run from a clean checkout of the tested commit on the already provisioned host. Use the same audited pack, DINO weights, locked TPU environment and private `.env` as the pilot. Check that no other study owns the host. If the checkout is separate, hard-link its `personal/tpu-study.lock` to the host's common study lock before launching. The shell checks both volumes and refuses to train without successful smoke and profile receipts.
+
+```bash
+export IMAGENET_PACK=/dev/shm/softwhere-in1k-49e2ee26/packed
+export DINO_WEIGHTS=/mnt/data/softwhere/personal/imagenet40/model.safetensors
+export WANDB_GROUP="in1k-h5-$(git rev-parse --short=8 HEAD)"
+make imagenet-h5-smoke
+make imagenet-h5-profile
+make imagenet-h5-train
+```
+
+Smoke runs in shared memory. All fit checkpoints, public metric journals and profile receipts remain on the persistent volume. Require per-rank allocator high-water marks before starting production. Report training rate using valid global examples divided by the slowest rank's window time. Keep validation, profiling, durability and telemetry costs separate. Training K averages eight stochastic draws, with global per-draw padding and first-draw classification CE. Validation always uses the complete selector after dense warmup. Report actual sparsity separately from the 10% keep target.
+
+For interruption recovery, keep the original group, private W&B identity, committed index, journal and both rolling slots together. Verify the last committed step and that the interruption is understood. Run `bash tpu/run_imagenet_study.sh --check-resume "personal/$WANDB_GROUP"` and rerun only `make imagenet-h5-train` on the same commit and inputs. The early check repeats when resuming at update 1,920. Stop on a failed stability or memory check. Never reset the pointer to bypass a failure. Keep the paused PR #40 directory intact.

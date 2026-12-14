@@ -105,7 +105,7 @@ def performance(summary, journal):
     for left, key, title, color in [(74, "train/loss", "Training cross-entropy", BLUE),
                                     (635, "train/images_per_second", "Valid images per second", TEAL)]:
         _plot(p, [s for s,_ in w], [r[key] for _,r in w], left, 252, title, "Completed optimizer updates", color)
-    p.section(478, "Training by stage", "All windows include masks and synchronized updates. GRPO loss uses draw one.")
+    p.section(478, "Training by stage", "Synchronized windows include masks. GRPO classifier loss uses the first draw.")
     p.table(518, [43, 322, 470, 608, 743, 860, 983, 1108],
             ["Phase", "Images", "Images/s", "Hours", "Mean K", "Padded K", "Sparse %", "Fallback %"],
             [[PHASES[k], f'{v["images"]:,}', f'{v["images_per_second"]:.2f}', f'{v["seconds"]/3600:.2f}',
@@ -117,7 +117,7 @@ def performance(summary, journal):
 
 def validation(summary):
     rows, probe = summary["validation"], summary["probe"]
-    p = Page("Validation and input precision", "One FP32 evaluation at each epoch boundary. Both official and byte-disjoint metrics come from the same predictions.", pr=42)
+    p = Page("Validation and input precision", "FP32 validation inputs with BF16 autocast. Official and byte-disjoint metrics use the same predictions at each epoch boundary.", pr=42)
     epochs = [r["epoch"] for r in rows]
     for left, key, title in [(74, "top1_pct", "Top-1 accuracy (%)"), (635, "top5_pct", "Top-5 accuracy (%)")]:
         if len(rows) == 1:
@@ -128,8 +128,12 @@ def validation(summary):
             ax.margins(y=.28)
             ax.bar_label(bars, fmt="%.4f%%", padding=4, color=INK)
             continue
-        ax = _plot(p, epochs, [r[key] for r in rows], left, 185, title, "Epoch")
-        ax.plot(epochs, [r["disjoint_"+key] for r in rows], color=RUST, ls="--", lw=1.4, marker=None)
+        # Show initialization in the table so the curves resolve smaller changes during training.
+        trained = rows[1:]
+        ax = _plot(p, epochs[1:], [r[key] for r in trained], left, 185, title, "Training epoch")
+        ax.plot(epochs[1:], [r["disjoint_"+key] for r in trained], color=RUST, ls="--", lw=1.4, marker=".", ms=4)
+        if len(trained) == 1:
+            ax.set_xticks(epochs[1:])
         ax.legend(["Official · 50,000", "Disjoint · 49,201"], frameon=False, ncol=2, loc="best", fontsize=9)
     p.section(408, "Fixed checkpoints", "Epoch zero precedes training. The sparse evaluator always uses all three grids.")
     p.table(447, [43, 302, 458, 631, 785, 935, 1107],

@@ -52,3 +52,16 @@ uv run --no-sync python -m tools.imagenet_report42 "$GROUP_DIR" --observations "
 Use a new output path each time. Set elapsed seconds from the fit launcher including startup, validation, writes and any retries. Use the [regional Trillium Flex-start price](https://cloud.google.com/tpu/pricing) per chip-hour as a planning rate. Report idle time, profiles and disk charges separately. During training omit `--strict` and `--final`, label all metrics provisional, and check which history fields have reached W&B. A live audit can tolerate indexing delays. Require both strict checks, the final launch receipt and all four profile receipts before claiming completion.
 
 Only publish reviewed aggregate figures, the PDF and summary JSON. Preserve separate links to verified W&B runs, profiles and milestone weights. Do not publish the private group, licensed examples, row identifiers or rolling optimizer states.
+
+## Remaining time on the current host
+
+For a live snapshot after one complete epoch, pair the PR 42 public metrics file with the [PR 41 timing measurements](https://raw.githubusercontent.com/engichang1467/softwhere/797cdc0055bd21118978bbd56c03f80730d0cd32/pr-41/metrics.json). Use the journal timestamp at the measured update, including its UTC offset. Check the VM's termination timestamp or derive the limit from its last start and maximum runtime. Keep the prediction separate from measured results.
+
+```bash
+uv run --no-sync python -m tools.imagenet_budget42 "$METRICS42" "$METRICS41" \
+  --as-of "$JOURNAL_TIME" --expires "$VM_LIMIT" --figure deadline.png > deadline.json
+```
+
+The estimate subtracts valid image counts per phase, including masked tails. It uses the latest complete dense epoch for remaining dense work. For GRPO it scales the matched pilot rates by the ratio of observed to pilot throughput in the latest active phase. Each GRPO stage becomes the reference after at least 600 updates so a short transition window cannot dominate the estimate. The rate uses all windows in that stage. The other two scenarios keep the pilot rates or reduce them by 30%. Variable padded capacity across eight draws can change the realized rate.
+
+The estimate charges the remaining saves at their measured mean and excludes initialization from the evaluation mean. Sparse validation replaces the dense proxy once measured. A separate one-hour allowance covers transitions and uploads. Compare ordinary slack and slack with a 15% time reserve. These are scenarios, with no confidence level implied. Recompute after grid changes. A negative margin calls for a checkpoint and capacity review. The estimator never changes training or requests capacity.

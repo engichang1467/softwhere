@@ -184,3 +184,81 @@ def test_reject_missing_window_and_arbitrary_rewind(tmp_path):
         f.write(json.dumps({"step": 100, "train/starting_update": 100}) + "\n")
     with pytest.raises(ValueError, match="recovery boundary"):
         summary.summarize(train)
+
+
+def _budget_inputs(tmp_path, stop, committed):
+    from datetime import datetime, timedelta, timezone
+
+    _study(tmp_path, _events(stop), committed)
+    pilot = {name: dict(batch=32, decision="B", a_safe=True, b_ips=250 if name == "dense" else 125,
+                        features=["bf16", "defer"] + ([] if name == "dense" else ["pack"]))
+             for name in summary._STAGES}
+    start = datetime(2026, 12, 15, tzinfo=timezone.utc)
+    return summary.summarize(tmp_path), pilot, start, start+timedelta(hours=120)
+
+
+def test_live_budget_applies_dense_slowdown_and_remaining_io(tmp_path):
+    from tools.imagenet_budget42 import chart, forecast
+
+    out = forecast(*_budget_inputs(tmp_path, 46_200, 46_000))
+    assert out["anchor"] == "dense" and out["dense_epoch"] == 4
+    assert out["remaining_images"] == dict(dense=13_304_357, grpo6=8_541_146, grpo18=8_541_033, grpo37=8_541_161)
+    assert out["saves_left"] == 337 and out["validations_left"] == 31
+    assert out["adjusted"]["rates"]["grpo6"] == pytest.approx(100.)
+    fixed = 13_304_357 / 200 + 337*2 + 31*20 + 3600
+    hours = (fixed + 25_623_340/100)/3600
+    assert out["adjusted"]["hours"] == pytest.approx(hours)
+    assert out["adjusted"]["reserved_slack_hours"] == pytest.approx(120-hours*1.15)
+    assert out["required_grpo_ips"] == pytest.approx(25_623_340/(120*3600-fixed))
+    assert out["reserved_grpo_ips"] == pytest.approx(25_623_340/(120*3600/1.15-fixed))
+    chart(out, tmp_path/"budget.png")
+    assert (tmp_path/"budget.png").read_bytes().startswith(b"\x89PNG")
+
+
+@pytest.mark.parametrize("step,anchor", [(150_150, "dense"), (216_883, "grpo6"), (283_616, "grpo18")])
+def test_live_budget_grid_boundaries(tmp_path, step, anchor):
+    from tools.imagenet_budget42 import forecast
+
+    live, pilots, start, end = _budget_inputs(tmp_path, step, step)
+    if anchor != "dense":
+        pilots[anchor]["b_ips"] = 100.
+        live["validation"][-1]["seconds"] = 55.
+    out = forecast(live, pilots, start, end)
+    assert out["anchor"] == anchor
+    assert out["remaining_images"][anchor] == 0
+    assert out["sparse_validation"] == (anchor != "dense")
+    assert out["adjusted"]["rates"]["grpo37"] == pytest.approx(100 if anchor == "dense" else 125)
+    assert sum(out["remaining_images"].values()) == 44_840_845 - summary._exposure(step)
+
+
+def test_live_budget_refuses_bad_evidence_and_reports_expiry(tmp_path):
+    from tools.imagenet_budget42 import forecast
+
+    live, pilots, start, end = _budget_inputs(tmp_path, 10_010, 10_010)
+    assert forecast(live, pilots, start, start)["required_grpo_ips"] is None
+    with pytest.raises(ValueError, match="UTC offsets"):
+        forecast(live, pilots, start.replace(tzinfo=None), end)
+    with pytest.raises(ValueError, match="allowance"):
+        forecast(live, pilots, start, end, reserve=float("nan"))
+    pilots["grpo37"]["a_safe"] = False
+    with pytest.raises(ValueError, match="safe"):
+        forecast(live, pilots, start, end)
+    pilots["grpo37"]["a_safe"] = True
+    live["progress"]["checkpoints"] -= 1
+    with pytest.raises(ValueError, match="journal"):
+        forecast(live, pilots, start, end)
+
+
+@pytest.mark.parametrize("step,committed,anchor", [
+    (150_200, 150_150, "dense"),
+    (150_800, 150_150, "grpo6"),
+    (216_900, 216_883, "grpo6"),
+    (283_700, 283_616, "grpo18"),
+    (284_300, 284_000, "grpo37"),
+])
+def test_short_transition_does_not_set_next_grid_rate(tmp_path, step, committed, anchor):
+    from tools.imagenet_budget42 import forecast
+
+    result = forecast(*_budget_inputs(tmp_path, step, committed))
+    assert result["anchor"] == anchor
+    assert sum(result["remaining_images"].values()) == 44_840_845 - summary._exposure(step)

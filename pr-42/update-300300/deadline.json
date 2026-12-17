@@ -1,0 +1,72 @@
+{
+  "as_of": "2026-12-17T18:28:33.539802+05:30",
+  "expires": "2026-12-19T23:45:05.195000+05:30",
+  "step": 300300,
+  "hours_available": 53.27545977722222,
+  "remaining_images": {
+    "dense": 0,
+    "grpo6": 0,
+    "grpo18": 0,
+    "grpo37": 6405835
+  },
+  "anchor": "grpo37",
+  "anchor_ips": 145.0287238181965,
+  "anchor_ratio": 1.4513947616630423,
+  "dense_epoch": 15,
+  "dense_ips": 233.15689355638563,
+  "pilot_ips": {
+    "dense": 264.4401878656506,
+    "grpo6": 101.7060097432905,
+    "grpo18": 100.90802486911423,
+    "grpo37": 99.9236924708335
+  },
+  "validations_left": 5,
+  "validation_seconds": 196.80899963378906,
+  "sparse_validation": true,
+  "saves_left": 55,
+  "save_seconds": 8.651788185432332,
+  "extra_hours": 1.0,
+  "overhead_hours": 1.4055259301021454,
+  "reserve_fraction": 0.15,
+  "required_grpo_ips": 34.30501022722834,
+  "reserved_grpo_ips": 39.61176649222104,
+  "adjusted": {
+    "rates": {
+      "grpo37": 145.0287238181965
+    },
+    "phase_hours": {
+      "grpo37": 12.269284071903643
+    },
+    "hours": 13.674810002005788,
+    "slack_hours": 39.600649775216425,
+    "finish": "2026-12-18T08:09:02.855809+05:30",
+    "reserved_finish": "2026-12-18T10:12:07.253210+05:30",
+    "reserved_slack_hours": 37.54942827491556
+  },
+  "pilot": {
+    "rates": {
+      "grpo37": 99.9236924708335
+    },
+    "phase_hours": {
+      "grpo37": 17.80757463131675
+    },
+    "hours": 19.213100561418898,
+    "slack_hours": 34.06235921580332,
+    "finish": "2026-12-18T13:41:20.701823+05:30",
+    "reserved_finish": "2026-12-18T16:34:15.776126+05:30",
+    "reserved_slack_hours": 31.180394131590486
+  },
+  "slower": {
+    "rates": {
+      "grpo37": 69.94658472958345
+    },
+    "phase_hours": {
+      "grpo37": 25.4393923304525
+    },
+    "hours": 26.844918260554643,
+    "slack_hours": 26.430541516667574,
+    "finish": "2026-12-18T21:19:15.245540+05:30",
+    "reserved_finish": "2026-12-19T01:20:51.501401+05:30",
+    "reserved_slack_hours": 22.40380377758438
+  }
+}

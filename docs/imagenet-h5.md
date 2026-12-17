@@ -53,6 +53,36 @@ Use a new output path each time. Set elapsed seconds from the fit launcher inclu
 
 Only publish reviewed aggregate figures, the PDF and summary JSON. Preserve separate links to verified W&B runs, profiles and milestone weights. Do not publish the private group, licensed examples, row identifiers or rolling optimizer states.
 
+## Paired checks after training
+
+This follow-up is exploratory. We added it after seeing intermediate aggregate scores. Compare the **scheduled** dense endpoint at epoch 15 with the native endpoint at epoch 35. The result measures the combined change in training and inference policy for one seed. It cannot isolate the effect of the GRPO objective.
+
+Run once after training exits, from a separate reporting checkout on the same mounted volume. Keep the original fit group and packed data read-only. The launcher acquires the original study lock, requires success from all four replay ranks and writes a SHA-256 receipt in a new private output directory. Set `GROUP_DIR` to the original absolute study directory and `PAIRS_DIR` to an unused path outside that checkout and the pack. Retain the two input environment variables from the reproduction instructions.
+
+```bash
+bash tpu/run_imagenet_pairs42.sh "$GROUP_DIR" "$PAIRS_DIR"
+```
+
+The replay verifies the measured [training revision](https://github.com/engichang1467/softwhere/commit/7c36289f318ac551893e6abca7d050617b5aa265), source and pack hashes, both milestone weights and sampler settings. It runs validation with the original row order, seed 42, eight images per rank, FP32 inputs and BF16 autocast. Each checkpoint must reproduce the logged top-1 and top-5 counts, selection aggregates and losses (absolute CE tolerance 1e−6). Each row must have exactly one owner. Never substitute unpaired estimates for missing predictions. Account for the extra inference time separately from the fit.
+
+Copy only `pairs.ok` and `pairs.json` into a private replay directory on the reporting machine. Add `--pairs "$PAIRS_DIR"` to the strict report command. It verifies the digest and endpoint margins and regenerates the intervals. The public `metrics.json` contains 18 counts under `paired.contingency`. Axis 1 separates byte-disjoint images from overlaps. Axes 2 and 3 give dense and final outcomes respectively, ordered as a top-five miss, a top-five hit outside rank one, and a top-one hit. No images, labels or individual predictions leave the host.
+
+Reproduce the paired statistics from the public report alone with the same locked Python environment.
+
+```bash
+uv run --no-sync python - <<'PY'
+import json
+from pathlib import Path
+from tools.imagenet_pair_stats42 import paired_counts
+evidence = json.loads(Path("metrics.json").read_bytes())["paired"]
+assert paired_counts(evidence["contingency"]) == evidence["comparisons"]
+PY
+```
+
+Resample whole images in pairs using 20,000 multinomial draws over identical joint outcomes with seed 42. Report final minus dense in percentage points for top-1 and top-5 on all 50,000 images and the nested 49,201-image subset. Report percentile 95% intervals and Bonferroni 98.75% intervals for each of the four comparisons (95% family coverage target). Exact two-sided McNemar p-values are unadjusted. The intervals measure image sampling uncertainty. They do not measure training-seed variation or correct for repeated inspection of intermediate scores.
+
+For the timing figure, use only full GRPO windows of 100 optimizer updates and 12,800 valid images within one grid stage. Compare selected and padded widths with milliseconds per update using Spearman correlation separately in each stage. Widths are averaged over eight draws. Padding depends on the maximum across ranks for each draw. Correlation can also reflect changes during training. Neither the observed correlation nor validation sparsity establishes a compute speedup.
+
 ## Remaining time on the current host
 
 For a live snapshot after one complete epoch, pair the PR 42 public metrics file with the [PR 41 timing measurements](https://raw.githubusercontent.com/engichang1467/softwhere/797cdc0055bd21118978bbd56c03f80730d0cd32/pr-41/metrics.json). Use the journal timestamp at the measured update, including its UTC offset. Check the VM's termination timestamp or derive the limit from its last start and maximum runtime. Keep the prediction separate from measured results.

@@ -9,6 +9,8 @@ from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.ticker import MaxNLocator
 import numpy as np
 
+from tools.imagenet_padding42 import padding_page
+from tools.imagenet_pair_plot42 import pair_page
 from tools.imagenet_report41 import Page, BLUE, INK, MUTED, RUST, TEAL, _sha
 from tools.imagenet_summary42 import _journal, summarize
 from tools.imagenet_trace41 import parser_warnings
@@ -196,7 +198,7 @@ def profiling(rows):
     return p
 
 
-def write(root, observations, out, *, strict=False, seconds=None, rate=None):
+def write(root, observations, out, *, strict=False, seconds=None, rate=None, pairs=None):
     root, out = Path(root), Path(out)
     commit = (root/"commit").read_text().strip()
     if not re.fullmatch("[0-9a-f]{40}", commit):
@@ -210,6 +212,15 @@ def write(root, observations, out, *, strict=False, seconds=None, rate=None):
     windows = _journal(root/"train/history.ndjson")[0]
     pages = {"training": performance(summary, windows), "validation": validation(summary),
              "utilization": utilization(summary, series), "profiles": profiling(records)}
+    padding, stats = padding_page(windows)
+    if padding is not None:
+        pages["padding"] = padding
+        summary["padding"] = stats
+    if pairs is not None:
+        from tools.imagenet_replay42 import verified_pairs
+
+        summary["paired"] = verified_pairs(pairs, root, summary)
+        pages["paired"] = pair_page(summary["paired"]["comparisons"])
     out.mkdir(mode=0o700, exist_ok=False)
     with PdfPages(out/"report42.pdf", metadata={"Title":"SoftWhere · ImageNet-1K H5", "CreationDate":None}) as pdf:
         for i,(name,page) in enumerate(pages.items(),1):
@@ -238,10 +249,11 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--elapsed-seconds", type=float)
     parser.add_argument("--usd-per-chip-hour", type=float)
+    parser.add_argument("--pairs", type=Path, help="Verified, completed paired replay directory")
     parser.add_argument("--strict", action="store_true")
     args = parser.parse_args()
     report = write(args.root, args.observations, args.output, strict=args.strict,
-                   seconds=args.elapsed_seconds, rate=args.usd_per_chip_hour)
+                   seconds=args.elapsed_seconds, rate=args.usd_per_chip_hour, pairs=args.pairs)
     print(report["status"], report["progress"])
 
 

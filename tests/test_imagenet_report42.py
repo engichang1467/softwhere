@@ -48,3 +48,22 @@ def test_trace_warning_is_scoped_to_one_phase(tmp_path):
     (tmp_path/"profile-warnings.json").write_text(json.dumps({"grpo18-abc": {"count": 0}}))
     with pytest.raises(ValueError, match="inventory"):
         list(report.profile_rows(tmp_path))
+
+
+def test_validation_legends_clear_curves_and_headings():
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+    rows = [
+        dict(epoch=i, policy="dense" if i <= 15 else "native", top1_pct=80.0, top5_pct=95.0,
+             disjoint_top1_pct=81.0, disjoint_top5_pct=95.1, ce=0.7, mean_k=200, sparsity_pct=85)
+        for i in range(36)
+    ]
+    page = report.validation({"validation": rows, "probe": None})
+    canvas = FigureCanvasAgg(page.fig)
+    canvas.draw()
+    renderer = canvas.get_renderer()
+    for ax in page.fig.axes:
+        legend = ax.get_legend().get_window_extent(renderer)
+        assert legend.y0 > ax.get_window_extent(renderer).y1
+        assert page.fig.bbox.contains(legend.x1, legend.y1)
+        assert all(not legend.overlaps(t.get_window_extent(renderer)) for t in page.fig.texts)

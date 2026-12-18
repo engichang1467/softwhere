@@ -136,7 +136,9 @@ def validation(summary):
         ax.plot(epochs[1:], [r["disjoint_"+key] for r in trained], color=RUST, ls="--", lw=1.4, marker=".", ms=4)
         if len(trained) == 1:
             ax.set_xticks(epochs[1:])
-        ax.legend(["Official · 50,000", "Disjoint · 49,201"], frameon=False, ncol=2, loc="best", fontsize=9)
+        # Keep both labels in the heading row, clear of even the lowest accuracy points.
+        ax.legend(["Official · 50,000", "Disjoint · 49,201"], frameon=False, ncol=2, fontsize=9,
+                  loc="center right", bbox_to_anchor=(1, 1.19), borderaxespad=0)
     p.section(408, "Fixed checkpoints", "Epoch zero precedes training. The sparse evaluator always uses all three grids.")
     p.table(447, [43, 302, 458, 631, 785, 935, 1107],
             ["Checkpoint", "Top-1 %", "Top-5 %", "Disjoint top-1 %", "CE", "Mean K", "Sparsity %"],

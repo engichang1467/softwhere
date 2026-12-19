@@ -158,7 +158,7 @@ def _step_extractor(ext, optimizer, ce, valid, total, train_head=True):
 
 
 def step(model, opts, images, labels, valid, uniforms, weight, ctx, arm="e", *,
-         levels=_LEVELS, entropy_coeff=0.2):
+         levels=_LEVELS, entropy_coeff=0.2, pack_fn=None):
     """One eight-draw update. Return detached local valid-image sums on device."""
     opt_sel, opt_ext = opts
     ext = model.extractor
@@ -176,7 +176,8 @@ def step(model, opts, images, labels, valid, uniforms, weight, ctx, arm="e", *,
     prefix = prefix.detach()
     keep, fallback, logp, entropy = _sample(logits, model.selector.betas, model.temperature, uniforms,
                                            levels=levels)
-    ids, real, capacities, total = _pack(keep, valid, ctx)
+    pack = _pack if pack_fn is None else pack_fn
+    ids, real, capacities, total = pack(keep, valid, ctx)
 
     def forward(draw):
         cap = capacities[draw]

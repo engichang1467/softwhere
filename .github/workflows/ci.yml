@@ -41,12 +41,12 @@ jobs:
             uv sync --frozen --extra "$extra" --dry-run
           done
       - name: Install CPU dependencies
-        run: uv sync --frozen --extra cpu
+        run: uv sync --frozen --extra cpu --extra textaware
       - name: Check shell and Python syntax
         run: |
           for script in experiment_env.sh run_exp*.sh tpu/*.sh Open-TokenLearner/scripts/*.sh; do
             bash -n "$script"
           done
-          uv run --no-sync python -m py_compile softwhere_config.py tpu/*.py lookwhere/*.py lookwhere/data/*.py Open-TokenLearner/*.py Open-TokenLearner/tokenlearner/*.py
+          uv run --no-sync python -m py_compile softwhere_config.py tpu/*.py lookwhere/*.py lookwhere/data/*.py Open-TokenLearner/*.py Open-TokenLearner/tokenlearner/*.py textaware/*.py
       - name: Run test suite
         run: uv run --no-sync pytest -q --tb=short

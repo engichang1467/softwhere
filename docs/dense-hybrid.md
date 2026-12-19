@@ -163,3 +163,53 @@ gap-8, matched gap-8, native SoftWhere and grid. These probes run concurrently
 Compare the two balanced-readout paths by ordered IDs, exact host-mask
 SHA-256 and per-image class counts. A mismatch fails the joint gate. Keep
 both outcomes, including request-level mIoU on the timed population.
+
+## Separate diagnostic of numerical agreement
+
+The [preflight finding](https://github.com/engichang1467/softwhere/pull/45#issuecomment-7869165205)
+motivated a post hoc comparison of eight images per chip against one.
+A discrepancy disqualifies the registered performance claim even when the
+diagnostic explains its origin. Keep the original jobs on the [measured
+revision](https://github.com/engichang1467/softwhere/commit/e4300714b20c410dcac0c39457024fefe69d9385).
+Use this revision for postprocessing and the following additional check.
+The `screen` field is the sole registered speed flag. The generic helper's
+weaker `passed` flag has been removed from this analysis.
+
+Use all real rows from both seeds and the identical scoring batches, including
+the original static tail. Evaluate the balanced probe at both shapes. Rerun
+the one-image reference using all selector heads and uncached interpolation.
+Authenticate the new eight-image results against the scoring run and the new
+single-image results against every timed request. Retain both mask changes
+and nonvoid pixel changes. A mask can differ in a single pixel.
+
+For the first real row of every nonempty local batch, examine four policies
+(SoftWhere gap-8, matched gap-8, native matched and grid). Start with the
+scoring path and change one stage per step.
+
+1. Slice the original features and run the readout alone at batch one.
+2. Re-extract the same sites at batch one with the original prefix.
+3. Recompute the prefix at batch one, still holding the original sites fixed.
+4. Apply the new sites if the single-image selector picked different ones.
+
+Measure nonvoid pixel changes between successive masks. These changes can
+overlap or cancel. They do not add up to a causal attribution. Compare the
+final masks directly to measure total disagreement. The focal subset
+localizes numerical sensitivity and is separate from the full quality panel.
+
+Set the scoring and timing groups to the successful runs, including any
+retry suffixes. Use a fresh group for every diagnostic.
+
+```bash
+export DENSE_LOADER=ray-cached DENSE_CHUNK=1 DENSE_WORKERS=2
+export SOFTWHERE_BACKEND=tpu WANDB_MODE=online
+DENSE_SEED=42 WANDB_GROUP=pr45-k72-d42 DENSE_LATENCY_SOURCE=pr45-k72-s42b \
+  DENSE_SHAPE_SOURCE=pr45-k72-t42 ./tpu/run_dense_replay.sh hybrid
+DENSE_SEED=43 WANDB_GROUP=pr45-k72-d43 DENSE_LATENCY_SOURCE=pr45-k72-s43 \
+  DENSE_SHAPE_SOURCE=pr45-k72-t43 ./tpu/run_dense_replay.sh hybrid
+```
+
+The four follow-up traces use grid with extraction/readout batch sizes of
+8/8, 8/1 and 1/1, followed by SoftWhere gap-8 at 1/1. They include the full
+score panel, use replicated inputs for the larger shapes and run concurrently
+on different chips. They cannot establish a speedup. The original latency
+jobs remain the only source of latency estimates.

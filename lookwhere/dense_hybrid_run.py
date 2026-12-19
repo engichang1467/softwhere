@@ -229,7 +229,10 @@ def execute(args, ctx):
     expected = config(cfg, source, args, plan, len(evaluation))
     root = args.output
     info = expected
-    if args.timing_from:
+    if args.shape_from:
+        from .dense_hybrid_shapes import measure, settings, shape_request
+        info = settings(expected, args.timing_from, args.shape_from)
+    elif args.timing_from:
         if confirmed(args.timing_from)[0] != expected:
             raise ValueError("Run scoring on the same revision, seed and split first")
         info = dict(expected, role="timing", batch=1, loader="decoded-rgb", workers=0,
@@ -247,7 +250,11 @@ def execute(args, ctx):
             if ctx.is_main:
                 write_json(root / "schedule.json", plan)
                 print("Frozen schedule", info["plan_sha256"], flush=True)
-        if args.timing_from:
+        if args.shape_from:
+            loader = loader_for(args.loader, evaluation, hashes, args.seed, ctx, 32, 2)
+            measure(args, ctx, model, probes[0], loader, source, plan, expected, info)
+            request = shape_request(model, probes[0], ctx, args.seed)
+        elif args.timing_from:
             run_latency(root, ctx, request, evaluation, source, plan, args.timing_from, expected)
         else:
             loader = loader_for(args.loader, evaluation, hashes, args.seed, ctx, 32, 2)
@@ -272,6 +279,7 @@ def main(argv=None):
     p.add_argument("--seed", type=int, choices=(42, 43), required=True)
     p.add_argument("--preflight", action="store_true")
     p.add_argument("--timing-from", type=Path)
+    p.add_argument("--shape-from", type=Path)
     for name in ("shared", "dense", "output", "manifest"):
         p.add_argument("--" + name, type=Path, required=True)
     p.add_argument("--root", type=Path, default=Path("personal/dense-data"))
@@ -286,7 +294,7 @@ def main(argv=None):
     os.umask(0o077)
     ctx = init_distributed()
     try:
-        with ray_client("native" if args.timing_from else args.loader):
+        with ray_client("native" if args.timing_from and not args.shape_from else args.loader):
             execute(args, ctx)
     finally:
         cleanup_distributed()

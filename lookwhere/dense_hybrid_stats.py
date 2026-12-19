@@ -103,6 +103,8 @@ def block_stats(ns):
                 continue
             a, b = times[name], times[ref]
             stats = paired_latency(a, b)
+            # The shared helper also tests a weaker speed criterion. Expose only the registered one.
+            stats.pop("passed")
             ratio = np.median(a, 1) / np.median(b, 1)
             ci = np.quantile(np.median(ratio[samples], axis=1), [.025, .975])
             stats["block_ci"] = ci.tolist()

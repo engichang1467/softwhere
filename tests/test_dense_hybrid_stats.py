@@ -34,6 +34,7 @@ def test_strict_block_wins_and_ratio_gate():
         ns[:wins, :, idx] = t
         result = block_stats(ns)["soft_gap8-grid"]
         assert result["wins"] == wins
+        assert "passed" not in result
         assert bool(result["screen"]) == accepted
     with pytest.raises(ValueError):
         block_stats(ns[:-1])

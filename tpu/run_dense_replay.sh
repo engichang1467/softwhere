@@ -56,7 +56,7 @@ export WANDB_MODE="${WANDB_MODE:-online}" SOFTWHERE_AMP_DTYPE=bfloat16
 export TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1
 start_study
 export RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 RAY_USAGE_STATS_ENABLED=0 RAY_DATA_DISABLE_PROGRESS_BARS=1
-if [[ $loader != native && ! ( $mode == hybrid && -n ${DENSE_LATENCY_SOURCE:-} ) ]]; then
+if [[ $loader != native && ! ( $mode == hybrid && -n ${DENSE_LATENCY_SOURCE:-} && -z ${DENSE_SHAPE_SOURCE:-} ) ]]; then
   [[ $loader == ray-cached || $loader == ray-array || $loader == ray-core || $loader == ray-data ]] || { echo "Unknown loader" >&2; exit 2; }
   address_file="$out/ray.address"
   cpu_py=${DENSE_CPU_PY:-$PWD/personal/cpu/bin/python}
@@ -88,13 +88,18 @@ if [[ $mode == hybrid ]]; then
       { echo "Expected a previous hybrid scoring group" >&2; exit 2; }
     args+=(--timing-from "personal/$DENSE_LATENCY_SOURCE/hybrid-$seed")
   fi
+  if [[ -n ${DENSE_SHAPE_SOURCE:-} ]]; then
+    [[ -n ${DENSE_LATENCY_SOURCE:-} && $DENSE_SHAPE_SOURCE =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]] ||
+      { echo "Expected scoring and timing groups for a shape audit" >&2; exit 2; }
+    args+=(--shape-from "personal/$DENSE_SHAPE_SOURCE/hybrid-$seed")
+  fi
   trial "$mode-$seed" -m lookwhere.dense_hybrid_run "${args[@]}"
 elif [[ $mode == disruption ]]; then
   trial "$mode-$seed" -m lookwhere.dense_shift_run "${args[@]}"
 else
   trial "$mode-$seed" -m lookwhere.dense_replay "${args[@]}"
 fi
-if [[ $loader != native && ! ( $mode == hybrid && -n ${DENSE_LATENCY_SOURCE:-} ) ]]; then
+if [[ $loader != native && ! ( $mode == hybrid && -n ${DENSE_LATENCY_SOURCE:-} && -z ${DENSE_SHAPE_SOURCE:-} ) ]]; then
   trap - EXIT
   # The address is unlinked before ray.init's context manager exits.
   # Require a successful shutdown as well as removal of the file.

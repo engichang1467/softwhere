@@ -59,3 +59,36 @@ def test_diagnostic_requires_both_original_receipts(monkeypatch):
     monkeypatch.setattr(shape, "confirmed", lambda p: ({"commit": "changed"}, {}))
     with pytest.raises(ValueError, match="source"):
         shape.settings({"commit": shape.REFERENCE}, "score", "time")
+
+
+def test_endpoint_audit_fails_on_one_bad_archived_stamp(tmp_path, monkeypatch):
+    keys = [str(n) for n in range(32)]
+    sites = np.zeros((32, 12, 72), dtype=np.int64)
+    stamps = np.full((32, 12), "ok")
+    counts = np.zeros((32, 12, 2, 150), dtype=np.int64)
+    counts[:, :, :, 0] = 4
+    changes = np.zeros((32, 12, 3), dtype=np.int64)
+    changes[:, :, 0] = 4
+    focal = np.zeros((1, 4, 8))
+    focal[:, :, 0] = 4
+    for rank in range(4):
+        sl = slice(8*rank, 8*(rank+1))
+        np.savez(tmp_path / f"shape-{rank}.npz", ids=keys[sl], stamp1=stamps[sl], stamp8=stamps[sl],
+                 sites1=sites[sl], sites8=sites[sl], counts=counts[sl], counts8=counts[sl],
+                 changes=changes[sl], focal=focal)
+    timed = dict(sites=sites, stamps=stamps, counts=counts)
+    monkeypatch.setattr(shape, "timed_indices", lambda *_: (list(range(32)), timed))
+    reference = dict(sites=sites, counts=counts)
+    original = stamps.copy()
+
+    def check():
+        return shape.summarize(tmp_path, keys, None, None, reference, original)["metrics"]
+
+    assert check()["audit/endpoints_exact"] == 1
+    original[0, 0] = "no"
+    assert check()["audit/endpoints_exact"] == 0
+    assert check()[shape.METHODS[0]+"/b8_masks"] == 1
+    original[0, 0] = "ok"
+    timed["stamps"][1, 1] = "no"
+    assert check()["audit/endpoints_exact"] == 0
+    assert check()[shape.METHODS[1]+"/b1_masks"] == 1

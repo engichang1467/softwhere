@@ -176,7 +176,7 @@ def run_latency(root, ctx, request, evaluation, source, plan, reference, expecte
 @torch.no_grad()
 @_fp32_matmuls()
 def profile(ctx, out, run, request, evaluation, plan, methods):
-    """Profile separately. The four traces represent four single-policy deployments."""
+    """Profile four distinct paths separately from the measurement loops."""
     from .wandb_xprof import XProfCapture
 
     lookup = {r.id: r for r in evaluation}
@@ -199,7 +199,8 @@ def profile(ctx, out, run, request, evaluation, plan, methods):
             raise RuntimeError("Expected one XPlane on each chip")
     with coordinated(ctx, "logging the first profile"):
         if ctx.is_main:
-            trace.log_to_wandb(run, title=f"Batch one · {target} · balanced readout")
+            label = "Shape diagnostic" if target.endswith(("_chunk8", "_chunk1")) else "Batch one"
+            trace.log_to_wandb(run, title=f"{label} · {target} · balanced readout")
     _barrier(ctx)
 
 

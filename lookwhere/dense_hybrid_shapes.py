@@ -133,9 +133,9 @@ def compare_batch(model, probe, batch, ctx, seed):
                                                 picks[0, j], single[0, j])))
         y1 = np.concatenate(single_rows)
         planes.append((fingerprint(y8), fingerprint(y1), image_counts(y1, target, 150),
-                       disagreements(y8, y1, target)))
+                       image_counts(y8, target, 150), disagreements(y8, y1, target)))
     # Preserve the order of METHODS, including the focal subset.
-    for kind, values in zip(("stamp8", "stamp1", "counts", "changes"), zip(*planes), strict=True):
+    for kind, values in zip(("stamp8", "stamp1", "counts", "counts8", "changes"), zip(*planes), strict=True):
         results[kind] = np.stack(values, axis=1)
     results["focal"] = np.array(focal)[None]
     return results
@@ -181,17 +181,17 @@ def summarize(root, keys, out, plan, reference, masks):
     for j, m in enumerate(METHODS):
         s, a = state["sites1"][:, j], state["stamp1"][:, j]
         endpoint = dict(b8_sites=(state["sites8"][:, j] != reference["sites"][:, j]).any(1),
+                        b8_counts=(state["counts8"][:, j] != reference["counts"][:, j]).any((1, 2)),
                         b8_masks=state["stamp8"][:, j] != masks[:, j],
                         b1_sites=(s[indices] != actual["sites"][:, j]).any(1),
                         b1_masks=a[indices] != actual["stamps"][:, j],
                         b1_counts=(state["counts"][indices, j] != actual["counts"][:, j]).any((1, 2)),
                         changed_layout=(s != state["sites8"][:, j]).any(1))
-        values = stats(state["counts"][:, j], state["changes"][:, j], reference["counts"][:, j],
+        values = stats(state["counts"][:, j], state["changes"][:, j], state["counts8"][:, j],
                        endpoint, stamps[:, focus.index(m)] if m in focus else np.array([]))
         metrics.update({m + "/" + k: v for k, v in values.items()})
-    metrics["audit/endpoints_exact"] = int(not any(v for k, v in metrics.items()
-                                                  if k.split("/")[1] in ("b1_sites", "b8_sites", "b1_masks",
-                                                                         "b8_masks", "b1_counts")))
+    endpoints = ("b1_sites", "b8_sites", "b1_counts", "b8_counts", "b1_masks", "b8_masks")
+    metrics["audit/endpoints_exact"] = int(not any(metrics[m + "/" + k] for m in METHODS for k in endpoints))
     return dict(metrics=metrics, sha256=sha, timed=len(indices), recipients=len(keys))
 
 
@@ -215,7 +215,10 @@ def shape_request(model, probe, ctx, seed):
             ids = panel(maps, [key]*n, seed)[:, METHODS.index(policy)]
             sites = torch.from_numpy(ids.copy()).to(ctx.device)
         z = _features(model, x, prefix, sites)
-        return dense_argmax(z, sites, probe, chunk_size=int(chunk.removeprefix("chunk"))).cpu()
+        step = int(chunk.removeprefix("chunk"))
+        # Slice before projection. The dense_argmax chunk argument alone would
+        # only change the pixel resize and argmax batch, not the projection.
+        return [host(z[i:i+step], sites[i:i+step], probe) for i in range(0, n, step)]
     return invoke
 
 def settings(expected, score_root, time_root):

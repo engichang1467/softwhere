@@ -15,7 +15,7 @@ from lookwhere.dense_batches import replay_loader
 from lookwhere.dense_data import DensePair, IGNORE_INDEX
 
 
-LOADERS = (dense_ray.ray_core_loader, dense_ray.ray_data_loader)
+LOADERS = (dense_ray.ray_core_loader, dense_ray.ray_array_loader, dense_ray.ray_data_loader)
 
 
 def _png(mode, value):
@@ -136,7 +136,7 @@ def test_bounded_on_early_close(loader, workers, prefetch, limit, fake):
     assert fake.peak == fake.submitted == limit
     stream.close()
     assert not fake.pending
-    if loader is dense_ray.ray_core_loader:
+    if loader is not dense_ray.ray_data_loader:
         assert len(fake.cancelled) == limit - 1
 
 
@@ -189,3 +189,15 @@ def test_decode_timeout_cancels_entire_pending_window(fake, monkeypatch):
     with pytest.raises(TimeoutError, match="slow decode"):
         next(iter(dense_ray.ray_core_loader(*_inputs(0), 2, size=5)))
     assert fake.cancelled == [1, 2] and not fake.pending
+
+
+def test_array_transport_owns_mutable_memory():
+    import numpy as np
+
+    values = np.arange(4, dtype=np.float32)
+    values.flags.writeable = False
+    x, name = dense_ray._owned_batch((values, "input"))
+    x.add_(10)
+    assert name == "input"
+    np.testing.assert_array_equal(values, np.arange(4))
+    assert x.is_contiguous() and x.dtype == torch.float32

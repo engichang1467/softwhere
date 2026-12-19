@@ -201,7 +201,7 @@ def test_eight_uneven_valid_pixel_gradients():
 def test_invalid_prediction_before_byte_conversion(monkeypatch, bad):
     from lookwhere import dense_engine
 
-    def invalid(features, sites, head, *, size, chunk_size):
+    def invalid(features, sites, head, *, size, chunk_size, finite_out=None):
         return torch.full((len(features), *size), bad, dtype=torch.long)
 
     monkeypatch.setattr(dense_engine, "dense_argmax", invalid)
@@ -209,9 +209,9 @@ def test_invalid_prediction_before_byte_conversion(monkeypatch, bad):
         score_step(_Tiny(), _fresh()[0], _eight(), _ctx().device)
 
 
-@pytest.mark.parametrize("tile", [1, 2, 4])
+@pytest.mark.parametrize("tile,window", [(1, 1), (2, 1), (4, 1), (1, 2), (1, 4), (1, 8)])
 @pytest.mark.parametrize("workers", [0, 2])
-def test_packed_policy_counts_and_prediction_hash(tile, workers):
+def test_packed_policy_counts_and_prediction_hash(tile, window, workers):
     from concurrent.futures import ThreadPoolExecutor
     from contextlib import nullcontext
 
@@ -231,7 +231,8 @@ def test_packed_policy_counts_and_prediction_hash(tile, workers):
     batch = (images, target, ids, donors, real)
     ref = score_step(evaluator, probe, batch, _ctx().device)
     with (ThreadPoolExecutor(workers) if workers else nullcontext()) as pool:
-        trial = score_step(evaluator, probe, batch, _ctx().device, chunk=8, policy_batch=tile, counts_pool=pool)
+        trial = score_step(evaluator, probe, batch, _ctx().device, chunk=8, policy_batch=tile,
+                           counts_pool=pool, transfer_window=window)
     for key in ("methods", "predictions_sha256"):
         assert trial[key] == ref[key]
     for key in ("ids", "sites", "counts"):
@@ -241,3 +242,34 @@ def test_packed_policy_counts_and_prediction_hash(tile, workers):
 def test_reject_unknown_policy_batch():
     with pytest.raises(ValueError, match="policy_batch"):
         score_step(_Tiny(), _fresh()[0], _eight(), _ctx().device, policy_batch=3)
+
+
+@pytest.mark.parametrize("chunk", [1, 2, 3, 8])
+def test_retain_pixels_exact_loss_optimizer_and_gradient(chunk):
+    reference, retained = _fresh(), _fresh()
+    policies = _Tiny()
+    batch = _eight()
+    assignment = {key: policies.names[i % 2] for i, key in enumerate(batch[2])}
+    for _ in range(2):
+        a = train_step(policies, *reference, batch, assignment, _ctx().device, chunk=chunk)
+        b = train_step(policies, *retained, batch, assignment, _ctx().device, chunk=chunk, retain_pixels=True)
+        assert a == b
+        for x, y in zip(reference[0].parameters(), retained[0].parameters(), strict=True):
+            assert torch.equal(x, y) and torch.equal(x.grad, y.grad)
+            for key, val in reference[1].state[x].items():
+                assert torch.equal(val, retained[1].state[y][key])
+
+
+def test_transfer_rejects_dual_batching_and_deferred_nonfinite(monkeypatch):
+    from lookwhere import dense_engine
+
+    with pytest.raises(ValueError, match="single policy"):
+        score_step(_Tiny(), _fresh()[0], _eight(), _ctx().device, policy_batch=2, transfer_window=2)
+
+    def bad(features, sites, head, *, size, chunk_size, finite_out):
+        finite_out.append(torch.tensor(False))
+        return torch.zeros((len(features), *size), dtype=torch.long)
+
+    monkeypatch.setattr(dense_engine, "dense_argmax", bad)
+    with pytest.raises(FloatingPointError, match="logits"):
+        score_step(_Tiny(), _fresh()[0], _eight(), _ctx().device, transfer_window=2)

@@ -30,8 +30,26 @@ def _decode(rows, indices):
     return default_collate([rows[int(i)] for i in indices])
 
 
-def _core(ray, rows_ref, plan, limit):
-    task = ray.remote(num_cpus=1, num_gpus=0, max_retries=0)(_decode)
+def _decode_arrays(rows, indices):
+    # Plain contiguous buffers use Ray's shared-memory array transport.
+    # Keep the same transforms, FP32 values and target dtype as the reference.
+    return tuple(x.numpy() if isinstance(x, torch.Tensor) else x for x in _decode(rows, indices))
+
+
+def _owned_batch(values):
+    # Object-store arrays are read-only. A bounded copy per field lets the
+    # driver release Ray's reference before processing the next batch.
+    import numpy as np
+
+    return tuple(torch.from_numpy(x.copy(order="C")) if isinstance(x, np.ndarray) else x for x in values)
+
+
+def _arrays(ray, rows_ref, plan, limit):
+    yield from _core(ray, rows_ref, plan, limit, arrays=True)
+
+
+def _core(ray, rows_ref, plan, limit, *, arrays=False):
+    task = ray.remote(num_cpus=1, num_gpus=0, max_retries=0)(_decode_arrays if arrays else _decode)
     pending = deque()
 
     def ready():
@@ -40,7 +58,7 @@ def _core(ray, rows_ref, plan, limit):
         ref = pending[0]
         batch = ray.get(ref, timeout=120)
         pending.popleft()
-        return batch
+        return _owned_batch(batch) if arrays else batch
 
     try:
         for indices in plan:
@@ -104,6 +122,11 @@ class _ReplayLoader:
 def ray_core_loader(records, hashes, seed, ctx, batch, workers, *, start=0, size=518, prefetch=2):
     """Ordered Ray Core tasks. Close an interrupted iterator to cancel pending work."""
     return _ReplayLoader(_core, records, hashes, seed, ctx, batch, workers, start, size, prefetch)
+
+
+def ray_array_loader(records, hashes, seed, ctx, batch, workers, *, start=0, size=518, prefetch=3):
+    """Ray Core with the same decoded batch transported as NumPy buffers."""
+    return _ReplayLoader(_arrays, records, hashes, seed, ctx, batch, workers, start, size, prefetch)
 
 
 def ray_data_loader(records, hashes, seed, ctx, batch, workers, *, start=0, size=518, prefetch=2):

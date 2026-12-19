@@ -45,7 +45,7 @@ export TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1
 start_study
 export RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 RAY_USAGE_STATS_ENABLED=0 RAY_DATA_DISABLE_PROGRESS_BARS=1
 if [[ $loader != native ]]; then
-  [[ $loader == ray-core || $loader == ray-data ]] || { echo "Unknown loader" >&2; exit 2; }
+  [[ $loader == ray-array || $loader == ray-core || $loader == ray-data ]] || { echo "Unknown loader" >&2; exit 2; }
   address_file="$out/ray.address"
   cpu_py=${DENSE_CPU_PY:-$PWD/personal/cpu/bin/python}
   [[ -x $cpu_py ]] || { echo "Prepare the separate CPU + Ray environment first" >&2; exit 1; }
@@ -69,7 +69,15 @@ if [[ $loader != native ]]; then
 fi
 run="$out/$mode-$seed"
 trial "$mode-$seed" -m lookwhere.dense_replay "${args[@]}"
+if [[ $loader != native ]]; then
+  trap - EXIT
+  stop_head
+  test ! -e "$address_file"
+fi
 test -s "$run/complete.json"
 sha256sum --check --quiet "$out/lock.sha256"
 git diff --exit-code --quiet
+test "$(git rev-parse HEAD)" = "$(<"$out/commit")"
+sha256sum "$run/complete.json" > "$out/.confirmed"
+mv "$out/.confirmed" "$out/confirmed.sha256"
 echo "Checked $run/complete.json"

@@ -100,6 +100,7 @@ def _prepare(args, ctx):
         profile_policy=f"t2{args.seed}_d2" if args.profile else None,
         world_size=ctx.world_size, batch=ctx.world_size if smoke else 32, train_k=72,
         loader=args.loader, workers=args.workers, chunk=args.chunk,
+        retain_pixels=args.retain_pixels, profile_fit=args.profile_fit, transfer_window=args.transfer_window,
         score_chunk=args.score_chunk, policy_batch=args.policy_batch, metric_workers=args.metric_workers,
         eval_k=list(args.budgets), train_count=len(train), eval_count=len(evaluation),
         grid=37, resolution=518, maps=4, distance=2, probe="768x150", optimizer="AdamW",
@@ -141,7 +142,8 @@ def _fit(args, ctx, train, hashes, assignment, policies, info, run):
     fit_start = time.time()
     begin = time.perf_counter()
     for step, rows in enumerate(loader, start=start + 1):
-        values = train_step(policies, probe, optimizer, rows, assignment, ctx.device, chunk=args.chunk)
+        values = train_step(policies, probe, optimizer, rows, assignment, ctx.device,
+                            chunk=args.chunk, retain_pixels=args.retain_pixels)
         if values["rows"] != min(batch, len(train) - batch * (step - 1)):
             raise RuntimeError("Distributed row count mismatch")
         if ctx.is_main and run is not None:
@@ -168,6 +170,34 @@ def _fit(args, ctx, train, hashes, assignment, policies, info, run):
         if not torch.equal(local.detach().cpu(), saved.detach().cpu()) or not torch.isfinite(saved).all().item():
             raise RuntimeError("Readout disagrees with the committed weights")
     return reference.eval().requires_grad_(False)
+
+
+def _profile_fit(args, ctx, train, hashes, assignment, policies, info, run):
+    """Do not mutate the timed readout or recovery cursor during profiling."""
+    from .wandb_xprof import XProfCapture
+
+    probe, optimizer = create_probe(args.seed, ctx.device)
+    steps = math.ceil(len(train) / info["batch"])
+    if restore_progress(args.output / "readout.pt", digest(info), probe, optimizer, steps) != steps:
+        raise RuntimeError("Need a completed fit before profiling")
+    reader = iter(loader_for(args.loader, train, hashes, args.seed, ctx, info["batch"], args.workers))
+    folder = args.output / "xprof" / f"rank-{ctx.rank}"
+    _barrier(ctx)
+    with XProfCapture(ctx.device, args.output.name, 8, enabled=True, start_step=3,
+                      active_steps=5, profile_dir=folder) as trace:
+        for step in range(8):
+            with trace.step_context(step, label="dense_probe_fit"):
+                train_step(policies, probe, optimizer, next(reader), assignment, ctx.device,
+                           chunk=args.chunk, retain_pixels=args.retain_pixels)
+                synchronize(ctx.device)
+    del reader
+    _barrier(ctx)
+    if ctx.is_main:
+        label = "saved" if args.retain_pixels else "recomputed"
+        trace.log_to_wandb(run, title=f"Probe training · {label} pixel activations · K=72")
+    _barrier(ctx)
+    if not any(folder.rglob("*.xplane.pb")):
+        raise RuntimeError("Missing training trace on this rank")
 
 
 def _profile(args, ctx, policies, probe, loader, run):
@@ -217,6 +247,7 @@ def _evaluate(args, ctx, evaluation, hashes, policies, probe, groups, info, run,
         for i, rows in enumerate(loader, 1):
             results.append(score_step(policies, probe, rows, ctx.device, k=k, chunk=args.score_chunk,
                                       policy_batch=args.policy_batch, counts_pool=counts_pool,
+                                      transfer_window=args.transfer_window,
                                       common=args.common and k == 72, verify_standalone=args.mode == "smoke"))
             now = time.perf_counter()
             batch_times.append(now - previous)
@@ -287,7 +318,7 @@ def execute(args, ctx):
 
     policies, train, evaluation, hashes, assignment, info, groups = _prepare(args, ctx)
     _open_output(args.output, info, args.resume, ctx)
-    if args.resume and args.profile and (args.output / "xprof").exists():
+    if args.resume and (args.profile or args.profile_fit) and (args.output / "xprof").exists():
         raise ValueError("Archive the previous profile directory before resuming")
     logging = args.mode != "smoke" and ctx.is_main
     with init_wandb_run(name=args.output.name, job_type="dense-replay", device=ctx.device,
@@ -295,11 +326,13 @@ def execute(args, ctx):
         probe = _fit(args, ctx, train, hashes, assignment, policies, info, run)
         with (ThreadPoolExecutor(args.metric_workers) if args.metric_workers else nullcontext()) as pool:
             report = _evaluate(args, ctx, evaluation, hashes, policies, probe, groups, info, run, pool)
+        if args.profile_fit:
+            _profile_fit(args, ctx, train, hashes, assignment, policies, info, run)
         if ctx.is_main:
             with (args.output / "readout.pt").open("rb") as f:
                 checksum = hashlib.file_digest(f, "sha256").hexdigest()
             outcome = dict(mode=args.mode, identity=digest(info), readout_sha256=checksum,
-                           profile=args.profile, scoring_sha256=digest(report))
+                           profile=args.profile or args.profile_fit, scoring_sha256=digest(report))
             if run is not None:
                 run.summary.update(outcome)
                 write_json(args.output / "metrics.json", dict(config=info, result=outcome,
@@ -322,9 +355,11 @@ def main(argv=None):
     parser.add_argument("--budgets", type=int, choices=BUDGETS, nargs="+", default=[72])
     parser.add_argument("--score-chunk", type=int, help="Readout chunk in evaluation only")
     parser.add_argument("--metric-workers", type=int, choices=(0, 2, 4), default=0)
+    parser.add_argument("--transfer-window", type=int, choices=(1, 2, 4, 8), default=1,
+                        help="Group byte transfers without changing the extractor shape")
     parser.add_argument("--policy-batch", type=int, choices=(1, 2, 4), default=1)
     parser.add_argument("--chunk", type=int, default=1)
-    parser.add_argument("--loader", choices=("native", "ray-core", "ray-data"), default="native")
+    parser.add_argument("--loader", choices=("native", "ray-core", "ray-array", "ray-data"), default="native")
     parser.add_argument("--workers", type=int, default=0)
     parser.add_argument("--limit-fit", type=int, help="Pilot engineering check only")
     parser.add_argument("--limit-eval", type=int, help="Pilot engineering check only")
@@ -333,8 +368,18 @@ def main(argv=None):
     parser.add_argument("--registration", type=Path)
     parser.add_argument("--registration-sha256")
     parser.add_argument("--common", action="store_true", help="Also replay shared allocation at K=72")
+    parser.add_argument("--retain-pixels", action="store_true", help="Save each pixel CE chunk for backward")
+    parser.add_argument("--profile-fit", action="store_true", help="Profile a separate copy of the probe fit")
     parser.add_argument("--profile", action="store_true", help="Separate 3+5 replay after scoring")
     args = parser.parse_args(argv)
+    if args.transfer_window > 1 and (args.policy_batch != 1 or args.mode != "pilot" or args.profile):
+        parser.error("Grouped transfers require a single-policy extractor in an unprofiled pilot")
+    if args.mode != "pilot" and (args.retain_pixels or args.profile_fit):
+        parser.error("Profiled training and retained activations require the training-only pilot")
+    if args.profile_fit and args.profile:
+        parser.error("Use separate runs for training and prediction profiles")
+    if args.profile_fit and args.limit_fit is not None and args.limit_fit < 256:
+        parser.error("Use at least 256 fitting rows for training profiling")
     if args.score_chunk is None:
         args.score_chunk = args.chunk
     if args.score_chunk < 1 or args.score_chunk > 32:

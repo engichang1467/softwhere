@@ -122,7 +122,7 @@ def _features(policies, images, prefix, sites):
 
 
 @_fp32_matmuls()
-def train_step(policies, probe, optimizer, batch, assignment, device, *, k=72, chunk=1):
+def train_step(policies, probe, optimizer, batch, assignment, device, *, k=72, chunk=1, retain_pixels=False):
     optimizer.zero_grad(set_to_none=True)
     error = None
     try:
@@ -135,7 +135,7 @@ def train_step(policies, probe, optimizer, batch, assignment, device, *, k=72, c
         features = _features(policies, images, prefix, sites)
         finite = torch.isfinite(prefix).all() & torch.isfinite(features).all()
         local = dense_probe_loss(features, sites, probe, labels, ignore_index=IGNORE_INDEX,
-                                 reduction="sum", chunk_size=chunk)
+                                 reduction="sum", chunk_size=chunk, retain_pixels=retain_pixels)
         counts = torch.stack((valid.count_nonzero(), real.count_nonzero())).float().to(device)
         stats = torch.cat((local.detach().reshape(1), counts, (~finite).float().reshape(1)))
     except (ValueError, FloatingPointError, KeyError) as exc:
@@ -166,7 +166,7 @@ def train_step(policies, probe, optimizer, batch, assignment, device, *, k=72, c
 @torch.no_grad()
 @_fp32_matmuls()
 def score_step(policies, probe, batch, device, *, k=72, chunk=1, common=False, verify_standalone=False,
-               policy_batch=1, counts_pool=None):
+               policy_batch=1, counts_pool=None, transfer_window=1):
     images, target, ids, real, prefix, picks, packed, _ = _select(policies, batch, k, device, probe, common)
     if verify_standalone:
         for name in ("lookwhere", "lookwhere_nms", "t242_d2", "t243_d2"):
@@ -176,8 +176,13 @@ def score_step(policies, probe, batch, device, *, k=72, chunk=1, common=False, v
     counts, checks, valid_predictions = [], [torch.isfinite(prefix).all()], []
     if type(policy_batch) is not int or policy_batch not in (1, 2, 4):
         raise ValueError("policy_batch must be 1, 2 or 4")
+    if type(transfer_window) is not int or transfer_window not in (1, 2, 4, 8):
+        raise ValueError("transfer_window must be 1, 2, 4 or 8")
+    if transfer_window > 1 and policy_batch > 1:
+        raise ValueError("Keep a single policy per extraction during transfer tests")
+    pending = []
     fingerprint = hashlib.sha256()
-    for group in batched(picks.values(), policy_batch):
+    for position, group in enumerate(batched(picks.values(), policy_batch), 1):
         # Concatenate complete replica batches in method order. Each group
         # gets the same recipient image/prefix, including the final tail.
         n = len(group)
@@ -186,11 +191,19 @@ def score_step(policies, probe, batch, device, *, k=72, chunk=1, common=False, v
         sites = group[0] if n == 1 else torch.cat(group)
         features = _features(policies, inputs, starts, sites)
         checks.append(torch.isfinite(features).all())
-        prediction = dense_argmax(features, sites, probe, size=target.shape[-2:], chunk_size=chunk)
+        prediction = dense_argmax(features, sites, probe, size=target.shape[-2:], chunk_size=chunk,
+                                  finite_out=checks if transfer_window > 1 else None)
         if prediction.dtype not in (torch.int32, torch.int64) or prediction.shape != (n * len(images), *target.shape[-2:]):
             raise ValueError("Invalid prediction shape or dtype")
         valid_predictions.append(((prediction >= 0) & (prediction < probe.out_features)).all())
-        for labels in prediction.to(torch.uint8).cpu().split(len(images)):
+        # Batch the byte transfers only. BF16 extraction retains its original
+        # shape and all floating-point operations are per-policy.
+        pending.append(prediction.to(torch.uint8))
+        if len(pending) < transfer_window and position < len(picks):
+            continue
+        output = pending[0] if len(pending) == 1 else torch.cat(pending)
+        pending.clear()
+        for labels in output.cpu().split(len(images)):
             if counts_pool is None:
                 counts.append(image_counts(labels, target, classes=probe.out_features))
             else:
@@ -203,7 +216,7 @@ def score_step(policies, probe, batch, device, *, k=72, chunk=1, common=False, v
     if not torch.stack(valid_predictions).all():
         raise ValueError("Invalid prediction before byte conversion")
     if not torch.stack(checks).all():
-        raise FloatingPointError("Nonfinite selector prefix or extracted features")
+        raise FloatingPointError("Nonfinite selector prefix or extracted features or logits")
     return dict(predictions_sha256=fingerprint.hexdigest(), ids=np.asarray(ids)[real.numpy()], methods=tuple(picks),
                 sites=packed[:, real].transpose(0, 1).numpy().astype(np.int16),
                 counts=np.stack(counts, axis=1)[real.numpy()])

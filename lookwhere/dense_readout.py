@@ -144,12 +144,13 @@ def valid_pixel_ce(logits, target, *, ignore_index=-1, reduction="mean"):
 
 
 def dense_probe_loss(features, indices, head, target, *, grid=37, valid=None, ignore_index=-1,
-                     reduction="mean", chunk_size=1, project_first=True):
+                     reduction="mean", chunk_size=1, project_first=True, retain_pixels=False):
     """Resize to target [B,H,W] and compute valid_pixel_ce in chunks of images.
 
     For multiple chunks, recompute the pixel resize and CE during backward
     instead of retaining B full-resolution softmax tensors. Set chunk_size
-    to the batch size to avoid recomputation. The caller decides what to freeze.
+    to the batch size to avoid recomputation. To preserve the chunk shape,
+    retain_pixels saves each chunk for backward at the expense of more HBM.
     """
     if target.ndim != 3 or len(target) != len(features):
         raise ValueError("Expected one [H,W] target per image")
@@ -166,7 +167,7 @@ def dense_probe_loss(features, indices, head, target, *, grid=37, valid=None, ig
 
     parts = []
     for x, y in zip(scores.split(chunk_size), target.split(chunk_size)):
-        if torch.is_grad_enabled() and x.requires_grad:
+        if not retain_pixels and torch.is_grad_enabled() and x.requires_grad:
             parts.append(checkpoint(loss_for_chunk, x, y, use_reentrant=False, preserve_rng_state=False))
         else:
             parts.append(loss_for_chunk(x, y))
@@ -177,7 +178,8 @@ def dense_probe_loss(features, indices, head, target, *, grid=37, valid=None, ig
 
 
 @torch.no_grad()
-def dense_argmax(features, indices, head, *, grid=37, size=518, valid=None, chunk_size=1, project_first=True):
+def dense_argmax(features, indices, head, *, grid=37, size=518, valid=None, chunk_size=1, project_first=True,
+                 finite_out=None):
     """Return [B,H,W] class IDs while materializing pixel logits for at most chunk_size images."""
     if type(chunk_size) is not int or chunk_size < 1:
         raise ValueError("Expected a positive image chunk_size")
@@ -196,6 +198,10 @@ def dense_argmax(features, indices, head, *, grid=37, size=518, valid=None, chun
             logits.masked_fill_(~finite, 0)
         labels.append(logits.argmax(dim=1))
         del logits
-    if checks and not torch.stack(checks).all():
-        raise FloatingPointError("Nonfinite class logits")
+    if checks:
+        finite = torch.stack(checks).all()
+        if finite_out is not None:
+            finite_out.append(finite)
+        elif not finite:
+            raise FloatingPointError("Nonfinite class logits")
     return torch.cat(labels)

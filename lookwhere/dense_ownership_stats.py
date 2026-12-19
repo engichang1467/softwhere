@@ -258,8 +258,9 @@ def main(*, study_name="ownership"):
         raise ValueError("Run identities must be distinct")
     output = dict(commit=args.commit, draws=20_000, rng=42, seeds=seeds)
     if study_name == "border":
-        from .dense_border_stats import conclusion
+        from .dense_border_stats import conclusion, verify_chronology
 
+        verify_chronology(args, seeds)
         output["both_seeds_pass"] = conclusion(seeds)
     write_json(args.output, output)
 

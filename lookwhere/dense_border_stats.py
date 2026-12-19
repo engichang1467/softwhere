@@ -1,5 +1,8 @@
 """Prespecified differences, migration checks and decision rules for the K72 border study."""
 
+import hashlib
+import io
+
 import numpy as np
 
 from .dense_border import METHODS, PAIRS, binding, depth
@@ -84,6 +87,31 @@ def decide(study):
                               for v in study["repeat"].values()))
     checks["all_pass"] = all(checks.values())
     return checks
+
+
+def verify_chronology(args, seeds):
+    """Verify cross-session order on the same host from the already hashed timing blocks.
+
+    read_blocks checks every block within a session. Reopen only the two
+    boundaries here and bind each to the digest used to compute latency.
+    """
+    previous = -1
+    for seed, role in (("42", "same"), ("42", "rotate"), ("43", "rotate"), ("43", "same")):
+        folder = getattr(args, role + seed)
+        hashes = seeds[seed][role]["blocks"]
+        if len(hashes) != 32:
+            raise ValueError("Expected 32 timing blocks per session")
+        edges = []
+        for slot, field in ((0, "begin_ns"), (31, "end_ns")):
+            raw = (folder / f"block-{slot}.npz").read_bytes()
+            if hashlib.sha256(raw).hexdigest() != hashes[slot]:
+                raise ValueError("Timing block changed since replay verification")
+            with np.load(io.BytesIO(raw), allow_pickle=False) as block:
+                edges.append(int(block[field]))
+        begin, end = edges
+        if not previous < begin < end:
+            raise ValueError(f"Overlapping or out-of-order K72 session at {role}{seed}")
+        previous = end
 
 
 def conclusion(seeds):

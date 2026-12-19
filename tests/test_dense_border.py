@@ -233,3 +233,49 @@ def test_inclusive_retention_and_strict_external_thresholds():
     assert not stats.decide(study)["crowded_recovery"]
     del study["repeat"]["random_d2"]
     assert not stats.decide(study)["b1_exact"]
+
+
+@pytest.mark.parametrize("fault", [
+    None, "reverse42", "reverse43", "overlap", "touching", "wrong_seed", "tamper", "missing",
+])
+def test_border_chronology_is_bound_to_measured_blocks(tmp_path, fault):
+    from hashlib import sha256
+    from types import SimpleNamespace
+
+    order = ["same42", "rotate42", "rotate43", "same43"]
+    windows = [(100 * i, 100 * i + 90) for i in range(4)]
+    if fault == "reverse42":
+        windows[:2] = windows[:2][::-1]
+    if fault == "reverse43":
+        windows[2:] = windows[2:][::-1]
+    if fault == "overlap":
+        windows[2] = (185, 290)
+    if fault == "touching":
+        windows[2] = (190, 290)
+    if fault == "wrong_seed":
+        windows = windows[2:] + windows[:2]
+    args = SimpleNamespace()
+    seeds = {"42": {}, "43": {}}
+    for name, (begin, end) in zip(order, windows, strict=True):
+        folder = tmp_path / name
+        folder.mkdir()
+        setattr(args, name, folder)
+        hashes = [None] * 32
+        for idx in (0, 31):
+            path = folder / f"block-{idx}.npz"
+            np.savez(path, begin_ns=begin, end_ns=end)
+            hashes[idx] = sha256(path.read_bytes()).hexdigest()
+        seeds[name[-2:]][name[:-2]] = {"blocks": hashes}
+    if fault == "tamper":
+        (args.same43 / "block-31.npz").write_bytes(b"modified")
+    if fault == "missing":
+        seeds["42"]["rotate"]["blocks"].pop()
+    if fault is None:
+        from copy import deepcopy
+        before = deepcopy(seeds)
+        stats.verify_chronology(args, seeds)
+        assert seeds == before
+    else:
+        message = {"tamper": "block changed", "missing": "32 timing blocks"}.get(fault, "out-of-order")
+        with pytest.raises(ValueError, match=message):
+            stats.verify_chronology(args, seeds)

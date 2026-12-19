@@ -160,3 +160,17 @@ paired timing comparisons, profile hashes and separate decisions by seed.
 Protect the raw site, mask and recipient files. The external four-device
 monitor samples are observational and are separate from the timed method
 comparisons.
+
+### Post-measurement chronology check
+
+A postprocessing change checks the registered 42 A → 42 B → 43 B → 43 A
+sequence before emitting a decision. It reopens the first and last blocks
+of each timing session and checks their digests against the scored blocks.
+Within-session order is already checked on all blocks. The monotonic times
+require a common host boot and clock domain. This checks the measured
+windows only. The single-workload lock and launcher logs cover other phases.
+
+For the original measurements pass
+`--commit c337986e6571f2624148ec53d4bdaf72ad0fcc43` to the analysis.
+For a fresh replay use the exact commit that launched all eight full jobs.
+The check does not change the masks, timing samples or decision criteria.

@@ -1,0 +1,18 @@
+[
+  {
+    "seed": 42,
+    "scenes": 2010,
+    "draws": 20000,
+    "intervals": 228,
+    "values": 684,
+    "max_abs_error": 2.7533531010703882e-14
+  },
+  {
+    "seed": 43,
+    "scenes": 2010,
+    "draws": 20000,
+    "intervals": 228,
+    "values": 684,
+    "max_abs_error": 2.1316282072803006e-14
+  }
+]

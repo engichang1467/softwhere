@@ -1,0 +1,31 @@
+{
+  "control": "d86d330c7c58f0b100b8e08799a4512ae345209c",
+  "trial": "33d0255f5377a884a47c713c6e5b9ea7fc7a8100",
+  "syntax_unchanged": {
+    "dense_engine.create_probe": true,
+    "dense_engine.score_step": true,
+    "dense_engine._features": true,
+    "dense_replay._evaluate": true,
+    "dense_readout._grid_logits": true,
+    "dense_readout._interpolate": true,
+    "dense_readout._resize": true,
+    "dense_readout.dense_argmax": true,
+    "dense_policies._scores": true,
+    "dense_policies.select": true,
+    "dense_policies.select_common": true,
+    "dense_policies.extract": true
+  },
+  "source_unchanged": {
+    "dense_batches": true,
+    "dense_loader": true,
+    "dense_pilot": true,
+    "modeling": true,
+    "dense_coverage": true,
+    "dense_stats": true,
+    "dense_analysis": true
+  },
+  "reconstructed_initial_fp32_weight_then_bias_sha256": {
+    "42": "333745e6a2ea5b89900be8b1151e40eb80a9735fc10d85e08618aed9de7b95b4",
+    "43": "ee7ec6706a09ec1535e32edd26cfa94ec7a241685f02c240645cdc8ec9c9afad"
+  }
+}

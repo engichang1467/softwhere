@@ -142,3 +142,27 @@ def test_invalid_cli_cannot_launch(opts):
 def test_limits_cannot_bypass_study_registration(mode, options):
     with pytest.raises(SystemExit):
         dense_replay.main([mode, "--output", "unused", *options])
+
+
+@pytest.mark.parametrize("fails_here,fails_elsewhere", [(False, False), (True, False), (False, True)])
+def test_distributed_audit_fails_together(monkeypatch, fails_here, fails_elsewhere):
+    ctx = SimpleNamespace(enabled=True, rank=0, world_size=4, device=torch.device("cpu"))
+    reduced = []
+
+    def check(rows, source, rank, world):
+        assert (rank, world) == (0, 4)
+        if fails_here:
+            raise ValueError("bad mask")
+
+    def reduce(flag):
+        reduced.append(flag.item())
+        flag.add_(float(fails_elsewhere))
+
+    monkeypatch.setattr(dense_replay, "verify_local_files", check)
+    monkeypatch.setattr(dense_replay.dist, "all_reduce", reduce)
+    if fails_here or fails_elsewhere:
+        with pytest.raises(ValueError, match="bad mask" if fails_here else "Another rank"):
+            dense_replay._verify_shared_files([], {}, ctx)
+    else:
+        dense_replay._verify_shared_files([], {}, ctx)
+    assert reduced == [float(fails_here)]

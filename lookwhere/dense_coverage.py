@@ -46,7 +46,7 @@ def _ordering(totals, names):
                 ordering_frequency=float((gains[1:] > 0).all(axis=1).mean()))
 
 
-def analyze_coverage(merged, records, seed, *, draws=20_000):
+def analyze_coverage(merged, records, seed, *, draws=20_000, official=False):
     """Join raw ADE masks by ID and pool 3–25-cell components over eligible scenes.
 
     Overall eligibility requires three components, crowded requires six. The K=72
@@ -88,7 +88,7 @@ def analyze_coverage(merged, records, seed, *, draws=20_000):
                  crowded_images=int(crowded.sum()), crowded_components=int(totals[crowded].sum()))
     historical = dict(eligible_images=1376, components=11227, crowded_images=852, crowded_components=9188)
     report = dict(images=len(ids), seed=int(seed), k=k, **scope, methods={}, ordering=None,
-                  historical_scope_matches=(scope == historical if len(ids) == 2000 else None))
+                  historical_scope_matches=(scope == historical if official and len(ids) == 2000 else None))
     for name, all_hits, dense_hits in zip(methods, hits.sum(0), hits[crowded].sum(0), strict=True):
         fields = {}
         for prefix, counts in (("", all_hits), ("crowded_", dense_hits)):

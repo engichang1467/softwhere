@@ -55,7 +55,7 @@ class _FakeRay:
             return SimpleNamespace(remote=submit)
         return wrap
 
-    def get(self, ref):
+    def get(self, ref, *, timeout=None):
         if ref == "dataset":
             return self.rows
         decode, indices = self.pending.pop(ref)
@@ -63,7 +63,7 @@ class _FakeRay:
 
     def cancel(self, ref):
         self.cancelled.append(ref)
-        del self.pending[ref]
+        self.pending.pop(ref, None)  # Ray cancellation is idempotent after failure.
 
     def from_items(self, jobs, *, override_num_blocks):
         assert override_num_blocks == len(jobs)
@@ -178,3 +178,14 @@ def test_local_ray_parity():
         for loader in LOADERS:
             for rank in (0, 1):
                 _parity(loader, rank)
+
+
+def test_decode_timeout_cancels_entire_pending_window(fake, monkeypatch):
+    def timeout(ref, *, timeout):
+        assert timeout == 120
+        raise TimeoutError("slow decode")
+
+    monkeypatch.setattr(fake, "get", timeout)
+    with pytest.raises(TimeoutError, match="slow decode"):
+        next(iter(dense_ray.ray_core_loader(*_inputs(0), 2, size=5)))
+    assert fake.cancelled == [1, 2] and not fake.pending

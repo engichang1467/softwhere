@@ -8,10 +8,10 @@ from scipy.ndimage import minimum_filter
 
 if __package__:
     from .dense_operating_point import BUDGETS
-    from .dense_stats import _bootstrap_scores, miou, paired_miou_interactions
+    from .dense_stats import _bootstrap_scores, _group_totals, miou, paired_miou_interactions
 else:
     from dense_operating_point import BUDGETS
-    from dense_stats import _bootstrap_scores, miou, paired_miou_interactions
+    from dense_stats import _bootstrap_scores, _group_totals, miou, paired_miou_interactions
 
 
 _HEADS = {42: "t242_d2", 43: "t243_d2"}
@@ -157,8 +157,28 @@ def _diagnostics(panel, columns, groups, draws):
     return result
 
 
+
+def joined_groups(scenes, cycles):
+    """Resample a connected set of alias scenes and their donors together."""
+    if len(scenes) != len(cycles):
+        raise ValueError("Missing donor or scene IDs")
+    parents = list(range(len(scenes)))
+
+    def root(i):
+        while i != parents[i]:
+            parents[i] = parents[parents[i]]
+            i = parents[i]
+        return i
+
+    for values in (scenes, cycles):
+        lookup = {}
+        for i, value in enumerate(values):
+            parents[root(i)] = root(lookup.setdefault(value, i))
+    return np.asarray([root(i) for i in range(len(scenes))])
+
+
 def analyze_replay(merged, seed, *, exclude_exact=(), exclude_near=(), draws=20_000,
-                   donor_ids: dict[str, str] | None = None):
+                   donor_ids: dict[str, str] | None = None, scene_ids=None):
     """Summarize pooled mIoU (%) and candidate-minus-reference differences (pp).
 
     The input digest binds the original ordered sites. Sort images by ID for
@@ -188,6 +208,10 @@ def analyze_replay(merged, seed, *, exclude_exact=(), exclude_near=(), draws=20_
         if base == "lookwhere_nms" or base.endswith("_d2"):
             fallbacks[name] = _fallback_counts(sites[:, i])
 
+    if scene_ids is not None:
+        if set(scene_ids) != set(ids) or not all(isinstance(v, str) and v for v in scene_ids.values()):
+            raise ValueError("Invalid scene assignment")
+        scenes = np.asarray([scene_ids[k] for k in ids], dtype=object)
     order = np.argsort(ids)
 
     def summarize(excluded):
@@ -210,12 +234,19 @@ def analyze_replay(merged, seed, *, exclude_exact=(), exclude_near=(), draws=20_
         comparisons = _comparisons(_panel(counts, keep, primary, active, np.float64), draws)
         result = dict(images=len(keep), excluded=len(excluded), valid_pixels=valid,
                       methods=summaries, comparisons=comparisons)
+        if scene_ids is not None:
+            grouped = _group_totals(_panel(counts, keep, primary, active, np.float64), scenes[keep])
+            result["scene_sensitivity"] = dict(units=len(grouped), comparisons=_comparisons(grouped, draws))
         if columns:
             # Each union is bounded by its image's valid pixel count. The
             # bootstrap sums the compact integer inputs in float64.
             dtype = np.int32 if pixels.max() <= np.iinfo(np.int32).max else np.int64
             panel = _panel(counts, keep, np.concatenate(list(columns.values())), active, dtype)
-            result["diagnostics"] = _diagnostics(panel, columns, groups[keep], draws)
+            units = groups[keep] if scene_ids is None else joined_groups(scenes[keep], groups[keep])
+            result["diagnostics"] = _diagnostics(panel, columns, units, draws)
+            if scene_ids is not None:
+                result["diagnostics"]["bootstrap"].update(
+                    unit="linked_scenes_and_donors", maximum_group=int(np.unique(units, return_counts=True)[1].max()))
         return result
 
     splits = {}

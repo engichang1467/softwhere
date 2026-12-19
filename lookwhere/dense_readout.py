@@ -195,6 +195,7 @@ def dense_argmax(features, indices, head, *, grid=37, size=518, valid=None, chun
             checks.append(finite)
             logits.masked_fill_(~finite, 0)
         labels.append(logits.argmax(dim=1))
+        del logits
     if checks and not torch.stack(checks).all():
         raise FloatingPointError("Nonfinite class logits")
     return torch.cat(labels)

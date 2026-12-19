@@ -38,6 +38,22 @@ def _barrier(ctx):
     synchronize(ctx.device)
 
 
+def _verify_shared_files(rows, source, ctx):
+    """All ranks must agree on the audited inputs before model construction."""
+    failure = None
+    try:
+        verify_local_files(rows, source, ctx.rank, ctx.world_size)
+    except (OSError, KeyError, ValueError) as error:
+        failure = error
+    if ctx.enabled:
+        bad = torch.tensor([float(failure is not None)], dtype=torch.float32, device=ctx.device)
+        dist.all_reduce(bad)
+        if bad.item() and failure is None:
+            raise ValueError("Another rank could not verify its assigned images and masks")
+    if failure is not None:
+        raise failure
+
+
 def _prepare(args, ctx):
     smoke = args.mode == "smoke"
     pilot = args.mode == "pilot"
@@ -61,7 +77,11 @@ def _prepare(args, ctx):
         train, evaluation, hashes = pilot_splits(
             train, groups, args.seed, limit_fit=args.limit_fit, limit_eval=args.limit_eval)
     source = json.loads((args.audit / "manifest.json").read_bytes())
-    verify_local_files(train + evaluation, source, ctx.rank, ctx.world_size)
+    if digest(source) != ADE_SHA256:
+        raise ValueError("Audited image manifest changed")
+    if pilot and args.limit_fit is None and (len(train), len(evaluation)) != (18176, 2019):
+        raise ValueError("Unexpected unrestricted training-only population")
+    _verify_shared_files(train + evaluation, source, ctx)
     if args.mode == "study-a":
         train, hashes = group_splits(train, evaluation, groups)
     pins = verify_inputs(args.assets)
@@ -231,11 +251,11 @@ def _evaluate(args, ctx, evaluation, hashes, policies, probe, groups, info, run,
                 partners = pair_donors(evaluation, hashes, args.seed)
                 donors = {r.id: evaluation[j].id for r, j in zip(evaluation, partners, strict=True)}
                 stats = analyze_replay(merged, args.seed, exclude_exact=exact, exclude_near=near,
-                                       donor_ids=donors)
+                                       donor_ids=donors, scene_ids={r.id: hashes[r.id][1] for r in evaluation})
                 if args.mode == "pilot":
                     stats["study"] = "train_calibration"
                     stats["splits"] = {"calibration": stats["splits"]["all"]}
-                coverage = analyze_coverage(merged, evaluation, args.seed)
+                coverage = analyze_coverage(merged, evaluation, args.seed, official=args.mode == "study-a")
                 detail.update(multi_policy_seconds=elapsed, timing=timing, analysis=stats, coverage=coverage)
                 if run is not None:
                     metrics = {f"k{k}/multi_policy_seconds": elapsed, f"k{k}/images": len(evaluation)}
@@ -267,6 +287,8 @@ def execute(args, ctx):
 
     policies, train, evaluation, hashes, assignment, info, groups = _prepare(args, ctx)
     _open_output(args.output, info, args.resume, ctx)
+    if args.resume and args.profile and (args.output / "xprof").exists():
+        raise ValueError("Archive the previous profile directory before resuming")
     logging = args.mode != "smoke" and ctx.is_main
     with init_wandb_run(name=args.output.name, job_type="dense-replay", device=ctx.device,
                         enabled=logging, config=info, tags=["ade150", "frozen-probe", args.mode]) as run:
@@ -282,14 +304,15 @@ def execute(args, ctx):
                 run.summary.update(outcome)
                 write_json(args.output / "metrics.json", dict(config=info, result=outcome,
                            wandb_url=run.url, wandb_id=run.id))
-            write_json(args.output / "complete.json", outcome)
             print(json.dumps(outcome, sort_keys=True))
     if args.mode != "smoke":
         finish_distributed_run(ctx)
+    if ctx.is_main:
+        write_json(args.output / "complete.json", outcome)
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("mode", choices=("smoke", "pilot", "study-a"))
     parser.add_argument("--root", type=Path, default=Path("personal/dense-data"))
     parser.add_argument("--audit", type=Path, default=Path("personal/ade-audit"))
@@ -321,6 +344,8 @@ def main(argv=None):
             parser.error("Only a pilot can set both fitting and evaluation limits (at least two each)")
         if args.profile and args.limit_eval < 256:
             parser.error("Use at least 256 calibration rows for profiling")
+    if args.mode == "study-a" and (args.policy_batch != 1 or args.chunk != 1):
+        parser.error("Grouped BF16 extraction and alternative training chunks failed exact parity")
     if args.mode != "study-a" and (args.registration or args.registration_sha256):
         parser.error("Training-only modes cannot consume a Study A registration")
     if len(set(args.budgets)) != len(args.budgets) or args.workers < 0 or args.chunk < 1:

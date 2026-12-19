@@ -293,3 +293,19 @@ def test_reject_invalid_draw_count_and_unsafe_integer_reductions():
     counts = np.full_like(data["counts"], np.iinfo(np.uint64).max, dtype=np.uint64)
     with pytest.raises(ValueError, match="integer range"):
         analyze_replay(dict(data, counts=counts), 42, draws=1)
+
+
+def test_scene_sensitivity_links_donor_cycles_and_preserves_image_estimand():
+    data, donors = _donor_replay()
+    scenes = {key: key for key in donors}
+    scenes["private_0"] = scenes["private_2"]
+    reference = analyze_replay(data, 42, donor_ids=donors, draws=37)["splits"]["all"]
+    grouped = analyze_replay(data, 42, donor_ids=donors, scene_ids=scenes, draws=37)["splits"]["all"]
+    assert grouped["comparisons"] == reference["comparisons"]
+    assert grouped["scene_sensitivity"]["units"] == 9
+    groups = grouped["diagnostics"]["bootstrap"]
+    assert groups["unit"] == "linked_scenes_and_donors"
+    assert (groups["units"], groups["maximum_group"]) == (3, 5)
+    del scenes["private_1"]
+    with pytest.raises(ValueError, match="scene assignment"):
+        analyze_replay(data, 42, donor_ids=donors, scene_ids=scenes, draws=10)

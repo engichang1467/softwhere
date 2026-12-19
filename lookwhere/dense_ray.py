@@ -33,13 +33,22 @@ def _decode(rows, indices):
 def _core(ray, rows_ref, plan, limit):
     task = ray.remote(num_cpus=1, num_gpus=0, max_retries=0)(_decode)
     pending = deque()
+
+    def ready():
+        # Keep a timed-out task in the queue so the exception path can
+        # cancel it and all later work before torchrun stops the peers.
+        ref = pending[0]
+        batch = ray.get(ref, timeout=120)
+        pending.popleft()
+        return batch
+
     try:
         for indices in plan:
             pending.append(task.remote(rows_ref, indices))
             if len(pending) == limit:
-                yield ray.get(pending.popleft())
+                yield ready()
         while pending:
-            yield ray.get(pending.popleft())
+            yield ready()
     finally:
         for ref in pending:
             ray.cancel(ref)

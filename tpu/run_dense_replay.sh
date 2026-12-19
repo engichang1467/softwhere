@@ -11,6 +11,13 @@ case "$mode" in
   *) echo "Expected pilot or study-a" >&2; exit 2 ;;
 esac
 shift
+for option in "$@"; do
+  case "$option" in
+    --loader|--loader=*|--seed|--seed=*|--chunk|--chunk=*|--workers|--workers=*|--output|--output=*)
+      echo "Use DENSE_* settings for loader, seed, chunk and workers. Output is assigned by the study." >&2
+      exit 2 ;;
+  esac
+done
 seed=${DENSE_SEED:-42}
 [[ $seed == 42 || $seed == 43 ]] || { echo "Use seed 42 or 43" >&2; exit 2; }
 loader=${DENSE_LOADER:-native}

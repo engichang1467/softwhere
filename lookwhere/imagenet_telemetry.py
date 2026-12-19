@@ -24,11 +24,6 @@ _H5 = "h5-b128"
 # Never forward a CLI namespace, environment, dataset paths or samples to W&B.
 _PHASE = re.compile(r"(?:warm(?:up)?|dense|grpo|rl|train|profile)(?:[-_]?(?:6|18|37))?")
 _PRIVATE = re.compile(r"(?:path|root|dir|password|secret|token|key|credential|auth|url)", re.I)
-_PRIVACY = {
-    "WANDB_CONSOLE": "off", "WANDB_DISABLE_CODE": "true", "WANDB_SAVE_CODE": "false",
-    "WANDB__SAVE_REQUIREMENTS": "false",
-    "WANDB_DISABLE_GIT": "true", "WANDB__DISABLE_META": "true", "WANDB__DISABLE_MACHINE_INFO": "true",
-}
 
 
 def _number(x):
@@ -264,24 +259,13 @@ class Tracker:
         policy = None
         if resume and self.mode != "offline":
             policy = "must" if self.config.get("recipe") == _H5 else "allow"
-        # SDK defaults may upload command-line arguments, stdout and git diffs.
-        previous = {k: os.environ.get(k) for k in _PRIVACY}
-        os.environ.update(_PRIVACY)
-        argv, sys.argv = sys.argv, sys.argv[:1]
-        try:
+        with wb.private_wandb_session():
             run = wb.init_wandb_run(
                 name=f"imagenet-{kind}", job_type="imagenet-" + ("train" if kind == "train" else "profile"),
                 device=self.ctx.device, config={**self.config, "phase": kind.removeprefix("profile-"), "hostname": "four-chip-v6e"},
                 tags=["lookthere", "imagenet-1k", kind],
                 run_id=run_id, resume=policy, entity=entity,
             )
-        finally:
-            sys.argv = argv
-            for key, value in previous.items():
-                if value is None:
-                    os.environ.pop(key, None)
-                else:
-                    os.environ[key] = value
         if not wb.is_wandb_active(run):
             raise RuntimeError("Missing active W&B run")
         mode = run.settings.mode

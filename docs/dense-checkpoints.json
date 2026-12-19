@@ -1,0 +1,26 @@
+{
+  "lookthere90.pt": {
+    "bytes": 448780906,
+    "sha256": "588fd2cdc4d21450ab7f9e08ba17b350e8e8286e5d4ebcfcade0e36b5610a75b"
+  },
+  "lookwhere_dinov2.pt": {
+    "bytes": 443319506,
+    "sha256": "14c6bc607aca099e54ae717c4707f76b89b5552259e2bb586c87c53f0442aea1"
+  },
+  "t242.metrics.json": {
+    "bytes": 86219,
+    "sha256": "e1c562f646d086ced949a8d1891f631fc3bb89785648042403304ba8351ee537"
+  },
+  "t242.weights.pt": {
+    "bytes": 346546571,
+    "sha256": "59c4ef1a837bec62160d51e59448a2c74e59ada262c785622caeeb3f08c8b75a"
+  },
+  "t243.metrics.json": {
+    "bytes": 86228,
+    "sha256": "f652641ddfb821e072bb38f45ca57c51c0b3f361bd1d45d50aa9735f0ff4377b"
+  },
+  "t243.weights.pt": {
+    "bytes": 346546571,
+    "sha256": "1806aa950cb16f48814bbb57dda862a82935d9fec020daeb0f1798ca088e415b"
+  }
+}

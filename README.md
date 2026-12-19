@@ -13,9 +13,13 @@ balanced, shared readout. No claim of faster, more accurate inference follows
 from the coverage diagnostic alone.
 
 The [research workflow](docs/ai-research-workflow.md) separates engineering
-checks from the accuracy and inference decision. The [Ray pilot](docs/dense-throughput.md)
-improved readout fitting throughput. Long studies remain paused. After approval,
-`make dense-pilot` uses training scenes on a prepared four-chip host.
+checks from the accuracy and inference decision. On the same ADE20K training split
+with two seeds, the
+[Ray optimization](docs/dense-throughput.md) made fitting the dense readout
+1.56× and 1.78× as fast on four v6e chips. In the [two-seed calibration](https://github.com/engichang1467/softwhere/pull/44#issuecomment-7864731494),
+neither seed established a clear pixel mIoU advantage over spacing-matched
+LookWhere at any of the five patch budgets. Use `make dense-pilot` on a
+prepared four-chip host for training-only checks.
 Official scoring is a separate, preregistered operation. See the
 [runbook](docs/dense-replay.md#running-the-replay) for data requirements,
 hardware isolation, Ray input checks and experiment logging.

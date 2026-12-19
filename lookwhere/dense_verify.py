@@ -6,6 +6,7 @@ and digests. Do not publish the input directories or individual site assignments
 
 import argparse
 import hashlib
+import io
 import json
 from pathlib import Path
 
@@ -97,14 +98,60 @@ def _reference(root, checkpoint_sha256):
     return config, partial, None, digest([config, actual])
 
 
-def verify(reference, trial, *, checkpoint_sha256=None):
+def _check_reports(reports, budgets):
+    if (not isinstance(reports, dict) or set(reports) != set(map(str, budgets))
+            or any(not isinstance(row, dict) for row in reports.values())):
+        raise ValueError("Missing or invalid calibration report")
+
+
+def _distinct_runs(reference, trial):
+    if reference.samefile(trial):
+        raise ValueError("Use two distinct run directories")
+    ids = set()
+    for root in (reference, trial):
+        metrics = _read(root / "metrics.json")
+        if (metrics.get("config") != _read(root / "run.json")
+                or metrics.get("result") != _read(root / "complete.json")):
+            raise ValueError("Run metrics do not describe this calibration")
+        run_id = metrics.get("wandb_id")
+        if isinstance(run_id, str) and run_id.strip():
+            ids.add(run_id.strip())
+    if len(ids) != 2:
+        raise ValueError("Expected distinct W&B run identities")
+
+
+def _restart_cursor(reference, trial, step):
+    if (type(step) is not int or not 0 < step < 568 or step % 100 or reference != trial
+            or "score_source" in reference):
+        raise ValueError("Expected a scheduled fit restart under the same manifest")
+
+
+def _snapshot(path, sha256, config, step):
+    """Authenticate the retained input, independent of the two final fits."""
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != sha256:
+        raise ValueError("Wrong restart snapshot digest")
+    saved = torch.load(io.BytesIO(raw), map_location="cpu", weights_only=True)
+    states = saved["optimizer"]["state"]
+    if (saved["identity"] != digest(config) or saved["cursor"] != step
+            or len(states) != 2 or any(float(row["step"]) != step for row in states.values())):
+        raise ValueError("Restart snapshot does not match manifest or optimizer step")
+
+
+def verify(reference, trial, *, checkpoint_sha256=None, restart_step=None, restart_snapshot=None):
     """Check recovery with a trusted digest, or two complete compatible fits."""
-    recovery = checkpoint_sha256 is not None
+    recovery = checkpoint_sha256 is not None and restart_step is None
+    if ((restart_step is None) != (restart_snapshot is None)
+            or (restart_step is not None and not checkpoint_sha256)):
+        raise ValueError("Supply the restart step, snapshot and trusted SHA-256 together")
     _receipt(trial)
     if not recovery:
         _receipt(reference)
-    a, left, _, aid = _reference(reference, checkpoint_sha256)
+        _distinct_runs(reference, trial)
+    a, left, _, aid = _reference(reference, checkpoint_sha256 if recovery else None)
     b, right, _, bid = _inputs(trial)
+    _check_reports(left, BUDGETS[:-1] if recovery else BUDGETS)
+    _check_reports(right, BUDGETS)
     for config in (a, b):
         _check_config(config)
     if recovery:
@@ -125,7 +172,12 @@ def verify(reference, trial, *, checkpoint_sha256=None):
         if timing["resumed_step"] not in (0, 568):
             raise ValueError("Partially resumed reference")
         _fit_cursor(reference, timing["resumed_step"], score_only="score_source" in a)
-        _fit_cursor(trial, 0, score_only="score_source" in b)
+        if restart_step is not None:
+            _restart_cursor(a, b, restart_step)
+            _snapshot(restart_snapshot, checkpoint_sha256, a, restart_step)
+            if timing["resumed_step"] != 0:
+                raise ValueError("Expected a fresh reference for a fit restart")
+        _fit_cursor(trial, restart_step or 0, score_only="score_source" in b)
         execution = {"commit", "loader", "workers", "retain_pixels", "transfer_window", "profile_fit", "score_source"}
         differences = [k for k in (a.keys() | b.keys()) - execution if k not in a or k not in b or a[k] != b[k]]
         if differences:
@@ -152,7 +204,9 @@ def verify(reference, trial, *, checkpoint_sha256=None):
         checks[k] = dict(images=len(y["ids"]), policies=len(y["methods"]),
                          matched_reference=old is not None,
                          ordered_sites=current["selection_sha256"], masks=current["predictions_sha256"])
-    return dict(seed=b["seed"], mode="recovery" if recovery else "pair", cursor=568,
+    mode = "recovery" if recovery else "pair"
+    return dict(seed=b["seed"], mode="restart" if restart_step is not None else mode,
+                restart_step=restart_step, checkpoint_sha256=checkpoint_sha256, cursor=568,
                 reference_commit=a["commit"], trial_commit=b["commit"], budgets=checks)
 
 
@@ -160,5 +214,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reference", type=Path)
     parser.add_argument("trial", type=Path)
-    parser.add_argument("--checkpoint-sha256", help="Trusted SHA256 for the interrupted seed-42 run")
+    parser.add_argument("--checkpoint-sha256", help="Trusted SHA256 of the interrupted or intermediate checkpoint")
+    parser.add_argument("--restart-step", type=int, help="Scheduled cursor for a same-manifest fit restart")
+    parser.add_argument("--restart-snapshot", type=Path, help="Retained readout.pt from the interrupted fit")
     print(json.dumps(verify(**vars(parser.parse_args())), indent=2))

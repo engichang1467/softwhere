@@ -169,12 +169,20 @@ def test_complete_cursor_and_invalid_limits_need_no_ray(loader):
 
 @pytest.mark.skipif(os.environ.get("SOFTWHERE_TEST_DENSE_RAY") != "1",
                     reason="Opt in explicitly in an isolated CPU environment with ray[data]")
-def test_local_ray_parity():
+def test_local_ray_parity(tmp_path):
     ray = pytest.importorskip("ray")
     pytest.importorskip("ray.data")
     if ray.is_initialized():
         pytest.skip("This smoke test needs an isolated local runtime")
     with ray.init(address="local", num_cpus=2, num_gpus=0, include_dashboard=False):
+        # A failed CPU decode must abort the iterator without silently
+        # skipping the sample. A fresh index must then be usable.
+        records, hashes, seed, ctx, batch = _inputs(0)
+        records[0] = DensePair(records[0].id, tmp_path / "missing.jpg", records[0].mask)
+        failed = dense_ray.ray_cached_loader(records, hashes, seed, ctx, batch, workers=2, size=5)
+        with pytest.raises(ray.exceptions.RayTaskError, match="missing.jpg"):
+            next(iter(failed))
+
         for loader in (*LOADERS, dense_ray.ray_cached_loader):
             for rank in (0, 1):
                 _parity(loader, rank)

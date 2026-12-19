@@ -1,10 +1,10 @@
 # SoftWhere research workflow
 
-**Decision on 19 December 2026.** Keep long runs paused. The ICML method
-claim needs higher dense pixel mIoU **and** faster batch-one inference.
-The [current results](https://github.com/engichang1467/softwhere/pull/44#issuecomment-7863418945)
-show a faster way to fit a linear readout on a frozen backbone. They leave both parts of the
-method claim open.
+**Decision on 19 December 2026.** The [two-seed replay](https://github.com/engichang1467/softwhere/pull/44#issuecomment-7864731494)
+supports a faster way to fit the shared linear readout. Keep the selector
+defaults unchanged. A method claim still needs higher dense pixel mIoU
+and faster batch-one inference at the same operating point. Hold official
+scoring and the larger training study until their separate checks pass.
 
 ## What the review changed
 
@@ -13,13 +13,15 @@ method claim open.
 | [CUDA pilot](https://github.com/engichang1467/softwhere/pull/33) | One seed and a small development sample can catch execution mistakes. | Restore identical initial state and sample order for both arms. Respect the scheduler's visible devices, verify unique physical GPU IDs and lock them before dispatch. Leave unrelated services running. |
 | [ImageNet H5](https://github.com/engichang1467/softwhere/pull/42#issuecomment-7830454740) | The dense and native checkpoints reached 82.348% and 81.718% top-1 respectively. Native sparsity was 87.534%. Changing the checkpoint and allocation together confounds attribution. | Replay native and fixed budgets on identical weights. Match exposure across trained controls. Report selected K, padded width, tail latency and valid throughput by stage. |
 | [W&B labels](https://github.com/engichang1467/softwhere/pull/43#pullrequestreview-6422493841) | A normalized command identifies an entry point. | Record the tested SHA, lockfile digest, data and split hashes, checkpoint SHA-256, seed, policy, actual settings and worker topology. Keep raw arguments, credentials and private data out of public logs. |
-| [Dense calibration](https://github.com/engichang1467/softwhere/pull/44#issuecomment-7863418945) | The grid led all listed K = 72 controls. The +3.449 point gain over original LookWhere fell to +0.025 with distance-two suppression. | Keep the grid, matched spacing, native LookThere and legal exchange. Score the same model and budget for accuracy and latency. |
+| [Dense calibration](https://github.com/engichang1467/softwhere/pull/44#issuecomment-7864731494) | At K = 72, adding distance-two suppression to LookWhere reduced SoftWhere's +3.449 and +3.367 point advantages to +0.025 and −0.261. Grid led both seeds. | Keep grid, matched spacing, native LookThere and legal exchange. Score accuracy and latency at the same operating point. |
 
-The seed-42 calibration used 18,176 fitting images and 2,019 other training
-images. The matched-suppression nominal 95% interval spans −0.443 to +0.529
-mIoU points. Resampling 2,010 scenes gives −0.465 to +0.523. Use the 1,000
-linked donor groups only for the reassignment diagnostic. Neither interval
-establishes equivalence or superiority.
+The calibration used 18,176 fit images and 2,019 other training images.
+Resampling 2,010 calibration scenes gives nominal 95% intervals against matched
+NMS of [−0.465, +0.523] and [−0.725, +0.251] mIoU points. These intervals leave
+both signs plausible. Requiring two selected sites per crowded component
+reversed the coverage gain over plain LookWhere. Include both hit counts
+as mechanism diagnostics and reserve pixel mIoU for the accuracy decision.
+Use the 1,000 linked groups only for the donor reassignment diagnostic.
 
 ## Before official scoring
 
@@ -32,11 +34,12 @@ establishes equivalence or superiority.
    on all ranks. A pointer records a commit. Only a checked restore verifies
    the model and optimizer. Account separately for untimed saves. Check the
    W&B identity and history before any writable resume.
-3. After clearance, finish the training-only replay for both seeds and all
-   five budgets. Retest the [Ray optimization](dense-throughput.md) at full
-   exposure. A bounded depth-two queue with a cached index and retained
-   activations is the candidate. Test exact decisions, masks, count matrices,
-   peak memory, spills and worker failure. Keep single-policy extraction.
+3. The [two-seed engineering checks](dense-throughput.md) covered all five
+   budgets. Use the depth-two Ray queue, cached index and retained pixel
+   activations as an opt-in fit setting on this host. Verify parity again
+   after a hardware, preprocessing or precision change. Keep one policy per
+   extractor call and one image per loss chunk. More HBM use changed masks
+   in a grouped-policy test. Time scoring separately from fitting.
 4. Measure the trained candidate, LookWhere and D2 LookWhere at five
    budgets for both seeds, plus two native LookThere points. These **32
    measurements** lock one budget per method across seeds. Each LookWhere

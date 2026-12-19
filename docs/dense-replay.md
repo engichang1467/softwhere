@@ -167,9 +167,10 @@ and TorchTitan, TPU Sync and veRL to measured scaling needs.
 
 ## Running the replay
 
-The long calibration is paused. For the separate bounded Ray measurements,
-see [readout throughput and profiling](dense-throughput.md). The speed check
-uses only training images and has no automatic continuation.
+The [training-only calibration](https://github.com/engichang1467/softwhere/pull/44#issuecomment-7864731494)
+covers both seeds and all five budgets. See [readout throughput and
+profiling](dense-throughput.md) for full-fit results and the separate bounded
+Ray measurements. Official scoring requires its own registration.
 
 Use a separate four-chip v6e host for the replay. The control machine only
 needs cloud control and SSH/SCP. No target provisions capacity. Run the commands
@@ -254,6 +255,57 @@ recorded `.command`. After rechecking the lock, data, commit and identity,
 use the original launcher under `flock` with `--resume` and the same paths.
 The probe restarts from its committed batch cursor. Scoring can replay. A
 resumed session requires recording its separate W&B identity.
+
+### Verifying a restart
+
+A completed fit interrupted during scoring and an interrupted fit need
+different recovery procedures. Preserve the original directory, W&B history
+and launch receipts in both cases. Check the snapshot using an independently
+recorded SHA-256 before loading any weights. Keep new outputs in a fresh
+group and verify all four ranks. The launcher checks Ray shutdown as well
+as worker completion.
+
+**Completed fit.** For an interrupted seed-42 pilot, score the private copy
+without taking an optimizer step. Keep the same setup and pass the source
+directory containing `run.json` and `readout.pt`. Restore the original fit receipts,
+reports and rank shards as well when checking historical parity. The first
+run completed 568 updates and 76 cells across K = 16, 72, 128 and 136.
+The new K = 219 report has no complete historical reference.
+
+```bash
+export WANDB_GROUP="ade-recovered-$(date -u +%Y%m%dT%H%M%SZ)"
+DENSE_SEED=42 DENSE_LOADER=ray-core DENSE_WORKERS=2 DENSE_CHUNK=1 \
+  ./tpu/run_dense_replay.sh pilot --budgets 16 72 128 136 219 --common \
+    --score-chunk 8 --metric-workers 4 --policy-batch 1 --profile \
+    --score-from "${ORIGINAL:?source run directory}" --score-sha256 "${STAMP:?trusted hash}"
+
+UV_PROJECT_ENVIRONMENT="$PWD/personal/cpu" SOFTWHERE_BACKEND=cpu \
+  uv run --no-sync python -m lookwhere.dense_verify \
+    "$ORIGINAL" "personal/$WANDB_GROUP/pilot-42" --checkpoint-sha256 "$STAMP"
+```
+
+**Interrupted fit.** Resume a protected copy at its scheduled cursor under
+the same commit, configuration, data order and study lock. In the update-500
+test all ranks started at 500 and performed the remaining 68 updates. The
+[supervised restart](https://github.com/engichang1467/softwhere/blob/501d2b84d8564651d671eab91f8de406e4de2999/pr-44/calibration/restart.md)
+records the preflight digest and both AdamW counters. To check the result,
+point the verifier at the uninterrupted and restarted pilots, naming the
+original intermediate snapshot separately.
+
+```bash
+UV_PROJECT_ENVIRONMENT="$PWD/personal/cpu" SOFTWHERE_BACKEND=cpu \
+  uv run --no-sync python -m lookwhere.dense_verify \
+    "${REFERENCE:?uninterrupted pilot}" "${RESTARTED:?resumed pilot}" \
+    --restart-step 500 --restart-snapshot "${SNAPSHOT:?pinned step-500 readout.pt}" \
+    --checkpoint-sha256 "${MID_HASH:?trusted step-500 hash}"
+```
+
+Require identical final readout and optimizer tensors, ordered selections,
+mask digests, class counts, coverage and paired analyses for all 89 cells.
+Verify steps 501–568 of the W&B loss and gradient-norm traces separately.
+A comparison needs distinct run identities and matching completion receipts.
+This test covers same-host recovery from a snapshot. Recovery after a
+multi-host failure remains untested.
 
 ### Official development-split scoring
 

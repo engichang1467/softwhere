@@ -62,3 +62,73 @@ def test_equal_weights_can_hide_adam_drift():
         verify._compare_state(state(1.), state(2.))
     with pytest.raises(ValueError, match="history"):
         verify._compare_state(state(1., 567), state(1., 567))
+
+
+@pytest.mark.parametrize("budgets", [verify.BUDGETS, verify.BUDGETS[:-1]])
+def test_null_report_must_not_skip_a_finished_budget(budgets):
+    rows = {str(k): {"k": k} for k in budgets}
+    verify._check_reports(rows, budgets)
+    rows["136"] = None
+    with pytest.raises(ValueError, match="report"):
+        verify._check_reports(rows, budgets)
+    del rows["136"]
+    with pytest.raises(ValueError, match="report"):
+        verify._check_reports(rows, budgets)
+
+
+def test_separate_run_identities(tmp_path):
+    a, b = (tmp_path / name for name in ("reference", "trial"))
+    a.mkdir()
+    b.mkdir()
+    alias = tmp_path / "alias"
+    alias.symlink_to(a, target_is_directory=True)
+    with pytest.raises(ValueError, match="directories"):
+        verify._distinct_runs(a, alias)
+    meta = {"config": _config(), "result": {"test": True}}
+    for directory in (a, b):
+        write_json(directory / "run.json", meta["config"])
+        write_json(directory / "complete.json", meta["result"])
+    write_json(a / "metrics.json", dict(meta, wandb_id="run1"))
+    for bad in ("run1", None, "", " ", 42):
+        write_json(b / "metrics.json", dict(meta, wandb_id=bad))
+        with pytest.raises(ValueError, match="identities"):
+            verify._distinct_runs(a, b)
+    write_json(b / "metrics.json", dict(meta, wandb_id="run2", result={"test": False}))
+    with pytest.raises(ValueError, match="metrics"):
+        verify._distinct_runs(a, b)
+    write_json(b / "metrics.json", dict(meta, wandb_id="run2"))
+    verify._distinct_runs(a, b)
+
+
+@pytest.mark.parametrize("bad", [0, 1, 501, 568, 600, 500.0, True])
+def test_restart_is_a_scheduled_intermediate_cursor(bad):
+    verify._restart_cursor(_config(), _config(), 500)
+    with pytest.raises(ValueError, match="scheduled"):
+        verify._restart_cursor(_config(), _config(), bad)
+
+
+def test_restart_cannot_change_source_or_execution():
+    with pytest.raises(ValueError, match="scheduled"):
+        verify._restart_cursor(_config(), dict(_config(), commit="new"), 100)
+    source = dict(_config(), score_source={})
+    with pytest.raises(ValueError, match="scheduled"):
+        verify._restart_cursor(source, source, 100)
+
+
+def test_restart_snapshot_is_bound_to_cursor_configuration_and_optimizer(tmp_path):
+    snap = tmp_path / "step.pt"
+    state = {0: {"step": 500}, 1: {"step": 500}}
+    data = dict(cursor=500, identity=verify.digest(_config()), optimizer={"state": state})
+    torch.save(data, snap)
+    digest = hashlib.sha256(snap.read_bytes()).hexdigest()
+    verify._snapshot(snap, digest, _config(), 500)
+    with pytest.raises(ValueError, match="snapshot"):
+        verify._snapshot(snap, digest, _config(), 400)
+    with pytest.raises(ValueError, match="manifest"):
+        verify._snapshot(snap, digest, dict(_config(), seed=43), 500)
+    state[0]["step"] -= 1
+    torch.save(data, snap)
+    with pytest.raises(ValueError, match="digest"):
+        verify._snapshot(snap, digest, _config(), 500)
+    with pytest.raises(ValueError, match="optimizer"):
+        verify._snapshot(snap, hashlib.sha256(snap.read_bytes()).hexdigest(), _config(), 500)

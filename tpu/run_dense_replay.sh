@@ -57,10 +57,12 @@ if [[ $loader != native ]]; then
     "$address_file" 12 > "$out/ray.log" 2>&1 &
   supervisor=$!
   stop_head() {
-    kill -TERM "$supervisor" 2>/dev/null || true
-    wait "$supervisor" || true
+    local status=0
+    kill -TERM "$supervisor" 2>/dev/null || status=$?
+    wait "$supervisor" || status=$?
+    return "$status"
   }
-  trap stop_head EXIT
+  trap 'stop_head || true' EXIT
   for ((i=0; i<90; i++)); do
     [[ -s $address_file ]] && break
     kill -0 "$supervisor" 2>/dev/null || { echo "Check $out/ray.log" >&2; exit 1; }
@@ -74,7 +76,9 @@ run="$out/$mode-$seed"
 trial "$mode-$seed" -m lookwhere.dense_replay "${args[@]}"
 if [[ $loader != native ]]; then
   trap - EXIT
-  stop_head
+  # The address is unlinked before ray.init's context manager exits.
+  # Require a successful shutdown as well as removal of the file.
+  stop_head || { echo "Ray supervisor failed. Check $out/ray.log" >&2; exit 1; }
   test ! -e "$address_file"
 fi
 test -s "$run/complete.json"

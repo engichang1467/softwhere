@@ -4,7 +4,55 @@
 a sparse selector can improve both dense pixel mIoU and single-image latency.
 This engineering pilot measures a different quantity, **training images per
 second while fitting the shared linear readout**. Both the selector and feature
-extractor are frozen. The [registered vision study](dense-replay.md) stays paused.
+extractor are frozen. We completed the training-only calibration. The
+[registered vision study](dense-replay.md) still requires a separate launch.
+
+## Full training-partition calibration
+
+[Report, W&B and XProf](https://github.com/engichang1467/softwhere/pull/44#issuecomment-7864731494) · [Aggregate files and renderer](https://github.com/engichang1467/softwhere/tree/501d2b84d8564651d671eab91f8de406e4de2999/pr-44/calibration)
+
+We compared the combined change with Ray Core at depth two using 568 updates
+on 18,176 fit images. Each run scored 2,019 other training images at K = 16,
+72, 128, 136 and 219. The order was Core then cached for seed 42 and cached
+then Core for seed 43. The table always shows Core first. Each time is in
+seconds except mean step input wait in milliseconds across ranks.
+
+| Seed | Fit images/s | Rate gain | Fit (s) | Wait (ms) | Score (s) | Launcher (s) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 42 | 89.13 → 138.89 | +55.82% | 203.9 → 130.9 | 137.74 → 15.10 | 283.3 → 298.3 | 570 → 513 |
+| 43 | 87.87 → 156.56 | +78.18% | 206.9 → 116.1 | 139.06 → 14.39 | 293.7 → 294.7 | 615 → 524 |
+
+Both pairs reproduced all 568 logged losses and gradient norms, the final
+probe and AdamW state, ordered sites, mask digests and class counts for
+each of 89 policy and budget combinations. The experiment includes one full
+execution per setting per seed. Concurrent host checks and startup costs
+can affect timings. The launcher includes analysis and separate profiling.
+Do not extrapolate the fit gain to inference or to the entire workload.
+
+Six shorter alternating pairs per seed also passed the 5% gate on
+`404825c8`. The smallest paired gains were 89.00% and 80.41%.
+In separate 32-step fit runs, throughput rose from 95.87 to 203.11 images/s.
+The follow-up XProf captures put duty near 23% and 28%, with peak allocations
+of 4.76 and 3.90 GiB. The K = 72 scoring profiles used about 8.64 GiB per
+chip. The highest polled HBM fraction in the four full runs was
+27.7%. Polls can miss peaks. Measure useful throughput, numerical
+parity and headroom separately. A four-batch transfer window changed
+aggregate scoring throughput by less than 1% on 259 images and slowed K = 16.
+Keep the single-batch transfer window.
+
+For a fresh optimized fit, use the audited inputs on the cloud host with a
+new group and the same batch size as the control. Run each seed separately.
+
+```bash
+(
+export DENSE_LOADER=ray-cached DENSE_WORKERS=2 DENSE_CHUNK=1 WANDB_MODE=online
+for seed in 42 43; do
+  DENSE_SEED=$seed WANDB_GROUP="ade-fit-$seed-$(date -u +%Y%m%dT%H%M%SZ)" \
+    ./tpu/run_dense_replay.sh pilot --budgets 16 72 128 136 219 --common \
+      --retain-pixels --score-chunk 8 --metric-workers 4 --policy-batch 1 --profile || exit 1
+done
+)
+```
 
 ## What changed
 
@@ -20,12 +68,12 @@ The second change retains the pixel cross-entropy activations for backward,
 avoiding checkpoint recomputation. The combined path uses both changes. It
 keeps one image per loss chunk, one policy per extractor call and two pending
 batches per rank. Use `DENSE_LOADER=ray-cached DENSE_WORKERS=2 DENSE_CHUNK=1`
-with `--retain-pixels` for a future training-only pilot. Production defaults
+with `--retain-pixels` for the training-only fit. Production defaults
 and the official evaluation path stay unchanged. Dropping these options
 restores the previous behavior for a fresh run. Keep each output directory
 bound to its recorded configuration.
 
-## Paired timings
+## Earlier bounded timings for seed 42
 
 All trials use seed 42, global batch 32, the same K = 72 readout setup,
 FP32 input, BF16 extractor autocast and an FP32 affine readout. AdamW uses a
@@ -90,16 +138,16 @@ subset. It never resumes a calibration.
 
 ## How to interpret the calibration
 
-The 20,000 paired bootstrap draws use 2,019 images. The K = 72 difference
-against matched LookWhere NMS is +0.025 percentage points with a nominal
-95% interval of [−0.443, +0.529]. Grouping by 2,010 scenes gives
-[−0.465, +0.523]. Only the donor diagnostic uses 1,000 linked groups.
-These are exploratory estimates on a training partition. The full Study A
-command requires the common readout and all five budgets in protocol order.
+The 20,000 paired bootstrap draws use the same 2,019 images for both arms
+within a seed. At K = 72, SoftWhere minus matched LookWhere NMS is +0.025 pp
+[−0.443, +0.529] for seed 42 and −0.261 pp [−0.715, +0.240] for seed 43.
+These nominal 95% intervals condition on fitted weights. No budget has a
+positive lower bound against matched NMS. This training-only comparison
+cannot establish equivalence, deployment latency or independent accuracy.
 
 ## Inspect the results without a TPU
 
-On the cloud host, place the [published aggregates](https://github.com/engichang1467/softwhere/tree/cb41c6fd625de14c9879408c7e6e4a33547f40f4/pr-44)
+To reproduce the earlier bounded measurements, place the [published aggregates](https://github.com/engichang1467/softwhere/tree/cb41c6fd625de14c9879408c7e6e4a33547f40f4/pr-44)
 `measurements.json`, `timeline.json` and `fit.json` together in
 `personal/review`. The release also includes `SHA256SUMS` for all 27 files.
 Use the locked plotting environment to render the five overview charts

@@ -1,4 +1,4 @@
-"""Compare real training inputs through native, Ray Core and Ray Data loaders.
+"""Compare real training inputs through native, Ray Core, cached Ray and Ray Data loaders.
 
 Use a local, CPU-only Ray instance. No model, GPU or TPU is needed.
 """
@@ -16,7 +16,7 @@ from .dense_audit import write_json
 from .dense_batches import replay_loader, train_order
 from .dense_data import IGNORE_INDEX, discover_pairs
 from .dense_overlap import load_overlap
-from .dense_ray import ray_core_loader, ray_data_loader
+from .dense_ray import ray_cached_loader, ray_core_loader, ray_data_loader
 
 
 def fingerprint(loader):
@@ -37,7 +37,7 @@ def fingerprint(loader):
 
 def compare(records, hashes, *, seed=42, world=4, batch=8, workers=2):
     """Simulate rank assignments serially. Equal hashes span both views, donors and all tail slots."""
-    loaders = (replay_loader, ray_core_loader, ray_data_loader)
+    loaders = (replay_loader, ray_core_loader, ray_cached_loader, ray_data_loader)
     output = {}
     for loader in loaders:
         ids, digests, masked = [], [], 0

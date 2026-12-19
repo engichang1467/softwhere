@@ -106,14 +106,20 @@ def _read_history(path, plan=_PLAN):
     return history
 
 
-def _reconcile(run, history, through, scope):
-    """Repair journal events fsynced before an interrupted SDK upload."""
+def _resume_prefix(prior, history, through, scope):
+    """Check the original run read-only before the SDK mutates any remote state."""
     from tools.imagenet_verify42 import _history
-    from tools.verify_imagenet41 import _compare
+    from tools.verify_imagenet41 import _LINK, _PROJECT, _compare
 
-    remote = wb.wandb.Api().run(run.path)
-    if (remote.id != run.id or remote.url.rstrip("/") != run.url.rstrip("/")
-            or remote.project != scope["project"] or (scope["entity"] and remote.entity != scope["entity"])
+    link = re.fullmatch(rf"{_LINK}/({_PROJECT})/runs/([a-f0-9]{{12}})/?", prior["wandb_url"])
+    if not link or link[2] != prior["run_id"]:
+        raise ValueError("Invalid H5 W&B identity in receipt")
+    entity, project = link[1].split("/")
+    if project != scope["project"] or scope["entity"] not in (None, entity):
+        raise ValueError("H5 W&B identity conflicts with configured destination")
+    remote = wb.wandb.Api().run(f"{link[1]}/{link[2]}")
+    if (remote.id != link[2] or remote.url.rstrip("/") != prior["wandb_url"].rstrip("/")
+            or remote.project != project or remote.entity != entity
             or (remote.group or None) != scope["group"]):
         raise ValueError("H5 W&B identity disagrees with the original study")
     saved = _history(remote.scan_history(use_cache=False), "train/step")
@@ -126,10 +132,8 @@ def _reconcile(run, history, through, scope):
             gap = step
     # A lower step rewinds the audit cursor. Replay the complete retained suffix
     # from the first gap, only after checking the whole prefix for contradictions.
-    if gap is not None:
-        for step, row in retained.items():
-            if step >= gap:
-                run.log({"train/step": step, **row})
+    return entity, [{"train/step": step, **row} for step, row in retained.items()
+                    if gap is not None and step >= gap]
 
 
 def _progress(history, path, plan=_PLAN):
@@ -254,7 +258,7 @@ class Tracker:
         self.last_step = -1
         self.submitted = set()
 
-    def _open(self, kind, run_id, resume=False):
+    def _open(self, kind, run_id, resume=False, entity=None):
         if not self.enabled:
             return None
         policy = None
@@ -269,7 +273,7 @@ class Tracker:
                 name=f"imagenet-{kind}", job_type="imagenet-" + ("train" if kind == "train" else "profile"),
                 device=self.ctx.device, config={**self.config, "phase": kind.removeprefix("profile-"), "hostname": "four-chip-v6e"},
                 tags=["lookthere", "imagenet-1k", kind],
-                run_id=run_id, resume=policy,
+                run_id=run_id, resume=policy, entity=entity,
             )
         finally:
             sys.argv = argv
@@ -315,7 +319,8 @@ class Tracker:
         if online_resume and (self.mode != "online" or not prior.get("wandb_url")
                               or prior.get("wandb_scope", scope) != scope):
             raise ValueError("H5 W&B identity changed before resume")
-        self.run = self._open("train", run_id, resume=path.exists())
+        entity, pending = _resume_prefix(prior, history, step, scope) if online_resume else (None, [])
+        self.run = self._open("train", run_id, resume=path.exists(), entity=entity)
         url = self._url(self.run)
         if online_resume and prior["wandb_url"].rstrip("/") != url.rstrip("/"):
             raise ValueError("H5 W&B identity changed during resume")
@@ -330,8 +335,8 @@ class Tracker:
             for prefix in ("val", "timing", "checkpoint"):
                 self.run.define_metric(prefix + "/*", step_metric="train/step")
 
-        if online_resume and "train/window_images" in history.get(step, {}):
-            _reconcile(self.run, history, step, scope)
+        for event in pending:
+            self.run.log(event)
         # Setup must succeed before replacing any receipt or adopting the old journal.
         _write(path, self.receipt)
         self.history = history

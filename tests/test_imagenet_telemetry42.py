@@ -22,6 +22,17 @@ def isolated(monkeypatch):
     monkeypatch.setenv("SOFTWHERE_XPROF", "0")
     monkeypatch.setattr(telemetry.wb, "init_wandb_run", Mock(side_effect=AssertionError("Unexpected SDK call")))
     monkeypatch.setattr(telemetry.wb.wandb, "teardown", Mock())
+    monkeypatch.setenv("WANDB_PROJECT", "softwhere")
+    monkeypatch.setenv("WANDB_ENTITY", "team")
+    monkeypatch.setenv("WANDB_GROUP", "trial")
+
+    def lookup(path):
+        entity, project, run_id = path.split("/")
+        return SimpleNamespace(id=run_id, project=project, entity=entity,
+                               url=f"https://wandb.ai/{entity}/{project}/runs/{run_id}",
+                               group=telemetry.os.environ["WANDB_GROUP"], scan_history=Mock(return_value=[]))
+
+    monkeypatch.setattr(telemetry.wb.wandb, "Api", lambda: SimpleNamespace(run=lookup))
 
 
 def test_h5_milestone_retry_and_identity(tmp_path, monkeypatch):
@@ -30,7 +41,7 @@ def test_h5_milestone_retry_and_identity(tmp_path, monkeypatch):
     def open_run(**options):
         assert options["config"] == dict(H5, phase="train", hostname="four-chip-v6e")
         run = Mock(id=options["run_id"], options=options, summary={}, settings=SimpleNamespace(mode="online"),
-                   url="https://example.invalid/runs/" + options["run_id"])
+                   url="https://wandb.ai/team/softwhere/runs/" + options["run_id"])
         run.log_artifact.return_value.wait.return_value = SimpleNamespace(
             state="COMMITTED" if runs else "PENDING", id="artifact", url=run.url + "/weights")
         runs.append(run)
@@ -146,7 +157,7 @@ def test_h5_refuses_online_identity_drift_without_rewriting_receipt(tmp_path, mo
 
     def open_run(**opts):
         run = Mock(id=opts["run_id"], summary={}, settings=SimpleNamespace(mode="online"),
-                   url="https://example.invalid/runs/" + opts["run_id"])
+                   url="https://wandb.ai/initial/initial/runs/" + opts["run_id"])
         if calls and change == "url":
             run.url = "https://other.invalid/runs/" + run.id
         if calls and change == "metric":
@@ -181,8 +192,8 @@ def test_h5_refuses_online_identity_drift_without_rewriting_receipt(tmp_path, mo
 def test_reconcile_upload_gap_replays_only_the_committed_suffix(monkeypatch):
     from tools.verify_imagenet41 import Mismatch
 
-    run = Mock(id="abcd12345678", path="team/softwhere/abcd12345678",
-               url="https://example.invalid/runs/abcd12345678")
+    run = SimpleNamespace(id="abcd12345678", url="https://wandb.ai/team/softwhere/runs/abcd12345678")
+    prior = {"run_id": run.id, "wandb_url": run.url}
     remote = SimpleNamespace(id=run.id, url=run.url, project="softwhere", group="trial", entity="team",
                              scan_history=Mock())
     api = Mock()
@@ -192,21 +203,18 @@ def test_reconcile_upload_gap_replays_only_the_committed_suffix(monkeypatch):
     journal = {s: {"step": s, "train/loss": 1., "train/window_images": 6400} for s in (50, 100, 150, 200)}
     saved = [{"train/step": s, "train/loss": 1., "train/window_images": 6400} for s in journal]
     remote.scan_history.return_value = saved
-    telemetry._reconcile(run, journal, 150, scope)
-    run.log.assert_not_called()
+    assert telemetry._resume_prefix(prior, journal, 150, scope) == ("team", [])
     remote.scan_history.assert_called_once_with(use_cache=False)
     del saved[1]["train/window_images"]
-    telemetry._reconcile(run, journal, 150, scope)
-    assert [c.args[0] for c in run.log.call_args_list] == [
+    _, pending = telemetry._resume_prefix(prior, journal, 150, scope)
+    assert pending == [
         {"train/step": s, "train/loss": 1., "train/window_images": 6400} for s in (100, 150)]
-    run.log.reset_mock()
     saved[2]["train/loss"] = 9.
     with pytest.raises(Mismatch, match="conflicting_resume_history"):
-        telemetry._reconcile(run, journal, 150, scope)
+        telemetry._resume_prefix(prior, journal, 150, scope)
     remote.group = "other"
     with pytest.raises(ValueError, match="identity"):
-        telemetry._reconcile(run, journal, 150, scope)
-    run.log.assert_not_called()
+        telemetry._resume_prefix(prior, journal, 150, scope)
 
 
 def test_scope_resolves_dotenv_before_opening_run(tmp_path, monkeypatch):
@@ -226,3 +234,33 @@ def test_scope_resolves_dotenv_before_opening_run(tmp_path, monkeypatch):
     tracker.finish(False)
     assert seen
     assert json.loads((tmp_path / "telemetry.json").read_bytes())["wandb_scope"]["project"] == "from-file"
+
+
+@pytest.mark.parametrize("conflict", ["group", "value", "receipt"])
+def test_remote_conflict_rejected_before_any_wandb_write(tmp_path, monkeypatch, conflict):
+    from tools.verify_imagenet41 import Mismatch
+
+    monkeypatch.setenv("WANDB_MODE", "online")
+    run_id = "0123456789ab"
+    url = f"https://wandb.ai/team/softwhere/runs/{run_id}"
+    path = tmp_path / "telemetry.json"
+    prior = dict(run_id=run_id, recipe="h5-b128", wandb_mode="online",
+                 wandb_url=url + ("f" if conflict == "receipt" else ""))
+    path.write_text(json.dumps(prior))
+    history = tmp_path / "history.ndjson"
+    history.write_text(json.dumps({"step": 50, "train/window_images": 6400, "train/loss": 1.}) + "\n")
+    before = path.read_bytes(), history.read_bytes()
+    remote = SimpleNamespace(id=run_id, project="softwhere", entity="team", url=url,
+                             group="other" if conflict == "group" else "trial",
+                             scan_history=Mock(return_value=[{"train/step": 50, "train/loss": 9.}]))
+    api = Mock()
+    api.run.return_value = remote
+    monkeypatch.setattr(telemetry.wb.wandb, "Api", lambda: api)
+    tracker = telemetry.Tracker(tmp_path, H5, CPU)
+    with pytest.raises((ValueError, Mismatch), match="identity|conflicting_resume_history"):
+        tracker.log(50, {"train/starting_update": 50})
+    tracker.finish(False)
+    telemetry.wb.init_wandb_run.assert_not_called()
+    if conflict == "receipt":
+        api.run.assert_not_called()
+    assert (path.read_bytes(), history.read_bytes()) == before

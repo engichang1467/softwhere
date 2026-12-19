@@ -6,7 +6,8 @@ Experiment 2 of SoftWhere TextAware. Measure the full 15 dense + 20 GRPO epoch L
 
 The [completed run and its 19 figures](https://github.com/engichang1467/softwhere/pull/42#issuecomment-7830454740)
 used [`7c36289f`](https://github.com/engichang1467/softwhere/commit/7c36289f318ac551893e6abca7d050617b5aa265)
-for training and [`ae26176f`](https://github.com/engichang1467/softwhere/commit/ae26176f946ba8011e4d670a8b09283e9074d687)
+for training, [`ba040229`](https://github.com/engichang1467/softwhere/commit/ba040229940cd51865aa11a4aac842cab959407a)
+for the four-chip replay and [`ae26176f`](https://github.com/engichang1467/softwhere/commit/ae26176f946ba8011e4d670a8b09283e9074d687)
 for the historical report. Use an isolated cloud checkout of the matching
 revision for each step. Training hashes the source and `uv.lock`. Changing
 telemetry, training code or the lockfile changes this identity. Keep the
@@ -55,8 +56,8 @@ Four ranks × 32 inputs give 10,010 updates per epoch. Each last batch has 15 va
 Run from a clean checkout of the tested commit on the already provisioned host. Use the same audited pack, DINO weights, locked TPU environment and private `.env` as the pilot. Check that no other study owns the host. If the checkout is separate, hard-link its `personal/tpu-study.lock` to the host's common study lock before launching. The shell checks both volumes and refuses to train without successful smoke and profile receipts.
 
 ```bash
-export IMAGENET_PACK=/dev/shm/softwhere-in1k-49e2ee26/packed
-export DINO_WEIGHTS=/mnt/data/softwhere/personal/imagenet40/model.safetensors
+export IMAGENET_PACK="${IMAGENET_PACK:?Set the verified pack directory on the cloud host}"
+export DINO_WEIGHTS="${DINO_WEIGHTS:?Set the verified weights file on the cloud host}"
 export WANDB_GROUP="in1k-h5-$(git rev-parse --short=8 HEAD)"
 make imagenet-h5-smoke
 make imagenet-h5-profile
@@ -69,7 +70,7 @@ For interruption recovery, keep the original group, private W&B identity, commit
 
 ## Verification and reporting
 
-Use the reporting revision of PR #42 on the workstation. Leave the TPU pinned to the measured commit. Copy the private group and `tpu/observe41.py` output into a protected directory. The observer reads four chip rows from the existing tpu-top pane. The report sorts samples by timestamp and shows gaps. Keep the original profile launcher log for per-phase event-limit warnings. The stored raw profile and the parser output can have different coverage.
+Use a separate, locked CPU environment on the approved cloud host for the reporting revision. Leave the training checkout pinned to the measured commit. Keep the group and monitor samples in a protected cloud directory. Limit workstation use to SSH, SCP and cloud control. The observer reads four chip rows from the existing tpu-top pane. The report sorts samples by timestamp and shows gaps. Keep the original profile launcher log for per-phase event-limit warnings. The stored raw profile and the parser output can have different coverage.
 
 ```bash
 uv run --env-file .env --no-sync python -m tools.imagenet_verify42 --root "$GROUP_DIR" --final --output "$PRIVATE/readback.json"
@@ -85,7 +86,7 @@ Only publish reviewed aggregate figures, the PDF and summary JSON. Preserve sepa
 
 This follow-up is exploratory. We added it after seeing intermediate aggregate scores. Compare the **scheduled** dense endpoint at epoch 15 with the native endpoint at epoch 35. The result measures the combined change in training and inference policy for one seed. It cannot isolate the effect of the GRPO objective.
 
-Run once after training exits, from a separate reporting checkout on the same mounted volume. Keep the original fit group and packed data read-only. The launcher acquires the original study lock, requires success from all four replay ranks and writes a SHA-256 receipt in a new private output directory. Set `GROUP_DIR` to the original absolute study directory and `PAIRS_DIR` to an unused path outside that checkout and the pack. Retain the two input environment variables from the reproduction instructions.
+For a separately authorized replay, use the replay revision in its own cloud checkout on the same mounted volume after training exits. Keep the original fit group and packed data read-only. The launcher acquires the original study lock, requires success from all four replay ranks and writes a SHA-256 receipt in a new private output directory. Set `GROUP_DIR` to the original absolute study directory and `PAIRS_DIR` to an unused path outside that checkout and the pack. Retain the two input environment variables from the reproduction instructions.
 
 ```bash
 bash tpu/run_imagenet_pairs42.sh "$GROUP_DIR" "$PAIRS_DIR"
@@ -93,7 +94,7 @@ bash tpu/run_imagenet_pairs42.sh "$GROUP_DIR" "$PAIRS_DIR"
 
 The replay verifies the measured [training revision](https://github.com/engichang1467/softwhere/commit/7c36289f318ac551893e6abca7d050617b5aa265), source and pack hashes, both milestone weights and sampler settings. It runs validation with the original row order, seed 42, eight images per rank, FP32 inputs and BF16 autocast. Each checkpoint must reproduce the logged top-1 and top-5 counts, selection aggregates and losses (absolute CE tolerance 1e−6). Each row must have exactly one owner. Never substitute unpaired estimates for missing predictions. Account for the extra inference time separately from the fit.
 
-Copy only `pairs.ok` and `pairs.json` into a private replay directory on the reporting machine. Add `--pairs "$PAIRS_DIR"` to the strict report command. It verifies the digest and endpoint margins and regenerates the intervals. The public `metrics.json` contains 18 counts under `paired.contingency`. Axis 1 separates byte-disjoint images from overlaps. Axes 2 and 3 give dense and final outcomes respectively, ordered as a top-five miss, a top-five hit outside rank one, and a top-one hit. No images, labels or individual predictions leave the host.
+Copy only `pairs.ok` and `pairs.json` into the protected replay directory on the same cloud host. Add `--pairs "$PAIRS_DIR"` to the strict report command. It verifies the digest and endpoint margins and regenerates the intervals. The public `metrics.json` contains 18 counts under `paired.contingency`. Axis 1 separates byte-disjoint images from overlaps. Axes 2 and 3 give dense and final outcomes respectively, ordered as a top-five miss, a top-five hit outside rank one, and a top-one hit. No images, labels or individual predictions leave the host.
 
 Reproduce the paired statistics from the public report alone with the same locked Python environment.
 

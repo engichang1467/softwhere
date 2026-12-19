@@ -121,3 +121,17 @@ def test_perceiver_baseline(cfg, feats):
     assert out["media_tokens"].shape == (3, 6, 16)
     assert out["diversity_loss"].item() == 0.0
     assert r(torch.randn(1, 17, 32))["media_tokens"].shape == (1, 6, 16)
+
+
+@pytest.mark.parametrize("variant", ["v10", "v11"])
+def test_question_conditions_scores_only_on_121_token_grid(cfg, variant):
+    torch.manual_seed(42)
+    cfg.selection_mode = "question_aware"
+    cfg.softwhere_variant = variant
+    cfg.vision_grid_size = 11
+    selector = SoftWhereResampler(cfg)
+    features = torch.randn(1, 121, cfg.vision_hidden_size).expand(2, -1, -1)
+    out = selector(features, question=torch.randn(2, cfg.llm_hidden_size))
+    assert not torch.allclose(out["attn"][0], out["attn"][1])
+    selected = features[torch.arange(2)[:, None], out["patch_indices"]]
+    torch.testing.assert_close(out["media_tokens"][:, cfg.num_foveal_tokens:], selector._project(selected))

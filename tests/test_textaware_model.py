@@ -639,3 +639,90 @@ class TestTrainLoop:
         ckpt = torch.load(latest_checkpoint(tmp_path / "run"), weights_only=True)
         assert ckpt["step"] == 3
         assert ckpt["xattn_blocks"]["0.attn_gate"].abs().item() > 0  # gates start at 0
+
+
+@pytest.mark.parametrize("mode", ["image_only", "question_aware"])
+def test_selection_depends_only_on_masked_question(mode):
+    model = build_model(selection_mode=mode)
+    image = torch.randn(1, 3, 64, 64)
+    # Same image, different questions. The last row changes only the template,
+    # answer and padding. Deliberately overmark the image, answer and padding.
+    ids = torch.tensor([[5, IMAGE_TOKEN_ID, 7, 8, 0],
+                        [5, IMAGE_TOKEN_ID, 9, 8, 0],
+                        [6, IMAGE_TOKEN_ID, 7, 10, 11]])
+    labels = torch.full_like(ids, -100)
+    labels[:, 3] = ids[:, 3]
+    out = model(input_ids=ids, pixel_values=image.expand(3, -1, -1, -1),
+                attention_mask=torch.tensor([[1, 1, 1, 1, 0]] * 3),
+                question_mask=torch.tensor([[0, 1, 1, 1, 1]] * 3), labels=labels)
+    assert torch.equal(out.patch_indices[0], out.patch_indices[2])
+    torch.testing.assert_close(out.foveal_maps[0], out.foveal_maps[2])
+    assert torch.equal(out.patch_indices[0], out.patch_indices[1]) == (mode == "image_only")
+
+
+def test_answer_only_gradient_reaches_question_projection():
+    model = build_model(open_gates=True, selection_mode="question_aware")
+    model.configure_trainable_parameters()
+    out = model(input_ids=torch.tensor([[IMAGE_TOKEN_ID, 7, 8, 9]]),
+                question_mask=torch.tensor([[0, 1, 1, 0]]),
+                labels=torch.tensor([[-100, -100, -100, 9]]),
+                pixel_values=torch.randn(1, 3, 64, 64))
+    out.loss.backward()
+    grad = model.resampler.question_projection.weight.grad
+    assert torch.isfinite(grad).all() and grad.norm() > 0
+    assert model.get_input_embeddings().weight.grad is None
+
+
+@pytest.mark.parametrize("mask", [None, torch.tensor([[1, 0, 1]])])
+def test_question_required_for_selection(mask):
+    model = build_model(selection_mode="question_aware")
+    with pytest.raises(ValueError, match="question_mask"):
+        model(input_ids=torch.tensor([[IMAGE_TOKEN_ID, 7, 8]]),
+              labels=torch.tensor([[-100, -100, 8]]), question_mask=mask,
+              pixel_values=torch.randn(1, 3, 64, 64))
+
+
+def test_question_generation_cache_parity():
+    model = build_model(open_gates=True, selection_mode="question_aware")
+    kwargs = dict(input_ids=torch.tensor([[IMAGE_TOKEN_ID, 7, 8]]),
+                  question_mask=torch.tensor([[0, 1, 1]]),
+                  pixel_values=torch.randn(1, 3, 64, 64),
+                  max_new_tokens=3, do_sample=False, pad_token_id=0)
+    assert torch.equal(model.generate(**kwargs, use_cache=True),
+                       model.generate(**kwargs, use_cache=False))
+
+
+def test_question_mask_from_rendered_chat_and_padding(tmp_path):
+    from PIL import Image
+    from tokenizers import Tokenizer, models, pre_tokenizers
+    from transformers import PreTrainedTokenizerFast
+
+    from textaware.data import AlignmentDataset, FlamingoProcessor, collate_fn
+
+    vocab = ["[UNK]", "<image>", "User", "Assistant", "Which", "bus", "red"]
+    backend = Tokenizer(models.WordLevel(dict(zip(vocab, range(len(vocab)))), unk_token="[UNK]"))
+    backend.pre_tokenizer = pre_tokenizers.WhitespaceSplit()
+    processor = FlamingoProcessor.__new__(FlamingoProcessor)
+    processor.question_aware = True
+    processor.image_processor = lambda **kwargs: {"pixel_values": torch.zeros(1, 3, 64, 64)}
+    processor.tokenizer = PreTrainedTokenizerFast(tokenizer_object=backend, unk_token="[UNK]")
+    processor.tokenizer.add_special_tokens({"additional_special_tokens": ["<image>"]})
+    processor.tokenizer.chat_template = (
+        "User {{ messages[0]['content'] }} Assistant "
+        "{% if messages|length > 1 %}{{ messages[1]['content'] }}{% endif %}"
+    )
+    Image.new("RGB", (64, 64)).save(tmp_path / "sample.png")
+    dataset = AlignmentDataset.__new__(AlignmentDataset)
+    dataset.processor = processor
+    dataset.data_dir = tmp_path
+    dataset.max_seq_len = 32
+    dataset.dataset = [
+        {"image": "sample.png", "conversations": [{"value": prompt}, {"value": "red bus"}]}
+        for prompt in ("<image>\nWhich bus", "bus <image>")
+    ]
+    batch = collate_fn([dataset[0], dataset[1]], pad_token_id=0)
+    assert batch["question_mask"].tolist() == [
+        [False, False, True, True, False, False, False],
+        [False, True, False, False, False, False, False],
+    ]
+    assert batch["labels"][batch["question_mask"]].eq(-100).all()

@@ -83,6 +83,7 @@ class TextAwareOutput(ModelOutput):
     image_hidden_states: torch.FloatTensor | None = None
     diversity_loss: torch.FloatTensor | None = None
     foveal_maps: torch.FloatTensor | None = None
+    patch_indices: torch.LongTensor | None = None
 
 
 class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
@@ -229,27 +230,50 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
     # Vision -> media tokens
     # ------------------------------------------------------------------
 
-    def get_image_features(self, pixel_values: torch.Tensor) -> dict[str, torch.Tensor]:
+    def get_image_features(
+        self, pixel_values: torch.Tensor, question: torch.Tensor | None = None,
+    ) -> dict[str, torch.Tensor]:
         """Encode and resample images into media tokens.
 
         Returns the resampler output dict; ``media_tokens`` has shape
         ``(num_images, num_media_tokens, llm_hidden_size)``.
         """
-        return self.resampler(self.vision_encoder(pixel_values))
+        features = self.vision_encoder(pixel_values)
+        if self.config.selection_mode == "question_aware":
+            return self.resampler(features, question=question)
+        return self.resampler(features)
+
+    def _pool_questions(self, input_ids, question_mask, attention_mask, labels, counts):
+        """Use frozen input embeddings, never contextualized decoder states."""
+        if question_mask is None or question_mask.shape != input_ids.shape:
+            raise ValueError("question_aware selection requires question_mask aligned with input_ids")
+        valid = question_mask.bool() & input_ids.ne(self.image_token_id)
+        if attention_mask is not None:
+            valid = valid & attention_mask.bool()
+        if labels is not None:
+            valid = valid & labels.eq(-100)
+        lengths = valid.sum(dim=1, keepdim=True)
+        if ((counts > 0) & (lengths.squeeze(1) == 0)).any():
+            raise ValueError("question_mask must include valid question tokens for each image sample")
+        with torch.no_grad():
+            embeddings = self.get_input_embeddings()(input_ids)
+            pooled = embeddings.masked_fill(~valid.unsqueeze(-1), 0).sum(dim=1, dtype=torch.float32)
+        return pooled / lengths.clamp_min(1)
 
     def _build_media(
         self,
         input_ids: torch.LongTensor,
         pixel_values: torch.FloatTensor,
+        question_mask=None,
+        attention_mask=None,
+        labels=None,
     ) -> dict:
         """Group per-image media tokens into ``(B, M, n, D)`` batch slots.
 
         Images arrive flat (one row per image in the batch); each sample claims
         as many as it has ``<image>`` markers, in order.
         """
-        resampled = self.get_image_features(pixel_values)
-        media_tokens = resampled["media_tokens"]  # (num_images, n, D)
-        num_images, n_tok, dim = media_tokens.shape
+        num_images = pixel_values.shape[0]
 
         counts = (input_ids == self.image_token_id).sum(dim=1)  # (B,)
         batch_size = input_ids.shape[0]
@@ -260,6 +284,16 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
                 "Each image needs exactly one <image> marker."
             )
 
+        sample_idx = torch.repeat_interleave(
+            torch.arange(batch_size, device=counts.device), counts, output_size=num_images
+        )
+        question = None
+        if self.config.selection_mode == "question_aware":
+            pooled = self._pool_questions(input_ids, question_mask, attention_mask, labels, counts)
+            question = pooled[sample_idx]
+        resampled = self.get_image_features(pixel_values, question)
+        media_tokens = resampled["media_tokens"]
+        _, n_tok, dim = media_tokens.shape
         max_images = max(1, int(counts.max().item()))
         media = media_tokens.new_zeros(batch_size, max_images, n_tok, dim)
         media_valid = torch.zeros(
@@ -273,9 +307,6 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         )
 
         if num_images > 0:
-            sample_idx = torch.repeat_interleave(
-                torch.arange(batch_size, device=counts.device), counts
-            )
             offsets = torch.cumsum(counts, dim=0) - counts
             slot_idx = torch.arange(num_images, device=counts.device) - offsets[sample_idx]
             media[sample_idx, slot_idx] = media_tokens
@@ -290,6 +321,7 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
             "counts": counts,
             "media_tokens": media_tokens,
             "attn": resampled["attn"],
+            "patch_indices": resampled.get("patch_indices"),
             "diversity_loss": resampled["diversity_loss"],
         }
 
@@ -307,7 +339,8 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         if self.training:
             img_size = self.config.image_size
             dummy_pixel = torch.zeros(1, 3, img_size, img_size, device=device, dtype=dtype)
-            resampled = self.get_image_features(dummy_pixel)
+            dummy_question = dummy_pixel.new_zeros(1, self.config.llm_hidden_size)
+            resampled = self.get_image_features(dummy_pixel, dummy_question)
             media_tokens = resampled["media_tokens"]
             media = media_tokens[:1].unsqueeze(0).expand(batch_size, -1, -1, -1) * 0.0
             diversity_loss = resampled["diversity_loss"] * 0.0
@@ -348,6 +381,7 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         inputs_embeds: torch.FloatTensor | None = None,
         labels: torch.LongTensor | None = None,
         use_cache: bool | None = None,
+        question_mask: torch.Tensor | None = None,
         **kwargs,
     ) -> TextAwareOutput:
         if input_ids is None:
@@ -360,7 +394,7 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         is_decode_step = self._past_length(cache) > 0
 
         if pixel_values is not None and has_markers:
-            state = self._build_media(input_ids, pixel_values)
+            state = self._build_media(input_ids, pixel_values, question_mask, attention_mask, labels)
             self._media_state = state
             offset = torch.zeros_like(state["counts"])
         elif is_decode_step and self._media_state is not None:
@@ -425,6 +459,7 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
             image_hidden_states=state["media_tokens"],
             diversity_loss=state["diversity_loss"],
             foveal_maps=state["attn"],
+            patch_indices=state.get("patch_indices"),
         )
 
     def _prepare_cache_for_generation(self, generation_config, model_kwargs, *args, **kwargs):
@@ -453,6 +488,7 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         build ``text_time``); pixel values are only needed on the first step,
         after which the resampled media stay cached on the model.
         """
+        question_mask = kwargs.pop("question_mask", None)
         kwargs.pop("inputs_embeds", None)
         model_inputs = self.language_model.prepare_inputs_for_generation(
             input_ids, cache=cache, **kwargs
@@ -463,6 +499,12 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
 
         if self._past_length(cache) == 0:
             model_inputs["pixel_values"] = pixel_values
+            if question_mask is not None:
+                # Uncached generation replays the prompt plus generated tokens.
+                extra = input_ids.shape[1] - question_mask.shape[1]
+                if extra < 0:
+                    raise ValueError("question_mask is longer than the prompt")
+                model_inputs["question_mask"] = torch.nn.functional.pad(question_mask, (0, extra))
 
         return model_inputs
 

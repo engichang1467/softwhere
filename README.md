@@ -86,6 +86,19 @@ uv run --no-sync python -m textaware.train --resampler perceiver ...   # Perceiv
 ```
 
 `--data-dir` holds LLaVA-Pretrain (`blip_laion_cc_sbu_558k.json` plus images).
+
+Pass `--selection-mode question_aware` with the SoftWhere resampler to condition
+patch scores on the user question. The default `image_only` preserves existing
+checkpoints. The alignment loader uses tokenizer offsets to isolate user content.
+For direct forward or generation calls, pass a boolean `question_mask` shaped
+like `input_ids`, true only for question tokens. Each image in a sample uses the
+same question. Inspect `output.patch_indices` for the selected sites per image.
+
+The selector adds a learned projection of normalized, mean-pooled frozen token
+embeddings before scoring. Visual values still come from the original dense
+SigLIP2 grid. LLaVA caption prompts can exercise this path, but measuring
+localized selection requires paired questions about distinct image regions.
+
 Checkpoints contain only the trainable stack, saved on CPU under
 `--output-dir/<run id>/`. Pass `--resume <run id>` to continue.
 

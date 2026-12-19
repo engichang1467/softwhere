@@ -36,6 +36,7 @@ class TextAwareConfig(PretrainedConfig):
         text_config: dict | None = None,
         vision_tower_config: dict | None = None,
         # --- Resampler ---
+        selection_mode: str = "image_only",
         resampler_type: str = "softwhere",
         connector_intermediate_size: int = 2048,
         num_foveal_tokens: int = 8,
@@ -66,6 +67,11 @@ class TextAwareConfig(PretrainedConfig):
         self.cache_dir = cache_dir or None
         self.text_config = text_config
         self.vision_tower_config = vision_tower_config
+        if selection_mode not in ("image_only", "question_aware"):
+            raise ValueError(f"Unknown selection_mode: {selection_mode}")
+        if selection_mode == "question_aware" and resampler_type != "softwhere":
+            raise ValueError("question_aware selection requires the SoftWhere resampler")
+        self.selection_mode = selection_mode
         self.resampler_type = resampler_type
         self.connector_intermediate_size = connector_intermediate_size
         self.num_foveal_tokens = num_foveal_tokens

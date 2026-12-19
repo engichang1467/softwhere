@@ -47,6 +47,7 @@ def parse_args(argv=None):
     p.add_argument("--device", default=None, help="tpu | cuda | cpu (default: softwhere_config)")
     p.add_argument("--llm", choices=("base", "global"), default="global")
     # Resampler
+    p.add_argument("--selection-mode", choices=("image_only", "question_aware"), default="image_only")
     p.add_argument("--resampler", choices=("softwhere", "perceiver"), default="softwhere")
     p.add_argument("--num-foveal-tokens", type=int, default=8)
     p.add_argument("--softwhere-variant", choices=("v10", "v11"), default="v10")
@@ -83,6 +84,7 @@ def build_model_config(args):
 
     return TextAwareConfig(
         llm_model_name=LLM_NAMES[args.llm],
+        selection_mode=args.selection_mode,
         resampler_type=args.resampler,
         num_foveal_tokens=args.num_foveal_tokens,
         softwhere_variant=args.softwhere_variant,

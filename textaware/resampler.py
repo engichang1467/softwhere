@@ -112,6 +112,10 @@ class SoftWhereResampler(nn.Module):
         self.act = nn.SiLU()
         self.linear_2 = nn.Linear(config.connector_intermediate_size // 2, config.llm_hidden_size)
 
+        self.question_projection = None
+        if getattr(config, "selection_mode", "image_only") == "question_aware":
+            self.question_projection = nn.Linear(config.llm_hidden_size, config.vision_hidden_size, bias=False)
+
     @property
     def num_media_tokens(self) -> int:
         return self.num_foveal_tokens + self.topk_patches
@@ -139,7 +143,9 @@ class SoftWhereResampler(nn.Module):
         x, gate = self.linear_1(self.norm_media(tokens)).chunk(2, dim=-1)
         return self.linear_2(self.act(gate) * x)
 
-    def forward(self, vision_features: torch.Tensor) -> dict[str, torch.Tensor | None]:
+    def forward(
+        self, vision_features: torch.Tensor, question: torch.Tensor | None = None,
+    ) -> dict[str, torch.Tensor | None]:
         """Returns ``media_tokens`` (B, S+K, D_llm), ``media_bias`` (B, S+K) or
         None, ``attn`` (B, S, N), scalar ``diversity_loss`` and
         ``patch_indices`` (B, K) or None."""
@@ -148,7 +154,17 @@ class SoftWhereResampler(nn.Module):
         if self.variant == "v10" or self.topk_patches > 0:
             grid = self._infer_grid(n)
 
-        attn = self.token_learner(vision_features, None if grid is None else (grid, grid))
+        # Condition only the scorer. Pool and gather from the original features
+        # so the question cannot bypass selection through the visual values.
+        scoring_features = vision_features
+        if self.question_projection is not None:
+            if question is None or question.shape != (b, self.question_projection.in_features):
+                raise ValueError("Expected one pooled question per image")
+            # Frozen LM embedding scales can be tiny relative to normalized vision features.
+            question = F.layer_norm(question, (question.shape[-1],))
+            context = self.question_projection(question.to(self.question_projection.weight.dtype))
+            scoring_features = vision_features + context.unsqueeze(1)
+        attn = self.token_learner(scoring_features, None if grid is None else (grid, grid))
 
         # Averaging (not SoftWhere's sum pooling) keeps token norms in the
         # range the frozen LLM's cross-attention expects.

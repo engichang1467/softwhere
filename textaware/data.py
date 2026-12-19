@@ -25,6 +25,7 @@ class FlamingoProcessor:
     """
 
     def __init__(self, config):
+        self.question_aware = config.selection_mode == "question_aware"
         self.image_processor = AutoImageProcessor.from_pretrained(
             config.vision_model_name, cache_dir=config.cache_dir
         )
@@ -75,27 +76,49 @@ class AlignmentDataset(torch.utils.data.Dataset):
             full_text = prompt + response
             prompt_text = prompt
 
+        extra = {}
+        if self.processor.question_aware:
+            # Locate user content in the prompt alone. Searching the entire
+            # conversation could accidentally match a repeated answer.
+            content = prompt.strip()
+            start = prompt_text.find(content)
+            if (not content or start < 0 or prompt_text.count(content) != 1
+                    or not full_text.startswith(prompt_text[:start + len(content)])):
+                raise ValueError("Cannot uniquely locate question in rendered prompt")
+            extra["return_offsets_mapping"] = True
+
         processed = self.processor(
-            full_text, images=image, truncation=True, max_length=self.max_seq_len
+            full_text, images=image, truncation=True, max_length=self.max_seq_len, **extra
         )
         input_ids = processed["input_ids"].squeeze(0)
         num_prompt_tokens = self.processor(prompt_text)["input_ids"].shape[-1]
         labels = input_ids.clone()
         labels[:num_prompt_tokens] = -100
-        return {
+        item = {
             "input_ids": input_ids,
             "attention_mask": processed["attention_mask"].squeeze(0),
             "pixel_values": processed["pixel_values"].squeeze(0),
             "labels": labels,
         }
+        if self.processor.question_aware:
+            left, right = processed["offset_mapping"].squeeze(0).unbind(-1)
+            mask = (left >= start) & (right <= start + len(content)) & (right > left)
+            mask &= ~torch.isin(input_ids, torch.tensor(tokenizer.all_special_ids, dtype=input_ids.dtype))
+            item["question_mask"] = mask & labels.eq(-100) & item["attention_mask"].bool()
+        return item
 
 
 def collate_fn(batch, pad_token_id: int) -> dict[str, torch.Tensor | None]:
     pad = torch.nn.utils.rnn.pad_sequence
     images = [item["pixel_values"] for item in batch if item["pixel_values"] is not None]
-    return {
+    result = {
         "input_ids": pad([b["input_ids"] for b in batch], batch_first=True, padding_value=pad_token_id),
         "attention_mask": pad([b["attention_mask"] for b in batch], batch_first=True, padding_value=0),
         "pixel_values": torch.stack(images) if images else None,
         "labels": pad([b["labels"] for b in batch], batch_first=True, padding_value=-100),
     }
+    if any("question_mask" in b for b in batch):
+        result["question_mask"] = pad(
+            [b["question_mask"] for b in batch], batch_first=True, padding_value=False
+        )
+    return result

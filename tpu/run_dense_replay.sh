@@ -13,7 +13,8 @@ esac
 shift
 seed=${DENSE_SEED:-42}
 [[ $seed == 42 || $seed == 43 ]] || { echo "Use seed 42 or 43" >&2; exit 2; }
-args=("$mode" --seed "$seed" --groups personal/ade-neighbors
+loader=${DENSE_LOADER:-native}
+args=("$mode" --loader "$loader" --seed "$seed" --groups personal/ade-neighbors
       --workers "${DENSE_WORKERS:-2}" --chunk "${DENSE_CHUNK:-1}")
 if [[ $mode == study-a ]]; then
   args+=(--registration "${DENSE_REGISTRATION:?Provide the locked preregistration record}"
@@ -35,6 +36,30 @@ fi
 export WANDB_MODE="${WANDB_MODE:-online}" SOFTWHERE_AMP_DTYPE=bfloat16
 export TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1
 start_study
+export RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 RAY_USAGE_STATS_ENABLED=0 RAY_DATA_DISABLE_PROGRESS_BARS=1
+if [[ $loader != native ]]; then
+  [[ $loader == ray-core || $loader == ray-data ]] || { echo "Unknown loader" >&2; exit 2; }
+  address_file="$out/ray.address"
+  cpu_py=${DENSE_CPU_PY:-$PWD/personal/cpu/bin/python}
+  [[ -x $cpu_py ]] || { echo "Prepare the separate CPU + Ray environment first" >&2; exit 1; }
+  TPU_VISIBLE_CHIPS="" TORCH_DEVICE_BACKEND_AUTOLOAD=0 SOFTWHERE_BACKEND=cpu \
+    WANDB_MODE=disabled PYTHONPATH="$PWD" "$cpu_py" tpu/dense_ray_head.py \
+    "$address_file" 12 > "$out/ray.log" 2>&1 &
+  supervisor=$!
+  stop_head() {
+    kill -TERM "$supervisor" 2>/dev/null || true
+    wait "$supervisor" || true
+  }
+  trap stop_head EXIT
+  for ((i=0; i<90; i++)); do
+    [[ -s $address_file ]] && break
+    kill -0 "$supervisor" 2>/dev/null || { echo "Check $out/ray.log" >&2; exit 1; }
+    sleep 1
+  done
+  [[ -s $address_file ]] || { echo "Ray startup timed out" >&2; exit 1; }
+  DENSE_RAY_ADDRESS=$(<"$address_file")
+  export DENSE_RAY_ADDRESS
+fi
 run="$out/$mode-$seed"
 trial "$mode-$seed" -m lookwhere.dense_replay "${args[@]}"
 test -s "$run/complete.json"

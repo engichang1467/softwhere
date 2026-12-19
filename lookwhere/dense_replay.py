@@ -17,7 +17,8 @@ import torch
 import torch.distributed as dist
 
 from .dense_audit import HEADS, digest, verify_inputs, write_json
-from .dense_batches import pair_donors, replay_loader, train_order
+from .dense_batches import pair_donors, train_order
+from .dense_loader import loader_for, ray_client
 from .dense_engine import (create_probe, merge_ranks, restore_progress, save_progress,
                            save_rank, score_step, train_step)
 from .dense_overlap import load_overlap
@@ -74,8 +75,10 @@ def _prepare(args, ctx):
               for i, other in enumerate(pair_donors(rows, hashes, args.seed))}
     info = dict(
         mode=args.mode, commit=commit, seed=args.seed, backend=ctx.device.type,
+        profile_policy=f"t2{args.seed}_d2" if args.profile else None,
         world_size=ctx.world_size, batch=ctx.world_size if smoke else 32, train_k=72,
-        eval_k=list(args.budgets), chunk=args.chunk, train_count=len(train), eval_count=len(evaluation),
+        loader=args.loader, workers=args.workers, chunk=args.chunk,
+        eval_k=list(args.budgets), train_count=len(train), eval_count=len(evaluation),
         grid=37, resolution=518, maps=4, distance=2, probe="768x150", optimizer="AdamW",
         learning_rate=0.001, weight_decay=0.01, epochs=1, assignment_sha256=digest(assignment),
         training_order_sha256=digest([r.id for r in train]), policies=list(policies.names),
@@ -111,7 +114,8 @@ def _fit(args, ctx, train, hashes, assignment, policies, info, run):
     batch = info["batch"]
     steps = math.ceil(len(train) / batch)
     start = restore_progress(path, identity, probe, optimizer, steps) if args.resume else 0
-    loader = replay_loader(train, hashes, args.seed, ctx, batch, args.workers, start=start)
+    loader = loader_for(args.loader, train, hashes, args.seed, ctx, batch, args.workers, start=start)
+    fit_start = time.time()
     begin = time.perf_counter()
     for step, rows in enumerate(loader, start=start + 1):
         values = train_step(policies, probe, optimizer, rows, assignment, ctx.device, chunk=args.chunk)
@@ -121,7 +125,8 @@ def _fit(args, ctx, train, hashes, assignment, policies, info, run):
             elapsed = time.perf_counter() - begin
             seen = min(batch * step, len(train)) - start * batch
             run.log({f"probe/{metric}": value for metric, value in values.items()} |
-                    {"probe/step": step, "probe/images_per_s": seen / elapsed})
+                    {"probe/step": step, "probe/images_per_s": seen / elapsed,
+                     "probe/loader_wait_ms": loader.wait[-1] * 1e3})
             if step <= 3 or step % 25 == 0 or step == steps:
                 print(f"Fit {step}/{steps} CE {values['ce']:.5f} ({seen/elapsed:.2f} images/s)", flush=True)
         if step % 100 == 0 or step == steps:
@@ -129,6 +134,9 @@ def _fit(args, ctx, train, hashes, assignment, policies, info, run):
                 save_progress(path, identity, probe, optimizer, step)
             _barrier(ctx)
 
+    write_json(args.output / f"fit-time-{ctx.rank}.json",
+               dict(start_unix=fit_start, stop_unix=time.time(), resumed_step=start,
+                    input_wait_s=loader.wait, rank=ctx.rank))
     # Check committed weights on every rank, including a smoke or resumed run.
     reference, restored = create_probe(args.seed, ctx.device)
     if restore_progress(path, identity, reference, restored, steps) != steps:
@@ -142,42 +150,61 @@ def _fit(args, ctx, train, hashes, assignment, policies, info, run):
 def _profile(args, ctx, policies, probe, loader, run):
     from .wandb_xprof import XProfCapture
 
-    # Never use this multi-policy replay as deployment latency evidence.
+    # Profile just one frozen selector per rank. Replaying all 13 arms in
+    # each active step can saturate the per-host event limit.
+    from .dense_engine import _features, _fp32_matmuls
+    from .dense_readout import dense_argmax
+    method = f"t2{args.seed}_d2"
     reader = iter(loader)
     folder = args.output / "xprof" / f"rank-{ctx.rank}"
     with XProfCapture(ctx.device, args.output.name, 8, enabled=True, start_step=3,
                       active_steps=5, profile_dir=folder) as trace:
         for step in range(8):
-            with trace.step_context(step, label="dense_replay"):
-                score_step(policies, probe, next(reader), ctx.device, k=72, chunk=args.chunk)
+            with trace.step_context(step, label=method), torch.no_grad(), _fp32_matmuls():
+                images = next(reader)[0].contiguous().to(ctx.device)
+                prefix, sites = policies.select_one(images, 72, method)
+                features = _features(policies, images, prefix, sites)
+                labels = dense_argmax(features, sites, probe, chunk_size=args.chunk)
+                labels.to(torch.uint8).cpu()
+                synchronize(ctx.device)
     _barrier(ctx)
     if ctx.is_main:
-        trace.log_to_wandb(run, title=f"{args.mode} multi-policy replay at K=72")
+        trace.log_to_wandb(run, title=f"{args.mode} standalone {method} at K=72")
     _barrier(ctx)
     if not any(folder.rglob("*.xplane.pb")):
         raise RuntimeError("No XProf trace. Keep scoring results and diagnose profiling separately.")
 
 def _evaluate(args, ctx, evaluation, hashes, policies, probe, groups, info, run):
-    loader = replay_loader(evaluation, hashes, args.seed, ctx, info["batch"], args.workers)
+    loader = loader_for(args.loader, evaluation, hashes, args.seed, ctx, info["batch"], args.workers)
     readout_sha = hashlib.sha256((args.output / "readout.pt").read_bytes()).hexdigest()
     identity = digest([info, readout_sha])
     report = {}
     for k in args.budgets:
         _barrier(ctx)
+        wall_start = time.time()
         started = time.perf_counter()
-        results = []
+        results, batch_times = [], []
+        previous = started
         for i, rows in enumerate(loader, 1):
             results.append(score_step(policies, probe, rows, ctx.device, k=k, chunk=args.chunk,
                                       common=args.common and k == 72, verify_standalone=args.mode == "smoke"))
+            now = time.perf_counter()
+            batch_times.append(now - previous)
+            previous = now
             if ctx.is_main and (i == 1 or i % 10 == 0 or i == len(loader)):
                 print(f"Replay K={k} batch {i}/{len(loader)}", flush=True)
         _barrier(ctx)
         elapsed = time.perf_counter() - started
+        write_json(args.output / f"k{k}-time-{ctx.rank}.json",
+                   dict(start_unix=wall_start, stop_unix=time.time(), elapsed_s=elapsed, rank=ctx.rank,
+                        input_wait_s=loader.wait, batch_s=batch_times))
         shards = [args.output / f"k{k}-rank{rank}.npz" for rank in range(ctx.world_size)]
         save_rank(shards[ctx.rank], results, identity=identity, rank=ctx.rank, k=k)
         del results
         _barrier(ctx)
         if ctx.is_main:
+            timing = [json.loads((args.output / f"k{k}-time-{i}.json").read_bytes())
+                      for i in range(ctx.world_size)]
             merged = merge_ranks(shards, [row.id for row in evaluation], identity=identity, k=k)
             detail = dict(images=len(merged["ids"]), policies=len(merged["methods"]),
                           shard_sha256=merged["shard_sha256"], selection_sha256=merged["selection_sha256"])
@@ -197,9 +224,11 @@ def _evaluate(args, ctx, evaluation, hashes, policies, probe, groups, info, run)
                     stats["study"] = "train_calibration"
                     stats["splits"] = {"calibration": stats["splits"]["all"]}
                 coverage = analyze_coverage(merged, evaluation, args.seed)
-                detail.update(multi_policy_seconds=elapsed, analysis=stats, coverage=coverage)
+                detail.update(multi_policy_seconds=elapsed, timing=timing, analysis=stats, coverage=coverage)
                 if run is not None:
                     metrics = {f"k{k}/multi_policy_seconds": elapsed, f"k{k}/images": len(evaluation)}
+                    metrics[f"k{k}/images_per_s"] = len(evaluation) / elapsed
+                    metrics[f"k{k}/max_rank_input_wait_s"] = max(sum(t["input_wait_s"]) for t in timing)
                     for split, summary in stats["splits"].items():
                         for method, values in summary["methods"].items():
                             metrics[f"k{k}/{split}/{method}/miou_pct"] = values["miou_pct"]
@@ -255,6 +284,7 @@ def main(argv=None):
     parser.add_argument("--seed", type=int, choices=(42, 43), default=42)
     parser.add_argument("--budgets", type=int, choices=BUDGETS, nargs="+", default=[72])
     parser.add_argument("--chunk", type=int, default=1)
+    parser.add_argument("--loader", choices=("native", "ray-core", "ray-data"), default="native")
     parser.add_argument("--workers", type=int, default=0)
     parser.add_argument("--limit-fit", type=int, help="Pilot engineering check only")
     parser.add_argument("--limit-eval", type=int, help="Pilot engineering check only")
@@ -281,7 +311,8 @@ def main(argv=None):
     os.umask(0o077)
     ctx = init_distributed()
     try:
-        execute(args, ctx)
+        with ray_client(args.loader):
+            execute(args, ctx)
     finally:
         cleanup_distributed()
 

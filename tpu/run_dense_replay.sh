@@ -5,10 +5,10 @@ cd "$(dirname "$0")/.."
 source tpu/study.sh
 umask 077
 
-mode=${1:?Choose speed, pilot, study-a, disruption or hybrid}
+mode=${1:?Choose speed, pilot, study-a, disruption, hybrid or ownership}
 case "$mode" in
-  speed|pilot|study-a|disruption|hybrid) ;;
-  *) echo "Expected speed, pilot, study-a, disruption or hybrid" >&2; exit 2 ;;
+  speed|pilot|study-a|disruption|hybrid|ownership) ;;
+  *) echo "Expected speed, pilot, study-a, disruption, hybrid or ownership" >&2; exit 2 ;;
 esac
 shift
 for option in "$@"; do
@@ -26,7 +26,7 @@ args=("$mode" --loader "$loader" --seed "$seed" --groups personal/ade-neighbors
 if [[ $mode == speed ]]; then
   [[ $loader == ray-core && $# == 2 && $1 == --change && -z ${DENSE_LIMIT_FIT:-}${DENSE_LIMIT_EVAL:-} ]] ||
     { echo "Set DENSE_LOADER=ray-core and pass speed --change NAME" >&2; exit 2; }
-elif [[ $mode == disruption || $mode == hybrid ]]; then
+elif [[ $mode == disruption || $mode == hybrid || $mode == ownership ]]; then
   [[ $loader == ray-cached && ${DENSE_WORKERS:-2} == 2 && ${DENSE_CHUNK:-1} == 1 &&
      -z ${DENSE_LIMIT_FIT:-}${DENSE_LIMIT_EVAL:-} &&
      ( $# == 0 || ( $# == 1 && ${1:-} == --preflight ) ) ]] ||
@@ -42,7 +42,7 @@ elif [[ -n ${DENSE_LIMIT_FIT:-}${DENSE_LIMIT_EVAL:-} ]]; then
   args+=(--limit-fit "${DENSE_LIMIT_FIT:?Missing pilot fitting count}"
          --limit-eval "${DENSE_LIMIT_EVAL:?Missing pilot evaluation count}")
 fi
-if [[ $mode == disruption || $mode == hybrid ]]; then
+if [[ $mode == disruption || $mode == hybrid || $mode == ownership ]]; then
   args=(--seed "$seed" --shared "personal/pr44-rfast${seed}/pilot-${seed}"
         --dense "personal/pr44-rdense${seed}/pilot-${seed}"
         --manifest personal/readout44/release/quality.json "$@")
@@ -54,9 +54,21 @@ else
 fi
 export WANDB_MODE="${WANDB_MODE:-online}" SOFTWHERE_AMP_DTYPE=bfloat16
 export TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1
+start_ray=yes
+if [[ $loader == native || ( $mode == hybrid && -n ${DENSE_LATENCY_SOURCE:-} && -z ${DENSE_SHAPE_SOURCE:-} ) ]]; then
+  start_ray=no
+fi
+if [[ $mode == ownership ]]; then
+  case "${DENSE_OWNERSHIP_ROLE:-}" in
+    score|single) ;;
+    same|rotate) start_ray=no ;;
+    *) echo "Choose DENSE_OWNERSHIP_ROLE=score, single, same or rotate" >&2; exit 2 ;;
+  esac
+  args+=(--role "$DENSE_OWNERSHIP_ROLE")
+fi
 start_study
 export RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 RAY_USAGE_STATS_ENABLED=0 RAY_DATA_DISABLE_PROGRESS_BARS=1
-if [[ $loader != native && ! ( $mode == hybrid && -n ${DENSE_LATENCY_SOURCE:-} && -z ${DENSE_SHAPE_SOURCE:-} ) ]]; then
+if [[ $start_ray == yes ]]; then
   [[ $loader == ray-cached || $loader == ray-array || $loader == ray-core || $loader == ray-data ]] || { echo "Unknown loader" >&2; exit 2; }
   address_file="$out/ray.address"
   cpu_py=${DENSE_CPU_PY:-$PWD/personal/cpu/bin/python}
@@ -82,7 +94,9 @@ if [[ $loader != native && ! ( $mode == hybrid && -n ${DENSE_LATENCY_SOURCE:-} &
   export DENSE_RAY_ADDRESS
 fi
 run="$out/$mode-$seed"
-if [[ $mode == hybrid ]]; then
+if [[ $mode == ownership ]]; then
+  trial "$mode-$seed" -m lookwhere.dense_ownership_run "${args[@]}"
+elif [[ $mode == hybrid ]]; then
   if [[ -n ${DENSE_LATENCY_SOURCE:-} ]]; then
     [[ $DENSE_LATENCY_SOURCE =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]] ||
       { echo "Expected a previous hybrid scoring group" >&2; exit 2; }
@@ -99,7 +113,7 @@ elif [[ $mode == disruption ]]; then
 else
   trial "$mode-$seed" -m lookwhere.dense_replay "${args[@]}"
 fi
-if [[ $loader != native && ! ( $mode == hybrid && -n ${DENSE_LATENCY_SOURCE:-} && -z ${DENSE_SHAPE_SOURCE:-} ) ]]; then
+if [[ $start_ray == yes ]]; then
   trap - EXIT
   # The address is unlinked before ray.init's context manager exits.
   # Require a successful shutdown as well as removal of the file.
@@ -109,6 +123,7 @@ fi
 test -s "$run/complete.json"
 sha256sum --check --quiet "$out/lock.sha256"
 git diff --exit-code --quiet
+git diff --cached --exit-code --quiet
 test "$(git rev-parse HEAD)" = "$(<"$out/commit")"
 sha256sum "$run/complete.json" > "$out/.confirmed"
 mv "$out/.confirmed" "$out/confirmed.sha256"

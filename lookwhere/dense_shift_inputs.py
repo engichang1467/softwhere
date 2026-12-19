@@ -16,7 +16,7 @@ from .dense_sensitivity import _match
 from .dense_verify import _distinct_runs
 
 
-def archived(root_pair, manifest, groups, seed):
+def archived(root_pair, manifest, groups, seed, *, include_donors=False):
     """Authenticate both frozen probes, all score columns and the exact split."""
     payload = manifest.read_bytes()
     if hashlib.sha256(payload).hexdigest() != MANIFEST_SHA256 or digest(groups) != ADE_GROUPS_SHA256:
@@ -31,16 +31,21 @@ def archived(root_pair, manifest, groups, seed):
     merged = [_read_arm(root, provenance[key], cfg, pin["coverage_sha256"])[0]
               for key, root, cfg in zip(("shared", "dense"), root_pair, configs, strict=True)]
     ids, methods, counts, sites, _ = _combine(*merged, pin)
-    expected, _, scenes = _inventory(groups, seed, pin)
+    expected, donors, scenes = _inventory(groups, seed, pin)
     if ids.tolist() != expected:
         raise ValueError("Unrecognized order of calibration scenes")
     idx = [methods.index(pin["candidate"]), methods.index("lookwhere_nms")]
-    return dict(config=configs[0], provenance=provenance, ids=expected, scenes=scenes,
+    result = dict(config=configs[0], provenance=provenance, ids=expected, scenes=scenes,
                 sites=sites[:, idx], counts=np.stack([d[:, idx] for d in counts], axis=1),
                 grid=sites[:, methods.index("grid")],
                 grid_counts=np.stack([d[:, methods.index("grid")] for d in counts], axis=1),
                 random=sites[:, methods.index("random_d2")],
                 random_counts=np.stack([d[:, methods.index("random_d2")] for d in counts], axis=1))
+    if include_donors:
+        other = [methods.index(methods[i] + "_reassigned") for i in idx]
+        result.update(donors=donors, donor_sha256=pin["donor_sha256"], donor_sites=sites[:, other],
+                      donor_counts=np.stack([d[:, other] for d in counts], axis=1))
+    return result
 
 
 def check_sources(previous, current):

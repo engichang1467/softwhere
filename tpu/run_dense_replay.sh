@@ -5,10 +5,10 @@ cd "$(dirname "$0")/.."
 source tpu/study.sh
 umask 077
 
-mode=${1:?Choose speed, pilot or study-a}
+mode=${1:?Choose speed, pilot, study-a or disruption}
 case "$mode" in
-  speed|pilot|study-a) ;;
-  *) echo "Expected speed, pilot or study-a" >&2; exit 2 ;;
+  speed|pilot|study-a|disruption) ;;
+  *) echo "Expected speed, pilot, study-a or disruption" >&2; exit 2 ;;
 esac
 shift
 for option in "$@"; do
@@ -26,6 +26,11 @@ args=("$mode" --loader "$loader" --seed "$seed" --groups personal/ade-neighbors
 if [[ $mode == speed ]]; then
   [[ $loader == ray-core && $# == 2 && $1 == --change && -z ${DENSE_LIMIT_FIT:-}${DENSE_LIMIT_EVAL:-} ]] ||
     { echo "Set DENSE_LOADER=ray-core and pass speed --change NAME" >&2; exit 2; }
+elif [[ $mode == disruption ]]; then
+  [[ $loader == ray-cached && ${DENSE_WORKERS:-2} == 2 && ${DENSE_CHUNK:-1} == 1 &&
+     -z ${DENSE_LIMIT_FIT:-}${DENSE_LIMIT_EVAL:-} &&
+     ( $# == 0 || ( $# == 1 && ${1:-} == --preflight ) ) ]] ||
+    { echo "Use DENSE_LOADER=ray-cached and disruption [--preflight] with no overrides" >&2; exit 2; }
 elif [[ $mode == study-a ]]; then
   args+=(--registration "${DENSE_REGISTRATION:?Provide the locked preregistration record}"
          --registration-sha256 "${DENSE_SHA256:?Provide the previously published digest}")
@@ -37,7 +42,11 @@ elif [[ -n ${DENSE_LIMIT_FIT:-}${DENSE_LIMIT_EVAL:-} ]]; then
   args+=(--limit-fit "${DENSE_LIMIT_FIT:?Missing pilot fitting count}"
          --limit-eval "${DENSE_LIMIT_EVAL:?Missing pilot evaluation count}")
 fi
-if [[ $mode == study-a || $# == 0 ]]; then
+if [[ $mode == disruption ]]; then
+  args=(--seed "$seed" --shared "personal/pr44-rfast${seed}/pilot-${seed}"
+        --dense "personal/pr44-rdense${seed}/pilot-${seed}"
+        --manifest personal/readout44/release/quality.json "$@")
+elif [[ $mode == study-a || $# == 0 ]]; then
   [[ $# == 0 ]] || { echo "Study A requires the complete matrix" >&2; exit 2; }
   args+=(--budgets 16 72 128 136 219 --common --profile)
 else
@@ -73,7 +82,11 @@ if [[ $loader != native ]]; then
   export DENSE_RAY_ADDRESS
 fi
 run="$out/$mode-$seed"
-trial "$mode-$seed" -m lookwhere.dense_replay "${args[@]}"
+if [[ $mode == disruption ]]; then
+  trial "$mode-$seed" -m lookwhere.dense_shift_run "${args[@]}"
+else
+  trial "$mode-$seed" -m lookwhere.dense_replay "${args[@]}"
+fi
 if [[ $loader != native ]]; then
   trap - EXIT
   # The address is unlinked before ray.init's context manager exits.

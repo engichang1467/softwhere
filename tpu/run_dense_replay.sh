@@ -5,10 +5,10 @@ cd "$(dirname "$0")/.."
 source tpu/study.sh
 umask 077
 
-mode=${1:?Choose speed, pilot, study-a, disruption, hybrid or ownership}
+mode=${1:?Choose speed, pilot, study-a, disruption, hybrid, ownership or border}
 case "$mode" in
-  speed|pilot|study-a|disruption|hybrid|ownership) ;;
-  *) echo "Expected speed, pilot, study-a, disruption, hybrid or ownership" >&2; exit 2 ;;
+  speed|pilot|study-a|disruption|hybrid|ownership|border) ;;
+  *) echo "Expected speed, pilot, study-a, disruption, hybrid, ownership or border" >&2; exit 2 ;;
 esac
 shift
 for option in "$@"; do
@@ -26,7 +26,7 @@ args=("$mode" --loader "$loader" --seed "$seed" --groups personal/ade-neighbors
 if [[ $mode == speed ]]; then
   [[ $loader == ray-core && $# == 2 && $1 == --change && -z ${DENSE_LIMIT_FIT:-}${DENSE_LIMIT_EVAL:-} ]] ||
     { echo "Set DENSE_LOADER=ray-core and pass speed --change NAME" >&2; exit 2; }
-elif [[ $mode == disruption || $mode == hybrid || $mode == ownership ]]; then
+elif [[ $mode == disruption || $mode == hybrid || $mode == ownership || $mode == border ]]; then
   [[ $loader == ray-cached && ${DENSE_WORKERS:-2} == 2 && ${DENSE_CHUNK:-1} == 1 &&
      -z ${DENSE_LIMIT_FIT:-}${DENSE_LIMIT_EVAL:-} &&
      ( $# == 0 || ( $# == 1 && ${1:-} == --preflight ) ) ]] ||
@@ -42,7 +42,7 @@ elif [[ -n ${DENSE_LIMIT_FIT:-}${DENSE_LIMIT_EVAL:-} ]]; then
   args+=(--limit-fit "${DENSE_LIMIT_FIT:?Missing pilot fitting count}"
          --limit-eval "${DENSE_LIMIT_EVAL:?Missing pilot evaluation count}")
 fi
-if [[ $mode == disruption || $mode == hybrid || $mode == ownership ]]; then
+if [[ $mode == disruption || $mode == hybrid || $mode == ownership || $mode == border ]]; then
   args=(--seed "$seed" --shared "personal/pr44-rfast${seed}/pilot-${seed}"
         --dense "personal/pr44-rdense${seed}/pilot-${seed}"
         --manifest personal/readout44/release/quality.json "$@")
@@ -58,13 +58,22 @@ start_ray=yes
 if [[ $loader == native || ( $mode == hybrid && -n ${DENSE_LATENCY_SOURCE:-} && -z ${DENSE_SHAPE_SOURCE:-} ) ]]; then
   start_ray=no
 fi
-if [[ $mode == ownership ]]; then
-  case "${DENSE_OWNERSHIP_ROLE:-}" in
+if [[ $mode == ownership || $mode == border ]]; then
+  role=${DENSE_OWNERSHIP_ROLE:-}
+  if [[ $mode == border ]]; then
+    role=${DENSE_BORDER_ROLE:-}
+    if [[ $role == same || $role == rotate ]]; then
+      [[ ${DENSE_SINGLE_SOURCE:-} =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]] ||
+        { echo "Set DENSE_SINGLE_SOURCE to the independent B1 group" >&2; exit 2; }
+      args+=(--single-from "personal/$DENSE_SINGLE_SOURCE/border-$seed")
+    fi
+  fi
+  case "$role" in
     score|single) ;;
     same|rotate) start_ray=no ;;
-    *) echo "Choose DENSE_OWNERSHIP_ROLE=score, single, same or rotate" >&2; exit 2 ;;
+    *) echo "Choose score, single, same or rotate for the $mode study" >&2; exit 2 ;;
   esac
-  args+=(--role "$DENSE_OWNERSHIP_ROLE")
+  args+=(--study "$mode" --role "$role")
 fi
 start_study
 export RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 RAY_USAGE_STATS_ENABLED=0 RAY_DATA_DISABLE_PROGRESS_BARS=1
@@ -94,7 +103,7 @@ if [[ $start_ray == yes ]]; then
   export DENSE_RAY_ADDRESS
 fi
 run="$out/$mode-$seed"
-if [[ $mode == ownership ]]; then
+if [[ $mode == ownership || $mode == border ]]; then
   trial "$mode-$seed" -m lookwhere.dense_ownership_run "${args[@]}"
 elif [[ $mode == hybrid ]]; then
   if [[ -n ${DENSE_LATENCY_SOURCE:-} ]]; then

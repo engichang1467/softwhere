@@ -104,3 +104,59 @@ run provenance. Collect separate three-warmup, five-active B1 XProf traces
 for both selectors with and without the cap. Keep W&B records, publish all
 final plots and aggregate evidence, and keep private row-level records off
 the public branch.
+
+## Reproduction on the prepared host
+
+Use the tested commit and locked TPU environment plus the separate CPU Ray
+environment. Keep the PR 44 readout and PR 45 hybrid archives under their
+original names. The launcher requires an unused W&B group, the private
+dataset manifests, a working four-chip host and credentials from the ignored
+`.env`. Use a fresh prefix for each replication and never reuse a partial run.
+An independent single-image replay must finish before either timing session.
+The archived configuration, receipt, profile labels and shard hashes are
+revalidated. Failed sessions are discarded whole and kept in the ledger.
+
+```bash
+set -euo pipefail
+export SOFTWHERE_BACKEND=tpu DENSE_LOADER=ray-cached DENSE_WORKERS=2 DENSE_CHUNK=1
+export WANDB_MODE=online
+prefix=pr47-k72
+rev=$(git rev-parse HEAD)
+border_run() {
+  local tag=$1 role=$2 seed=$3
+  shift 3
+  WANDB_GROUP="$prefix-$tag" DENSE_BORDER_ROLE="$role" DENSE_SEED="$seed" \
+    ./tpu/run_dense_replay.sh border "$@"
+}
+border_run ps score 42 --preflight
+border_run pb single 42 --preflight
+export DENSE_SINGLE_SOURCE="$prefix-pb"
+border_run pv same 42 --preflight
+border_run pt rotate 42 --preflight
+for seed in 42 43; do
+  border_run s$seed score "$seed"
+  border_run b$seed single "$seed"
+done
+export DENSE_SINGLE_SOURCE="$prefix-b42"
+border_run a42 same 42
+border_run r42 rotate 42
+export DENSE_SINGLE_SOURCE="$prefix-b43"
+border_run r43 rotate 43
+border_run a43 same 43
+
+inputs=()
+for seed in 42 43; do
+  for pair in s:score b:single a:same r:rotate; do
+    inputs+=("--${pair#*:}$seed" "personal/$prefix-${pair%:*}$seed/border-$seed")
+  done
+done
+UV_PROJECT_ENVIRONMENT="$PWD/personal/cpu" SOFTWHERE_BACKEND=cpu \
+  uv run --no-sync python -m lookwhere.dense_border_stats --commit "$rev" \
+  "${inputs[@]}" --output "personal/$prefix-quality.json"
+```
+
+The results file contains aggregate contrasts, intervals, ring histograms,
+paired timing comparisons, profile hashes and separate decisions by seed.
+Protect the raw site, mask and recipient files. The external four-device
+monitor samples are observational and are separate from the timed method
+comparisons.

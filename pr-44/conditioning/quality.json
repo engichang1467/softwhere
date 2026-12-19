@@ -1,0 +1,816 @@
+{
+  "bootstrap": {
+    "draws": 20000,
+    "nominal_ci": 0.95,
+    "seed": 42,
+    "unit": "linked_scenes_and_donors"
+  },
+  "decision": {
+    "advance": false,
+    "positive": 4,
+    "required": 8
+  },
+  "groups_sha256": "9588577c9bf3c2a29b485c22340b160675deb1e5dcd54e57ab54690997fb2a6f",
+  "manifest_sha256": "d483ecb4587cb73755d6e8422acf77f8a1b5785210ad0929e5c47d99eea7ea42",
+  "seeds": {
+    "42": {
+      "clusters": {
+        "component_sizes": {
+          "2": 990,
+          "3": 1,
+          "4": 9
+        },
+        "largest": 4,
+        "pairs": 1008,
+        "scenes": 2010,
+        "triples": 1,
+        "units": 1000
+      },
+      "descriptive_coverage": {
+        "components": 10615,
+        "crowded_components": 8489,
+        "crowded_images": 810,
+        "eligible_images": 1356,
+        "methods": {
+          "lookwhere_nms": {
+            "crowded_hits": 5559,
+            "crowded_recall_pct": 65.48474496407115,
+            "crowded_two_site_hits": 2624,
+            "crowded_two_site_recall_pct": 30.910590175521264,
+            "hits": 7171,
+            "recall_pct": 67.55534620819594,
+            "two_site_hits": 3524,
+            "two_site_recall_pct": 33.198304286387184
+          },
+          "lookwhere_nms_reassigned": {
+            "crowded_hits": 3561,
+            "crowded_recall_pct": 41.94840381670397,
+            "crowded_two_site_hits": 1369,
+            "crowded_two_site_recall_pct": 16.126752267640477,
+            "hits": 4547,
+            "recall_pct": 42.835609985869056,
+            "two_site_hits": 1784,
+            "two_site_recall_pct": 16.806406029203956
+          },
+          "t242_d2": {
+            "crowded_hits": 5136,
+            "crowded_recall_pct": 60.501825892331254,
+            "crowded_two_site_hits": 2213,
+            "crowded_two_site_recall_pct": 26.06903051007186,
+            "hits": 6555,
+            "recall_pct": 61.752237399905795,
+            "two_site_hits": 2935,
+            "two_site_recall_pct": 27.64955252001884
+          },
+          "t242_d2_reassigned": {
+            "crowded_hits": 3561,
+            "crowded_recall_pct": 41.94840381670397,
+            "crowded_two_site_hits": 1424,
+            "crowded_two_site_recall_pct": 16.774649546471906,
+            "hits": 4576,
+            "recall_pct": 43.10880829015544,
+            "two_site_hits": 1846,
+            "two_site_recall_pct": 17.39048516250589
+          }
+        }
+      },
+      "donor_sha256": "2bdb3263064adefa8d9de65805a3b1ca3323a46718989d3210d155d8539e01a2",
+      "evaluation_order_sha256": "5522db19454b35f0185e12b35cb2167498cc7497f04760e713d911445ece7655",
+      "grid_invariant": true,
+      "images": 2019,
+      "layout": {
+        "common_lookwhere_d2": {
+          "identical_orders": 0,
+          "identical_sets": 0,
+          "mean_shared_sites": 9.283308568598317,
+          "shared_sites_p10_p50_p90": [
+            5.0,
+            9.0,
+            13.0
+          ]
+        },
+        "common_t242_d2": {
+          "identical_orders": 0,
+          "identical_sets": 0,
+          "mean_shared_sites": 28.315007429420504,
+          "shared_sites_p10_p50_p90": [
+            19.0,
+            28.0,
+            37.0
+          ]
+        },
+        "lookwhere_nms": {
+          "identical_orders": 0,
+          "identical_sets": 0,
+          "mean_shared_sites": 9.283308568598317,
+          "shared_sites_p10_p50_p90": [
+            5.0,
+            9.0,
+            13.0
+          ]
+        },
+        "raw_lookwhere_d2": {
+          "identical_orders": 0,
+          "identical_sets": 0,
+          "mean_shared_sites": 9.283308568598317,
+          "shared_sites_p10_p50_p90": [
+            5.0,
+            9.0,
+            13.0
+          ]
+        },
+        "raw_t242_d2": {
+          "identical_orders": 0,
+          "identical_sets": 0,
+          "mean_shared_sites": 26.68449727587915,
+          "shared_sites_p10_p50_p90": [
+            19.0,
+            27.0,
+            35.0
+          ]
+        },
+        "t242_d2": {
+          "identical_orders": 0,
+          "identical_sets": 0,
+          "mean_shared_sites": 19.380881624566616,
+          "shared_sites_p10_p50_p90": [
+            11.0,
+            19.0,
+            28.0
+          ]
+        }
+      },
+      "policies": {
+        "common": [
+          "common_t242_d2",
+          "common_lookwhere_d2"
+        ],
+        "native": [
+          "t242_d2",
+          "lookwhere_nms"
+        ],
+        "raw": [
+          "raw_t242_d2",
+          "raw_lookwhere_d2"
+        ]
+      },
+      "provenance": {
+        "dense": {
+          "commit": "33d0255f5377a884a47c713c6e5b9ea7fc7a8100",
+          "predictions_sha256": "c851c4c915eb3df475fb91df0b766d590b08ae690c207724af783805edfe9928",
+          "receipt": {
+            "identity": "c02a22c48c73f009665e4c6f201a0a8952dcaf398e2d2b1b409374b333ad4c5b",
+            "mode": "pilot",
+            "profile": true,
+            "readout_sha256": "bc4521cbdc9213b027a944c0c4dc14b9654498430fea99fde06a326c3ac1866a",
+            "scoring_sha256": "01df816daac0b5bbb5cebdb8546cf3682ea47e0695da7b526f41589da1527944"
+          },
+          "run": "959ynr2k",
+          "shard_sha256": [
+            "fbe22269bcca1511f191187696a80d14a560d4a71e0a903ac9e9a03e8ac33f96",
+            "caeae31225b8079fddb960c3606bcc316648c9f5c93c0f1fc2e492c1674629d0",
+            "68f43913d58c1170fc06843167813afe332adac5619ab3dddbf709e142d9b067",
+            "3eba9960a04715e4e9f0028d9f20845eb9bee0e4b529f4eb85b3d0809ceb0aad"
+          ]
+        },
+        "shared": {
+          "commit": "d86d330c7c58f0b100b8e08799a4512ae345209c",
+          "predictions_sha256": "2f7f5e625a749008494f261977d6ee8d13ad39d6e998cdf97580b022c2a285bf",
+          "receipt": {
+            "identity": "1aba9838f685733f056d34811c9b943306483b89143a850f99e5e0752d36b394",
+            "mode": "pilot",
+            "profile": true,
+            "readout_sha256": "da818b53f96f8ab65002416604349bb5dc6457fac9325271834b264f3806cbe3",
+            "scoring_sha256": "a3e2548efd130009e071158526427cc03e90db25387df15672e65e282c773182"
+          },
+          "run": "27iv27pm",
+          "shard_sha256": [
+            "bf27193b6b176efcad09d9c77efb351392bed4fa79c453e5a44d9f62587b0f4c",
+            "c24f1e70a86ad40fb744e091eb19ac349b61cb4880d78bd921d4b519da85e7db",
+            "931dd44a373b0663642b4657f3d679787e88396c859ccdb716a75faeff42495e",
+            "3d72cfbcca20401b892c5d06f9d7524eab1322102fa4bbb7a7f23a32fc9789cc"
+          ]
+        }
+      },
+      "results": {
+        "dense": {
+          "common": {
+            "contrasts_pp": {
+              "donor_gap": {
+                "ci_high_pp": 0.853738801402588,
+                "ci_low_pp": -0.24009460341590605,
+                "gain_pp": 0.4133920513620595
+              },
+              "interaction": {
+                "ci_high_pp": 0.6865806304848826,
+                "ci_low_pp": -0.9605355278718672,
+                "gain_pp": -0.20409254546294164
+              },
+              "matched_gain": {
+                "ci_high_pp": 1.5831764594176145,
+                "ci_low_pp": 0.2519881718610179,
+                "gain_pp": 0.8758533651591165
+              },
+              "own_gap": {
+                "ci_high_pp": 0.7646476111848369,
+                "ci_low_pp": -0.4216951525345339,
+                "gain_pp": 0.20929950589911783
+              },
+              "soft_gain": {
+                "ci_high_pp": 1.4357306305839317,
+                "ci_low_pp": 0.12224381529736154,
+                "gain_pp": 0.6717608196961748
+              }
+            },
+            "miou_pct": {
+              "matched_donor": 26.50872078887165,
+              "matched_own": 27.384574154030766,
+              "soft_donor": 26.92211284023371,
+              "soft_own": 27.593873659929884
+            }
+          },
+          "native": {
+            "contrasts_pp": {
+              "donor_gap": {
+                "ci_high_pp": 0.5983623273515215,
+                "ci_low_pp": -0.4384728462538467,
+                "gain_pp": 0.21843159025219805
+              },
+              "interaction": {
+                "ci_high_pp": 0.8470670577905246,
+                "ci_low_pp": -0.6518158973540988,
+                "gain_pp": -0.08510935702300415
+              },
+              "matched_gain": {
+                "ci_high_pp": 1.5831940955006123,
+                "ci_low_pp": 0.2520017358900331,
+                "gain_pp": 0.8758736060250882
+              },
+              "own_gap": {
+                "ci_high_pp": 0.6872721357428562,
+                "ci_low_pp": -0.33430846127907754,
+                "gain_pp": 0.1333222332291939
+              },
+              "soft_gain": {
+                "ci_high_pp": 1.6932378433525577,
+                "ci_low_pp": 0.34150166250364905,
+                "gain_pp": 0.7907642490020841
+              }
+            },
+            "miou_pct": {
+              "matched_donor": 26.50871175773732,
+              "matched_own": 27.384585363762408,
+              "soft_donor": 26.727143347989518,
+              "soft_own": 27.517907596991602
+            }
+          },
+          "raw": {
+            "contrasts_pp": {
+              "donor_gap": {
+                "ci_high_pp": 0.22212694684384532,
+                "ci_low_pp": -0.7752456191441879,
+                "gain_pp": -0.20444346767725108
+              },
+              "interaction": {
+                "ci_high_pp": 0.7045706491075383,
+                "ci_low_pp": -0.7053876104779846,
+                "gain_pp": -0.06719631465459841
+              },
+              "matched_gain": {
+                "ci_high_pp": 1.5831940955006123,
+                "ci_low_pp": 0.2520017358900331,
+                "gain_pp": 0.8758736060250882
+              },
+              "own_gap": {
+                "ci_high_pp": 0.21952422465927773,
+                "ci_low_pp": -0.7778007536582845,
+                "gain_pp": -0.2716397823318495
+              },
+              "soft_gain": {
+                "ci_high_pp": 1.5257608969381902,
+                "ci_low_pp": 0.3070848870889017,
+                "gain_pp": 0.8086772913704898
+              }
+            },
+            "miou_pct": {
+              "matched_donor": 26.50871175773732,
+              "matched_own": 27.384585363762408,
+              "soft_donor": 26.30426829006007,
+              "soft_own": 27.11294558143056
+            }
+          }
+        },
+        "shared": {
+          "common": {
+            "contrasts_pp": {
+              "donor_gap": {
+                "ci_high_pp": 0.7007338166943603,
+                "ci_low_pp": -0.39322139950950386,
+                "gain_pp": 0.21401882097690006
+              },
+              "interaction": {
+                "ci_high_pp": 0.6997156485060878,
+                "ci_low_pp": -0.993211525778229,
+                "gain_pp": -0.17385834457200744
+              },
+              "matched_gain": {
+                "ci_high_pp": 2.000100489982066,
+                "ci_low_pp": 0.6446898973584596,
+                "gain_pp": 1.290778285226022
+              },
+              "own_gap": {
+                "ci_high_pp": 0.5468698151536486,
+                "ci_low_pp": -0.5232378992632569,
+                "gain_pp": 0.04016047640489262
+              },
+              "soft_gain": {
+                "ci_high_pp": 1.8078186277575055,
+                "ci_low_pp": 0.5361477827259539,
+                "gain_pp": 1.1169199406540145
+              }
+            },
+            "miou_pct": {
+              "matched_donor": 28.70194343226143,
+              "matched_own": 29.992721717487452,
+              "soft_donor": 28.91596225323833,
+              "soft_own": 30.032882193892345
+            }
+          },
+          "native": {
+            "contrasts_pp": {
+              "donor_gap": {
+                "ci_high_pp": 0.574935979778745,
+                "ci_low_pp": -0.41364604601501487,
+                "gain_pp": 0.17004383564469805
+              },
+              "interaction": {
+                "ci_high_pp": 0.6903975625877027,
+                "ci_low_pp": -0.7790167139469693,
+                "gain_pp": -0.1446922502890473
+              },
+              "matched_gain": {
+                "ci_high_pp": 2.0000496120951734,
+                "ci_low_pp": 0.644659118015287,
+                "gain_pp": 1.2907662451522945
+              },
+              "own_gap": {
+                "ci_high_pp": 0.5216670720200587,
+                "ci_low_pp": -0.4406585788048541,
+                "gain_pp": 0.02535158535565074
+              },
+              "soft_gain": {
+                "ci_high_pp": 1.8828390789876444,
+                "ci_low_pp": 0.6666923678065251,
+                "gain_pp": 1.1460739948632472
+              }
+            },
+            "miou_pct": {
+              "matched_donor": 28.70194104301527,
+              "matched_own": 29.992707288167566,
+              "soft_donor": 28.87198487865997,
+              "soft_own": 30.018058873523216
+            }
+          },
+          "raw": {
+            "contrasts_pp": {
+              "donor_gap": {
+                "ci_high_pp": 0.07386983941198191,
+                "ci_low_pp": -0.813885078402927,
+                "gain_pp": -0.31838724701522025
+              },
+              "interaction": {
+                "ci_high_pp": 0.811084051456863,
+                "ci_low_pp": -0.5702049651887761,
+                "gain_pp": 0.10180332648083379
+              },
+              "matched_gain": {
+                "ci_high_pp": 2.0000496120951734,
+                "ci_low_pp": 0.644659118015287,
+                "gain_pp": 1.2907662451522945
+              },
+              "own_gap": {
+                "ci_high_pp": 0.2238922077022285,
+                "ci_low_pp": -0.7339239259368286,
+                "gain_pp": -0.21658392053438646
+              },
+              "soft_gain": {
+                "ci_high_pp": 2.0559660222910767,
+                "ci_low_pp": 0.8195817237958473,
+                "gain_pp": 1.3925695716331283
+              }
+            },
+            "miou_pct": {
+              "matched_donor": 28.70194104301527,
+              "matched_own": 29.992707288167566,
+              "soft_donor": 28.38355379600005,
+              "soft_own": 29.77612336763318
+            }
+          }
+        }
+      },
+      "seed": 42,
+      "selection_sha256": "a4b164df968c0dbd5976a5fa0dcdf76354f0790219d7fedc60a0bb3fe1414212",
+      "valid_pixels": 488668796
+    },
+    "43": {
+      "clusters": {
+        "component_sizes": {
+          "2": 991,
+          "3": 1,
+          "4": 7,
+          "6": 1
+        },
+        "largest": 6,
+        "pairs": 1008,
+        "scenes": 2010,
+        "triples": 1,
+        "units": 1000
+      },
+      "descriptive_coverage": {
+        "components": 10615,
+        "crowded_components": 8489,
+        "crowded_images": 810,
+        "eligible_images": 1356,
+        "methods": {
+          "lookwhere_nms": {
+            "crowded_hits": 5559,
+            "crowded_recall_pct": 65.48474496407115,
+            "crowded_two_site_hits": 2624,
+            "crowded_two_site_recall_pct": 30.910590175521264,
+            "hits": 7171,
+            "recall_pct": 67.55534620819594,
+            "two_site_hits": 3524,
+            "two_site_recall_pct": 33.198304286387184
+          },
+          "lookwhere_nms_reassigned": {
+            "crowded_hits": 3525,
+            "crowded_recall_pct": 41.52432559783249,
+            "crowded_two_site_hits": 1280,
+            "crowded_two_site_recall_pct": 15.078336670985982,
+            "hits": 4473,
+            "recall_pct": 42.13848327837965,
+            "two_site_hits": 1660,
+            "two_site_recall_pct": 15.638247762600095
+          },
+          "t243_d2": {
+            "crowded_hits": 5123,
+            "crowded_recall_pct": 60.34868653551655,
+            "crowded_two_site_hits": 2222,
+            "crowded_two_site_recall_pct": 26.175050064789726,
+            "hits": 6542,
+            "recall_pct": 61.62976919453603,
+            "two_site_hits": 2948,
+            "two_site_recall_pct": 27.7720207253886
+          },
+          "t243_d2_reassigned": {
+            "crowded_hits": 3493,
+            "crowded_recall_pct": 41.14736718105784,
+            "crowded_two_site_hits": 1341,
+            "crowded_two_site_recall_pct": 15.796913652962658,
+            "hits": 4476,
+            "recall_pct": 42.16674517192652,
+            "two_site_hits": 1740,
+            "two_site_recall_pct": 16.391898257183232
+          }
+        }
+      },
+      "donor_sha256": "931696ad809a22f5029d1deda7ccf973fb903165cb6a01fc0302b41887e1bce7",
+      "evaluation_order_sha256": "f5fa9357e226af17bee67c300011492bd6a9057f59941c3c8d043d250f7210e8",
+      "grid_invariant": true,
+      "images": 2019,
+      "layout": {
+        "common_lookwhere_d2": {
+          "identical_orders": 0,
+          "identical_sets": 0,
+          "mean_shared_sites": 9.354631005448242,
+          "shared_sites_p10_p50_p90": [
+            6.0,
+            9.0,
+            13.0
+          ]
+        },
+        "common_t243_d2": {
+          "identical_orders": 0,
+          "identical_sets": 0,
+          "mean_shared_sites": 27.9098563645369,
+          "shared_sites_p10_p50_p90": [
+            20.0,
+            28.0,
+            37.0
+          ]
+        },
+        "lookwhere_nms": {
+          "identical_orders": 0,
+          "identical_sets": 0,
+          "mean_shared_sites": 9.354631005448242,
+          "shared_sites_p10_p50_p90": [
+            6.0,
+            9.0,
+            13.0
+          ]
+        },
+        "raw_lookwhere_d2": {
+          "identical_orders": 0,
+          "identical_sets": 0,
+          "mean_shared_sites": 9.354631005448242,
+          "shared_sites_p10_p50_p90": [
+            6.0,
+            9.0,
+            13.0
+          ]
+        },
+        "raw_t243_d2": {
+          "identical_orders": 0,
+          "identical_sets": 0,
+          "mean_shared_sites": 26.377909856364536,
+          "shared_sites_p10_p50_p90": [
+            18.0,
+            26.0,
+            35.0
+          ]
+        },
+        "t243_d2": {
+          "identical_orders": 0,
+          "identical_sets": 0,
+          "mean_shared_sites": 19.21644378405151,
+          "shared_sites_p10_p50_p90": [
+            11.0,
+            19.0,
+            28.0
+          ]
+        }
+      },
+      "policies": {
+        "common": [
+          "common_t243_d2",
+          "common_lookwhere_d2"
+        ],
+        "native": [
+          "t243_d2",
+          "lookwhere_nms"
+        ],
+        "raw": [
+          "raw_t243_d2",
+          "raw_lookwhere_d2"
+        ]
+      },
+      "provenance": {
+        "dense": {
+          "commit": "33d0255f5377a884a47c713c6e5b9ea7fc7a8100",
+          "predictions_sha256": "11df5dd8abfc3fe820fb74d271a7c97618df2fe17dc5577299c494b7119e4834",
+          "receipt": {
+            "identity": "010f7309e6489e0053f04e42893c6575fed4272222447154dd26ecbbdd293ed9",
+            "mode": "pilot",
+            "profile": true,
+            "readout_sha256": "333ff6375e33829a34be258781d316af26638ad2f47c779a4bae58416756f54a",
+            "scoring_sha256": "80b1f76d1f2296f5f06c5ac01ddba09a0742259316398b1da73a7c89aa8d321b"
+          },
+          "run": "m6bdcyes",
+          "shard_sha256": [
+            "a9db6b0c9e7e6ee9748c60eb13c9811d36b34d57549adbfa9f26e006c2bf1814",
+            "ae65ff974ffd0f2cbcc8c354583bac089f1271cd059863a7f6c737eee320e7a5",
+            "f73577f057ac3e42a9074c98cc71f925432632e725d13c208440134c635dc307",
+            "89dd642163bb03ecc60ab02b13b6023e13ea7bc3bc474d40bb9a84a0000a2294"
+          ]
+        },
+        "shared": {
+          "commit": "d86d330c7c58f0b100b8e08799a4512ae345209c",
+          "predictions_sha256": "fb6cdddcee2a7060f038140396d2c0b53ed0842d2bcb2964ec11b2ceb28d1f88",
+          "receipt": {
+            "identity": "0203cd8b05f4d46a3660ab5bd87e5bc6934e807a37c7c863a90fea129b91445f",
+            "mode": "pilot",
+            "profile": true,
+            "readout_sha256": "f33af8606d5c37b89cad628789cdb16785e5684c8688c147692d8f4654d15815",
+            "scoring_sha256": "7ef95f73adc20940f6531daea56f57514c328a20f67659dedbab06f4cd6f3b37"
+          },
+          "run": "wl65c04u",
+          "shard_sha256": [
+            "c0e226111640229596f14d9bfae712121df98044280b9209962ca7e12e08a6b9",
+            "978e22bb8911fdbad0fc330dd39f8a59e4341294ae1d3d8e9eff9b23c7bba690",
+            "08c46f3d91181592d69b00bd9fe259f0103384ddaf210946b0492ccab5130b0b",
+            "dfadcb55ab29a63d0ace954434552b0fbe49e166b4be4c79853775bd74d25e90"
+          ]
+        }
+      },
+      "results": {
+        "dense": {
+          "common": {
+            "contrasts_pp": {
+              "donor_gap": {
+                "ci_high_pp": 0.41343848435133407,
+                "ci_low_pp": -0.538854779900485,
+                "gain_pp": -0.017873133181584677
+              },
+              "interaction": {
+                "ci_high_pp": 0.8308445404372411,
+                "ci_low_pp": -0.5008317135787563,
+                "gain_pp": 0.17162167412883989
+              },
+              "matched_gain": {
+                "ci_high_pp": 1.78877556243217,
+                "ci_low_pp": 0.6431276126063723,
+                "gain_pp": 1.1393535501661098
+              },
+              "own_gap": {
+                "ci_high_pp": 0.6058768365894726,
+                "ci_low_pp": -0.39329980579232193,
+                "gain_pp": 0.1537485409472552
+              },
+              "soft_gain": {
+                "ci_high_pp": 1.9753352731187261,
+                "ci_low_pp": 0.7702399833373054,
+                "gain_pp": 1.3109752242949497
+              }
+            },
+            "miou_pct": {
+              "matched_donor": 26.04126581077023,
+              "matched_own": 27.18061936093634,
+              "soft_donor": 26.023392677588646,
+              "soft_own": 27.334367901883596
+            }
+          },
+          "native": {
+            "contrasts_pp": {
+              "donor_gap": {
+                "ci_high_pp": 0.3426340981921472,
+                "ci_low_pp": -0.5772798241342495,
+                "gain_pp": -0.03311968685330413
+              },
+              "interaction": {
+                "ci_high_pp": 0.5916597918911004,
+                "ci_low_pp": -0.6712939022682657,
+                "gain_pp": -0.13702655105597117
+              },
+              "matched_gain": {
+                "ci_high_pp": 1.78877556243217,
+                "ci_low_pp": 0.6431478158187579,
+                "gain_pp": 1.1393595976002153
+              },
+              "own_gap": {
+                "ci_high_pp": 0.2934423724309757,
+                "ci_low_pp": -0.599522134419584,
+                "gain_pp": -0.1701462379092753
+              },
+              "soft_gain": {
+                "ci_high_pp": 1.7955880306726602,
+                "ci_low_pp": 0.554260679921456,
+                "gain_pp": 1.0023330465442442
+              }
+            },
+            "miou_pct": {
+              "matched_donor": 26.04126429804459,
+              "matched_own": 27.180623895644807,
+              "soft_donor": 26.008144611191288,
+              "soft_own": 27.01047765773553
+            }
+          },
+          "raw": {
+            "contrasts_pp": {
+              "donor_gap": {
+                "ci_high_pp": 0.2828493293605501,
+                "ci_low_pp": -0.6018715926370786,
+                "gain_pp": -0.11780837656497667
+              },
+              "interaction": {
+                "ci_high_pp": 0.27754461379968,
+                "ci_low_pp": -0.8979804153030961,
+                "gain_pp": -0.37021364602555806
+              },
+              "matched_gain": {
+                "ci_high_pp": 1.78877556243217,
+                "ci_low_pp": 0.6431478158187579,
+                "gain_pp": 1.1393595976002153
+              },
+              "own_gap": {
+                "ci_high_pp": -0.012156005396382416,
+                "ci_low_pp": -0.9218380124729875,
+                "gain_pp": -0.48802202259053473
+              },
+              "soft_gain": {
+                "ci_high_pp": 1.4995604669488682,
+                "ci_low_pp": 0.3052098533615107,
+                "gain_pp": 0.7691459515746573
+              }
+            },
+            "miou_pct": {
+              "matched_donor": 26.04126429804459,
+              "matched_own": 27.180623895644807,
+              "soft_donor": 25.923455921479615,
+              "soft_own": 26.692601873054272
+            }
+          }
+        },
+        "shared": {
+          "common": {
+            "contrasts_pp": {
+              "donor_gap": {
+                "ci_high_pp": 0.13008720622414519,
+                "ci_low_pp": -0.8194863491757625,
+                "gain_pp": -0.3309885165848172
+              },
+              "interaction": {
+                "ci_high_pp": 1.1499899876437343,
+                "ci_low_pp": -0.3200469099546563,
+                "gain_pp": 0.4795292184725355
+              },
+              "matched_gain": {
+                "ci_high_pp": 2.036216241886171,
+                "ci_low_pp": 0.7735549574017198,
+                "gain_pp": 1.3387193413016298
+              },
+              "own_gap": {
+                "ci_high_pp": 0.6012872139380885,
+                "ci_low_pp": -0.44990043488333764,
+                "gain_pp": 0.14854070188771828
+              },
+              "soft_gain": {
+                "ci_high_pp": 2.4603272772415368,
+                "ci_low_pp": 1.17780664336963,
+                "gain_pp": 1.8182485597741653
+              }
+            },
+            "miou_pct": {
+              "matched_donor": 29.042473686562943,
+              "matched_own": 30.381193027864573,
+              "soft_donor": 28.711485169978125,
+              "soft_own": 30.52973372975229
+            }
+          },
+          "native": {
+            "contrasts_pp": {
+              "donor_gap": {
+                "ci_high_pp": 0.1445981580734615,
+                "ci_low_pp": -0.7995159390190804,
+                "gain_pp": -0.2743444654048979
+              },
+              "interaction": {
+                "ci_high_pp": 0.8015018220789445,
+                "ci_low_pp": -0.6206393918959581,
+                "gain_pp": 0.013395727755650455
+              },
+              "matched_gain": {
+                "ci_high_pp": 2.0361929209445284,
+                "ci_low_pp": 0.7734754451435356,
+                "gain_pp": 1.3386998519627973
+              },
+              "own_gap": {
+                "ci_high_pp": 0.24438667105224485,
+                "ci_low_pp": -0.7103020139600877,
+                "gain_pp": -0.2609487376492474
+              },
+              "soft_gain": {
+                "ci_high_pp": 2.2094690525123273,
+                "ci_low_pp": 0.7992348888832737,
+                "gain_pp": 1.3520955797184477
+              }
+            },
+            "miou_pct": {
+              "matched_donor": 29.04247820503184,
+              "matched_own": 30.38117805699464,
+              "soft_donor": 28.768133739626943,
+              "soft_own": 30.12022931934539
+            }
+          },
+          "raw": {
+            "contrasts_pp": {
+              "donor_gap": {
+                "ci_high_pp": 0.006454986876633652,
+                "ci_low_pp": -0.912306544132784,
+                "gain_pp": -0.4215731211663858
+              },
+              "interaction": {
+                "ci_high_pp": 0.8679757906225186,
+                "ci_low_pp": -0.39416437900290446,
+                "gain_pp": 0.2626213130622901
+              },
+              "matched_gain": {
+                "ci_high_pp": 2.0361929209445284,
+                "ci_low_pp": 0.7734754451435356,
+                "gain_pp": 1.3386998519627973
+              },
+              "own_gap": {
+                "ci_high_pp": 0.2814118390769504,
+                "ci_low_pp": -0.7123223410524306,
+                "gain_pp": -0.1589518081040957
+              },
+              "soft_gain": {
+                "ci_high_pp": 2.290023221889573,
+                "ci_low_pp": 0.9840982427423643,
+                "gain_pp": 1.6013211650250874
+              }
+            },
+            "miou_pct": {
+              "matched_donor": 29.04247820503184,
+              "matched_own": 30.38117805699464,
+              "soft_donor": 28.620905083865456,
+              "soft_own": 30.222226248890543
+            }
+          }
+        }
+      },
+      "seed": 43,
+      "selection_sha256": "55b6e62606c5cd6b641569c0bdd599844660f06f5db8900449ffe96f8db97662",
+      "valid_pixels": 488668796
+    }
+  }
+}

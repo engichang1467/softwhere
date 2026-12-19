@@ -1,0 +1,20 @@
+[
+  {
+    "seed": 42,
+    "units": 1000,
+    "draws": 20000,
+    "score_count": 24,
+    "contrast_count": 30,
+    "compared_values": 114,
+    "max_abs_error": 4.1522341120980855e-14
+  },
+  {
+    "seed": 43,
+    "units": 1000,
+    "draws": 20000,
+    "score_count": 24,
+    "contrast_count": 30,
+    "compared_values": 114,
+    "max_abs_error": 4.807265696626928e-14
+  }
+]

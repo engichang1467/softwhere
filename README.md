@@ -25,6 +25,7 @@ softwhere/
   tpu/                            # GCP TPU v6e (europe-west4-a) provisioning, tpu-top, and tpu_dist scripts
   lookwhere/                      # LookWhere fork + SoftWhere experiment code (TorchTPU + CUDA + CPU)
   Open-TokenLearner/              # TokenLearner fork (TorchTPU + CUDA + CPU)
+  textaware/                      # TextAware Flamingo VLM: SoftWhere resampler + gated cross-attention
   tests/                          # unit and TorchTPU compatibility tests
   AGENTS.md                       # operational guide for coding agents (Droid)
   personal/results/               # curated experiment notes and interpretations
@@ -62,6 +63,31 @@ Run the test suite locally on CPU:
 uv sync --frozen --extra cpu
 make test
 ```
+
+### TextAware Flamingo VLM (`textaware/`)
+
+Ported from expedition-tayavision (`trishanu/flamingo-softwhere`, 7e088f1).
+A frozen SigLIP2 tower feeds a SoftWhere resampler (8 TokenLearner foveae + 32
+NMS-selected patches = 40 media tokens per image). Gated cross-attention
+blocks feed those tokens into a frozen Tiny Aya LLM. A straight-through
+keep-gate on the cross-attention logits lets the language-modelling loss train
+which patches the selector keeps. The tanh gates start at zero, so step 0 is
+exactly the frozen text-only LLM.
+
+`textaware/resampler.py` and `textaware/flamingo.py` need only torch. The model,
+data and trainer need the optional `textaware` extra (`transformers`), which
+combines with any one hardware extra:
+
+```bash
+uv sync --frozen --extra tpu --extra textaware   # or cuda / cpu
+uv run --no-sync python -m textaware.train --data-dir /mnt/data/llava-pretrain
+torchrun --nproc_per_node=4 -m textaware.train --data-dir /mnt/data/llava-pretrain
+uv run --no-sync python -m textaware.train --resampler perceiver ...   # Perceiver baseline
+```
+
+`--data-dir` holds LLaVA-Pretrain (`blip_laion_cc_sbu_558k.json` plus images).
+Checkpoints contain only the trainable stack, saved on CPU under
+`--output-dir/<run id>/`. Pass `--resume <run id>` to continue.
 
 [SoftWhere CI](.github/workflows/ci.yml) runs on pull requests and pushes to
 `main`. It checks the lockfile, resolves each hardware extra separately, checks

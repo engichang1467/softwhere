@@ -10,6 +10,7 @@ Keep all edits inside the `softwhere` repository root:
 - `pyproject.toml`, `.python-version`, `uv.lock` — Python 3.12 `uv` environment definition with mutually exclusive `tpu`, `cuda`, and `cpu` extras. Keep legacy `requirements.txt` untouched unless explicitly asked.
 - `experiment_env.sh`, `Makefile`, `run_exp1_*.sh`–`run_exp7_*.sh` — experiment wrappers and environment/data preparation.
 - `lookwhere/` — LookWhere + SoftWhere PyTorch code (`device_utils.py`, `wandb_xprof.py`, `modeling.py`, diagnostic scripts, `finetune_imagenet.py`). Do **not** port or break archival `lookwhere/original_jax_tpu_pretraining/`.
+- `textaware/` — TextAware Flamingo VLM ported from expedition-tayavision: SoftWhere resampler (`resampler.py`, reuses `lookwhere/patch_selection.py`), gated cross-attention (`flamingo.py`), Tiny Aya model, LLaVA-Pretrain data and device-agnostic trainer. `resampler.py` and `flamingo.py` need only torch; the rest needs the optional `textaware` extra (`transformers`), which combines with any one hardware extra.
 - `Open-TokenLearner/` — TokenLearner PyTorch package (`tokenlearner/device.py`, `tokenlearner/xprof_wandb.py`, `train.py`, `eval.py`). Keep `Open-TokenLearner` self-contained so it still imports standalone outside `softwhere`.
 - `tpu/` — GCP TPU v6e (`europe-west4-a`) provisioning (`preflight.sh`, `create_disk.sh`, `startup.sh`, `create_spot.sh`, `create_flex_start.sh`), monitoring (`watch_tpu_top.sh`, `attach_tmux.sh`, `view_xprof.sh`), multi-chip launcher (`run_tpu_dist.sh`), and smoke test (`verify_tpu.py`). Never commit `tpu/config.env` (gitignored).
 - `tests/` — pytest compatibility and regression suite.
@@ -72,7 +73,11 @@ uv sync --frozen --extra cpu --dry-run
 
 # Syntax check all shell scripts and Python files
 bash -n experiment_env.sh run_exp*.sh tpu/*.sh
-.venv/bin/python -m py_compile softwhere_config.py tpu/verify_tpu.py lookwhere/*.py Open-TokenLearner/*.py Open-TokenLearner/tokenlearner/*.py
+.venv/bin/python -m py_compile softwhere_config.py tpu/verify_tpu.py lookwhere/*.py Open-TokenLearner/*.py Open-TokenLearner/tokenlearner/*.py textaware/*.py
+
+# TextAware model tests (skipped without the extra)
+uv sync --frozen --extra cpu --extra textaware
+uv run --no-sync pytest tests/test_textaware_*.py
 
 # On a live TPU v6e VM
 make verify-tpu

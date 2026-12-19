@@ -7,6 +7,7 @@ remote decoding. The caller owns the cursor, trainer, devices and Ray lifetime.
 """
 
 from collections import deque
+from functools import lru_cache
 from itertools import batched
 
 import torch
@@ -44,12 +45,33 @@ def _owned_batch(values):
     return tuple(torch.from_numpy(x.copy(order="C")) if isinstance(x, np.ndarray) else x for x in values)
 
 
+@lru_cache(maxsize=4)
+def _resolve_index(ref):
+    # Ray unwraps a top-level ObjectRef on every dispatch. A nested ref
+    # lets each worker deserialize a large Python file index once per rank.
+    # Key by the runtime object identity, never by a path or seed.
+    import ray
+
+    return ray.get(ref, timeout=60)
+
+
+def _cached_arrays(token, indices):
+    return _decode_arrays(_resolve_index(token[0]), indices)
+
+
+def _cached(ray, rows_ref, plan, limit):
+    yield from _core(ray, rows_ref, plan, limit, arrays=True, cache=True)
+
+
 def _arrays(ray, rows_ref, plan, limit):
     yield from _core(ray, rows_ref, plan, limit, arrays=True)
 
 
-def _core(ray, rows_ref, plan, limit, *, arrays=False):
-    task = ray.remote(num_cpus=1, num_gpus=0, max_retries=0)(_decode_arrays if arrays else _decode)
+def _core(ray, rows_ref, plan, limit, *, arrays=False, cache=False):
+    decode = _decode_arrays if arrays else _decode
+    if cache:
+        rows_ref, decode = (rows_ref,), _cached_arrays
+    task = ray.remote(num_cpus=1, num_gpus=0, max_retries=0)(decode)
     pending = deque()
 
     def ready():
@@ -122,6 +144,11 @@ class _ReplayLoader:
 def ray_core_loader(records, hashes, seed, ctx, batch, workers, *, start=0, size=518, prefetch=2):
     """Ordered Ray Core tasks. Close an interrupted iterator to cancel pending work."""
     return _ReplayLoader(_core, records, hashes, seed, ctx, batch, workers, start, size, prefetch)
+
+
+def ray_cached_loader(records, hashes, seed, ctx, batch, workers, *, start=0, size=518, prefetch=3):
+    """Use shared array batches with a bounded worker-side metadata cache."""
+    return _ReplayLoader(_cached, records, hashes, seed, ctx, batch, workers, start, size, prefetch)
 
 
 def ray_array_loader(records, hashes, seed, ctx, batch, workers, *, start=0, size=518, prefetch=3):

@@ -5,10 +5,10 @@ cd "$(dirname "$0")/.."
 source tpu/study.sh
 umask 077
 
-mode=${1:?Choose pilot or study-a}
+mode=${1:?Choose speed, pilot or study-a}
 case "$mode" in
-  pilot|study-a) ;;
-  *) echo "Expected pilot or study-a" >&2; exit 2 ;;
+  speed|pilot|study-a) ;;
+  *) echo "Expected speed, pilot or study-a" >&2; exit 2 ;;
 esac
 shift
 for option in "$@"; do
@@ -23,7 +23,10 @@ seed=${DENSE_SEED:-42}
 loader=${DENSE_LOADER:-native}
 args=("$mode" --loader "$loader" --seed "$seed" --groups personal/ade-neighbors
       --workers "${DENSE_WORKERS:-2}" --chunk "${DENSE_CHUNK:-1}")
-if [[ $mode == study-a ]]; then
+if [[ $mode == speed ]]; then
+  [[ $loader == ray-core && $# == 2 && $1 == --change && -z ${DENSE_LIMIT_FIT:-}${DENSE_LIMIT_EVAL:-} ]] ||
+    { echo "Set DENSE_LOADER=ray-core and pass speed --change NAME" >&2; exit 2; }
+elif [[ $mode == study-a ]]; then
   args+=(--registration "${DENSE_REGISTRATION:?Provide the locked preregistration record}"
          --registration-sha256 "${DENSE_SHA256:?Provide the previously published digest}")
   if [[ -n ${DENSE_LIMIT_FIT:-}${DENSE_LIMIT_EVAL:-} ]]; then
@@ -45,7 +48,7 @@ export TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1
 start_study
 export RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 RAY_USAGE_STATS_ENABLED=0 RAY_DATA_DISABLE_PROGRESS_BARS=1
 if [[ $loader != native ]]; then
-  [[ $loader == ray-array || $loader == ray-core || $loader == ray-data ]] || { echo "Unknown loader" >&2; exit 2; }
+  [[ $loader == ray-cached || $loader == ray-array || $loader == ray-core || $loader == ray-data ]] || { echo "Unknown loader" >&2; exit 2; }
   address_file="$out/ray.address"
   cpu_py=${DENSE_CPU_PY:-$PWD/personal/cpu/bin/python}
   [[ -x $cpu_py ]] || { echo "Prepare the separate CPU + Ray environment first" >&2; exit 1; }

@@ -175,7 +175,7 @@ def test_local_ray_parity():
     if ray.is_initialized():
         pytest.skip("This smoke test needs an isolated local runtime")
     with ray.init(address="local", num_cpus=2, num_gpus=0, include_dashboard=False):
-        for loader in LOADERS:
+        for loader in (*LOADERS, dense_ray.ray_cached_loader):
             for rank in (0, 1):
                 _parity(loader, rank)
 

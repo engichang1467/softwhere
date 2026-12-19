@@ -69,7 +69,8 @@ class MeasuredLoader:
 def loader_for(backend, *args, **kwargs):
     if backend == "native":
         return MeasuredLoader(replay_loader(*args, **kwargs))
-    from .dense_ray import ray_array_loader, ray_core_loader, ray_data_loader
+    from .dense_ray import ray_array_loader, ray_cached_loader, ray_core_loader, ray_data_loader
 
-    fn = {"ray-core": ray_core_loader, "ray-array": ray_array_loader, "ray-data": ray_data_loader}[backend]
+    fn = {"ray-core": ray_core_loader, "ray-array": ray_array_loader,
+          "ray-cached": ray_cached_loader, "ray-data": ray_data_loader}[backend]
     return MeasuredLoader(fn(*args, **kwargs))

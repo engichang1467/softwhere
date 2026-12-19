@@ -56,7 +56,7 @@ def _verify_shared_files(rows, source, ctx):
 
 def _prepare(args, ctx):
     smoke = args.mode == "smoke"
-    pilot = args.mode == "pilot"
+    pilot = args.mode in {"pilot", "speed"}
     commit = git_revision(require_clean=not smoke)
     if not smoke:
         if (ctx.device.type != "tpu" or ctx.world_size != 4 or get_amp_dtype(ctx.device) != torch.bfloat16):
@@ -108,7 +108,7 @@ def _prepare(args, ctx):
         training_order_sha256=digest([r.id for r in train]), policies=list(policies.names),
         registration_sha256=args.registration_sha256 if args.mode == "study-a" else None,
         groups_sha256=None if smoke else ADE_GROUPS_SHA256,
-        evaluation_split={"smoke": "train_smoke", "pilot": "train_calibration", "study-a": "val"}[args.mode],
+        evaluation_split={"smoke": "train_smoke", "pilot": "train_calibration", "study-a": "val", "speed": None}[args.mode],
         evaluation_order_sha256=digest([r.id for r in evaluation]),
         ade_sha256=ADE_SHA256, checkpoints=pins, common_allocation=args.common,
         assignment_counts=dict(Counter(assignment.values())), donor_sha256=digest(donors),
@@ -346,7 +346,8 @@ def execute(args, ctx):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("mode", choices=("smoke", "pilot", "study-a"))
+    parser.add_argument("mode", choices=("smoke", "pilot", "study-a", "speed"))
+    parser.add_argument("--change", choices=("transport", "index", "memory", "combined"))
     parser.add_argument("--root", type=Path, default=Path("personal/dense-data"))
     parser.add_argument("--audit", type=Path, default=Path("personal/ade-audit"))
     parser.add_argument("--assets", type=Path, default=Path("personal/dense-assets"))
@@ -359,7 +360,7 @@ def main(argv=None):
                         help="Group byte transfers without changing the extractor shape")
     parser.add_argument("--policy-batch", type=int, choices=(1, 2, 4), default=1)
     parser.add_argument("--chunk", type=int, default=1)
-    parser.add_argument("--loader", choices=("native", "ray-core", "ray-array", "ray-data"), default="native")
+    parser.add_argument("--loader", choices=("native", "ray-core", "ray-array", "ray-cached", "ray-data"), default="native")
     parser.add_argument("--workers", type=int, default=0)
     parser.add_argument("--limit-fit", type=int, help="Pilot engineering check only")
     parser.add_argument("--limit-eval", type=int, help="Pilot engineering check only")
@@ -372,6 +373,11 @@ def main(argv=None):
     parser.add_argument("--profile-fit", action="store_true", help="Profile a separate copy of the probe fit")
     parser.add_argument("--profile", action="store_true", help="Separate 3+5 replay after scoring")
     args = parser.parse_args(argv)
+    if (args.mode == "speed") != (args.change is not None):
+        parser.error("Use --change only with speed, and always specify it there")
+    if args.mode == "speed" and (args.resume or args.profile or args.common or args.loader != "ray-core"
+                                 or args.budgets != [72] or args.chunk != 1 or args.policy_batch != 1):
+        parser.error("The speed check uses its own paired settings")
     if args.transfer_window > 1 and (args.policy_batch != 1 or args.mode != "pilot" or args.profile):
         parser.error("Grouped transfers require a single-policy extractor in an unprofiled pilot")
     if args.mode != "pilot" and (args.retain_pixels or args.profile_fit):
@@ -403,7 +409,11 @@ def main(argv=None):
     ctx = init_distributed()
     try:
         with ray_client(args.loader):
-            execute(args, ctx)
+            if args.mode == "speed":
+                from . import dense_burst
+                dense_burst.execute(args, ctx, prepare=_prepare, barrier=_barrier, open_output=_open_output)
+            else:
+                execute(args, ctx)
     finally:
         cleanup_distributed()
 

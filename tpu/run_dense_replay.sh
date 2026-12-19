@@ -123,6 +123,7 @@ fi
 test -s "$run/complete.json"
 sha256sum --check --quiet "$out/lock.sha256"
 git diff --exit-code --quiet
+git diff --cached --exit-code --quiet
 test "$(git rev-parse HEAD)" = "$(<"$out/commit")"
 sha256sum "$run/complete.json" > "$out/.confirmed"
 mv "$out/.confirmed" "$out/confirmed.sha256"

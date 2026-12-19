@@ -11,7 +11,7 @@ import torch
 from .dense_audit import digest, write_json
 from .dense_conditioning import MANIFEST_SHA256, READOUTS
 from .dense_disruption import K
-from .dense_engine import _fp32_matmuls, _inputs
+from .dense_engine import _checksum, _fp32_matmuls, _inputs
 from .dense_hybrid import METHODS
 from .dense_hybrid_latency import Request, benchmark, read_blocks, summarize_timing
 from .dense_hybrid_run import profile, read_panel, save_panel
@@ -70,10 +70,40 @@ def device_record(rank):
     return dict(rank=rank, vfio_groups=sorted(groups), pci=pci)
 
 
+def device_ids(records):
+    """A rank number alone cannot establish a unique physical TPU assignment."""
+    if (len(records) != 4 or [row["rank"] for row in records] != list(range(4))
+            or any(len(x["pci"]) != 1 or len(x["vfio_groups"]) != 1 or not x["pci"][0]
+                   for x in records)
+            or len({x["pci"][0] for x in records}) != 4
+            or len({x["vfio_groups"][0] for x in records}) != 4):
+        raise ValueError("Missing, duplicate or ambiguous physical chip binding")
+    return [row["pci"][0] for row in records]
+
+
+def profile_receipt(root, methods):
+    """Bind actual capture bytes and labeled steps independently of W&B publication."""
+    proof = []
+    for rank, method in enumerate(methods):
+        folder = root / "xprof" / f"rank-{rank}"
+        plane, = folder.rglob("*.xplane.pb")
+        trace, = folder.rglob("*.trace.json")
+        expected = {f"{method}#{step}" for step in range(3, 8)}
+        events = _read(trace)["traceEvents"]
+        spans = [event for event in events if event.get("name") in expected]
+        if (len(spans) != 5 or {e["name"] for e in spans} != expected or not plane.stat().st_size
+                or any(not 0 < e.get("dur", 0) < float("inf") for e in spans)):
+            raise ValueError("Incomplete XProf steps")
+        proof.append(dict(rank=rank, method=method, active=len(spans),
+                          xplane_sha256=_checksum(plane), trace_sha256=_checksum(trace)))
+    if len(proof) != 4:
+        raise ValueError("Expected four profiles")
+    return proof
+
+
 def bindings(root):
     records = [_read(root / f"chip-{r}.json") for r in range(4)]
-    if [row["rank"] for row in records] != list(range(4)):
-        raise ValueError("Missing chip binding")
+    device_ids(records)
     return records
 
 
@@ -175,6 +205,9 @@ def execute(args, ctx):
             if ctx.is_main:
                 write_json(root / "schedule.json", plan)
                 print("Frozen schedule", info["plan_sha256"], flush=True)
+        _barrier(ctx)
+        with coordinated(ctx, "verifying physical owners"):
+            bindings(root)
         if args.role in TIMED:
             benchmark(request, evaluation, plan, ctx, root)
             with coordinated(ctx, "comparing complete B1 predictions"):
@@ -188,7 +221,10 @@ def execute(args, ctx):
         with coordinated(ctx, "summary"):
             if ctx.is_main:
                 report = _read(root / "scoring.json")
-                outcome = dict(identity=digest(info), scoring_sha256=digest(report), updates=0, profile=True)
+                proof = profile_receipt(root, info["profile_by_rank"])
+                write_json(root / "profiles.json", proof)
+                outcome = dict(identity=digest(info), scoring_sha256=digest(report), updates=0,
+                               profile=True, profiles_sha256=digest(proof))
                 run.log(report["metrics"])
                 run.summary.update({**report["metrics"], **outcome})
                 write_json(root / "metrics.json", dict(config=info, result=outcome,

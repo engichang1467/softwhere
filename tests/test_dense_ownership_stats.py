@@ -1,11 +1,14 @@
 """Exact examples for paired estimation and the ownership negative control."""
 
 from copy import deepcopy
+import json
+
 import numpy as np
 import pytest
 
 from lookwhere.dense_ownership import factorial, session
-from lookwhere.dense_ownership_stats import align, decide, disruption, negative_control, paired
+from lookwhere.dense_ownership_run import device_ids, profile_receipt
+from lookwhere.dense_ownership_stats import align, decide, disruption, negative_control, paired, verify_rotation
 
 
 def test_ratio_of_pooled_counts_and_paired_interactions():
@@ -55,8 +58,40 @@ def test_secondary_probe_and_b1_cannot_rescue_the_primary():
     def effects(lower):
         return dict(delta_pp={k: [1, lower, 2] for k in ("soft_interaction", "differential", "soft_own_gain")})
     score = dict(shared=effects(0), dense=effects(1),
-                 components={k: dict(any_hit=effects(-.5)) for k in ("eligible", "crowded")})
+                 components={k: dict(any_hit=effects(13 / 200 * 100 - 14 / 200 * 100)) for k in ("eligible", "crowded")})
     study = dict(score=score, single={"shared": effects(1)}, same={"exact": True}, rotate={"exact": True},
                  repeat={"soft_gap8": dict(sites=0, stamps=1, counts=0)})
     assert decide(study) == dict(own_specific=False, differential=False, eligible=True,
                                  crowded=True, b1_exact=False)
+
+
+def test_device_binding_requires_physical_rotation():
+    scenes = {str(i): f"s{i}" for i in range(259)}
+    plans = [session(list(scenes), scenes, 42, True, rotate) for rotate in (False, True)]
+    chips = [dict(rank=i, pci=[f"0000:00:0{i}.0"], vfio_groups=[i]) for i in range(4)]
+    runs = dict(same=dict(chips=chips), rotate=dict(chips=deepcopy(chips)))
+    assert verify_rotation(plans, runs) == 4
+    # Rotation of logical ranks would put every request back on its original chip.
+    runs["rotate"]["chips"] = [dict(chips[i-1], rank=i) for i in range(4)]
+    with pytest.raises(ValueError, match="Physical chip"):
+        verify_rotation(plans, runs)
+    for pci in ([], ["a", "b"], chips[1]["pci"]):
+        with pytest.raises(ValueError):
+            device_ids([dict(chips[0], pci=pci), *chips[1:]])
+
+
+def test_profile_receipt_rejects_duplicates_or_zero_duration(tmp_path):
+    labels = ["soft_native", "soft_gap8", "matched_native", "matched_gap8"]
+    for i, label in enumerate(labels):
+        folder = tmp_path / "xprof" / f"rank-{i}"
+        folder.mkdir(parents=True)
+        (folder / "x.xplane.pb").write_bytes(b"trace")
+        events = [dict(name=f"{label}#{s}", dur=10) for s in range(8)]
+        path = folder / "x.trace.json"
+        path.write_text(json.dumps(dict(traceEvents=events)))
+    proof = profile_receipt(tmp_path, labels)
+    assert len(proof) == 4 and all(p["active"] == 5 for p in proof)
+    for invalid in [events[:-1] + events[-2:-1], events[:-1] + [dict(events[-1], dur=0)]]:
+        path.write_text(json.dumps(dict(traceEvents=invalid)))
+        with pytest.raises(ValueError, match="Incomplete"):
+            profile_receipt(tmp_path, labels)

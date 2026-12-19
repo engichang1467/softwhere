@@ -14,7 +14,7 @@ from .dense_hybrid_run import confirmed
 from .dense_hybrid_stats import block_stats
 from .dense_overlap import load_overlap
 from .dense_ownership import CELLS, OWN, ROLES, reference, session
-from .dense_ownership_run import collect_score, collect_timing, settings
+from .dense_ownership_run import collect_score, collect_timing, device_ids, profile_receipt, settings
 from .dense_parity import _read
 from .dense_pilot import pilot_splits
 from .dense_protocol import load_splits, verify_local_files
@@ -104,6 +104,15 @@ def align(a, b):
     return indices
 
 
+def verify_rotation(plans, runs):
+    """Authenticate physical devices by PCI address before a cross-chip claim."""
+    a, b = (device_ids(runs[name]["chips"]) for name in ("same", "rotate"))
+    order = align(*plans)
+    if a != b or any(b[j % 4] != a[(i + 1) % 4] for i, j in enumerate(order)):
+        raise ValueError("Physical chip assignment changed or rotation failed")
+    return len(order)
+
+
 def compare_sessions(roots, plans, blocks):
     order = align(*plans)
     checks = {m: {k: 0 for k in ("sites", "stamps", "counts")} for m in METHODS}
@@ -125,9 +134,9 @@ def compare_sessions(roots, plans, blocks):
 def decide(study):
     q = study["score"]
     deltas = q["shared"]["delta_pp"]
-    return dict(own_specific=deltas["soft_interaction"][1] > 0,
-                differential=deltas["differential"][1] > 0,
-                **{name: q["components"][name]["any_hit"]["delta_pp"]["soft_own_gain"][1] >= -.50
+    return dict(own_specific=round(deltas["soft_interaction"][1], 12) > 0,
+                differential=round(deltas["differential"][1], 12) > 0,
+                **{name: round(q["components"][name]["any_hit"]["delta_pp"]["soft_own_gain"][1], 12) >= -.50
                    for name in ("eligible", "crowded")},
                 b1_exact=(all(study[s]["exact"] for s in ("same", "rotate")) and
                           all(v["sites"] == v["stamps"] == v["counts"] == 0
@@ -158,7 +167,12 @@ def analyze(seed, args):
         cfg, report = confirmed(root)
         if cfg != info or _read(root / "schedule.json") != plan:
             raise ValueError("Unregistered configuration or recipient schedule")
-        study["runs"][role] = dict(chips=report["chips"], url=_read(root / "metrics.json")["wandb_url"],
+        proof = profile_receipt(root, info["profile_by_rank"])
+        if (proof != _read(root / "profiles.json")
+                or _read(root / "complete.json")["profiles_sha256"] != digest(proof)):
+            raise ValueError("XProf traces changed")
+        study["runs"][role] = dict(chips=report["chips"], profiles_sha256=digest(proof),
+                                   url=_read(root / "metrics.json")["wandb_url"],
                                    schedule=digest(plan), receipt=_checksum(root / "complete.json"))
         if role in ("score", "single"):
             rebuilt, panels, masks = collect_score(root, source, ref, info)
@@ -193,6 +207,7 @@ def analyze(seed, args):
         if rebuilt != report:
             raise ValueError("Run does not match authenticated raw measurements")
         study[role] = result
+    study["rotated_blocks"] = verify_rotation(plans, study["runs"])
     study["repeat"] = compare_sessions(timing_roots, plans, blocks)
     study["checks"] = decide(study)
     return study

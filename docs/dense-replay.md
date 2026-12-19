@@ -273,3 +273,25 @@ files are `pilot.json`, `scene_manifest.json`, `eligibility.json`,
 See [the validation code](../lookwhere/dense_protocol.py). A digest verifies
 provenance. Independent review must assess the evidence. No operating point
 may be invented to open this gate.
+
+### Verify confirmation before reporting a result
+
+Use [`decide_registered_confirmation`](../lookwhere/dense_decision.py) with the
+published registration digest, the independently frozen inference identities
+and the private confirmation manifest. The eligibility reviewer records the
+SHA-256 of the exact manifest bytes in `eligibility.json` before scoring.
+Keep the manifest private. It specifies the registered `route` and two panels.
+
+| Panel | Required ordered fields |
+|---|---|
+| `accuracy` | `ids` and `scene_ids`, each of length N for all eligible images |
+| `latency` | `ids` and `scene_ids`, each 32 × 32, in prespecified block and request order |
+
+A different route, missing image, reordered timing panel or altered digest
+invalidates the comparison even if all arms share the error. The output
+records the registration and manifest digests without exposing private IDs.
+The lower-level `decide_confirmation` computes statistics only. Its
+`arithmetic_only` result cannot certify panel membership. Verify image bytes,
+rights, split independence, checkpoint provenance and actual timing conditions
+separately. A local `confirmed.sha256` marks execution. Check W&B and XProf
+publication by reading back the remote records and artifacts.

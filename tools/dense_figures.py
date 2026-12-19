@@ -151,7 +151,7 @@ def calibration(runs):
     if ks != [16, 72, 128, 136] or not runs["pr44-cal-42"]["intentional_stop"]:
         raise ValueError("Unexpected interrupted calibration coverage")
     fig, (a, b) = page(
-        4, "Spacing closes the apparent gap at 72 patches",
+        4, "No clear gain over matched spacing at 72 patches",
         "One seed on 2,019 held-out ADE20K training images. The official validation set remains sealed.",
         "Dense pixel mIoU using a shared linear readout. Each contrast is SoftWhere minus the named control.\n"
         + interval_label(scoring["72"]))

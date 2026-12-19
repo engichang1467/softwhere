@@ -26,8 +26,11 @@ import importlib.metadata
 import json
 import math
 import os
+import re
+import shlex
 import socket
 import subprocess
+import sys
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -42,7 +45,10 @@ import numpy as np
 import torch
 import wandb
 
-from device_utils import DistributedContext, get_amp_dtype, synchronize
+if __package__:
+    from .device_utils import DistributedContext, get_amp_dtype, synchronize
+else:
+    from device_utils import DistributedContext, get_amp_dtype, synchronize
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _BYTES_PER_GIB = 1024.0**3
@@ -180,6 +186,88 @@ def resolve_wandb_mode(explicit_mode: str | None = None) -> str:
     return "offline"
 
 
+_PRIVACY = {
+    "WANDB_CONSOLE": "off", "WANDB_DISABLE_CODE": "true", "WANDB_SAVE_CODE": "false",
+    "WANDB__SAVE_REQUIREMENTS": "false",
+    "WANDB_DISABLE_GIT": "true", "WANDB__DISABLE_META": "true", "WANDB__DISABLE_MACHINE_INFO": "true",
+}
+
+
+@contextlib.contextmanager
+def private_wandb_session():
+    """Let the logger expose only approved labels during SDK initialization."""
+    previous = {k: os.environ.get(k) for k in _PRIVACY}
+    argv = sys.argv
+    try:
+        os.environ.update(_PRIVACY)
+        sys.argv = [Path(argv[0]).name] if argv else []
+        yield
+    finally:
+        sys.argv = argv
+        for key, value in previous.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
+def _launch_metadata() -> dict[str, str]:
+    """Describe the outer launcher and the worker without collecting raw argv or env."""
+    script = Path(sys.argv[0]).name if sys.argv else ""
+    # Workers can run from an output directory or be invoked with an absolute path.
+    worker = next((f"{folder}/{script}" for folder in ("lookwhere", "tools", "tpu")
+                   if script.endswith(".py") and (_REPO_ROOT / folder / script).is_file()), None)
+    dense = worker == "lookwhere/dense_replay.py"
+    dense_mode = sys.argv[1] if dense and len(sys.argv) > 1 else None
+    args = [dense_mode] if dense_mode in {"smoke", "pilot", "study-a", "speed"} else []
+    # Only expose known numeric controls and enumerated modes. Paths, free text,
+    # positional values and unknown options may contain credentials or private data.
+    numeric = {"--seed", "--batch-size", "--steps", "--epochs", "--num-tokens",
+               "--n-images", "--nms-dist", "--lambda-cls", "--lambda-map", "--lambda-pat"}
+    for index, token in enumerate(sys.argv[1:], 1):
+        if token == "--":
+            break
+        key, equals, value = token.partition("=")
+        if not equals and index + 1 < len(sys.argv):
+            value = sys.argv[index + 1]
+        if ((dense and key == "--change" and dense_mode == "speed"
+             and value in {"transport", "index", "memory", "combined", "trace-core", "trace-retained"})
+                or (key in numeric and re.fullmatch(r"-?\d+(?:\.\d+)?", value))
+                or (key == "--mode" and value in {"smoke", "profile", "train"})
+                or (key == "--recipe" and value in {"reference", "h5-b128"})):
+            args.extend((key, value))
+
+    meta = {}
+    if worker:
+        entry = ["-m", "lookwhere.dense_replay"] if dense else [worker]
+        meta["script_command"] = shlex.join(["python", *entry, *args])
+    target = os.getenv("SOFTWHERE_MAKE_TARGET", "")
+    launcher = os.getenv("SOFTWHERE_LAUNCHER", "")
+    if re.fullmatch(
+        r"exp[1-7]|cuda-micro|dense-(?:smoke|pilot|replay)|benchmark|sweep-imagenet|imagenet-h5-(?:smoke|profile|train)"
+        r"|benchmark-imagenet(?:-smoke|-batch|-sync|-prefetch|-compile|-profile)?", target
+    ):
+        meta["launch_command"] = f"make {target}"
+    elif dense and launcher == "tpu/run_dense_replay.sh" and dense_mode in {"pilot", "study-a", "speed"}:
+        command = ["./" + launcher, args[0]]
+        if args[0] == "speed" and "--change" in args:
+            i = args.index("--change")
+            command.extend(args[i:i + 2])
+        meta["launch_command"] = shlex.join(command)
+    elif (re.fullmatch(r"tpu/run_[a-z0-9_]+_study\.sh|run_exp[1-7]_[a-z0-9_]+\.sh", launcher)
+          and (_REPO_ROOT / launcher).is_file()):
+        command = ["./" + launcher]
+        mode = os.getenv("SOFTWHERE_LAUNCH_MODE")
+        if launcher == "tpu/run_imagenet_study.sh" and mode in {"smoke", "profile", "train"}:
+            command.append(mode)
+        meta["launch_command"] = shlex.join(command)
+    elif worker and os.getenv("SOFTWHERE_DISTRIBUTED_LAUNCH") == "1":
+        meta["launch_command"] = shlex.join(["./tpu/run_tpu_dist.sh", *entry, *args])
+    elif worker:
+        meta["launch_command"] = meta["script_command"]
+    return meta
+
+
 def collect_runtime_metadata(
     device: torch.device | str,
     extra: dict[str, Any] | None = None,
@@ -204,6 +292,10 @@ def collect_runtime_metadata(
             pass
     if extra:
         meta.update(extra)
+    # Reserve both fields even when an unknown worker has no safe description.
+    meta.pop("launch_command", None)
+    meta.pop("script_command", None)
+    meta.update(_launch_metadata())
     return meta
 
 
@@ -275,29 +367,39 @@ def init_wandb_run(
     resolved_group = group or os.environ.get("WANDB_GROUP") or None
     resolved_name = os.environ.get("WANDB_NAME") or name
 
-    stats_interval = _safe_float(os.environ.get("WANDB_STATS_INTERVAL"), 2.0)
-    wandb_settings = None
-    if resolved_mode != "disabled" and stats_interval > 0:
-        try:
-            wandb_settings = wandb.Settings(x_stats_sampling_interval=stats_interval)
-        except Exception:
-            wandb_settings = None
+    # Parse labels before hiding private paths and arguments from SDK defaults.
+    protected = job_type in {"dense-replay", "dense-speed"}
+    if protected or job_type in {"imagenet-train", "imagenet-profile", "imagenet-perf"}:
+        # SDK privacy switches do not filter metadata supplied through config.
+        run_config.pop("hostname", None)
+        run_config.pop("git_branch", None)
+    with private_wandb_session() if protected else contextlib.nullcontext():
+        stats_interval = _safe_float(os.environ.get("WANDB_STATS_INTERVAL"), 2.0)
+        wandb_settings = None
+        if resolved_mode != "disabled" and stats_interval > 0:
+            try:
+                wandb_settings = wandb.Settings(x_stats_sampling_interval=stats_interval)
+            except Exception:
+                wandb_settings = None
 
-    run = wandb.init(
-        project=resolved_project,
-        entity=resolved_entity,
-        name=resolved_name,
-        group=resolved_group,
-        tags=all_tags or None,
-        job_type=job_type,
-        config=run_config,
-        mode=resolved_mode,
-        dir=str(wandb_dir) if resolved_mode != "disabled" else None,
-        id=run_id,
-        resume=resume,
-        settings=wandb_settings,
-    )
+        run = wandb.init(
+            project=resolved_project,
+            entity=resolved_entity,
+            name=resolved_name,
+            group=resolved_group,
+            tags=all_tags or None,
+            job_type=job_type,
+            config=run_config,
+            mode=resolved_mode,
+            dir=str(wandb_dir) if resolved_mode != "disabled" else None,
+            id=run_id,
+            resume=resume,
+            settings=wandb_settings,
+        )
     if is_wandb_active(run):
+        for key in ("launch_command", "script_command"):
+            if key in run_config:
+                run.summary[key] = run_config[key]
         run.define_metric("train/step")
         run.define_metric("train/*", step_metric="train/step")
         run.define_metric("perf/step_ms", step_metric="train/step")

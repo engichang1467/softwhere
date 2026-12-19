@@ -12,8 +12,11 @@ tests the remaining segmentation question with a common extractor and a
 balanced, shared readout. No claim of faster, more accurate inference follows
 from the coverage diagnostic alone.
 
-Use `make dense-pilot` on a prepared four-chip host for training-only
-calibration. Official scoring is a separate, preregistered operation. See the
+The [research workflow](docs/ai-research-workflow.md) separates engineering
+checks from the accuracy and inference decision. The [Ray pilot](docs/dense-throughput.md)
+improved readout fitting throughput. Long studies remain paused. After approval,
+`make dense-pilot` uses training scenes on a prepared four-chip host.
+Official scoring is a separate, preregistered operation. See the
 [runbook](docs/dense-replay.md#running-the-replay) for data requirements,
 hardware isolation, Ray input checks and experiment logging.
 
@@ -63,7 +66,7 @@ make prepare-cpu     # CPU-only (local dev / pytest)
 uv sync --frozen --extra tpu   # or --extra cuda / --extra cpu
 ```
 
-Run the test suite locally on CPU:
+For the cloud study, run CPU tests in an isolated cloud environment.
 
 ```bash
 uv sync --frozen --extra cpu
@@ -350,7 +353,7 @@ LookWhere fine-tuning and mini E2E still save final weights only.
 `tpu-info` **isolated via `uv tool install --python 3.12 tpu-top`** into
 `/mnt/data/bin` — keeping them completely separate from TorchTPU's `.venv`.
 
-From your local workstation:
+For remote monitoring, use these SSH clients on the workstation.
 
 ```bash
 # Open a dedicated local terminal window streaming live tpu-top over SSH:
@@ -372,6 +375,22 @@ Every SoftWhere experiment (`exp1`–`exp7`, `lookwhere/distill_decompose.py`,
 `lookwhere/finetune_imagenet.py`, and `Open-TokenLearner/train.py` / `eval.py`)
 logs full results and **TPU/GPU XProf performance telemetry** to Weights &
 Biases via `lookwhere/wandb_xprof.py`.
+
+### Finding the launch command
+
+For new runs logged through `lookwhere/wandb_xprof.py`, look in the W&B
+run **Config** or **Summary** for `launch_command` and `script_command`.
+For example, an ImageNet training run shows `./tpu/run_imagenet_study.sh train`
+and `python lookwhere/imagenet_train.py`. The first field identifies the Make
+recipe or shell launcher. The second identifies the Python worker, which can
+differ across runs in the same study.
+
+These are normalized commands, not a shell history. Only selected numeric
+controls, modes and recipes are included. Resolve private inputs, environment
+settings and other arguments from the study protocol before rerunning.
+ImageNet workers keep their existing argument privacy settings. Unrecognized
+wrappers fall back to the distributed or Python command when available.
+Standalone Open-TokenLearner logging and historical runs are unchanged.
 
 ### 1. Log In Once (Persists Across Spot Preemptions)
 
@@ -422,13 +441,13 @@ prompts — they automatically log in `WANDB_MODE=offline` under
 ### 3. Opening the Full Interactive XProf UI
 
 ```bash
-# On the TPU VM or local machine:
+# On the authorized cloud host
 make xprof
 
 # From your laptop, tunnel the TPU VM's XProf UI to http://localhost:6006:
 make xprof-remote VM_NAME=softwhere-spot-1t ZONE=europe-west4-a
 
-# Any teammate can pull any run's raw trace directly from W&B and open XProf locally:
+# On the cloud host, open a permitted W&B trace in XProf
 ./tpu/view_xprof.sh --artifact <entity>/softwhere/xprof-<run_id>:latest
 ```
 
@@ -1542,7 +1561,7 @@ Targets:
 | `make verify-tpu` | `tpu/verify_tpu.py` | Run TorchTPU device, bf16 matmul, and TokenLearner-SR forward/backward smoke test. |
 | `make test` | `uv run --no-sync pytest` | Run unit and TorchTPU compatibility test suite. |
 | `make tpu-top` / `tpu-top-window` / `tpu-tmux` | `tpu/watch_tpu_top.sh`, `tpu/attach_tmux.sh` | Stream live `tpu-top` inline, in a dedicated local terminal window, or in split `tmux`. |
-| `make xprof` / `make xprof-remote` | `tpu/view_xprof.sh` | Launch interactive XProf UI locally (`personal/xprof`), via SSH tunnel, or from a W&B artifact (`--artifact`). |
+| `make xprof` / `make xprof-remote` | `tpu/view_xprof.sh` | Serve the XProf UI on the cloud host (`personal/xprof`), via SSH tunnel, or from a W&B artifact (`--artifact`). |
 | `make wandb-login` / `make wandb-sync` | `wandb login` / `wandb sync` | Authenticate W&B (persisted on `/mnt/data/.wandb_netrc` across Spot preemptions) or upload offline runs. |
 | `make exp1` | `run_exp1_resolution_parity.sh` | Train/evaluate TokenLearner-SR with `diversity=1`; creates `softwhere_head_v10_sr_div1.pt`. |
 | `make exp2` | `run_exp2_selection_policy_ablation.sh` | Compare aggregate, per-map top-k, per-map NMS, distance penalty, random, and LookWhere. |

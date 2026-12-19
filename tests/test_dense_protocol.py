@@ -205,3 +205,78 @@ def test_calibration_figure_uses_image_bootstrap_metadata():
     report["bootstrap"]["unit"] = "linked_scenes_and_donors"
     with pytest.raises(ValueError, match="paired image"):
         interval_label(report)
+
+
+def _registered_panels(root, route):
+    path, sha, commit, groups = _register(root)
+    seal = json.loads(path.read_text())
+    private = root / "confirmation.json"
+    timed = [[i * 32 + j for j in range(32)] for i in range(32)]
+    ids = ["first", "second", "third"]
+    manifest = dict(route=route, accuracy=dict(ids=ids, scene_ids=["a", "b", "b"]),
+                    latency=dict(ids=timed, scene_ids=timed))
+    private.write_text(json.dumps(manifest))
+    approval = dict(registration=path, expected_sha=sha, commit=commit, groups=groups,
+                    manifest_path=private, inference_ids={})
+    if route == "exploratory_only":
+        return {}, {}, approval
+    eligible = root / "eligibility.json"
+    eligible.write_text(json.dumps(dict(
+        route=route, reviewer="fixture", decision_date="2026-12-19", rights_verified=True,
+        independence_verified=True, joint_power=0.82,
+        sealed_manifest_sha256=hashlib.sha256(private.read_bytes()).hexdigest())))
+    seal["route"] = route
+    seal["evidence"]["eligibility"] = hashlib.sha256(eligible.read_bytes()).hexdigest()
+    path.write_text(json.dumps(seal))
+    approval["expected_sha"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    classes = 150 if route == "unseen_ade150" else 171
+    accuracy, latency = {}, {}
+    for seed in (42, 43):
+        accuracy[seed], latency[seed], approval["inference_ids"][seed] = {}, {}, {}
+        for arm, k in seal["point"]["locked_k"].items():
+            key = approval["inference_ids"][seed][arm] = f"{seed}-{arm}"
+            common = dict(inference_id=key, k=k)
+            win = arm == "softwhere"
+            counts = [[1] * classes, [1] * classes] if win else [[0] * classes, [2] * classes]
+            if arm == "lookthere_native":
+                counts = [counts] * 3
+            accuracy[seed][arm] = dict(**common, **manifest["accuracy"], counts=[counts] * len(ids))
+            if arm not in {"softwhere_d2", "single_exchange"}:
+                latency[seed][arm] = dict(**common, **manifest["latency"], ms=[[1 if win else 2] * 32] * 32)
+    return accuracy, latency, approval
+
+
+@pytest.mark.parametrize("route", ["unseen_ade150", "coco_stuff_transfer"])
+def test_registered_panels_require_the_full_sealed_samples(tmp_path, route):
+    from lookwhere.dense_decision import decide_registered_confirmation
+
+    a, t, approved = _registered_panels(tmp_path, route)
+    result = decide_registered_confirmation(a, t, **approved)
+    assert result["scope"] == "registered_panels" and result["passed"]
+    assert result["registration_sha256"] == approved["expected_sha"]
+    assert "first" not in json.dumps(result)
+    # Even an identical truncation of every arm, in both seeds, must fail.
+    for records in a.values():
+        for row in records.values():
+            for key in ("ids", "scene_ids", "counts"):
+                row[key] = row[key][:2]
+    with pytest.raises(ValueError, match="accuracy panel"):
+        decide_registered_confirmation(a, t, **approved)
+
+
+def test_registry_denies_swapped_timing_changed_manifest_and_exploratory_route(tmp_path):
+    from lookwhere.dense_decision import decide_registered_confirmation
+
+    a, t, approved = _registered_panels(tmp_path, "unseen_ade150")
+    for records in t.values():
+        for row in records.values():
+            row["ids"] = row["ids"][::-1]
+            row["scene_ids"] = row["scene_ids"][::-1]
+    with pytest.raises(ValueError, match="latency panel"):
+        decide_registered_confirmation(a, t, **approved)
+    approved["manifest_path"].write_text("{}")
+    with pytest.raises(ValueError, match="Digest differs"):
+        decide_registered_confirmation(a, t, **approved)
+    a, t, approved = _registered_panels(tmp_path, "exploratory_only")
+    with pytest.raises(ValueError, match="Exploratory"):
+        decide_registered_confirmation(a, t, **approved)

@@ -99,7 +99,7 @@ command requires the common readout and all five budgets in protocol order.
 
 ## Inspect the results without a TPU
 
-On the cloud host, place the [published aggregates](https://github.com/engichang1467/softwhere/tree/1377ab8646be68881d38d666cfc49c37658949ad/pr-44)
+On the cloud host, place the [published aggregates](https://github.com/engichang1467/softwhere/tree/cb41c6fd625de14c9879408c7e6e4a33547f40f4/pr-44)
 `measurements.json`, `timeline.json` and `fit.json` together in
 `personal/review`. The release also includes `SHA256SUMS` for all 27 files.
 Use the locked plotting environment to render the five overview charts

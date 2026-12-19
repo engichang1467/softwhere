@@ -7,6 +7,9 @@ ZONE ?= europe-west4-a
 
 export PY
 
+# Resolve the recipe name at execution time, including for individual study targets.
+export SOFTWHERE_MAKE_TARGET = $@
+
 .PHONY: help prepare prepare-tpu prepare-cuda prepare-cpu verify-tpu \
         tpu-top tpu-top-window tpu-tmux xprof xprof-remote wandb-login wandb-sync test \
         benchmark all coverage e2e exp1 exp2 exp3 exp4 exp5 exp6 exp7
@@ -14,6 +17,7 @@ export PY
 help:
 	@echo "  Controlled ADE replay and training-only checks are in docs/dense-replay.md"
 	@echo "  ImageNet TPU pilots and W&B sweep commands are in docs/imagenet-throughput.md"
+	@echo "  ImageNet H5 training and recovery are in docs/imagenet-h5.md"
 	@echo "SoftWhere experiment & TPU runners"
 	@echo
 	@echo "Environment & verification:"
@@ -171,3 +175,7 @@ exp6:
 
 exp7:
 	./run_exp7_e2e_head_sanity_check.sh
+
+.PHONY: imagenet-h5-smoke imagenet-h5-profile imagenet-h5-train
+imagenet-h5-smoke imagenet-h5-profile imagenet-h5-train:
+	IMAGENET_RECIPE=h5-b128 uv run --env-file .env --no-sync bash tpu/run_imagenet_study.sh $(@:imagenet-h5-%=%)

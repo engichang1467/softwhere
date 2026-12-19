@@ -7,10 +7,12 @@ arm randomization, retained stalls or independence of timing blocks.
 """
 
 from collections.abc import Mapping
+import hashlib
+import json
 
 import numpy as np
 
-from .dense_operating_point import ANCHOR, BUDGETS, EXTERNAL, SEEDS
+from .dense_operating_point import ANCHOR, BUDGETS, EXTERNAL, SEEDS, _unique_fields
 from .dense_stats import FAMILY_SIZE, TAIL, paired_latency, paired_miou
 
 
@@ -121,6 +123,7 @@ def _accuracy(candidate, reference, scenes, margin):
 def decide_confirmation(accuracy, latency, *, route, locked_k, inference_ids):
     """Return all 16 comparisons and their conjunction. Invalid evidence raises ValueError.
 
+    This is arithmetic only. Use decide_registered_confirmation for the research result.
     Use the registered route and point["locked_k"]. Index accuracy, latency and
     frozen inference_ids by integer seed then policy. Each identity is an opaque
     string binding fit, route, policy, precision, readout and deployment setting.
@@ -144,4 +147,50 @@ def decide_confirmation(accuracy, latency, *, route, locked_k, inference_ids):
         speed[seed] = {arm: paired_latency(times[seed, _CANDIDATE], times[seed, arm]) for arm in EXTERNAL}
     passed = all(test["passed"] for family in (scores, speed) for seed in SEEDS for test in family[seed].values())
     return dict(route=route, classes=classes, family_size=FAMILY_SIZE, tail=TAIL,
-                accuracy=scores, latency=speed, passed=passed)
+                accuracy=scores, latency=speed, passed=passed, scope="arithmetic_only")
+
+
+def decide_registered_confirmation(accuracy, latency, *, registration, expected_sha, commit,
+                                   groups, manifest_path, inference_ids):
+    """Bind the arithmetic to previously approved private panels, without publishing their IDs.
+
+    Supply the public registration digest and the separately locked inference identities.
+    Eligibility review and verification of the actual image bytes remain independent checks.
+    """
+    from .dense_protocol import verify_registration
+
+    seal = verify_registration(registration, expected_sha, commit, groups)
+    route = seal["route"]
+    if route not in _CLASSES:
+        raise ValueError("Exploratory runs cannot establish confirmation")
+
+    # Check the exact bytes we parse, even if a file changed after the preflight.
+    def checked_json(path, checksum):
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != checksum:
+            raise ValueError("Digest differs from the registered evidence")
+        value = json.loads(data, object_pairs_hook=_unique_fields)
+        if not isinstance(value, dict):
+            raise ValueError("Expected an object for registered evidence")
+        return value
+
+    eligibility = checked_json(registration.parent / "eligibility.json", seal["evidence"]["eligibility"])
+    checksum = eligibility["sealed_manifest_sha256"]
+    manifest = checked_json(manifest_path, checksum)
+    if manifest.get("route") != route:
+        raise ValueError("Confirmation route differs from the sealed manifest")
+    for name, records in (("accuracy", accuracy), ("latency", latency)):
+        expected = manifest.get(name)
+        rows = records.get(SEEDS[0]) if isinstance(records, Mapping) else None
+        reference = rows.get(_CANDIDATE) if isinstance(rows, Mapping) else None
+        if not isinstance(expected, Mapping) or not isinstance(reference, Mapping):
+            raise ValueError(f"Missing registered {name} panel")
+        timed = name == "latency"
+        if _ordered_ids(reference, timed) != _ordered_ids(expected, timed):
+            raise ValueError(f"Ordered {name} panel differs from the sealed manifest")
+
+    # _validated_inputs checks that all other arms and seeds use those exact panels.
+    result = decide_confirmation(accuracy, latency, route=route,
+                                 locked_k=seal["point"]["locked_k"], inference_ids=inference_ids)
+    return dict(result, scope="registered_panels", registration_sha256=expected_sha,
+                sealed_manifest_sha256=checksum)

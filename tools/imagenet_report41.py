@@ -405,10 +405,10 @@ def fmt(x, precision=2):
 
 
 class Page:
-    def __init__(self, title, subtitle):
+    def __init__(self, title, subtitle, *, pr=41):
         self.fig = Figure(figsize=(W/72, H/72), dpi=144, facecolor="white")
         self.title = title
-        self.text(36, 27, "SOFTWHERE    /    PR 41    /    IMAGENET-1K", 11, TEAL, True)
+        self.text(36, 27, f"SOFTWHERE    /    PR {pr}    /    IMAGENET-1K", 11, TEAL, True)
         self.text(1116, 27, "LookThere   ·   DINOv2-B/14 reg4   ·   518 px   ·   4 × TPU v6e   ·   Seed 42",
                   11, MUTED, right=True)
         self.text(36, 62, title, 24, INK, True)
@@ -444,9 +444,9 @@ class Page:
         ax.set_axisbelow(True)
         return ax
 
-    def footer(self, i, n):
+    def footer(self, i, n, note=None):
         self.rect(36, 746, 1080, 1, LINE)
-        self.text(36, 768, "Disposable performance and optimizer pilots    ·    The 35-epoch fit remains incomplete",
+        self.text(36, 768, note or "Disposable performance and optimizer pilots    ·    The 35-epoch fit remains incomplete",
                   10.5, MUTED)
         self.text(1116, 768, f"{i}   /   {n}", 11, INK, True, True)
 

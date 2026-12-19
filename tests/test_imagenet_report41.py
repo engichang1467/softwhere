@@ -2,6 +2,7 @@
 
 from contextlib import nullcontext
 import json
+import os
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -165,6 +166,30 @@ def test_agent_binding_and_objective(tmp_path, monkeypatch, failure):
         assert run.summary["tuning/cross_entropy"] == 4.
         assert [Path(c.args[0]).name for c in run.save.call_args_list] == ["result.json"]
         run.finish.assert_called_once_with(exit_code=0)
+
+
+def test_sweep_sdk_failure_restores_arguments_and_environment(monkeypatch, tmp_path):
+    argv = ["/private/imagenet_perf.py", "--output", "/private/results"]
+    monkeypatch.setattr(sys, "argv", argv)
+    monkeypatch.setenv("WANDB_MODE", "online")
+    monkeypatch.setenv("WANDB_SWEEP_ID", "grid")
+    monkeypatch.setenv("WANDB_RUN_ID", "agent")
+    monkeypatch.setenv("WANDB_CONSOLE", "auto")
+    monkeypatch.delenv("WANDB_DISABLE_GIT", raising=False)
+
+    def fail(**kwargs):
+        assert sys.argv == ["imagenet_perf.py"]
+        assert os.environ["WANDB_CONSOLE"] == "off"
+        assert os.environ["WANDB_DISABLE_GIT"] == "true"
+        assert os.environ["WANDB_RUN_ID"] == "agent"
+        raise RuntimeError("SDK unavailable")
+
+    monkeypatch.setattr(log.wb, "init_wandb_run", fail)
+    with pytest.raises(RuntimeError, match="SDK unavailable"):
+        log._open(log.Tracker41(spec(tmp_path, "tune"), CPU).config, CPU)
+    assert sys.argv is argv
+    assert os.environ["WANDB_CONSOLE"] == "auto"
+    assert "WANDB_DISABLE_GIT" not in os.environ
 
 
 def _write(path, d):

@@ -18,21 +18,20 @@ import wandb_xprof as wb
 from tools.imagenet_schedule import workload
 
 _PLAN = workload()
-_MILESTONES = {_PLAN["warm"]["updates"]: "warmup", _PLAN["total"]["updates"]: "final"}
+_H5 = "h5-b128"
 
 
 # Never forward a CLI namespace, environment, dataset paths or samples to W&B.
 _PHASE = re.compile(r"(?:warm(?:up)?|dense|grpo|rl|train|profile)(?:[-_]?(?:6|18|37))?")
 _PRIVATE = re.compile(r"(?:path|root|dir|password|secret|token|key|credential|auth|url)", re.I)
-_PRIVACY = {
-    "WANDB_CONSOLE": "off", "WANDB_DISABLE_CODE": "true", "WANDB_SAVE_CODE": "false",
-    "WANDB__SAVE_REQUIREMENTS": "false",
-    "WANDB_DISABLE_GIT": "true", "WANDB__DISABLE_META": "true", "WANDB__DISABLE_MACHINE_INFO": "true",
-}
 
 
 def _number(x):
     return isinstance(x, (int, float)) and math.isfinite(x)
+
+
+def _milestones(plan):
+    return {plan["warm"]["updates"]: "warmup", plan["total"]["updates"]: "final"}
 
 
 def _config(config):
@@ -40,7 +39,10 @@ def _config(config):
     for k, v in config.items():
         if not re.fullmatch(r"[a-zA-Z]\w*", k) or _PRIVATE.search(k):
             continue
-        if _number(v):
+        if k == "recipe":
+            if v == _H5:
+                public[k] = v
+        elif _number(v):
             public[k] = v
         elif k in {"grid_stages", "grids"} and isinstance(v, (list, tuple)) and all(map(_number, v)):
             public[k] = v
@@ -67,13 +69,15 @@ def _merge(history, row):
     history.setdefault(step, {}).update(row)
 
 
-def _validate(row):
-    if type(row.get("step")) is not int or row["step"] < 0:
+def _validate(row, plan=_PLAN):
+    if type(row.get("step")) is not int or not 0 <= row["step"] <= plan["total"]["updates"]:
         raise ValueError("Invalid journal update")
     for key, value in row.items():
         if _PRIVATE.search(key) or not re.fullmatch(r"[a-zA-Z][\w/.-]*", key):
             raise ValueError("Expected a public metric name")
-        if key == "checkpoint/milestone" and value == _MILESTONES.get(row["step"]) and value:
+        if key == "checkpoint/milestone":
+            if not value or value != _milestones(plan).get(row["step"]):
+                raise ValueError("Invalid journal milestone")
             continue
         if key in {"phase", "train/phase"} and isinstance(value, str) and _PHASE.fullmatch(value):
             continue
@@ -81,7 +85,7 @@ def _validate(row):
             raise ValueError("Log only finite aggregate metrics and public phase labels")
 
 
-def _read_history(path):
+def _read_history(path, plan=_PLAN):
     history = {}
     if path.is_symlink():
         raise ValueError("Expected a private training journal")
@@ -92,12 +96,42 @@ def _read_history(path):
                     f.truncate(f.tell() - len(line))  # interrupted final append
                     break
                 row = json.loads(line)
-                _validate(row)
+                _validate(row, plan)
                 _merge(history, row)
     return history
 
 
-def _progress(history, path):
+def _resume_prefix(prior, history, through, scope):
+    """Check the original run read-only before the SDK mutates any remote state."""
+    from tools.imagenet_verify42 import _history
+    from tools.verify_imagenet41 import _LINK, _PROJECT, _compare
+
+    link = re.fullmatch(rf"{_LINK}/({_PROJECT})/runs/([a-f0-9]{{12}})/?", prior["wandb_url"])
+    if not link or link[2] != prior["run_id"]:
+        raise ValueError("Invalid H5 W&B identity in receipt")
+    entity, project = link[1].split("/")
+    if project != scope["project"] or scope["entity"] not in (None, entity):
+        raise ValueError("H5 W&B identity conflicts with configured destination")
+    remote = wb.wandb.Api().run(f"{link[1]}/{link[2]}")
+    if (remote.id != link[2] or remote.url.rstrip("/") != prior["wandb_url"].rstrip("/")
+            or remote.project != project or remote.entity != entity
+            or (remote.group or None) != scope["group"]):
+        raise ValueError("H5 W&B identity disagrees with the original study")
+    saved = _history(remote.scan_history(use_cache=False), "train/step")
+    retained = _history((row for step, row in history.items() if step <= through), "step")
+    gap = None
+    for step, row in retained.items():
+        actual = saved.get(step, {})
+        _compare(actual, row, "conflicting_resume_history")
+        if gap is None and not row.keys() <= actual.keys():
+            gap = step
+    # A lower step rewinds the audit cursor. Replay the complete retained suffix
+    # from the first gap, only after checking the whole prefix for contradictions.
+    return entity, [{"train/step": step, **row} for step, row in retained.items()
+                    if gap is not None and step >= gap]
+
+
+def _progress(history, path, plan=_PLAN):
     panels = [
         ("Training CE (first mask in GRPO)", ("train/loss", "train/ce")),
         ("Validation accuracy (%)", ("val/top1_pct", "val/top5_pct")),
@@ -123,18 +157,19 @@ def _progress(history, path):
     fig, axes = plt.subplots(rows, 2, figsize=(12, 3 * rows + .5), layout="constrained", squeeze=False)
     try:
         end = next(reversed(history))
-        title = f"ImageNet-1K   /   LookThere     •     {end:,} completed global updates"
+        label = "LookThere" if plan["global_batch"] == _PLAN["global_batch"] else f"LookThere H5 B{plan['global_batch']}"
+        title = f"ImageNet-1K   /   {label}     •     {end:,} completed global updates"
         if series["val/top1_pct"]:
             title += f"     •     Latest validation top-1 {series['val/top1_pct'][-1][1]:.2f}%"
         fig.suptitle(title, weight="bold")
-        if end > _PLAN["warm"]["updates"]:
+        if end > plan["warm"]["updates"]:
             fig.supxlabel("Global update     •     Dotted lines mark GRPO grid transitions (6, 18, 37)", fontsize=10)
         for ax, (title, keys) in zip(axes.flat, panels):
             for key, color in zip(keys, ("#155e91", "#b94717")):
                 if xy := series[key]:
                     ax.plot(*zip(*xy), color=color, lw=1.25, label=key, marker="." if len(xy) < 100 else None)
-            for stage in _PLAN["rl"]["stages"]:
-                boundary = _PLAN["warm"]["updates"] + stage["start_update"]
+            for stage in plan["rl"]["stages"]:
+                boundary = plan["warm"]["updates"] + stage["start_update"]
                 if boundary < end:
                     ax.axvline(boundary, ls=":", color="#697786", lw=.8)
             ax.set_xlim(-.01 * max(1, end), 1.01 * max(1, end))
@@ -208,6 +243,8 @@ class Tracker:
     def __init__(self, output: Path, config: dict, ctx, *, enabled=True):
         self.output, self.ctx = Path(output), ctx
         self.config = _config(config)
+        self.plan = workload(32) if self.config.get("recipe") == _H5 else _PLAN
+        self.milestones = _milestones(self.plan)
         self.mode = os.getenv("WANDB_MODE", "").strip().lower() if enabled else "disabled"
         self.enabled = self.mode != "disabled"
         self.history = None
@@ -216,27 +253,19 @@ class Tracker:
         self.last_step = -1
         self.submitted = set()
 
-    def _open(self, kind, run_id, resume=False):
+    def _open(self, kind, run_id, resume=False, entity=None):
         if not self.enabled:
             return None
-        # SDK defaults may upload command-line arguments, stdout and git diffs.
-        previous = {k: os.environ.get(k) for k in _PRIVACY}
-        os.environ.update(_PRIVACY)
-        argv, sys.argv = sys.argv, sys.argv[:1]
-        try:
+        policy = None
+        if resume and self.mode != "offline":
+            policy = "must" if self.config.get("recipe") == _H5 else "allow"
+        with wb.private_wandb_session():
             run = wb.init_wandb_run(
                 name=f"imagenet-{kind}", job_type="imagenet-" + ("train" if kind == "train" else "profile"),
                 device=self.ctx.device, config={**self.config, "phase": kind.removeprefix("profile-"), "hostname": "four-chip-v6e"},
                 tags=["lookthere", "imagenet-1k", kind],
-                run_id=run_id, resume="allow" if resume and self.mode != "offline" else None,
+                run_id=run_id, resume=policy, entity=entity,
             )
-        finally:
-            sys.argv = argv
-            for key, value in previous.items():
-                if value is None:
-                    os.environ.pop(key, None)
-                else:
-                    os.environ[key] = value
         if not wb.is_wandb_active(run):
             raise RuntimeError("Missing active W&B run")
         mode = run.settings.mode
@@ -253,27 +282,51 @@ class Tracker:
             return run.url
         return None
 
-    def _start_training(self):
+    def _start_training(self, step):
         self.output.mkdir(parents=True, exist_ok=True)
-        history = _read_history(self.output / "history.ndjson")
         path = self.output / "telemetry.json"
         prior = json.loads(path.read_text()) if path.exists() else {}
+        recipe = self.config.get("recipe")
+        if prior and prior.get("recipe") != recipe:
+            raise ValueError("Training receipt belongs to another recipe")
+        history = _read_history(self.output / "history.ndjson", self.plan)
         run_id = prior["run_id"] if prior else uuid4().hex[:12]
         if not re.fullmatch("[0-9a-f]{12}", run_id):
             raise ValueError("Invalid training receipt ID")
-        self.run = self._open("train", run_id, resume=path.exists())
+        if self.enabled:
+            # Read the same dotenv defaults as the shared logger before pinning the scope.
+            self.mode = wb.resolve_wandb_mode(self.mode or None)
+        scope = {"project": os.getenv("WANDB_PROJECT") or "softwhere",
+                 "entity": os.getenv("WANDB_ENTITY") or None, "group": os.getenv("WANDB_GROUP") or None}
+        h5 = recipe == _H5
+        online_resume = h5 and prior.get("wandb_mode") == "online"
+        if online_resume and (self.mode != "online" or not prior.get("wandb_url")
+                              or prior.get("wandb_scope", scope) != scope):
+            raise ValueError("H5 W&B identity changed before resume")
+        entity, pending = _resume_prefix(prior, history, step, scope) if online_resume else (None, [])
+        self.run = self._open("train", run_id, resume=path.exists(), entity=entity)
         url = self._url(self.run)
+        if online_resume and prior["wandb_url"].rstrip("/") != url.rstrip("/"):
+            raise ValueError("H5 W&B identity changed during resume")
         confirmed = prior.get("confirmed_milestones", {}) if url and prior.get("wandb_url") == url else {}
         self.receipt = dict(run_id=run_id, wandb_url=url, success=None, confirmed_milestones=confirmed,
                             wandb_mode=self.run.settings.mode if self.run is not None else "disabled")
-        _write(path, self.receipt)
-        self.history = history
+        if recipe:
+            self.receipt["recipe"] = recipe
+        if h5 and url:
+            self.receipt["wandb_scope"] = scope
         if self.run is not None:
             for prefix in ("val", "timing", "checkpoint"):
                 self.run.define_metric(prefix + "/*", step_metric="train/step")
 
+        for event in pending:
+            self.run.log(event)
+        # Setup must succeed before replacing any receipt or adopting the old journal.
+        _write(path, self.receipt)
+        self.history = history
+
     def _milestone(self, step):
-        name = _MILESTONES[step]
+        name = self.milestones[step]
         confirmed = self.receipt["confirmed_milestones"]
         prior = confirmed.get(name, {})
         if name in self.submitted or (prior.get("step") == step and prior.get("id") and prior.get("url")):
@@ -305,7 +358,7 @@ class Tracker:
         checkpoint = values.pop("checkpoint/path", None)
         milestone = values.get("checkpoint/milestone")
         if milestone or checkpoint is not None:
-            name = _MILESTONES.get(step)
+            name = self.milestones.get(step)
             expected = self.output / "recovery" / f"{name}.pt"
             if not name or milestone not in (True, name) or (checkpoint is not None and Path(checkpoint) != expected):
                 raise ValueError("Expected committed warmup or final ImageNet weights")
@@ -313,10 +366,10 @@ class Tracker:
         if "step" in values or "train/step" in values:
             raise ValueError("Pass the global update as step")
         row = {"step": step, **values}
-        _validate(row)
+        _validate(row, self.plan)
         starting = self.history is None
         if starting:
-            self._start_training()
+            self._start_training(step)
         self.last_step = step
         duplicate = (bool(self.history) and step == next(reversed(self.history))
                      and row.items() <= self.history[step].items())
@@ -331,7 +384,7 @@ class Tracker:
         # The journal can be durable before the upload. A restored update may
         # already be beyond the milestone and never emit its event again.
         if starting:
-            for boundary, name in _MILESTONES.items():
+            for boundary, name in self.milestones.items():
                 if boundary <= step and (self.output / "recovery" / f"{name}.pt").is_file():
                     self._milestone(boundary)
         if milestone:
@@ -348,7 +401,7 @@ class Tracker:
         capture = wb.XProfCapture(ctx.device, "imagenet-" + phase, 8, start_step=3, active_steps=5,
                                   enabled=None if ctx.is_main else False, profile_dir=directory)
         perf = wb.StepPerfTracker(ctx.device, warmup_steps=3)
-        batch = self.config.get("batch_per_rank", 16)
+        batch = self.config.get("batch_per_rank", self.plan["batch_per_rank"])
 
         def measure(i):
             perf.start_step()
@@ -400,7 +453,7 @@ class Tracker:
                 summary["final/best_top1_pct"] = max(summary.get("final/best_top1_pct", 0), row["val/top1_pct"])
         path = self.output / "telemetry.json"
         chart = self.output / "progress.png"
-        ready = _progress(self.history, chart)
+        ready = _progress(self.history, chart, self.plan)
         _write(path, {**self.receipt, "success": success, "summary": summary})
         if self.run is not None:
             if ready:
@@ -409,7 +462,7 @@ class Tracker:
                 _save(self.run, file)
             self.run.summary.update(summary)
 
-    def finish(self, success: bool):
+    def finish(self, success: bool, *, synchronize=True):
         """Flush and tear down the service before distributed workers leave the slice."""
         if self.closed:
             return
@@ -429,7 +482,7 @@ class Tracker:
                 _write(self.output / "telemetry.json", {**self.receipt, "success": False})
             raise
         finally:
-            if done and self.ctx.enabled:
+            if done and self.ctx.enabled and synchronize:
                 wb.finish_distributed_run(self.ctx)
             elif self.ctx.is_main and self.enabled:
                 wb.wandb.teardown()

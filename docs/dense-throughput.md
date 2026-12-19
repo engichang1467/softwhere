@@ -88,9 +88,18 @@ For a single continuous measurement plus profile, use `13983fb0` with
 `trace-core` or `trace-retained` at depth two. Speed mode fits only a bounded
 subset. It never resumes a calibration.
 
+## How to interpret the calibration
+
+The 20,000 paired bootstrap draws use 2,019 images. The K = 72 difference
+against matched LookWhere NMS is +0.025 percentage points with a nominal
+95% interval of [−0.443, +0.529]. Grouping by 2,010 scenes gives
+[−0.465, +0.523]. Only the donor diagnostic uses 1,000 linked groups.
+These are exploratory estimates on a training partition. The full Study A
+command requires the common readout and all five budgets in protocol order.
+
 ## Inspect the results without a TPU
 
-On the cloud host, place the [published aggregates](https://github.com/engichang1467/softwhere/tree/df1e0d4f662700ebd3f99d2bd16a87b054f2743c/pr-44)
+On the cloud host, place the [published aggregates](https://github.com/engichang1467/softwhere/tree/1377ab8646be68881d38d666cfc49c37658949ad/pr-44)
 `measurements.json`, `timeline.json` and `fit.json` together in
 `personal/review`. The release also includes `SHA256SUMS` for all 27 files.
 Use the locked plotting environment to render the five overview charts

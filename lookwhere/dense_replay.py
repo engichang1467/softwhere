@@ -402,6 +402,8 @@ def main(argv=None):
             parser.error("Use at least 256 calibration rows for profiling")
     if args.mode == "study-a" and (args.policy_batch != 1 or args.chunk != 1):
         parser.error("Grouped BF16 extraction and alternative training chunks failed exact parity")
+    if args.mode == "study-a" and (tuple(args.budgets) != BUDGETS or not args.common):
+        parser.error("Study A requires --budgets 16 72 128 136 219 and --common")
     if args.mode != "study-a" and (args.registration or args.registration_sha256):
         parser.error("Training-only modes cannot consume a Study A registration")
     if len(set(args.budgets)) != len(args.budgets) or args.workers < 0 or args.chunk < 1:

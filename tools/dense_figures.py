@@ -136,6 +136,15 @@ def monitoring(timeline):
     return fig
 
 
+def interval_label(report):
+    """The main contrasts resample images. Linked groups apply only to diagnostics."""
+    protocol = report["bootstrap"]
+    if protocol["unit"] != "image" or protocol["nominal_ci"] != .95:
+        raise ValueError("Expected paired image intervals at 95%")
+    return (f'Nominal 95% intervals use {protocol["draws"]:,} paired draws over '
+            f'{report["analysis"]["images"]:,} images. K = 219 is incomplete.')
+
+
 def calibration(runs):
     scoring = runs["pr44-cal-42"]["scoring"]
     ks = sorted(map(int, scoring))
@@ -145,7 +154,7 @@ def calibration(runs):
         4, "Spacing closes the apparent gap at 72 patches",
         "One seed on 2,019 held-out ADE20K training images. The official validation set remains sealed.",
         "Dense pixel mIoU using a shared linear readout. Each contrast is SoftWhere minus the named control.\n"
-        "Nominal 95% intervals use 20,000 paired bootstrap draws over 1,000 linked scene and donor groups. K = 219 is incomplete.")
+        + interval_label(scoring["72"]))
     methods = [("t242_d2", "SoftWhere", GREEN), ("lookwhere", "LookWhere", BLUE),
                ("lookwhere_nms", "LookWhere + NMS", GOLD),
                ("lookthere_fixed", "LookThere fixed", "#7954a3"), ("grid", "Grid", GRAY)]

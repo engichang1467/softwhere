@@ -166,3 +166,42 @@ def test_distributed_audit_fails_together(monkeypatch, fails_here, fails_elsewhe
     else:
         dense_replay._verify_shared_files([], {}, ctx)
     assert reduced == [float(fails_here)]
+
+
+@pytest.mark.parametrize("options", [
+    [],
+    ["--common", "--budgets", "72"],
+    ["--budgets", "16", "72", "128", "136", "219"],
+    ["--common", "--budgets", "72", "16", "128", "136", "219"],
+])
+def test_study_a_rejects_partial_or_reordered_matrix_before_init(monkeypatch, options):
+    monkeypatch.setattr(dense_replay, "init_distributed", lambda: pytest.fail("Unexpected device init"))
+    with pytest.raises(SystemExit):
+        dense_replay.main(["study-a", "--output", "unused", *options])
+
+
+def test_study_a_accepts_registered_matrix(monkeypatch):
+    class InitReached(Exception):
+        pass
+
+    def abort():
+        raise InitReached
+
+    monkeypatch.setattr(dense_replay, "init_distributed", abort)
+    with pytest.raises(InitReached):
+        dense_replay.main(["study-a", "--output", "unused", "--common", "--profile",
+                           "--budgets", "16", "72", "128", "136", "219"])
+
+
+def test_calibration_figure_uses_image_bootstrap_metadata():
+    from tools.dense_figures import interval_label
+
+    report = {"bootstrap": {"unit": "image", "draws": 20_000, "nominal_ci": .95},
+              "analysis": {"images": 2019, "scene_sensitivity": {"units": 2010},
+                           "diagnostics": {"bootstrap": {"units": 1000}}}}
+    label = interval_label(report)
+    assert "20,000" in label and "2,019 images" in label
+    assert "1,000" not in label and "2,010" not in label
+    report["bootstrap"]["unit"] = "linked_scenes_and_donors"
+    with pytest.raises(ValueError, match="paired image"):
+        interval_label(report)

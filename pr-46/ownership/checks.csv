@@ -1,0 +1,11 @@
+seed,criterion,met
+42,b1_exact,True
+42,crowded,False
+42,differential,False
+42,eligible,False
+42,own_specific,False
+43,b1_exact,True
+43,crowded,False
+43,differential,False
+43,eligible,False
+43,own_specific,False

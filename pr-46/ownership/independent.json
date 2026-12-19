@@ -1,0 +1,28 @@
+{
+  "42": {
+    "latency": {
+      "differences": [
+        0,
+        0,
+        0
+      ],
+      "moved_images": 1024,
+      "moved_policy_requests": 12288
+    },
+    "max_error": 1.4210854715202004e-14,
+    "quality_intervals": 228
+  },
+  "43": {
+    "latency": {
+      "differences": [
+        0,
+        0,
+        0
+      ],
+      "moved_images": 1024,
+      "moved_policy_requests": 12288
+    },
+    "max_error": 1.4210854715202004e-14,
+    "quality_intervals": 228
+  }
+}

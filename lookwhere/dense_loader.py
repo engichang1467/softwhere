@@ -59,11 +59,19 @@ class MeasuredLoader:
         start = time.perf_counter()
         with _cpu_spawn():
             iterator = iter(self.loader)
-        for _ in range(len(self)):
-            rows = next(iterator)
-            self.wait.append(time.perf_counter() - start)
-            yield rows
-            start = time.perf_counter()
+        try:
+            for _ in range(len(self)):
+                rows = next(iterator)
+                self.wait.append(time.perf_counter() - start)
+                yield rows
+                start = time.perf_counter()
+        finally:
+            # A short XProf window leaves Ray prefetch tasks outstanding.
+            # Cancel while the runtime is still alive, even if a traceback
+            # or a profiler retains a reference to the iterator.
+            close = getattr(iterator, "close", None)
+            if close is not None:
+                close()
 
 
 def loader_for(backend, *args, **kwargs):

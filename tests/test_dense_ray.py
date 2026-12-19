@@ -201,3 +201,51 @@ def test_array_transport_owns_mutable_memory():
     assert name == "input"
     np.testing.assert_array_equal(values, np.arange(4))
     assert x.is_contiguous() and x.dtype == torch.float32
+
+@pytest.mark.parametrize("failing", [False, True])
+def test_xprof_releases_pending_ray_work_before_shutdown(tmp_path, monkeypatch, fake, failing):
+    from contextlib import nullcontext
+
+    from lookwhere import dense_engine, dense_loader, dense_readout, dense_replay, wandb_xprof
+
+    rows, hashes, seed, ctx, _ = _inputs(0)
+    ctx.world_size, ctx.is_main = 1, False
+    source = dense_ray.ray_core_loader(rows, hashes, seed, ctx, 1, 2, size=14)
+    retained = []
+
+    def hold(cls):
+        original = cls.__iter__
+
+        def captured(self):
+            iterator = original(self)
+            retained.append(iterator)
+            return iterator
+
+        monkeypatch.setattr(cls, "__iter__", captured)
+
+    hold(type(source))
+    hold(dense_loader.MeasuredLoader)
+    args = SimpleNamespace(output=tmp_path, seed=42, policy_batch=1, score_chunk=1)
+    folder = tmp_path / "xprof/rank-0"
+    folder.mkdir(parents=True)
+    (folder / "profile.xplane.pb").touch()
+    trace = SimpleNamespace(step_context=lambda *a, **kw: nullcontext())
+    monkeypatch.setattr(wandb_xprof, "XProfCapture", lambda *a, **kw: nullcontext(trace))
+    monkeypatch.setattr(dense_replay, "_barrier", lambda ctx: None)
+    monkeypatch.setattr(dense_replay, "synchronize", lambda device: None)
+    monkeypatch.setattr(dense_engine, "_features", lambda *a: None)
+    monkeypatch.setattr(dense_readout, "dense_argmax", lambda *a, **kw: torch.zeros(1))
+
+    def select(*args):
+        if failing:
+            raise ValueError("injected failure")
+        return None, None
+
+    expectation = pytest.raises(ValueError, match="injected failure") if failing else nullcontext()
+    with expectation:
+        dense_replay._profile(args, ctx, SimpleNamespace(select_one=select), None,
+                              dense_loader.MeasuredLoader(source), None)
+    assert len(retained) == 2
+    assert fake.submitted == (2 if failing else 9)
+    assert fake.cancelled == [fake.submitted]
+    assert not fake.pending

@@ -5,7 +5,7 @@ Use python -m lookwhere.dense_replay. This module never creates cloud resources.
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import nullcontext
+from contextlib import closing, nullcontext
 from collections import Counter
 import hashlib
 import json
@@ -183,17 +183,17 @@ def _profile_fit(args, ctx, train, hashes, assignment, policies, info, run):
     steps = math.ceil(len(train) / info["batch"])
     if restore_progress(args.output / "readout.pt", digest(info), probe, optimizer, steps) != steps:
         raise RuntimeError("Need a completed fit before profiling")
-    reader = iter(loader_for(args.loader, train, hashes, args.seed, ctx, info["batch"], args.workers))
+    loader = loader_for(args.loader, train, hashes, args.seed, ctx, info["batch"], args.workers)
     folder = args.output / "xprof" / f"rank-{ctx.rank}"
     _barrier(ctx)
-    with XProfCapture(ctx.device, args.output.name, 8, enabled=True, start_step=3,
-                      active_steps=5, profile_dir=folder) as trace:
+    with (closing(iter(loader)) as reader,
+          XProfCapture(ctx.device, args.output.name, 8, enabled=True, start_step=3,
+                       active_steps=5, profile_dir=folder) as trace):
         for step in range(8):
             with trace.step_context(step, label="dense_probe_fit"):
                 train_step(policies, probe, optimizer, next(reader), assignment, ctx.device,
                            chunk=args.chunk, retain_pixels=args.retain_pixels)
                 synchronize(ctx.device)
-    del reader
     _barrier(ctx)
     if ctx.is_main:
         label = "saved" if args.retain_pixels else "recomputed"
@@ -211,10 +211,10 @@ def _profile(args, ctx, policies, probe, loader, run):
     from .dense_engine import _features, _fp32_matmuls
     from .dense_readout import dense_argmax
     method = f"t2{args.seed}_d2"
-    reader = iter(loader)
     folder = args.output / "xprof" / f"rank-{ctx.rank}"
-    with XProfCapture(ctx.device, args.output.name, 8, enabled=True, start_step=3,
-                      active_steps=5, profile_dir=folder) as trace:
+    with (closing(iter(loader)) as reader,
+          XProfCapture(ctx.device, args.output.name, 8, enabled=True, start_step=3,
+                       active_steps=5, profile_dir=folder) as trace):
         for step in range(8):
             with trace.step_context(step, label=method), torch.no_grad(), _fp32_matmuls():
                 images = next(reader)[0].contiguous().to(ctx.device)

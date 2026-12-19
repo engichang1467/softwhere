@@ -41,3 +41,29 @@ def test_disconnect_when_runtime_has_accelerators(monkeypatch):
     with pytest.raises(RuntimeError, match="CPU resources"), ray_client("ray-data"):
         pytest.fail("connected")
     assert closed == [True]
+
+
+def test_measured_loader_closes_retained_prefetch():
+    from lookwhere.dense_loader import MeasuredLoader
+
+    class Source:
+        closed = False
+
+        def __len__(self):
+            return 3
+
+        def __iter__(self):
+            def pending():
+                try:
+                    yield from range(3)
+                finally:
+                    self.closed = True
+
+            self.reader = pending()  # Simulate the profiler retaining a reference.
+            return self.reader
+
+    source = Source()
+    reader = iter(MeasuredLoader(source))
+    assert next(reader) == 0
+    reader.close()
+    assert source.closed

@@ -147,6 +147,12 @@ def score(batch, model, seed, probes, cache, penalty, ctx, pool):
     images, target, ids, _, real, _ = _inputs(batch, ctx.device, probes[0])
     prefix, maps = _maps(model, images, seed)
     picks = scoring_layouts(maps, penalty, ids, cache)
+    return score_layouts(images, target, ids, real, model, prefix, probes, picks, NAMES, ctx, pool)
+
+
+def score_layouts(images, target, ids, real, model, prefix, probes, picks, names, ctx, pool,
+                  mask_hashes=None):
+    """Evaluate each layout once, optionally retaining per-image balanced-probe hashes."""
     packed = torch.from_numpy(picks.transpose(1, 0, 2).copy()).to(ctx.device)
     checks = [torch.isfinite(prefix).all()]
     labels = [[] for _ in probes]
@@ -162,10 +168,13 @@ def score(batch, model, seed, probes, cache, penalty, ctx, pool):
             checks.append(((pred >= 0) & (pred < 150)).all())
             host = pred.to(torch.uint8).cpu()
             labels[i].append(pool.submit(image_counts, host, target, 150))
-            fingerprints[i].update(host[real].contiguous().numpy().tobytes())
+            actual = host[real].contiguous().numpy()
+            fingerprints[i].update(actual.tobytes())
+            if mask_hashes is not None and i == 0:
+                mask_hashes.append([hashlib.sha256(row).hexdigest() for row in actual])
     if not torch.stack(checks).all():
         raise FloatingPointError("Nonfinite activation or invalid class")
-    return [dict(methods=NAMES, ids=np.asarray(ids)[real.numpy()], sites=picks[real.numpy()].astype(np.int16),
+    return [dict(methods=names, ids=np.asarray(ids)[real.numpy()], sites=picks[real.numpy()].astype(np.int16),
                  counts=np.stack([f.result() for f in futures], axis=1)[real.numpy()],
                  predictions_sha256=h.hexdigest()) for h, futures in zip(fingerprints, labels, strict=True)]
 

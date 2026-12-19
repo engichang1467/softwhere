@@ -44,7 +44,7 @@ def _spatial_size(size):
     return tuple(size)
 
 
-def _interpolate(values, sites, valid, grid):
+def _neighbor_plan(sites, valid, grid, dtype):
     """Five nearest real sites, resolving equal distances by row-major flat ID."""
     # Same integer priorities as feature_losses.dense_features. Form distances
     # from two small axis tables instead of a [B, grid**2, K, 2] coordinate tensor.
@@ -59,9 +59,14 @@ def _interpolate(values, sites, valid, grid):
     priority = priority.masked_fill(~valid[:, None], 2 * grid**4)
     order = priority.topk(min(5, sites.size(1)), dim=-1, largest=False, sorted=True).indices
     batch = torch.arange(len(sites), device=sites.device)[:, None, None]
-    distances = squared.gather(2, order).to(values.dtype).sqrt()
+    distances = squared.gather(2, order).to(dtype).sqrt()
     inverse = (1.0 / (distances + 1e-8)).masked_fill(~valid[batch, order], 0)
     weights = inverse / inverse.sum(-1, keepdim=True)
+    return batch, order, weights
+
+
+def _interpolate(values, sites, valid, grid):
+    batch, order, weights = _neighbor_plan(sites, valid, grid, values.dtype)
     return (values[batch, order] * weights.unsqueeze(-1)).sum(dim=2)
 
 
@@ -199,6 +204,10 @@ def dense_argmax(features, indices, head, *, grid=37, size=518, valid=None, chun
         raise ValueError("Expected a positive image chunk_size")
     size = _spatial_size(size)
     scores = _grid_logits(features, indices, head, grid, valid, project_first)
+    return _argmax_from_grid(scores, size, chunk_size, finite_out)
+
+
+def _argmax_from_grid(scores, size, chunk_size, finite_out=None):
     labels, checks = [], []
     for x in scores.split(chunk_size):
         logits = _resize(x, size)

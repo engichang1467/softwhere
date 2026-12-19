@@ -105,3 +105,61 @@ inference. Require successful rank exit, source and receipt checks, shutdown
 and native parity. Capture XProf separately, three warmups and five active
 steps. Record all runs, failures, alignment audits, checksums, telemetry,
 statistical outputs and every final figure in the PR.
+
+## Reproduction on the existing four-chip host
+
+The [frozen schedule](https://github.com/engichang1467/softwhere/pull/45#issuecomment-7868964749)
+includes the hashes and warmups. Have the original authorized ADE inputs,
+overlap inventory, PR 32 weights, PR 44 shared and dense archives, readout
+manifest and both disruption result directories under `personal/`. Use the
+unchanged uv TPU and separate CPU + Ray environments described in
+[dense-replay.md](dense-replay.md). Configure W&B through the ignored
+`.env`. Start from a clean checkout with a private scratch directory
+and a running four-chip monitor. Set `SOFTWHERE_SCRATCH` to an existing
+scratch parent. The script never provisions or downloads anything.
+
+```bash
+export DENSE_LOADER=ray-cached DENSE_CHUNK=1 DENSE_WORKERS=2
+export SOFTWHERE_BACKEND=tpu WANDB_MODE=online
+unset DENSE_LATENCY_SOURCE
+trial=pr45-k72
+DENSE_SEED=42 WANDB_GROUP=$trial-pre ./tpu/run_dense_replay.sh hybrid --preflight
+DENSE_SEED=42 WANDB_GROUP=$trial-pt DENSE_LATENCY_SOURCE=$trial-pre \
+  ./tpu/run_dense_replay.sh hybrid --preflight
+```
+
+Inspect the preflight receipts, native parity, schedule, empty-rank tail,
+timing diagnostics and four XPlane files per run. The full jobs use the
+following order after that inspection. Run one launcher at a time and
+stop on errors. Verify the W&B and profiler records separately.
+
+```bash
+set -e
+for seed in 42 43; do
+  DENSE_SEED=$seed WANDB_GROUP=$trial-s$seed ./tpu/run_dense_replay.sh hybrid
+done
+for seed in 42 43; do
+  DENSE_SEED=$seed WANDB_GROUP=$trial-t$seed DENSE_LATENCY_SOURCE=$trial-s$seed \
+    ./tpu/run_dense_replay.sh hybrid
+done
+UV_PROJECT_ENVIRONMENT="$PWD/personal/cpu" SOFTWHERE_BACKEND=cpu \
+  TORCH_DEVICE_BACKEND_AUTOLOAD=0 TPU_VISIBLE_CHIPS="" uv run --no-sync \
+  python -m lookwhere.dense_hybrid_stats --commit "$(git rev-parse HEAD)" \
+  --score42 personal/$trial-s42/hybrid-42 --score43 personal/$trial-s43/hybrid-43 \
+  --time42 personal/$trial-t42/hybrid-42 --time43 personal/$trial-t43/hybrid-43 \
+  --output personal/$trial-results.json
+```
+
+Output names are immutable. A failed job needs a fresh group. The timing
+job can reuse a completed scoring job at the same commit with matching
+seed, plan, input hashes, probes and score shards. An interrupted timed
+session is ineligible. Restart the full session without selecting blocks.
+The block plan never enters W&B. Keep all recipient-level data private.
+
+The scoring profile assigns SoftWhere gap-4, matched gap-4, matched native
+and random D2 to ranks 0 through 3. The timing profile assigns SoftWhere
+gap-8, matched gap-8, native SoftWhere and grid. These probes run concurrently
+**after** each job. Use the actual synchronized request times for latency.
+Compare the two balanced-readout paths by ordered IDs, exact host-mask
+SHA-256 and per-image class counts. A mismatch fails the joint gate. Keep
+both outcomes, including request-level mIoU on the timed population.

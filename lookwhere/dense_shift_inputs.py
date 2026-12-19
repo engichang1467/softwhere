@@ -37,6 +37,8 @@ def archived(root_pair, manifest, groups, seed):
     idx = [methods.index(pin["candidate"]), methods.index("lookwhere_nms")]
     return dict(config=configs[0], provenance=provenance, ids=expected, scenes=scenes,
                 sites=sites[:, idx], counts=np.stack([d[:, idx] for d in counts], axis=1),
+                grid=sites[:, methods.index("grid")],
+                grid_counts=np.stack([d[:, methods.index("grid")] for d in counts], axis=1),
                 random=sites[:, methods.index("random_d2")],
                 random_counts=np.stack([d[:, methods.index("random_d2")] for d in counts], axis=1))
 

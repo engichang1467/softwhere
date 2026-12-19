@@ -217,6 +217,7 @@ def _launch_metadata() -> dict[str, str]:
     # Workers can run from an output directory or be invoked with an absolute path.
     worker = next((f"{folder}/{script}" for folder in ("lookwhere", "tools", "tpu")
                    if script.endswith(".py") and (_REPO_ROOT / folder / script).is_file()), None)
+    hybrid = worker == "lookwhere/dense_hybrid_run.py"
     dense = worker == "lookwhere/dense_replay.py"
     dense_mode = sys.argv[1] if dense and len(sys.argv) > 1 else None
     args = [dense_mode] if dense_mode in {"smoke", "pilot", "study-a", "speed"} else []
@@ -240,6 +241,10 @@ def _launch_metadata() -> dict[str, str]:
     meta = {}
     if worker:
         entry = ["-m", "lookwhere.dense_replay"] if dense else [worker]
+        if hybrid:
+            entry = ["-m", "lookwhere.dense_hybrid_run"]
+            if "--preflight" in sys.argv:
+                args.append("--preflight")
         meta["script_command"] = shlex.join(["python", *entry, *args])
     target = os.getenv("SOFTWHERE_MAKE_TARGET", "")
     launcher = os.getenv("SOFTWHERE_LAUNCHER", "")
@@ -248,6 +253,9 @@ def _launch_metadata() -> dict[str, str]:
         r"|benchmark-imagenet(?:-smoke|-batch|-sync|-prefetch|-compile|-profile)?", target
     ):
         meta["launch_command"] = f"make {target}"
+    elif hybrid and launcher == "tpu/run_dense_replay.sh":
+        meta["launch_command"] = "./tpu/run_dense_replay.sh hybrid" + (
+            " --preflight" if "--preflight" in args else "")
     elif dense and launcher == "tpu/run_dense_replay.sh" and dense_mode in {"pilot", "study-a", "speed"}:
         command = ["./" + launcher, args[0]]
         if args[0] == "speed" and "--change" in args:

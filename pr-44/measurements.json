@@ -6623,6 +6623,12 @@
           },
           "valid_pixels": 488668796
         },
+        "bootstrap": {
+          "draws": 20000,
+          "nominal_ci": 0.95,
+          "seed": 42,
+          "unit": "image"
+        },
         "coverage": {
           "components": 10615,
           "crowded_components": 8489,
@@ -9025,6 +9031,12 @@
           },
           "valid_pixels": 488668796
         },
+        "bootstrap": {
+          "draws": 20000,
+          "nominal_ci": 0.95,
+          "seed": 42,
+          "unit": "image"
+        },
         "coverage": {
           "components": 10615,
           "crowded_components": 8489,
@@ -11426,6 +11438,12 @@
             "units": 2010
           },
           "valid_pixels": 488668796
+        },
+        "bootstrap": {
+          "draws": 20000,
+          "nominal_ci": 0.95,
+          "seed": 42,
+          "unit": "image"
         },
         "coverage": {
           "components": 10615,
@@ -17834,6 +17852,12 @@
             "units": 2010
           },
           "valid_pixels": 488668796
+        },
+        "bootstrap": {
+          "draws": 20000,
+          "nominal_ci": 0.95,
+          "seed": 42,
+          "unit": "image"
         },
         "coverage": {
           "components": 10615,

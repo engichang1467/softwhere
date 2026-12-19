@@ -15,7 +15,7 @@ from .dense_hybrid_run import confirmed
 from .dense_hybrid_stats import block_stats
 from .dense_overlap import load_overlap
 from .dense_ownership import CELLS, OWN, ROLES, reference, session
-from .dense_ownership_run import (bind_single, collect_score, collect_timing, device_ids,
+from .dense_ownership_run import (REPLAY, bind_single, collect_score, collect_timing, device_ids,
                                   profile_receipt, settings)
 from .dense_parity import _read
 from .dense_pilot import pilot_splits
@@ -39,9 +39,10 @@ def contrasts(values):
     return result
 
 
-def paired(rows, groups, *, draws=20_000, cells=CELLS, differences=contrasts, canonical=False):
+def paired(rows, groups, *, draws=20_000, cells=CELLS, differences=contrasts, canonical=False,
+           adjusted=()):
     """Identical component order and RNG across shapes, probes, gains and recall."""
-    if (rows.ndim != 4 or rows.shape[1:3] != (8, 2) or rows.dtype.kind not in "iu"
+    if (rows.ndim != 4 or rows.shape[1:3] != (len(cells), 2) or rows.dtype.kind not in "iu"
             or np.any(rows < 0) or np.any(rows[:, :, 0] > rows[:, :, 1])
             or not rows[:, :, 1].sum((0, 2)).all() or draws < 1):
         raise ValueError("Invalid counts or sampling budget")
@@ -60,7 +61,13 @@ def paired(rows, groups, *, draws=20_000, cells=CELLS, differences=contrasts, ca
     def intervals(series):
         return {k: [float(v[0]), *np.quantile(v[1:], [.025, .975]).tolist()] for k, v in series.items()}
 
-    return dict(percent=intervals(values), delta_pp=intervals(differences(values)))
+    diff = differences(values)
+    result = dict(percent=intervals(values), delta_pp=intervals(diff))
+    if adjusted:
+        # Four prespecified comparisons across two shared-population seeds.
+        result["adjusted_pp"] = {k: [float(diff[k][0]), *np.quantile(
+            diff[k][1:], [.025/4, 1-.025/4]).tolist()] for k in adjusted}
+    return result
 
 
 def negative_control(panel, units):
@@ -151,15 +158,28 @@ def decide(study):
 
 
 def analyze(seed, args, *, study_name="ownership"):
-    from . import dense_border as border
-    from . import dense_border_stats as stats
+    if study_name == "ranked":
+        from . import dense_ranked_stats as stats
+    else:
+        from . import dense_border_stats as stats
 
-    capped = study_name == "border"
-    prepare = border.reference if capped else reference
-    methods = border.METHODS if capped else METHODS
-    cells = methods if capped else CELLS
-    summarize = partial(paired, cells=cells, differences=stats.contrasts, canonical=True) if capped else paired
-    timing = partial(block_stats, methods=methods, candidates=stats.CANDIDATES) if capped else block_stats
+    policy = REPLAY.get(study_name)
+    prepare = policy.reference if policy else reference
+    methods = policy.METHODS if policy else METHODS
+    cells = methods if policy else CELLS
+    summarize = paired
+    timing = block_stats
+    if policy:
+        adjusted = stats.PRIMARY if study_name == "ranked" else ()
+        summarize = partial(paired, cells=cells, differences=stats.contrasts, canonical=True,
+                            adjusted=adjusted)
+        timing = partial(block_stats, methods=methods, candidates=stats.CANDIDATES)
+
+    def components(sites, records, units):
+        tracker = stats.Recovery(len(records)) if study_name == "ranked" else None
+        return component_rates(sites, records, units, summarize=summarize,
+                               track_cap=study_name == "border", tracker=tracker)
+
     base = args.archives
     groups = load_overlap(args.groups, audit=args.audit)
     probes = tuple(base / f"pr44-r{s}{seed}" / f"pilot-{seed}" for s in ("fast", "dense"))
@@ -177,8 +197,9 @@ def analyze(seed, args, *, study_name="ownership"):
     for role in ROLES:
         if role in ("score", "single"):
             ref = prepare(base, source, seed, role)
-        elif capped and role == "same":
-            bind_single(getattr(args, f"single{seed}"), source, ref, seed, args.commit, False)
+        elif policy and role == "same":
+            bind_single(getattr(args, f"single{seed}"), source, ref, seed, args.commit, False,
+                        study=study_name)
         root = getattr(args, f"{role}{seed}")
         plan = session(keys, source["scenes"], seed, False, role == "rotate", policies=methods)
         info = settings(source, ref, plan, seed, role, args.commit, False, study=study_name)
@@ -197,13 +218,15 @@ def analyze(seed, args, *, study_name="ownership"):
             sites = panels["shared"]["sites"]
             study["clusters"] = ref["clusters"]
             units = ref["units"]
-            if capped:
+            if policy:
                 if units != [source["scenes"][k] for k in keys] or len(set(units)) != 2010:
                     raise ValueError("Wrong scene grouping")
                 study["scene_order"] = digest(sorted(units))
             result = dict(score=report["metrics"], panels=report["panels"])
-            if capped:
+            if policy:
                 result["geometry"] = stats.geometry(sites)
+                if "selection" in report:
+                    result["selection"] = report["selection"]
             else:
                 result.update(geometry=disruption(sites), equal_geometry_units=negative_control(sites, units))
             for arm in READOUTS:
@@ -212,13 +235,11 @@ def analyze(seed, args, *, study_name="ownership"):
                     raise ValueError("Wrong valid pixel population")
                 result[arm] = summarize(rows, units)
             if role == "score":
-                base_masks, base_sites, base_components = masks, sites, component_rates(
-                    sites, evaluation, units, summarize=summarize, track_cap=capped)
+                base_masks, base_sites, base_components = masks, sites, components(sites, evaluation, units)
                 result["components"] = base_components
             else:
                 same = np.array_equal(sites, base_sites)
-                result["components"] = base_components if same else component_rates(
-                    sites, evaluation, units, summarize=summarize, track_cap=capped)
+                result["components"] = base_components if same else components(sites, evaluation, units)
                 study["shape"] = {m: dict(masks=int((base_masks[:, j] != masks[:, j]).sum()),
                                           layouts=int((base_sites[:, j] != sites[:, j]).any(1).sum()))
                                   for j, m in enumerate(cells)}
@@ -234,7 +255,7 @@ def analyze(seed, args, *, study_name="ownership"):
         study[role] = result
     study["rotated_blocks"] = verify_rotation(plans, study["runs"])
     study["repeat"] = compare_sessions(timing_roots, plans, blocks, methods=methods)
-    study["checks"] = stats.decide(study) if capped else decide(study)
+    study["checks"] = stats.decide(study) if policy else decide(study)
     return study
 
 
@@ -257,7 +278,7 @@ def main(*, study_name="ownership"):
     if len({x["url"] for s in seeds.values() for x in s["runs"].values()}) != 8:
         raise ValueError("Run identities must be distinct")
     output = dict(commit=args.commit, draws=20_000, rng=42, seeds=seeds)
-    if study_name == "border":
+    if study_name in REPLAY:
         from .dense_border_stats import conclusion, verify_chronology
 
         verify_chronology(args, seeds)

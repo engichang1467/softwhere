@@ -1,4 +1,4 @@
-"""Score ownership or border layouts and verify live single-image policies separately."""
+"""Score ownership, border or rank-blended layouts and verify live single-image policies separately."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from . import dense_border as border
+from . import dense_border as border, dense_ranked as ranked
 from .dense_audit import digest, write_json
 from .dense_conditioning import MANIFEST_SHA256, READOUTS
 from .dense_disruption import K
@@ -27,24 +27,30 @@ from .device_utils import cleanup_distributed, init_distributed
 
 
 TIMED = ("same", "rotate")
+REPLAY = {"border": border, "ranked": ranked}
 
 
 def settings(source, ref, plan, seed, role, commit, preflight, *, study="ownership"):
-    if study not in ("ownership", "border"):
+    if study != "ownership" and study not in REPLAY:
         raise ValueError("Unknown K72 study")
     timed = role in TIMED
     n = 259 if preflight else 2019
     profiles = ["soft_native", "soft_gap8", "matched_native", "matched_gap8"]
     methods = METHODS if timed else CELLS
     extra = {}
-    if study == "border":
-        methods = border.METHODS
-        profiles = list(border.PROFILES)
+    if study in REPLAY:
+        methods = REPLAY[study].METHODS
+        if study == "ranked":
+            profiles = ranked.profiles(seed, role)
+            extra.update(selection_rule=ranked.RULE, score_weight=.5, score_source="slot",
+                         shuffle="joint-initial-legal-ring", rank_ties="midrank-distance-id")
+        else:
+            profiles = list(border.PROFILES)
         extra.update(profile_batch=1, profile_readout="shared", profile_concurrent_chips=4,
                      scene_order_sha256=digest(sorted(ref["units"])))
         if timed:
             extra["single_sha256"] = ref["single_sha256"]
-    shift = ROLES.index(role)
+    shift = 0 if study == "ranked" else ROLES.index(role)
     return dict(**extra, mode=study, role=role, commit=commit, world_size=4, k=K, distance=2,
                 seed=seed, preflight=preflight, eval_count=n, batch=1 if timed else 32,
                 inference_batch=8 if role == "score" else 1, loader="decoded-rgb" if timed else "ray-cached",
@@ -136,29 +142,36 @@ def collect_score(out, source, ref, info):
     rank_audit(out, ids)
     methods = tuple(info["methods"])
     panels, masks, pins = read_panel(out, info, ids, methods)
-    verify = border.verify_cells if info["mode"] == "border" else verify_cells
-    verify(panels, masks, source, ref, info["role"])
+    proof = {}
+    if info["mode"] == "ranked":
+        proof["selection"] = ranked.verify_cells(out, panels, masks, source, ref, info)
+    else:
+        verify = border.verify_cells if info["mode"] == "border" else verify_cells
+        verify(panels, masks, source, ref, info["role"])
     times = [_read(out / f"score-time-{r}.json") for r in range(4)]
     seconds = max(t["stop_unix"] for t in times) - min(t["start_unix"] for t in times)
     metrics = {"score/span_s": seconds, "score/recipients_per_s": len(ids) / seconds,
                "audit/reference_exact": 1}
-    if info["mode"] == "border":
+    if "selection" in proof:
+        for m, counts in proof["selection"]["ties_by_step"].items():
+            metrics[f"ranking/{m}_ties_pct"] = 100 * sum(counts) / (len(ids) * 8)
+    if info["mode"] in REPLAY:
         for start, maps in border.PAIRS:
             fraction = border.binding(ref["panel"][:len(ids)], start, maps).mean()
             metrics[f"geometry/{methods[start].split('_')[0]}_binding_pct"] = 100 * float(fraction)
     for name, data in panels.items():
         for j, m in enumerate(methods):
             metrics[f"{name}/{m}_miou_pct"] = 100 * miou(data["counts"][:, j])
-    return dict(metrics=metrics, panels=pins, times=times, chips=bindings(out)), panels, masks
+    return dict(metrics=metrics, panels=pins, times=times, chips=bindings(out), **proof), panels, masks
 
 
 @torch.no_grad()
 @_fp32_matmuls()
 def replay(out, ctx, model, probes, source, ref, info, loader):
     lookup = {k: j for j, k in enumerate(source["ids"])}
-    rows, stamps = [], []
+    rows, stamps, map_batches = [], [], []
     methods = tuple(info["methods"])
-    native = [methods.index(f"{m}_native" if info["mode"] == "border" else f"{m}_native_own")
+    native = [methods.index(f"{m}_native" if info["mode"] in REPLAY else f"{m}_native_own")
               for m in ("soft", "matched")]
     with ThreadPoolExecutor(4) as pool:
         def step(batch):
@@ -170,11 +183,23 @@ def replay(out, ctx, model, probes, source, ref, info, loader):
                 for j, raw in enumerate(maps):
                     if not np.array_equal(_pick(raw)[real.numpy()], sites[real.numpy(), native[j]]):
                         raise ValueError("Live selector disagrees with the archived native layout")
+                if info["mode"] == "ranked":
+                    original = np.concatenate(maps, 1)
+                    sites = ranked.panel(sites, maps, keys, info["seed"], real.numpy())
+                    if original.tobytes() != np.concatenate(maps, 1).tobytes():
+                        raise ValueError("Selection mutated the live score maps")
+                    map_batches.append(original[real.numpy()])
                 hashes = []
                 rows.append(score_layouts(images, target, keys, real, model, prefix, probes,
                                           sites, methods, ctx, pool, hashes))
                 stamps.append(np.asarray(hashes, dtype="U64").T)
         _time_loop(loader, ctx, "score", out, step)
+    if info["mode"] == "ranked":
+        with coordinated(ctx, "private FP32 score receipts"):
+            with (out / f"maps-{ctx.rank}.npz").open("xb") as stream:
+                np.savez(stream, identity=digest(info), rank=ctx.rank,
+                         ids=np.concatenate([row[0]["ids"] for row in rows]),
+                         maps=np.concatenate(map_batches))
     save_panel(out, ctx, info, rows, stamps)
     with coordinated(ctx, "rechecking reference counts"):
         if ctx.is_main:
@@ -183,9 +208,10 @@ def replay(out, ctx, model, probes, source, ref, info, loader):
 
 
 def collect_timing(root, source, ref, plan, *, study="ownership"):
-    methods = border.METHODS if study == "border" else METHODS
-    kwargs = dict(policies=methods, audit=border.audit_panel) if study == "border" else {}
-    expected = ref["single"] if study == "border" else ref
+    policy = REPLAY.get(study)
+    methods = policy.METHODS if policy else METHODS
+    kwargs = dict(policies=methods, audit=policy.audit_panel) if policy else {}
+    expected = ref["single"] if policy else ref
     blocks = read_blocks(root, plan, expected["sites"], expected["masks"], expected["counts"],
                          source["ids"], **kwargs)
     warm = [_read(root / f"warm-{r}.json") for r in range(4)]
@@ -201,11 +227,11 @@ def collect_timing(root, source, ref, plan, *, study="ownership"):
                 warm_sha256=digest(warm)), blocks
 
 
-def bind_single(root, source, ref, seed, commit, preflight):
+def bind_single(root, source, ref, seed, commit, preflight, *, study="border"):
     """Require an authenticated standalone replay at the same seed, shape and revision."""
     plan = session(source["ids"][:259 if preflight else 2019], source["scenes"], seed, preflight,
-                   False, policies=border.METHODS)
-    expected = settings(source, ref, plan, seed, "single", commit, preflight, study="border")
+                   False, policies=REPLAY[study].METHODS)
+    expected = settings(source, ref, plan, seed, "single", commit, preflight, study=study)
     cfg, report = confirmed(root)
     if cfg != expected or _read(root / "schedule.json") != plan:
         raise ValueError("Unexpected independent B1 source")
@@ -234,11 +260,13 @@ def execute(args, ctx):
             raise ValueError("Unexpected calibration or fit population")
         policies = METHODS
         prepare = reference
-        if args.study == "border":
-            policies, prepare = border.METHODS, border.reference
+        if args.study in REPLAY:
+            policy = REPLAY[args.study]
+            policies, prepare = policy.METHODS, policy.reference
         ref = prepare(args.archives, source, args.seed, args.role)
         if args.single_from:
-            bind_single(args.single_from, source, ref, args.seed, cfg["commit"], args.preflight)
+            bind_single(args.single_from, source, ref, args.seed, cfg["commit"], args.preflight,
+                        study=args.study)
         if args.preflight:
             evaluation = evaluation[:259]
         plan = session([r.id for r in evaluation], source["scenes"], args.seed,
@@ -294,7 +322,7 @@ def main(argv=None):
     p.add_argument("--seed", type=int, choices=(42, 43), required=True)
     p.add_argument("--preflight", action="store_true")
     p.add_argument("--role", choices=ROLES, required=True)
-    p.add_argument("--study", choices=("ownership", "border"), default="ownership")
+    p.add_argument("--study", choices=("ownership", *REPLAY), default="ownership")
     p.add_argument("--single-from", type=Path)
     p.add_argument("--archives", type=Path, default=Path("personal"))
     for name in ("shared", "dense", "output", "manifest"):
@@ -308,8 +336,8 @@ def main(argv=None):
                    profile_fit=False, transfer_window=1, score_chunk=8, policy_batch=1, metric_workers=4,
                    budgets=[16, 72, 128, 136, 219], common=True, limit_fit=None, limit_eval=None)
     args = p.parse_args(argv)
-    if (args.study == "border" and args.role in TIMED) != (args.single_from is not None):
-        p.error("--single-from is required only for border timing")
+    if (args.study in REPLAY and args.role in TIMED) != (args.single_from is not None):
+        p.error("--single-from is required only for border or ranked timing")
     os.umask(0o077)
     ctx = init_distributed()
     try:

@@ -30,12 +30,13 @@ def occupancy(sites):
                 cumulative_pct=(100 * np.cumsum(rings[:3]) / sites.size).tolist())
 
 
-def geometry(sites):
+def geometry(sites, *, methods=METHODS):
     """Nearest and fifth-nearest distances from all cell centers, in grid units."""
-    if sites.ndim != 3 or sites.shape[1:] != (8, 72) or not len(sites):
+    if (tuple(methods[:len(METHODS)]) != METHODS or sites.ndim != 3
+            or sites.shape[1:] != (len(methods), 72) or not len(sites)):
         raise ValueError("Expected a complete K72 panel")
     result = {"all": {}, "replacements": {}}
-    for j, name in enumerate(METHODS):
+    for j, name in enumerate(methods):
         row = sites[:, j]
         sums = np.zeros(2)
         for i in range(0, len(row), 32):

@@ -218,6 +218,7 @@ def _launch_metadata() -> dict[str, str]:
     worker = next((f"{folder}/{script}" for folder in ("lookwhere", "tools", "tpu")
                    if script.endswith(".py") and (_REPO_ROOT / folder / script).is_file()), None)
     hybrid = worker == "lookwhere/dense_hybrid_run.py"
+    replay = worker == "lookwhere/dense_ownership_run.py"
     dense = worker == "lookwhere/dense_replay.py"
     dense_mode = sys.argv[1] if dense and len(sys.argv) > 1 else None
     args = [dense_mode] if dense_mode in {"smoke", "pilot", "study-a", "speed"} else []
@@ -233,6 +234,8 @@ def _launch_metadata() -> dict[str, str]:
             value = sys.argv[index + 1]
         if ((dense and key == "--change" and dense_mode == "speed"
              and value in {"transport", "index", "memory", "combined", "trace-core", "trace-retained"})
+                or (replay and key == "--study" and value in {"ownership", "border", "ranked"})
+                or (replay and key == "--role" and value in {"score", "single", "same", "rotate"})
                 or (key in numeric and re.fullmatch(r"-?\d+(?:\.\d+)?", value))
                 or (key == "--mode" and value in {"smoke", "profile", "train"})
                 or (key == "--recipe" and value in {"reference", "h5-b128"})):
@@ -241,8 +244,8 @@ def _launch_metadata() -> dict[str, str]:
     meta = {}
     if worker:
         entry = ["-m", "lookwhere.dense_replay"] if dense else [worker]
-        if hybrid:
-            entry = ["-m", "lookwhere.dense_hybrid_run"]
+        if hybrid or replay:
+            entry = ["-m", "lookwhere.dense_hybrid_run" if hybrid else "lookwhere.dense_ownership_run"]
             if "--preflight" in sys.argv:
                 args.append("--preflight")
         meta["script_command"] = shlex.join(["python", *entry, *args])
@@ -253,8 +256,9 @@ def _launch_metadata() -> dict[str, str]:
         r"|benchmark-imagenet(?:-smoke|-batch|-sync|-prefetch|-compile|-profile)?", target
     ):
         meta["launch_command"] = f"make {target}"
-    elif hybrid and launcher == "tpu/run_dense_replay.sh":
-        meta["launch_command"] = "./tpu/run_dense_replay.sh hybrid" + (
+    elif (hybrid or (replay and "--study" in args)) and launcher == "tpu/run_dense_replay.sh":
+        study = "hybrid" if hybrid else args[args.index("--study")+1]
+        meta["launch_command"] = f"./tpu/run_dense_replay.sh {study}" + (
             " --preflight" if "--preflight" in args else "")
     elif dense and launcher == "tpu/run_dense_replay.sh" and dense_mode in {"pilot", "study-a", "speed"}:
         command = ["./" + launcher, args[0]]

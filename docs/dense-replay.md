@@ -167,6 +167,10 @@ and TorchTitan, TPU Sync and veRL to measured scaling needs.
 
 ## Running the replay
 
+The long calibration is paused. For the separate bounded Ray measurements,
+see [readout throughput and profiling](dense-throughput.md). The speed check
+uses only training images and has no automatic continuation.
+
 Use a separate four-chip v6e host for the replay. The control machine only
 needs cloud control and SSH/SCP. No target provisions capacity. Run the commands
 below at the Git root **on the remote host**. Keep both frozen inputs and all

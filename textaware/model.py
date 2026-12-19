@@ -1,7 +1,7 @@
 """Tiny Aya Vision — Flamingo-style variant with a SoftWhere resampler.
 
 Ported from expedition-tayavision ``models/tiny_aya_flamingo.py`` (commit
-7e088f1). SigLIP2 only: the MoonViT path is dropped.
+7e088f1). Supports SigLIP2 and sparse LookWhere DINOv2.
 
 Architecture::
 
@@ -82,6 +82,7 @@ class TextAwareOutput(ModelOutput):
     attentions: tuple[torch.FloatTensor, ...] | None = None
     image_hidden_states: torch.FloatTensor | None = None
     diversity_loss: torch.FloatTensor | None = None
+    spatial_kl: torch.FloatTensor | None = None
     foveal_maps: torch.FloatTensor | None = None
     patch_indices: torch.LongTensor | None = None
 
@@ -98,11 +99,17 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
     def __init__(self, config: TextAwareConfig, **kwargs):
         super().__init__(config, **kwargs)
 
-        self.vision_encoder = SigLIPVisionEncoder(config)
-        if config.vision_tower_config is None:
-            config.vision_tower_config = self.vision_encoder.vision_model.config.to_dict()
+        if config.lookwhere_checkpoint:
+            from textaware.vision import FrozenLookWhere, SparseResampler
 
-        self.resampler = create_resampler(config).to(config.torch_dtype)
+            self._keep_in_fp32_modules_strict = {"vision_encoder", "resampler"}
+            self.vision_encoder = FrozenLookWhere(config)
+            self.resampler = SparseResampler(config, self.vision_encoder)
+        else:
+            self.vision_encoder = SigLIPVisionEncoder(config)
+            if config.vision_tower_config is None:
+                config.vision_tower_config = self.vision_encoder.vision_model.config.to_dict()
+            self.resampler = create_resampler(config).to(config.torch_dtype)
 
         if config.text_config is not None:
             text_config_cls = CONFIG_MAPPING[config.text_config["model_type"]]
@@ -127,7 +134,7 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
             ff_mult=config.xattn_ff_mult,
             only_attend_immediate_media=config.only_attend_immediate_media,
         )
-        self.xattn_blocks.to(config.torch_dtype)
+        self.xattn_blocks.to(self.get_input_embeddings().weight.dtype)
 
         # Learned offset added to the frozen `<image>` marker embedding.  A
         # dedicated (hidden,) parameter rather than the full embedding matrix:
@@ -238,6 +245,8 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         Returns the resampler output dict; ``media_tokens`` has shape
         ``(num_images, num_media_tokens, llm_hidden_size)``.
         """
+        if self.config.lookwhere_checkpoint:
+            return self.resampler(pixel_values, self.vision_encoder, question)
         features = self.vision_encoder(pixel_values)
         if self.config.selection_mode == "question_aware":
             return self.resampler(features, question=question)
@@ -321,6 +330,7 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
             "counts": counts,
             "media_tokens": media_tokens,
             "attn": resampled["attn"],
+            "spatial_kl": resampled.get("spatial_kl"),
             "patch_indices": resampled.get("patch_indices"),
             "diversity_loss": resampled["diversity_loss"],
         }
@@ -458,6 +468,7 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
             attentions=getattr(outputs, "attentions", None),
             image_hidden_states=state["media_tokens"],
             diversity_loss=state["diversity_loss"],
+            spatial_kl=state.get("spatial_kl"),
             foveal_maps=state["attn"],
             patch_indices=state.get("patch_indices"),
         )

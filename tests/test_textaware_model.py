@@ -704,6 +704,7 @@ def test_question_mask_from_rendered_chat_and_padding(tmp_path):
     backend.pre_tokenizer = pre_tokenizers.WhitespaceSplit()
     processor = FlamingoProcessor.__new__(FlamingoProcessor)
     processor.question_aware = True
+    processor.lookwhere_transform = None
     processor.image_processor = lambda **kwargs: {"pixel_values": torch.zeros(1, 3, 64, 64)}
     processor.tokenizer = PreTrainedTokenizerFast(tokenizer_object=backend, unk_token="[UNK]")
     processor.tokenizer.add_special_tokens({"additional_special_tokens": ["<image>"]})

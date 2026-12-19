@@ -67,7 +67,7 @@ make test
 ### TextAware Flamingo VLM (`textaware/`)
 
 Ported from expedition-tayavision (`trishanu/flamingo-softwhere`, 7e088f1).
-A frozen SigLIP2 tower feeds a SoftWhere resampler (8 TokenLearner foveae + 32
+By default a frozen SigLIP2 tower feeds a SoftWhere resampler (8 TokenLearner foveae + 32
 NMS-selected patches = 40 media tokens per image). Gated cross-attention
 blocks feed those tokens into a frozen Tiny Aya LLM. A straight-through
 keep-gate on the cross-attention logits lets the language-modelling loss train
@@ -95,9 +95,35 @@ like `input_ids`, true only for question tokens. Each image in a sample uses the
 same question. Inspect `output.patch_indices` for the selected sites per image.
 
 The selector adds a learned projection of normalized, mean-pooled frozen token
-embeddings before scoring. Visual values still come from the original dense
-SigLIP2 grid. LLaVA caption prompts can exercise this path, but measuring
-localized selection requires paired questions about distinct image regions.
+embeddings before scoring. LLaVA caption prompts can exercise this path, but
+measuring localized selection requires paired questions about distinct regions.
+
+#### Sparse LookWhere DINOv2 vision
+
+Pass the [LookWhere DINOv2 checkpoint](lookwhere/README.md) to switch from
+dense SigLIP2 features to sparse extraction. For example, with the TextAware
+extra installed and the data and weights available, run
+
+```bash
+uv run --no-sync python -m textaware.train \
+    --data-dir /mnt/data/llava-pretrain \
+    --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt \
+    --selection-mode question_aware --topk-patches 72
+```
+
+The frozen teacher derives its 154-pixel view from the normalized 518-pixel
+crop. The trainable head scores 121 low-resolution tokens and produces four
+37×37 maps. D2 NMS selects 18 sites per map by default. The DINOv2 transformer
+blocks process only the five teacher prefix tokens and selected sites, preserving
+their original positions. Only the selected sites reach Flamingo. Use
+`--topk-patches` for other budgets such as 16, 128 or 136.
+
+The sparse trainer adds FP32 teacher spatial KL at weight 1 to caption loss
+and defaults the diversity weight to zero. The model exposes these terms
+separately as `loss`, `spatial_kl` and `diversity_loss`. Pass `--selector-head`
+with a matching TokenLearner convolutional SR head state dict to warm-start
+the student. Otherwise the student starts from random weights. The frozen
+teacher and extractor always load from the LookWhere checkpoint for training.
 
 Checkpoints contain only the trainable stack, saved on CPU under
 `--output-dir/<run id>/`. Pass `--resume <run id>` to continue.

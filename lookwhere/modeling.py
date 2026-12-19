@@ -50,7 +50,7 @@ class Extractor(nn.Module):
             num_patches = (img_size // patch_size) ** 2
             self.model.pos_embed = torch.nn.Parameter(torch.zeros(1, num_patches, embed_dim))
         
-        if img_size != 518:
+        if img_size != 518 and device != torch.device("meta"):
             # we pre-trained at high_res=518x518, we thus interpolate position encoding when using other resolutions
             pretrained_params["pos_embed"] = interpolate_pos_encoding(
                 patch_pos_embed=pretrained_params["pos_embed"],
@@ -59,7 +59,8 @@ class Extractor(nn.Module):
                 patch_size=patch_size
             )
 
-        self.model.load_state_dict(pretrained_params)
+        if device != torch.device("meta"):
+            self.model.load_state_dict(pretrained_params)
         self.grid_size = img_size // patch_size
         self.to(device)
 
@@ -231,7 +232,8 @@ class Selector(nn.Module):
             self.model = _create_vision_transformer('vit_base_patch14_dinov2', pretrained=False, **dict(model_args))
             self.model.pos_embed = torch.nn.Parameter(torch.zeros(1, num_patches, embed_dim))
 
-        self.model.load_state_dict(pretrained_params["backbone"])
+        if device != torch.device("meta"):
+            self.model.load_state_dict(pretrained_params["backbone"])
 
         self.img_size = img_size
         self.input_grid_size = int(self.img_size / patch_size)
@@ -242,7 +244,8 @@ class Selector(nn.Module):
         self.head_type = head_type
         if head_type == "mlp":
             self.head = SelectorHead(dim=self.model.embed_dim, num_output=num_output)
-            self.head.load_state_dict(pretrained_params["head"])
+            if device != torch.device("meta"):
+                self.head.load_state_dict(pretrained_params["head"])
         else:  # tokenlearner: randomly initialized; pretrained MLP head intentionally not loaded
             self.head = TokenLearnerSelectorHead(
                 dim=self.model.embed_dim,
@@ -322,7 +325,12 @@ class LookWhereDownstream(nn.Module):
         self.lw_type = last_part_of_path.split("_")[-1].replace(".pt", "")  # either dinov2 or franca
         print(f"Using LookWhere type: {self.lw_type}")
 
-        all_pretrained_params = torch.load(pretrained_params_path, map_location="cpu", weights_only=True)
+        # Transformers restores the complete exported model after constructing
+        # the architecture on the meta device. No source checkpoint is needed then.
+        if device == torch.device("meta"):
+            all_pretrained_params = {"selector": None, "extractor": None}
+        else:
+            all_pretrained_params = torch.load(pretrained_params_path, map_location="cpu", weights_only=True)
 
         self.selector = Selector(
             pretrained_params=all_pretrained_params["selector"],

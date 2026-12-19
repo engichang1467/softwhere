@@ -1,4 +1,4 @@
-"""Model config for the TextAware Flamingo VLM (SigLIP2 tower + Tiny Aya LLM).
+"""Model config for the TextAware Flamingo VLM (SigLIP2 or LookWhere + Tiny Aya LLM).
 
 Merges expedition-tayavision's ``TinyAyaVisionConfig`` and
 ``TinyAyaFlamingoConfig`` and keeps only the fields the Flamingo path reads.
@@ -6,6 +6,8 @@ The LLaVA connector and MoonViT fields are dropped.
 """
 
 from __future__ import annotations
+
+from pathlib import Path
 
 from transformers import CONFIG_MAPPING, PretrainedConfig
 
@@ -20,7 +22,7 @@ class TextAwareConfig(PretrainedConfig):
 
     def __init__(
         self,
-        # --- Vision tower (frozen SigLIP2) ---
+        # --- Frozen vision tower ---
         vision_model_name: str = "google/siglip2-so400m-patch14-384",
         vision_hidden_size: int = 1152,
         image_size: int = 384,
@@ -39,10 +41,10 @@ class TextAwareConfig(PretrainedConfig):
         selection_mode: str = "image_only",
         resampler_type: str = "softwhere",
         connector_intermediate_size: int = 2048,
-        num_foveal_tokens: int = 8,
+        num_foveal_tokens: int | None = None,
         softwhere_variant: str = "v10",
         softwhere_agg: str = "max",
-        softwhere_topk_patches: int = 32,
+        softwhere_topk_patches: int | None = None,
         softwhere_nms_min_dist: int = 2,
         num_latent_tokens: int = 64,
         perceiver_depth: int = 2,
@@ -53,8 +55,27 @@ class TextAwareConfig(PretrainedConfig):
         xattn_ff_mult: int = 4,
         only_attend_immediate_media: bool = True,
         train_media_token_embedding: bool = True,
+        lookwhere_checkpoint: str | None = None,
+        selector_head: str | None = None,
         **kwargs,
     ):
+        self.lookwhere_checkpoint = str(lookwhere_checkpoint) if lookwhere_checkpoint else None
+        self.selector_head = str(selector_head) if selector_head else None
+        if num_foveal_tokens is None:
+            num_foveal_tokens = 4 if lookwhere_checkpoint else 8
+        if softwhere_topk_patches is None:
+            softwhere_topk_patches = 72 if lookwhere_checkpoint else 32
+        if lookwhere_checkpoint:
+            if Path(lookwhere_checkpoint).name != "lookwhere_dinov2.pt" or resampler_type != "softwhere":
+                raise ValueError("Sparse vision requires lookwhere_dinov2.pt and the SoftWhere resampler")
+            if (num_foveal_tokens < 1 or not 1 <= softwhere_topk_patches <= 37**2
+                    or softwhere_topk_patches % num_foveal_tokens):
+                raise ValueError("Sparse budget must fit the grid and split evenly across maps")
+            vision_model_name = "vit_base_patch14_reg4_dinov2.lvd142m"
+            vision_hidden_size, image_size, vision_grid_size = 768, 518, 37
+            vision_tower_config = None
+        elif selector_head:
+            raise ValueError("selector_head requires a LookWhere checkpoint")
         self.vision_model_name = vision_model_name
         self.vision_hidden_size = vision_hidden_size
         self.image_size = image_size
@@ -92,6 +113,8 @@ class TextAwareConfig(PretrainedConfig):
 
     @property
     def num_media_tokens(self) -> int:
+        if self.lookwhere_checkpoint:
+            return self.softwhere_topk_patches
         if self.resampler_type == "softwhere":
             return self.num_foveal_tokens + self.softwhere_topk_patches
         return self.num_latent_tokens

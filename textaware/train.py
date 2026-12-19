@@ -3,7 +3,7 @@
 Ported from expedition-tayavision ``pipeline/train_flamingo.py`` (commit
 7e088f1), made device-agnostic for TPU v6e, CUDA and CPU. Only the resampler,
 the gated cross-attention blocks and the ``<image>`` marker offset train. The
-SigLIP2 tower and the Tiny Aya LLM stay frozen. The tanh gates start at zero,
+vision tower and the Tiny Aya LLM stay frozen. The tanh gates start at zero,
 so step 0 is exactly the frozen text-only LLM.
 
   python -m textaware.train --data-dir /mnt/data/llava-pretrain
@@ -46,13 +46,15 @@ def parse_args(argv=None):
     p.add_argument("--resume", default=None, help="run id under --output-dir to resume")
     p.add_argument("--device", default=None, help="tpu | cuda | cpu (default: softwhere_config)")
     p.add_argument("--llm", choices=("base", "global"), default="global")
+    p.add_argument("--lookwhere-checkpoint", help="Use sparse DINOv2 from lookwhere_dinov2.pt")
+    p.add_argument("--selector-head", help="Optional pretrained TokenLearner SR head state dict")
     # Resampler
     p.add_argument("--selection-mode", choices=("image_only", "question_aware"), default="image_only")
     p.add_argument("--resampler", choices=("softwhere", "perceiver"), default="softwhere")
-    p.add_argument("--num-foveal-tokens", type=int, default=8)
+    p.add_argument("--num-foveal-tokens", type=int)
     p.add_argument("--softwhere-variant", choices=("v10", "v11"), default="v10")
     p.add_argument("--softwhere-agg", choices=("max", "mean", "logsumexp"), default="max")
-    p.add_argument("--topk-patches", type=int, default=32, help="0 keeps foveal tokens only")
+    p.add_argument("--topk-patches", type=int, help="Default 72 for LookWhere, 32 for SigLIP2")
     p.add_argument("--nms-min-dist", type=int, default=2)
     p.add_argument("--num-latent-tokens", type=int, default=64)
     p.add_argument("--perceiver-depth", type=int, default=2)
@@ -68,7 +70,7 @@ def parse_args(argv=None):
     p.add_argument("--weight-decay", type=float, default=0.0)
     p.add_argument("--warmup-ratio", type=float, default=0.03)
     p.add_argument("--max-grad-norm", type=float, default=1.0)
-    p.add_argument("--diversity-loss-weight", type=float, default=0.1)
+    p.add_argument("--diversity-loss-weight", type=float)
     p.add_argument("--max-seq-len", type=int, default=2048)
     p.add_argument("--max-steps", type=int, default=0, help="stop after this many optimiser steps (0 = all)")
     p.add_argument("--num-workers", type=int, default=4)
@@ -76,7 +78,10 @@ def parse_args(argv=None):
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--wandb-project", default="softwhere-textaware")
     p.add_argument("--wandb-mode", default=None)
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if args.diversity_loss_weight is None:
+        args.diversity_loss_weight = 0.0 if args.lookwhere_checkpoint else 0.1
+    return args
 
 
 def build_model_config(args):
@@ -84,6 +89,8 @@ def build_model_config(args):
 
     return TextAwareConfig(
         llm_model_name=LLM_NAMES[args.llm],
+        lookwhere_checkpoint=args.lookwhere_checkpoint,
+        selector_head=args.selector_head,
         selection_mode=args.selection_mode,
         resampler_type=args.resampler,
         num_foveal_tokens=args.num_foveal_tokens,
@@ -176,6 +183,8 @@ def main(argv=None):
     run_id = args.resume or uuid.uuid4().hex
     run_dir = Path(args.output_dir) / run_id
     model_config = build_model_config(args)
+    compute_dtype = get_amp_dtype(device)
+    model_config.dtype = compute_dtype
     if dist_ctx.is_main:
         run_dir.mkdir(parents=True, exist_ok=True)
         (run_dir / "config.json").write_text(
@@ -188,9 +197,9 @@ def main(argv=None):
     model.setup_tokenizer(processor.tokenizer)  # registers <image>, resizes embeddings
     trainable = model.configure_trainable_parameters()
 
-    compute_dtype = get_amp_dtype(device)
     model.to(device)
-    model.vision_encoder.to(dtype=compute_dtype)
+    if not model_config.lookwhere_checkpoint:
+        model.vision_encoder.to(dtype=compute_dtype)
     model.language_model.to(dtype=compute_dtype)
     model.language_model.gradient_checkpointing_enable(
         gradient_checkpointing_kwargs={"use_reentrant": False}
@@ -228,7 +237,7 @@ def main(argv=None):
 
     collate = partial(collate_fn, pad_token_id=processor.tokenizer.pad_token_id)
     model.train()
-    acc = {k: torch.zeros((), device=device) for k in ("loss", "ce_loss", "diversity_loss")}
+    acc = {k: torch.zeros((), device=device) for k in ("loss", "ce_loss", "diversity_loss", "spatial_kl")}
 
     with init_wandb_run(
         name=run_id,
@@ -258,11 +267,12 @@ def main(argv=None):
                 batch = {k: v.to(device, non_blocking=True) if v is not None else None for k, v in batch.items()}
                 with amp_autocast(device):
                     out = model(**batch, use_cache=False)
-                    ce = out.loss / args.grad_acc_steps
+                    ce = out.loss.float() / args.grad_acc_steps
                     div = out.diversity_loss.float() / args.grad_acc_steps
-                loss = ce + args.diversity_loss_weight * div
+                kl = out.spatial_kl / args.grad_acc_steps if out.spatial_kl is not None else ce.new_zeros(())
+                loss = ce + kl + args.diversity_loss_weight * div
                 scaler.scale(loss).backward()
-                for k, v in (("loss", loss), ("ce_loss", ce), ("diversity_loss", div)):
+                for k, v in (("loss", loss), ("ce_loss", ce), ("diversity_loss", div), ("spatial_kl", kl)):
                     acc[k] += v.detach()
                 step += 1
 

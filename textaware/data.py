@@ -16,7 +16,7 @@ from transformers import AutoImageProcessor, AutoTokenizer
 
 
 class FlamingoProcessor:
-    """SigLIP2 image processor + Tiny Aya tokenizer.
+    """LookWhere or SigLIP2 image processor + Tiny Aya tokenizer.
 
     The ``<image>`` token is registered by
     ``TextAwareForConditionalGeneration.setup_tokenizer``, which also resizes
@@ -26,16 +26,25 @@ class FlamingoProcessor:
 
     def __init__(self, config):
         self.question_aware = config.selection_mode == "question_aware"
-        self.image_processor = AutoImageProcessor.from_pretrained(
-            config.vision_model_name, cache_dir=config.cache_dir
-        )
+        self.lookwhere_transform = None
+        if config.lookwhere_checkpoint:
+            from softwhere_experiment_utils import image_transform
+
+            self.lookwhere_transform = image_transform()
+        else:
+            self.image_processor = AutoImageProcessor.from_pretrained(
+                config.vision_model_name, cache_dir=config.cache_dir
+            )
         self.tokenizer = AutoTokenizer.from_pretrained(
             config.llm_model_name, cache_dir=config.cache_dir
         )
 
     def __call__(self, text: str, images=None, **kwargs) -> dict[str, torch.Tensor]:
         out = dict(self.tokenizer(text, return_tensors="pt", **kwargs))
-        if images is not None:
+        if images is not None and self.lookwhere_transform is not None:
+            batch = images if isinstance(images, (list, tuple)) else [images]
+            out["pixel_values"] = torch.stack([self.lookwhere_transform(image) for image in batch])
+        elif images is not None:
             out["pixel_values"] = self.image_processor(
                 images=images, return_tensors="pt"
             )["pixel_values"]

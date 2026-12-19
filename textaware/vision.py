@@ -1,0 +1,79 @@
+"""Frozen LookWhere vision and the trainable sparse TextAware selector."""
+
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+from device_utils import load_state_dict_cpu
+from modeling import LookWhereDownstream, TokenLearnerSelectorHead
+from patch_selection import select_per_map_nms_native
+from softwhere_experiment_utils import DEFAULT_HIGH_RES
+from stage2_model import _keep_gate
+from textaware.resampler import pairwise_overlap
+
+
+class FrozenLookWhere(LookWhereDownstream):
+    """One shared low-resolution teacher and one frozen sparse extractor."""
+
+    def __init__(self, config):
+        super().__init__(config.lookwhere_checkpoint, DEFAULT_HIGH_RES, num_classes=0,
+                         k=config.softwhere_topk_patches, is_cls=False, device=torch.empty(0).device)
+        self.requires_grad_(False).eval()
+
+    def train(self, mode=True):
+        return super().train(False)
+
+
+class SparseResampler(nn.Module):
+    """Select on the 11x11 grid, then extract exactly K sites at their original positions."""
+
+    def __init__(self, config, encoder):
+        super().__init__()
+        self.num_media_tokens = config.softwhere_topk_patches
+        self.grid = encoder.high_res_grid_size
+        self.distance = config.softwhere_nms_min_dist
+        width = encoder.selector.model.embed_dim
+        self.head = TokenLearnerSelectorHead(
+            dim=width, num_tokens=config.num_foveal_tokens, variant=config.softwhere_variant,
+            agg=config.softwhere_agg, sr_mode="conv", sr_ratio=encoder.selector.resolution_multiplier,
+        )
+        if config.selector_head and not encoder.selector.model.pos_embed.is_meta:
+            self.head.load_state_dict(load_state_dict_cpu(config.selector_head))
+        self.project = nn.Linear(width, config.llm_hidden_size)
+        self.question_projection = None
+        if config.selection_mode == "question_aware":
+            self.question_projection = nn.Linear(config.llm_hidden_size, width, bias=False)
+
+    def forward(self, images, encoder, question=None):
+        with torch.autocast(images.device.type, enabled=False):
+            with torch.no_grad():
+                teacher = encoder.selector(images.float(), fp32_resize=True)
+            tokens = teacher["patch_tokens"]
+            if self.question_projection is not None:
+                if question is None or question.shape != (len(images), self.question_projection.in_features):
+                    raise ValueError("Expected one pooled question per image")
+                context = self.question_projection(F.layer_norm(question.float(), (question.size(-1),)))
+                tokens = tokens + context[:, None]
+
+            # Match Stage2Model.maps at the full resolution: resize logits before softplus.
+            raw = self.head(tokens, return_sr_logits=True)
+            logits = F.interpolate(raw, size=(self.grid, self.grid), mode="bilinear", align_corners=False)
+            maps = (F.softplus(logits) + 1e-6).flatten(2)
+            scores = self.head._aggregate(maps).squeeze(1)
+            spatial_kl = F.kl_div(
+                F.log_softmax(scores, dim=-1), F.softmax(teacher["selector_map"], dim=-1),
+                reduction="batchmean",
+            )
+            ids = select_per_map_nms_native(maps.detach(), self.num_media_tokens, self.grid, self.distance)
+            gate = _keep_gate(scores, ids)
+
+        # Frozen parameters still allow answer gradients through the keep gate.
+        patches = encoder.extractor(images.float(), teacher["prefix_tokens"], ids,
+                                    keep_gate=gate, return_sparse=True)
+        return {
+            "media_tokens": self.project(patches),
+            "attn": maps,
+            "patch_indices": ids,
+            "spatial_kl": spatial_kl,
+            "diversity_loss": pairwise_overlap(maps),
+        }

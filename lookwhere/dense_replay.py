@@ -28,6 +28,7 @@ from .dense_policies import BUDGETS, load_policies
 from .dense_protocol import (ADE_GROUPS_SHA256, ADE_SHA256, git_revision, group_splits, load_splits,
                              verify_local_files, verify_registration)
 from .dense_readout import balanced_policy_assignment
+from .dense_recovery import bind_source, restore_for_scoring
 from .device_utils import (cleanup_distributed, get_amp_dtype, init_distributed,
                            seed_all, synchronize)
 
@@ -320,13 +321,20 @@ def execute(args, ctx):
     from .wandb_xprof import finish_distributed_run, init_wandb_run
 
     policies, train, evaluation, hashes, assignment, info, groups = _prepare(args, ctx)
+    source = None
+    if args.score_from is not None:
+        source = json.loads((args.score_from / "run.json").read_bytes())
+        info["score_source"] = bind_source(info, source, args.score_sha256)
     _open_output(args.output, info, args.resume, ctx)
     if args.resume and (args.profile or args.profile_fit) and (args.output / "xprof").exists():
         raise ValueError("Archive the previous profile directory before resuming")
     logging = args.mode != "smoke" and ctx.is_main
     with init_wandb_run(name=args.output.name, job_type="dense-replay", device=ctx.device,
                         enabled=logging, config=info, tags=["ade150", "frozen-probe", args.mode]) as run:
-        probe = _fit(args, ctx, train, hashes, assignment, policies, info, run)
+        if source is None:
+            probe = _fit(args, ctx, train, hashes, assignment, policies, info, run)
+        else:
+            probe = restore_for_scoring(args, ctx, info, source, _barrier)
         with (ThreadPoolExecutor(args.metric_workers) if args.metric_workers else nullcontext()) as pool:
             report = _evaluate(args, ctx, evaluation, hashes, policies, probe, groups, info, run, pool)
         if args.profile_fit:
@@ -376,7 +384,15 @@ def main(argv=None):
     parser.add_argument("--retain-pixels", action="store_true", help="Save each pixel CE chunk for backward")
     parser.add_argument("--profile-fit", action="store_true", help="Profile a separate copy of the probe fit")
     parser.add_argument("--profile", action="store_true", help="Separate 3+5 replay after scoring")
+    parser.add_argument("--score-from", type=Path, help="Fully fitted pilot directory for score-only recovery")
+    parser.add_argument("--score-sha256", help="Pinned SHA256 of the prior readout.pt")
     args = parser.parse_args(argv)
+    if (args.score_from is None) != (args.score_sha256 is None):
+        parser.error("Supply --score-from and --score-sha256 together")
+    if args.score_from is not None and (
+            args.mode != "pilot" or args.resume or args.profile_fit or not args.common
+            or tuple(args.budgets) != BUDGETS or args.limit_fit is not None or args.limit_eval is not None):
+        parser.error("Score-only recovery requires a fresh full five-budget pilot output")
     if (args.mode == "speed") != (args.change is not None):
         parser.error("Use --change only with speed, and always specify it there")
     if args.mode == "speed" and (args.resume or args.profile or args.common or args.loader != "ray-core"

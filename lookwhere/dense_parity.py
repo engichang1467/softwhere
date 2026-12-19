@@ -11,6 +11,7 @@ import torch
 
 from .dense_audit import digest
 from .dense_engine import merge_ranks
+from .dense_recovery import readout_identity
 
 
 def _read(path):
@@ -26,7 +27,8 @@ def _inputs(root):
             or set(report) != set(map(str, config["eval_k"]))):
         raise ValueError("Incomplete or corrupt calibration")
     model = torch.load(root / "readout.pt", map_location="cpu", weights_only=True)
-    if model["identity"] != digest(config) or model["cursor"] != math.ceil(config["train_count"] / config["batch"]):
+    identity = readout_identity(root, config, sha)
+    if model["identity"] != identity or model["cursor"] != math.ceil(config["train_count"] / config["batch"]):
         raise ValueError("Unexpected probe identity or cursor")
     return config, report, model["probe"], digest([config, sha])
 

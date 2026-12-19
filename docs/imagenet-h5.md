@@ -2,6 +2,34 @@
 
 Experiment 2 of SoftWhere TextAware. Measure the full 15 dense + 20 GRPO epoch LookThere schedule and its actual sparsity, time, top-1 and top-5 accuracy. The H5 pilot and the incomplete PR #40 run provide operating points. Neither supplies a matched 35-epoch control. This step alone cannot establish the SoftWhere speedup or the later ADE20K result.
 
+## Which revision to use
+
+The [completed run and its 19 figures](https://github.com/engichang1467/softwhere/pull/42#issuecomment-7830454740)
+used [`7c36289f`](https://github.com/engichang1467/softwhere/commit/7c36289f318ac551893e6abca7d050617b5aa265)
+for training and [`ae26176f`](https://github.com/engichang1467/softwhere/commit/ae26176f946ba8011e4d670a8b09283e9074d687)
+for the historical report. Use an isolated cloud checkout of the matching
+revision for each step. Training hashes the source and `uv.lock`. Changing
+telemetry, training code or the lockfile changes this identity. Keep the
+hash checks enabled. New runs use a new group and record their own revision.
+
+The original fit had no restarts. The following safeguards apply to new runs.
+
+- Preserve the W&B URL, project, entity and group. Online H5 resume requires
+  the original run. It reads back the retained prefix through the verified
+  update and replays a missing suffix. Conflicting values stop the resume.
+  Check the final audit before publishing. A normalized launch command is
+  a label. Record all inputs, flags, seed and hashes separately.
+- A pointer records committed progress. To establish recoverability, use the
+  restore check with the corresponding optimizer slot and matching code.
+  A crash after pointer publication can lose the timing event. A verified
+  resume records `checkpoint/restored_without_timing` at that update.
+  The report lists those updates, treats logged cost as a lower bound and
+  estimates future save times from timed saves only. An unexplained gap
+  still fails the audit.
+- Compare the two trained endpoints as a trajectory. A causal comparison
+  requires matched training exposure or a same-weight inference replay.
+  Report selected and allocated patch counts separately.
+
 ## Preregistered checks
 
 Use the pinned [ImageNet and DINOv2 inputs](imagenet-training.md) on the existing four-chip TPU. Preserve both PR #40 slots and start H5 from the original ViT-B/14 with registers. Never reuse the paused directory. The PR #41 [pilot](imagenet-throughput.md) selected peak extractor LR 1e-4 and dense AdamW decay 0.01. Run one cosine schedule over the whole fit with linear warmup for 35,035 updates and floor 1e-6. Keep extractor moments through the transition. In GRPO use decay 0.02, selector peak 2e-5 with 20,020 warmup updates, eight draws, penalty 0.2 and target keep 0.1. Retain parent clipping, sampling and augmentation with seed 42.

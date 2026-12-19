@@ -106,6 +106,32 @@ def _read_history(path, plan=_PLAN):
     return history
 
 
+def _reconcile(run, history, through, scope):
+    """Repair journal events fsynced before an interrupted SDK upload."""
+    from tools.imagenet_verify42 import _history
+    from tools.verify_imagenet41 import _compare
+
+    remote = wb.wandb.Api().run(run.path)
+    if (remote.id != run.id or remote.url.rstrip("/") != run.url.rstrip("/")
+            or remote.project != scope["project"] or (scope["entity"] and remote.entity != scope["entity"])
+            or (remote.group or None) != scope["group"]):
+        raise ValueError("H5 W&B identity disagrees with the original study")
+    saved = _history(remote.scan_history(use_cache=False), "train/step")
+    retained = _history((row for step, row in history.items() if step <= through), "step")
+    gap = None
+    for step, row in retained.items():
+        actual = saved.get(step, {})
+        _compare(actual, row, "conflicting_resume_history")
+        if gap is None and not row.keys() <= actual.keys():
+            gap = step
+    # A lower step rewinds the audit cursor. Replay the complete retained suffix
+    # from the first gap, only after checking the whole prefix for contradictions.
+    if gap is not None:
+        for step, row in retained.items():
+            if step >= gap:
+                run.log({"train/step": step, **row})
+
+
 def _progress(history, path, plan=_PLAN):
     panels = [
         ("Training CE (first mask in GRPO)", ("train/loss", "train/ce")),
@@ -231,6 +257,9 @@ class Tracker:
     def _open(self, kind, run_id, resume=False):
         if not self.enabled:
             return None
+        policy = None
+        if resume and self.mode != "offline":
+            policy = "must" if self.config.get("recipe") == _H5 else "allow"
         # SDK defaults may upload command-line arguments, stdout and git diffs.
         previous = {k: os.environ.get(k) for k in _PRIVACY}
         os.environ.update(_PRIVACY)
@@ -240,7 +269,7 @@ class Tracker:
                 name=f"imagenet-{kind}", job_type="imagenet-" + ("train" if kind == "train" else "profile"),
                 device=self.ctx.device, config={**self.config, "phase": kind.removeprefix("profile-"), "hostname": "four-chip-v6e"},
                 tags=["lookthere", "imagenet-1k", kind],
-                run_id=run_id, resume="allow" if resume and self.mode != "offline" else None,
+                run_id=run_id, resume=policy,
             )
         finally:
             sys.argv = argv
@@ -265,7 +294,7 @@ class Tracker:
             return run.url
         return None
 
-    def _start_training(self):
+    def _start_training(self, step):
         self.output.mkdir(parents=True, exist_ok=True)
         path = self.output / "telemetry.json"
         prior = json.loads(path.read_text()) if path.exists() else {}
@@ -276,18 +305,36 @@ class Tracker:
         run_id = prior["run_id"] if prior else uuid4().hex[:12]
         if not re.fullmatch("[0-9a-f]{12}", run_id):
             raise ValueError("Invalid training receipt ID")
+        if self.enabled:
+            # Read the same dotenv defaults as the shared logger before pinning the scope.
+            self.mode = wb.resolve_wandb_mode(self.mode or None)
+        scope = {"project": os.getenv("WANDB_PROJECT") or "softwhere",
+                 "entity": os.getenv("WANDB_ENTITY") or None, "group": os.getenv("WANDB_GROUP") or None}
+        h5 = recipe == _H5
+        online_resume = h5 and prior.get("wandb_mode") == "online"
+        if online_resume and (self.mode != "online" or not prior.get("wandb_url")
+                              or prior.get("wandb_scope", scope) != scope):
+            raise ValueError("H5 W&B identity changed before resume")
         self.run = self._open("train", run_id, resume=path.exists())
         url = self._url(self.run)
+        if online_resume and prior["wandb_url"].rstrip("/") != url.rstrip("/"):
+            raise ValueError("H5 W&B identity changed during resume")
         confirmed = prior.get("confirmed_milestones", {}) if url and prior.get("wandb_url") == url else {}
         self.receipt = dict(run_id=run_id, wandb_url=url, success=None, confirmed_milestones=confirmed,
                             wandb_mode=self.run.settings.mode if self.run is not None else "disabled")
         if recipe:
             self.receipt["recipe"] = recipe
-        _write(path, self.receipt)
-        self.history = history
+        if h5 and url:
+            self.receipt["wandb_scope"] = scope
         if self.run is not None:
             for prefix in ("val", "timing", "checkpoint"):
                 self.run.define_metric(prefix + "/*", step_metric="train/step")
+
+        if online_resume and "train/window_images" in history.get(step, {}):
+            _reconcile(self.run, history, step, scope)
+        # Setup must succeed before replacing any receipt or adopting the old journal.
+        _write(path, self.receipt)
+        self.history = history
 
     def _milestone(self, step):
         name = self.milestones[step]
@@ -333,7 +380,7 @@ class Tracker:
         _validate(row, self.plan)
         starting = self.history is None
         if starting:
-            self._start_training()
+            self._start_training(step)
         self.last_step = step
         duplicate = (bool(self.history) and step == next(reversed(self.history))
                      and row.items() <= self.history[step].items())
@@ -426,7 +473,7 @@ class Tracker:
                 _save(self.run, file)
             self.run.summary.update(summary)
 
-    def finish(self, success: bool):
+    def finish(self, success: bool, *, synchronize=True):
         """Flush and tear down the service before distributed workers leave the slice."""
         if self.closed:
             return
@@ -446,7 +493,7 @@ class Tracker:
                 _write(self.output / "telemetry.json", {**self.receipt, "success": False})
             raise
         finally:
-            if done and self.ctx.enabled:
+            if done and self.ctx.enabled and synchronize:
                 wb.finish_distributed_run(self.ctx)
             elif self.ctx.is_main and self.enabled:
                 wb.wandb.teardown()

@@ -262,3 +262,63 @@ def test_short_transition_does_not_set_next_grid_rate(tmp_path, step, committed,
     result = forecast(*_budget_inputs(tmp_path, step, committed))
     assert result["anchor"] == anchor
     assert sum(result["remaining_images"].values()) == 44_840_845 - summary._exposure(step)
+
+
+def test_restore_receipts_keep_real_commits_without_fabricating_time(tmp_path):
+    # Simulate losing the timing append after a regular and both milestone saves.
+    untimed = [1_000, 150_150, 350_350]
+
+    def interrupted():
+        for row in _events(350_350):
+            step = row["step"]
+            if step in untimed and "checkpoint/seconds" in row:
+                yield {"step": step, "train/starting_update": step, "checkpoint/restored_without_timing": 1}
+                if "checkpoint/milestone" in row:
+                    yield {"step": step, "checkpoint/milestone": row["checkpoint/milestone"]}
+            else:
+                yield row
+
+    _study(tmp_path, interrupted(), 350_350)
+    result = summary.summarize(tmp_path, strict=True)
+    assert result["progress"]["checkpoints"] == 389
+    assert result["progress"]["untimed_checkpoint_steps"] == untimed
+    assert result["cost"]["checkpoint_seconds"] == 386 * 2.
+    assert result["cost"]["checkpoint_timing_complete"] is False
+    assert result["progress"]["restarts"] == 3
+
+
+@pytest.mark.parametrize("values", [
+    {}, {"train/starting_update": 50, "checkpoint/seconds": 1.},
+    {"train/starting_update": 50, "checkpoint/restored_without_timing": 0},
+    {"train/starting_update": 50, "checkpoint/restored_without_timing": True},
+])
+def test_untimed_receipt_only_at_an_untimed_resume(tmp_path, values):
+    events = list(_events(50))
+    events[-1] = {"step": 50, "checkpoint/restored_without_timing": 1, **values}
+    _study(tmp_path, events)
+    with pytest.raises(ValueError, match="untimed"):
+        summary.summarize(tmp_path)
+
+
+def test_untimed_receipt_cannot_override_prior_duration(tmp_path):
+    events = list(_events(50))
+    events.append({"step": 50, "train/starting_update": 50, "checkpoint/restored_without_timing": 1})
+    _study(tmp_path, events)
+    with pytest.raises(ValueError, match="untimed"):
+        summary.summarize(tmp_path)
+
+
+def test_forecast_only_averages_timed_saves(tmp_path):
+    from tools.imagenet_budget42 import forecast
+
+    live, pilots, start, end = _budget_inputs(tmp_path, 10_010, 10_010)
+    before = forecast(live, pilots, start, end)
+    live["cost"]["checkpoint_seconds"] -= 2.
+    live["cost"]["checkpoint_timing_complete"] = False
+    live["progress"]["untimed_checkpoint_steps"] = [50]
+    after = forecast(live, pilots, start, end)
+    assert before["adjusted"]["hours"] == after["adjusted"]["hours"]
+    assert before["saves_left"] == after["saves_left"]
+    live["progress"]["untimed_checkpoint_steps"] = sorted(s for s in summary._SAVES if s <= 10_010)
+    with pytest.raises(ValueError, match="No measured"):
+        forecast(live, pilots, start, end)

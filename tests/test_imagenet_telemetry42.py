@@ -54,7 +54,7 @@ def test_h5_milestone_retry_and_identity(tmp_path, monkeypatch):
 
     retry = telemetry.Tracker(tmp_path, cfg, CPU)
     retry.log(WARM + 10, {"train/starting_update": WARM + 10})
-    assert runs[-1].options["resume"] == "allow"
+    assert runs[-1].options["resume"] == "must"
     assert runs[-1].id == runs[0].id
     assert runs[-1].log_artifact.call_args.kwargs["aliases"] == ["latest", "warmup", f"step-{WARM}"]
     with pytest.raises(ValueError, match="committed"):
@@ -138,3 +138,91 @@ def test_recipe_only_defaults_to_h5_profile_batch(tmp_path, monkeypatch):
     assert steps == list(range(8))
     assert receipt["batch_per_rank"] == 32
     assert upload.call_args.kwargs["perf_tracker"].total_images == 8 * 32
+
+
+@pytest.mark.parametrize("change", ["WANDB_PROJECT", "WANDB_ENTITY", "WANDB_GROUP", "url", "mode", "metric"])
+def test_h5_refuses_online_identity_drift_without_rewriting_receipt(tmp_path, monkeypatch, change):
+    calls = []
+
+    def open_run(**opts):
+        run = Mock(id=opts["run_id"], summary={}, settings=SimpleNamespace(mode="online"),
+                   url="https://example.invalid/runs/" + opts["run_id"])
+        if calls and change == "url":
+            run.url = "https://other.invalid/runs/" + run.id
+        if calls and change == "metric":
+            run.define_metric.side_effect = RuntimeError("identity setup failed")
+        calls.append(run)
+        return run
+
+    for key in ("WANDB_PROJECT", "WANDB_ENTITY", "WANDB_GROUP"):
+        monkeypatch.setenv(key, "initial")
+    monkeypatch.setenv("WANDB_MODE", "online")
+    monkeypatch.setattr(telemetry.wb, "init_wandb_run", open_run)
+    first = telemetry.Tracker(tmp_path, H5, CPU)
+    first.log(0, {"train/starting_update": 0})
+    first.finish(False)
+    path = tmp_path / "telemetry.json"
+    snapshot = path.read_bytes()
+    if change.startswith("WANDB"):
+        monkeypatch.setenv(change, "other")
+    elif change == "mode":
+        monkeypatch.setenv("WANDB_MODE", "disabled")
+    retry = telemetry.Tracker(tmp_path, H5, CPU)
+    with pytest.raises((RuntimeError, ValueError), match="identity"):
+        retry.log(0, {"train/starting_update": 0})
+    retry.finish(False)
+    if change in {"url", "metric"}:
+        calls[-1].finish.assert_called_once_with(exit_code=1)
+    else:
+        assert len(calls) == 1
+    assert path.read_bytes() == snapshot
+
+
+def test_reconcile_upload_gap_replays_only_the_committed_suffix(monkeypatch):
+    from tools.verify_imagenet41 import Mismatch
+
+    run = Mock(id="abcd12345678", path="team/softwhere/abcd12345678",
+               url="https://example.invalid/runs/abcd12345678")
+    remote = SimpleNamespace(id=run.id, url=run.url, project="softwhere", group="trial", entity="team",
+                             scan_history=Mock())
+    api = Mock()
+    api.run.return_value = remote
+    monkeypatch.setattr(telemetry.wb.wandb, "Api", lambda: api)
+    scope = dict(project="softwhere", group="trial", entity="team")
+    journal = {s: {"step": s, "train/loss": 1., "train/window_images": 6400} for s in (50, 100, 150, 200)}
+    saved = [{"train/step": s, "train/loss": 1., "train/window_images": 6400} for s in journal]
+    remote.scan_history.return_value = saved
+    telemetry._reconcile(run, journal, 150, scope)
+    run.log.assert_not_called()
+    remote.scan_history.assert_called_once_with(use_cache=False)
+    del saved[1]["train/window_images"]
+    telemetry._reconcile(run, journal, 150, scope)
+    assert [c.args[0] for c in run.log.call_args_list] == [
+        {"train/step": s, "train/loss": 1., "train/window_images": 6400} for s in (100, 150)]
+    run.log.reset_mock()
+    saved[2]["train/loss"] = 9.
+    with pytest.raises(Mismatch, match="conflicting_resume_history"):
+        telemetry._reconcile(run, journal, 150, scope)
+    remote.group = "other"
+    with pytest.raises(ValueError, match="identity"):
+        telemetry._reconcile(run, journal, 150, scope)
+    run.log.assert_not_called()
+
+
+def test_scope_resolves_dotenv_before_opening_run(tmp_path, monkeypatch):
+    monkeypatch.setenv("WANDB_MODE", "online")
+    seen = []
+
+    def load(*args):
+        monkeypatch.setenv("WANDB_PROJECT", "from-file")
+        seen.append(1)
+
+    monkeypatch.setattr(telemetry.wb, "load_dotenv_files", load)
+    monkeypatch.setattr(telemetry.wb, "init_wandb_run", lambda **kw: Mock(
+        id=kw["run_id"], summary={}, settings=SimpleNamespace(mode="online"),
+        url="https://example.invalid/runs/" + kw["run_id"]))
+    tracker = telemetry.Tracker(tmp_path, H5, CPU)
+    tracker.log(0, {"train/starting_update": 0})
+    tracker.finish(False)
+    assert seen
+    assert json.loads((tmp_path / "telemetry.json").read_bytes())["wandb_scope"]["project"] == "from-file"

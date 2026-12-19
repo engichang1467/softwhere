@@ -66,7 +66,10 @@ def forecast(summary, comparisons, as_of, expires, *, reserve=.15, extra_hours=1
     dense_vals = [v for v in validations if 0 < v["epoch"] <= _STAGES["dense"][1] // _EPOCH]
     sparse_vals = [v for v in validations if v["epoch"] > _STAGES["dense"][1] // _EPOCH]
     val_seconds = mean(_positive(v["seconds"]) for v in sparse_vals or dense_vals)
-    save_seconds = _positive(summary["cost"]["checkpoint_seconds"]) / p["checkpoints"]
+    timed = p["checkpoints"] - len(p.get("untimed_checkpoint_steps", []))
+    if timed <= 0:
+        raise ValueError("No measured checkpoint durations")
+    save_seconds = _positive(summary["cost"]["checkpoint_seconds"]) / timed
     saves_left = len(_SAVES) - p["checkpoints"]
     vals_left = _END // _EPOCH + 1 - len(validations)
     overhead = (val_seconds * vals_left + save_seconds * saves_left) / 3600 + extra_hours

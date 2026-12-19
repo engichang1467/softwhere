@@ -120,3 +120,71 @@ def test_resume_checks_wandb_identity_and_training_coverage(tmp_path):
     receipt.write_text("{}")
     with pytest.raises(RuntimeError, match="identity"):
         it._verify_history(tmp_path, 1000, ctx)
+
+
+@pytest.mark.parametrize("timed", [True, False])
+def test_resume_after_pointer_commit_before_timing(monkeypatch, tmp_path, timed):
+    ctx = SimpleNamespace(is_main=True, device=torch.device("cpu"))
+    data = SimpleNamespace(batch_sampler=SimpleNamespace(source=SimpleNamespace(root=tmp_path)))
+    (tmp_path / "telemetry.json").write_text(json.dumps(dict(
+        recipe=it.H5, run_id="123456abcdef", wandb_mode="online",
+        wandb_url="https://wandb.example/runs/123456abcdef")))
+    window = {"step": it.GATE, "train/window_images": 2560}
+    if timed:
+        window["checkpoint/seconds"] = 3.
+    (tmp_path / "history.ndjson").write_text(json.dumps(window) + "\n")
+    monkeypatch.setattr(it, "validation_overlap", lambda _: torch.ones(799))
+    monkeypatch.setattr(it, "restore", lambda *args: it.GATE)
+
+    def stop(*args):
+        raise RuntimeError("stop at probe")
+
+    monkeypatch.setattr(it, "_gate", stop)
+    events = []
+    tracker = SimpleNamespace(log=lambda step, row: events.append((step, row)))
+    with pytest.raises(RuntimeError, match="stop at probe"):
+        it.train_fit(None, None, data, data, ctx, tracker, tmp_path, dict(recipe=it.H5, batch_per_rank=32))
+    assert events == [(it.GATE, {"train/starting_update": it.GATE, **(
+        {} if timed else {"checkpoint/restored_without_timing": 1})})]
+
+
+def test_final_upload_failure_reaches_all_four_ranks(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from unittest.mock import Mock
+
+    parts = []
+    barrier = Barrier(4, timeout=10)
+
+    def reduce(status):
+        parts.append(status)
+        barrier.wait()
+        return torch.stack(parts).sum(0)
+
+    monkeypatch.setattr(it, "all_reduce_sum", reduce)
+    local = OSError("owner upload failed")
+
+    def finish(rank):
+        ctx = SimpleNamespace(is_main=rank == 0, enabled=True, device=torch.device("cpu"))
+        tracker = it.Tracker(tmp_path, {}, ctx, enabled=False)
+        if ctx.is_main:
+            tracker.run = Mock()
+            tracker.run.finish.side_effect = local
+        with pytest.raises(RuntimeError, match="one rank") as err:
+            with it._finish_training(tracker, ctx):
+                pass
+        assert err.value.__cause__ is (local if ctx.is_main else None)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(finish, range(4)))
+
+
+def test_cleanup_does_not_mask_training_error():
+    from unittest.mock import Mock
+
+    tracker = Mock()
+    tracker.finish.side_effect = OSError("bad upload")
+    with pytest.raises(RuntimeError, match="data failed"):
+        with it._finish_training(tracker, None):
+            raise RuntimeError("data failed")
+    tracker.finish.assert_called_once_with(False)

@@ -111,15 +111,17 @@ def _train(root, run, final):
                      "train/window_images": count, "timing/window_seconds": count / 222., "memory/headroom_pct": 15.,
                      **{f"memory/peak_gib_{i}": 24.0 for i in range(4)}})
 
+    previous = 0
     for epoch in range(36 if final else 2):
         step = epoch*10_010
-        if epoch == 1:
-            window(1920, 1920*128)
-            rows.append({"step": 1920, "probe/images": 5000., "probe/fp32_ce": 6., "probe/bf16_ce": 6.,
-                         "probe/fp32_top1_pct": 10., "probe/bf16_top1_pct": 10.,
-                         "probe/top1_low_pp": -.5, "probe/top1_high_pp": 0.5})
-        if epoch:
-            window(step, 1_281_167 - (1920*128 if epoch == 1 else 0))
+        for save in sorted(s for s in verify._SAVES if previous < s <= step):
+            window(save, (save - previous) * 128 - (113 if save == step else 0))
+            rows.append({"step": save, "checkpoint/seconds": 2.})
+            if save == 1920:
+                rows.append({"step": 1920, "probe/images": 5000., "probe/fp32_ce": 6., "probe/bf16_ce": 6.,
+                             "probe/fp32_top1_pct": 10., "probe/bf16_top1_pct": 10.,
+                             "probe/top1_low_pp": -.5, "probe/top1_high_pp": 0.5})
+            previous = save
         rows.append({"step": step, "val/images": 50_000, "val/disjoint_images": 49_201, "val/top1_pct": 20.,
                      "val/top5_pct": 40., "val/disjoint_top1_pct": 19., "val/disjoint_top5_pct": 39.})
         if epoch in (15, 35):
@@ -181,6 +183,7 @@ def test_complete_readback_with_fallback_and_source_warning(tmp_path):
     assert training["latest_matched"]["train"]["images_per_second"] == 222.
     assert training["latest_matched"]["val"]["disjoint_images"] == 49_201
     assert not training["history_pending"]
+    assert training["timed_checkpoints"] == 389 and not training["untimed_checkpoint_steps"]
     assert training["milestones"]["warmup"]["sha256"] == sha256(b"warmup").hexdigest()
     assert training["milestones"]["final"]["sha256"] == sha256(b"final").hexdigest()
     assert str(tmp_path) not in json.dumps(result) and "hidden-machine" not in json.dumps(result)
@@ -281,16 +284,17 @@ def test_final_requires_matching_training_files_and_both_artifacts(tmp_path, bad
 def test_end_to_end_telemetry_omissions(tmp_path, bad):
     runs, api = _study(tmp_path)
     train = runs["train"]
+    probe = next(i for i, row in enumerate(train.events) if "probe/images" in row)
     if bad == "incomplete_scan":
         del train.events[2]
     elif bad == "missing_rank":
         del train.events[2]["memory/peak_gib_3"]
     elif bad == "missing_probe":
-        del train.events[3]["probe/top1_low_pp"]
+        del train.events[probe]["probe/top1_low_pp"]
     else:
         rows = list(map(json.loads, train.data["history.ndjson"].splitlines()))
         i, field, value = {"headroom": (2, "memory/headroom_pct", 9.),
-                           "probe": (3, "probe/fp32_ce", 7.),
+                           "probe": (probe, "probe/fp32_ce", 7.),
                            "duration": (2, "timing/window_seconds", .2),
                            "journal_step": (2, "train/window_images", 128)}[bad]
         rows[i][field] = train.events[i][field] = value
@@ -370,3 +374,37 @@ def test_cli_private_output_and_redaction(tmp_path, capsys, monkeypatch):
     out = capsys.readouterr()
     assert not out.err and "private" not in out.out
     assert json.loads(out.out)["failed"] == [*verify._PHASES, "train"]
+
+
+@pytest.mark.parametrize("restart", [True, False])
+def test_readback_requires_measured_or_restored_checkpoints(tmp_path, restart):
+    from tpu.rank_checkpoint import state_digest
+
+    runs, api = _study(tmp_path)
+    run = runs["train"]
+    folder = tmp_path / "train"
+    rows = list(map(json.loads, run.data["history.ndjson"].splitlines()))
+    i = next(i for i, row in enumerate(rows) if "checkpoint/seconds" in row)
+    assert rows[i]["step"] == 50
+    receipt = json.loads(run.data["telemetry.json"])
+    if restart:
+        row = {"train/starting_update": 50, "checkpoint/restored_without_timing": 1}
+        rows[i] = {"step": 50, **row}
+        run.events[i] = {"train/step": 50, **row}
+        for key, value in row.items():
+            receipt["summary"]["final/" + key] = run.summary_metrics["final/" + key] = value
+        run.data["telemetry.json"] = _encode(receipt)
+        _write(folder / "telemetry.json", run.data["telemetry.json"])
+    else:
+        del rows[i], run.events[i]
+    run.data["history.ndjson"] = b"".join(_encode(r) + b"\n" for r in rows)
+    _write(folder / "history.ndjson", run.data["history.ndjson"])
+    assert not verify.audit(tmp_path, api, final=True)["ok"]
+    index = {"completed": 350_350, "milestones": receipt["confirmed_milestones"]}
+    index["index_sha256"] = state_digest(index)
+    _write(folder / "recovery" / "latest.json", _encode(index))
+    audit = verify.audit(tmp_path, api, final=True)
+    assert audit["ok"] is restart
+    if restart:
+        training = audit["runs"][-1]
+        assert training["untimed_checkpoint_steps"] == [50] and training["timed_checkpoints"] == 388

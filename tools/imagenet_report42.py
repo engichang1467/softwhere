@@ -98,7 +98,7 @@ def performance(summary, journal):
     p = Page(title, "DINOv2 with registers, batch 128, BF16 input transport and eight rollouts per GRPO image. Rates exclude validation and saves.", pr=42)
     values = (("VALID TRAINING IMAGES", f'{total["images"]:,}'),
               ("UPDATES", f'{progress["updates"]:,} / 350,350'),
-              ("RECOVERABLE", f'{progress["committed_updates"]:,}'),
+              ("COMMITTED", f'{progress["committed_updates"]:,}'),
               ("MINIMUM HBM FREE", f'{total["min_headroom_pct"]:.2f}%'))
     for i, (label, value) in enumerate(values):
         p.text(36+275*i, 145, label, 10, MUTED, True)
@@ -113,6 +113,8 @@ def performance(summary, journal):
             [[PHASES[k], f'{v["images"]:,}', f'{v["images_per_second"]:.2f}', f'{v["seconds"]/3600:.2f}',
               f'{v["mean_k"]:.1f}', f'{v["mean_capacity"]:.1f}', f'{v["sparsity_pct"]:.2f}', f'{v["fallback_pct"]:.3f}']
              for k,v in summary["phases"].items() if v["images"]], 34)
+    if missing := progress.get("untimed_checkpoint_steps"):
+        p.text(36, 682, f"{len(missing)} restored saves have no timing. Logged time and cost are lower bounds.", 12, MUTED)
     p.text(36, 704, "The 10% keep target is a reward incentive. Realized K counts selected sites. Padded K measures allocated sites per draw.", 12, MUTED)
     return p
 

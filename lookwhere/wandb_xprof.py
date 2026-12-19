@@ -253,6 +253,9 @@ def collect_runtime_metadata(
             pass
     if extra:
         meta.update(extra)
+    # Reserve both fields even when an unknown worker has no safe description.
+    meta.pop("launch_command", None)
+    meta.pop("script_command", None)
     meta.update(_launch_metadata())
     return meta
 

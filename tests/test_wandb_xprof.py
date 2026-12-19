@@ -550,3 +550,18 @@ def test_roofline_bandwidth_units(ridge):
     assert knee == pytest.approx(577.963, abs=0.001)
     assert y[list(x).index(knee)] == pytest.approx(y[-1], rel=1e-6)
     assert any("1525.5 GiB/s" in t.get_text() for t in ax.texts)
+
+
+def test_launch_fields_are_reserved_when_worker_unknown(monkeypatch):
+    for var in ("SOFTWHERE_LAUNCHER", "SOFTWHERE_MAKE_TARGET", "SOFTWHERE_DISTRIBUTED_LAUNCH"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(sys, "argv", ["unknown-worker", "--private"])
+    config = {"launch_command": "untrusted", "script_command": "private args", "seed": 42}
+    metadata = wandb_xprof.collect_runtime_metadata("cpu", config)
+    assert metadata["seed"] == 42
+    assert "launch_command" not in metadata and "script_command" not in metadata
+    assert config["launch_command"] == "untrusted"
+    monkeypatch.setenv("SOFTWHERE_MAKE_TARGET", "imagenet-h5-train")
+    metadata = wandb_xprof.collect_runtime_metadata("cpu", config)
+    assert metadata["launch_command"] == "make imagenet-h5-train"
+    assert "script_command" not in metadata

@@ -15,6 +15,7 @@ import re
 import tempfile
 
 from tools.imagenet_schedule import workload
+from tools.imagenet_summary42 import _SAVES, _checkpoint_receipts, _journal
 from tools.imagenet_trace41 import parser_warnings
 from tools.verify_imagenet41 import (
     Mismatch, _CHARTS, _LINK, _PROJECT, _charts, _check, _compare, _download, _matches, _number, _read, _sha,
@@ -269,6 +270,8 @@ def _weights(run, folder, receipt, project, tmp, row, complete):
                and 0 < index["completed"] <= _END and (not complete or index["completed"] == _END),
                "recovery_index")
         row["committed_step"] = index["completed"]
+    elif row.get("untimed_checkpoint_steps"):
+        raise Mismatch("missing_recovery_index")
     artifacts = [a for a in run.logged_artifacts() if a.type == "model"] if confirmed else []
     row["milestones"] = {}
     row["pending_milestones"] = [name for name, step in _STEPS.items()
@@ -324,6 +327,11 @@ def _training(folder, run, receipt, project, tmp, row, final):
     if complete:
         # Verify the streamed training and validation windows as well as the
         # durable uploaded journal, which includes superseded restart events.
+        # Validate the raw recovery events before merging their fields by step.
+        rows, _, _, _, torn = _journal(folder / "history.ndjson")
+        timed, restored = _checkpoint_receipts(rows)
+        _check(not torn and timed.keys() | set(restored) == _SAVES, "checkpoint_coverage")
+        row.update(timed_checkpoints=len(timed), untimed_checkpoint_steps=restored)
         expected = _final_summary(journal)
         _check(row["remote_step"] == _END and receipt["summary"] == expected, "final_summary")
         _check(not row["history_pending"], "incomplete_streamed_history")

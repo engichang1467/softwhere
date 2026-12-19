@@ -72,6 +72,13 @@ def _journal(path):
             step = row.get("step")
             _check(type(step) is int and 0 <= step <= _END, "Invalid journal step")
             last = next(reversed(rows), 0)
+            if "checkpoint/restored_without_timing" in row:
+                marker = row["checkpoint/restored_without_timing"]
+                _check(type(marker) is int and marker == 1 and step in _SAVES
+                       and row.get("train/starting_update") == step
+                       and "train/window_images" in rows.get(step, {})
+                       and "checkpoint/seconds" not in rows[step] and "checkpoint/seconds" not in row,
+                       "Invalid untimed checkpoint receipt")
             if "train/starting_update" in row:
                 _check(row["train/starting_update"] == step and (step == 0 or step in _SAVES and step in rows),
                        "Invalid recovery boundary")
@@ -191,6 +198,22 @@ def _finished(telemetry, final):
             and all(summary.get("final/" + k) == v for k, v in final.items() if k.startswith("val/")))
 
 
+def _checkpoint_receipts(rows):
+    """Separate durable saves from sampled durations for audit and forecasting."""
+    saves, untimed = {}, []
+    for step, row in rows.items():
+        if "checkpoint/seconds" in row:
+            _check(step in _SAVES, "Unexpected checkpoint")
+            saves[step] = _number(row["checkpoint/seconds"])
+            _check(saves[step] > 0 and "checkpoint/restored_without_timing" not in row,
+                   "Invalid timed or untimed checkpoint")
+        if "checkpoint/restored_without_timing" in row:
+            _check(step in _SAVES and row.get("train/starting_update") == step
+                   and "train/window_images" in row, "Invalid untimed checkpoint")
+            untimed.append(step)
+    return saves, untimed
+
+
 def summarize(root, *, strict=False, elapsed_seconds=None, usd_per_chip_hour=None):
     """Summarize the latest trajectory. Supplied wall time must cover all fit attempts."""
     root = Path(root)
@@ -199,7 +222,8 @@ def summarize(root, *, strict=False, elapsed_seconds=None, usd_per_chip_hour=Non
     config = _read(train / "config.json")
     _check(all(config.get(k) == v for k, v in _CONFIG.items()), "Expected the H5 training recipe")
     rows, starts, attempts, logged, torn = _journal(train / "history.ndjson")
-    windows, validations, saves = [], [], {}
+    saves, untimed = _checkpoint_receipts(rows)
+    windows, validations = [], []
     previous = 0
     for step, row in rows.items():
         if step:
@@ -208,9 +232,6 @@ def summarize(root, *, strict=False, elapsed_seconds=None, usd_per_chip_hour=Non
             previous = step
         if "val/images" in row:
             validations.append(_validation(row, step))
-        if "checkpoint/seconds" in row:
-            _check(step in _SAVES, "Unexpected checkpoint")
-            saves[step] = _number(row["checkpoint/seconds"])
         if "checkpoint/milestone" in row:
             _check(row["checkpoint/milestone"] == _MILESTONES.get(step), "Incorrect milestone")
         _check("probe/images" not in row or step == _GATE, "Unexpected probe update")
@@ -232,15 +253,17 @@ def summarize(root, *, strict=False, elapsed_seconds=None, usd_per_chip_hour=Non
         epochs.append(dict(epoch=i, **epoch))
     probe = _probe(rows.get(_GATE, {}))
     committed = _committed(train)
+    receipts = saves.keys() | set(untimed)
+    _check(not untimed or committed is not None, "Missing pointer for untimed checkpoint")
     if committed is not None:
-        _check(max(saves, default=0) <= committed <= previous, "Journal and recovery pointer disagree")
+        _check(max(receipts, default=0) <= committed <= previous, "Journal and recovery pointer disagree")
     telemetry = _read(train / "telemetry.json", optional=True)
     _check(not telemetry or telemetry.get("recipe") == _CONFIG["recipe"], "Mixed telemetry recipe")
     marker = train.parent / "train.ok"
     checks = dict(full_schedule=previous == _END and rows.get(0, {}).get("train/starting_update") == 0,
                   journal_intact=not torn, memory=bool(windows) and total["min_headroom_pct"] >= 10,
                   probe=bool(probe and probe["passed"]), validations=len(validations) == 36,
-                  checkpoints=len(saves) == len(_SAVES) and committed == _END,
+                  checkpoints=receipts == _SAVES and committed == _END,
                   milestones=all(rows.get(s, {}).get("checkpoint/milestone") == name for s, name in _MILESTONES.items()),
                   telemetry=_finished(telemetry, rows.get(_END, {})),
                   launcher=marker.is_file() and not marker.is_symlink() and marker.stat().st_size > 0)
@@ -259,7 +282,8 @@ def summarize(root, *, strict=False, elapsed_seconds=None, usd_per_chip_hour=Non
     chip_hours = None if elapsed_seconds is None else elapsed_seconds * 4 / 3600
     price = usd_per_chip_hour
     cost = dict(training_seconds=total["seconds"], validation_seconds=val_seconds,
-                checkpoint_seconds=save_seconds, superseded_seconds=extra, logged_seconds=logged,
+                checkpoint_seconds=save_seconds, checkpoint_timing_complete=not untimed,
+                superseded_seconds=extra, logged_seconds=logged,
                 logged_chip_hours=logged*4/3600, logged_usd=None if price is None else logged*4/3600*price,
                 elapsed_seconds=elapsed_seconds, elapsed_chip_hours=chip_hours, usd_per_chip_hour=price,
                 elapsed_usd=None if price is None or chip_hours is None else price*chip_hours)
@@ -274,7 +298,8 @@ def summarize(root, *, strict=False, elapsed_seconds=None, usd_per_chip_hour=Non
                 progress=dict(updates=previous, committed_updates=committed, completed_epochs=previous//_EPOCH,
                               committed_images=None if committed is None else _exposure(committed),
                               planned_updates=_END, planned_images=_exposure(_END),
-                              checkpoints=len(saves), validations=len(validations),
+                              checkpoints=len(receipts), untimed_checkpoint_steps=untimed,
+                              validations=len(validations),
                               restarts=max(0, starts-1), superseded_windows=attempts-len(windows)),
                 training=total, grpo=_aggregate([w for w in windows if w["rollouts"]]),
                 phases=phases, epochs=epochs, validation=validations, probe=probe, cost=cost)

@@ -1,6 +1,7 @@
 """Single-host four-chip ImageNet training, recovery and disposable diagnostics."""
 
 import argparse
+from contextlib import contextmanager
 import gc
 import hashlib
 import json
@@ -306,6 +307,8 @@ def _verify_history(out, completed, ctx):
     history = _read_history(journal, workload(32))
     if "train/window_images" not in history.get(completed, {}):
         raise RuntimeError("Training history does not cover the restored checkpoint")
+    # restore() has already verified the slot, optimizer and protocol on all ranks.
+    return "checkpoint/seconds" not in history[completed]
 
 
 def train_fit(model, opts, train, val, ctx, tracker, out, cfg):
@@ -316,10 +319,12 @@ def train_fit(model, opts, train, val, ctx, tracker, out, cfg):
     if int(overlap.sum()) != 799:
         raise ValueError("Expected the verified 799 overlapping validation images")
     completed = restore(out, model, opts, cfg, ctx)
-    if h5 and completed:
-        collectively(ctx, lambda: _verify_history(out, completed, ctx))
+    starting = {"train/starting_update": completed}
+    if h5 and completed and collectively(ctx, lambda: _verify_history(out, completed, ctx)):
+        # A committed pointer can outlive the timing append. Never invent a duration.
+        starting["checkpoint/restored_without_timing"] = 1
     print_main(ctx, f"Starting at {completed}/{end} updates")
-    _log(tracker, ctx, completed, {"train/starting_update": completed})
+    _log(tracker, ctx, completed, starting)
     if completed == 0:
         validation(model, val, ctx, 0, tracker, overlap, warm)
     if h5 and completed == GATE:
@@ -379,6 +384,21 @@ def train_fit(model, opts, train, val, ctx, tracker, out, cfg):
             raise RuntimeError("Incomplete training epoch")
 
 
+@contextmanager
+def _finish_training(tracker, ctx):
+    try:
+        yield
+    except BaseException as error:
+        try:
+            tracker.finish(False)
+        except Exception as cleanup_error:
+            error.add_note(f"Telemetry cleanup also failed ({type(cleanup_error).__name__})")
+        raise
+    # Tear down the owner's SDK inside the error collective. A rank-local barrier
+    # before this check would strand peers on a final upload failure.
+    collectively(ctx, lambda: tracker.finish(True, synchronize=False))
+
+
 def execute(args, ctx):
     if (ctx.backend != "tpu_dist" or ctx.world_size != 4 or ctx.device.type != "tpu"
             or get_amp_dtype(ctx.device) != torch.bfloat16):
@@ -405,15 +425,11 @@ def execute(args, ctx):
     train = make_loader(args.data, "train", ctx, 6 if args.mode == "train" else 0, h5=h5)
     val = make_loader(args.data, "val", ctx, 3 if args.mode == "train" else 0)
     tracker = Tracker(out, cfg, ctx, enabled=args.mode != "smoke")
-    ok = False
-    try:
+    with _finish_training(tracker, ctx):
         if args.mode == "train":
             train_fit(model, opts, train, val, ctx, tracker, out, cfg)
         else:
             diagnostics(args.mode, model, opts, train, val, ctx, tracker, out, cfg)
-        ok = True
-    finally:
-        tracker.finish(ok)
 
 
 def main():

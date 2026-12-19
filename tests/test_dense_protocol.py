@@ -1,0 +1,144 @@
+"""The preflight may inspect the split. The smoke path cannot score validation."""
+
+import hashlib
+import json
+from types import SimpleNamespace
+
+from PIL import Image
+import pytest
+import torch
+
+from lookwhere import dense_audit, dense_protocol, dense_replay
+from lookwhere.dense_operating_point import BUDGETS, lock_operating_point
+
+
+def _release(tmp_path, monkeypatch):
+    for count, split in ((6, "training"), (2, "validation")):
+        for name in ("images", "annotations"):
+            (tmp_path / name / split).mkdir(parents=True)
+        for i in range(count):
+            key = f"ADE_{'train' if split == 'training' else 'val'}_{i:08d}"
+            Image.new("RGB", (8, 8), (i * 30,) * 3).save(tmp_path / "images" / split / (key + ".jpg"))
+            Image.new("L", (8, 8), i).save(tmp_path / "annotations" / split / (key + ".png"))
+    monkeypatch.setitem(dense_audit.RELEASE_SIZES, "ade", (6, 2))
+    monkeypatch.setattr(dense_audit, "verify_inputs", lambda root: json.loads(dense_protocol.PINS.read_bytes()))
+    summary = dense_audit.run_audit(tmp_path, "ade", tmp_path / "audit", assets=tmp_path)
+    monkeypatch.setattr(dense_protocol, "ADE_SHA256", summary["manifest_sha256"])
+    return summary
+
+
+def test_private_output_and_smoke_never_open_val(tmp_path, monkeypatch):
+    summary = _release(tmp_path, monkeypatch)
+    assert summary["overlap_count"] == 2
+    assert not (tmp_path / "audit/manifest.json").stat().st_mode & 0o077
+    with pytest.raises(FileExistsError):
+        dense_audit.run_audit(tmp_path, "ade", tmp_path / "audit")
+    (tmp_path / "images/validation").rename(tmp_path / "hidden")
+    fitting_pool, held_out, _ = dense_protocol.load_splits(
+        tmp_path, tmp_path / "audit", smoke=False, train_only=True)
+    assert len(fitting_pool) == 6 and not held_out
+    train, evaluation, hashes = dense_protocol.load_splits(tmp_path, tmp_path / "audit", smoke=True)
+    assert len(train) == len(evaluation) == 2
+    assert {r.id for r in train + evaluation} == {f"ADE_train_{i:08d}" for i in range(2, 6)}
+    assert len({hashes[r.id] for r in train + evaluation}) == 4
+    data = json.loads((tmp_path / "audit/manifest.json").read_bytes())
+    dense_protocol.verify_local_files(train + evaluation, data, 0, 1)
+    train[0].mask.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="mask bytes"):
+        dense_protocol.verify_local_files(train + evaluation, data, 0, 1)
+    data["val"].pop()
+    (tmp_path / "audit/manifest.json").write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="audit"):
+        dense_protocol.load_splits(tmp_path, tmp_path / "audit", smoke=True)
+
+
+def test_reject_partial_release_before_loading_assets(tmp_path, monkeypatch):
+    _release(tmp_path, monkeypatch)
+    monkeypatch.setitem(dense_audit.RELEASE_SIZES, "ade", (10, 2))
+    with pytest.raises(ValueError, match="complete"):
+        dense_audit.run_audit(tmp_path, "ade", tmp_path / "partial")
+    assert not (tmp_path / "partial").exists()
+
+
+def _register(root):
+    pilot = [dict(split="train_development", arm=arm, seed=seed, k=k, miou_pct=40, median_ms=10)
+             for arm in ("lookthere_native", "lookwhere", "lookwhere_d2", "softwhere")
+             for seed in (42, 43) for k in ((219,) if arm == "lookthere_native" else BUDGETS)]
+    (root / "pilot.json").write_text(json.dumps(pilot))
+    groups = {"train": [dict(id=f"t{i}", partition=part) for i, part in enumerate(("fit", "calibration"))]}
+    point = lock_operating_point(root / "pilot.json")
+    evidence = {}
+    for item, data in {
+        "scene_manifest": dict(fit=["t0"], calibration=["t1"], pilot_sha256=point["input_sha256"]),
+        "eligibility": dict(route="exploratory_only", reviewer="fixture", decision_date="2026-12-19"),
+        "timing": dict(blocks=32, requests_per_block=32, batch=1),
+        "offsets": dict(primary="native"), "checkpoint_rule": dict(selection="final"),
+    }.items():
+        path = root / f"{item}.json"
+        path.write_text(json.dumps(data))
+        evidence[item] = hashlib.sha256(path.read_bytes()).hexdigest()
+    seal = dict(commit="a" * 40, ade_sha256=dense_protocol.ADE_SHA256, seeds=[42, 43], native_draws=3,
+                precision="fp32-selector-bf16-extractor-fp32-readout", study_a_k=72,
+                route="exploratory_only", groups_sha256=dense_audit.digest(groups), evidence=evidence, point=point)
+    path = root / "registration.json"
+    path.write_text(json.dumps(seal))
+    return path, hashlib.sha256(path.read_bytes()).hexdigest(), seal["commit"], groups
+
+
+def test_registrations_bind_external_digest_selection_and_evidence(tmp_path):
+    path, digest, commit, groups = _register(tmp_path)
+    seal = dense_protocol.verify_registration(path, digest, commit, groups)
+    assert seal["route"] == "exploratory_only"
+    with pytest.raises(ValueError, match="published"):
+        dense_protocol.verify_registration(path, "0" * 64, commit, groups)
+    with pytest.raises(ValueError, match="protocol"):
+        dense_protocol.verify_registration(path, digest, "b" * 40, groups)
+    with pytest.raises(ValueError, match="Split groups"):
+        dense_protocol.verify_registration(path, digest, commit, {})
+    (tmp_path / "timing.json").write_text('{"altered": true}')
+    with pytest.raises(ValueError, match="timing"):
+        dense_protocol.verify_registration(path, digest, commit, groups)
+    _register(tmp_path)
+    (tmp_path / "pilot.json").write_bytes((tmp_path / "pilot.json").read_bytes() + b" ")
+    with pytest.raises(ValueError, match="Operating point"):
+        dense_protocol.verify_registration(path, digest, commit, groups)
+
+
+def test_exclude_linked_scenes_from_final_probe():
+    train = [SimpleNamespace(id=f"t{i}") for i in range(3)]
+    val = [SimpleNamespace(id="v")]
+    groups = dict(train=[dict(id=f"t{i}", group_id=i, flags=[], partition=part)
+                         for i, part in enumerate(("fit", "calibration", "excluded"))],
+                  val=[dict(id="v", group_id=2, flags=["train_val_sha256"])])
+    subset, donors = dense_protocol.group_splits(train, val, groups)
+    assert subset == train[:2] and "t2" not in donors
+    groups["train"][2]["partition"] = "fit"
+    with pytest.raises(ValueError, match="leakage"):
+        dense_protocol.group_splits(train, val, groups)
+
+
+def test_fail_before_data_or_model_access_on_wrong_backend(monkeypatch):
+    monkeypatch.setattr(dense_replay, "git_revision", lambda **kw: "c" * 40)
+    ctx = SimpleNamespace(device=torch.device("cpu"), world_size=4)
+    with pytest.raises(ValueError, match="four TorchTPU"):
+        dense_replay._prepare(SimpleNamespace(mode="study-a"), ctx)
+
+
+@pytest.mark.parametrize("opts", [["--budgets", "16", "16"], ["--chunk", "0"],
+                                  ["--workers", "-1"], ["--profile"], ["--common", "--budgets", "128"]])
+def test_invalid_cli_cannot_launch(opts):
+    with pytest.raises(SystemExit):
+        dense_replay.main(["smoke", "--output", "unused", *opts])
+
+
+@pytest.mark.parametrize("mode,options", [
+    ("study-a", ["--limit-fit", "32", "--limit-eval", "32"]),
+    ("smoke", ["--registration", "unused"]),
+    ("pilot", ["--registration-sha256", "fake"]),
+    ("pilot", ["--limit-fit", "32"]),
+    ("pilot", ["--limit-fit", "32", "--limit-eval", "1"]),
+    ("pilot", ["--limit-fit", "32", "--limit-eval", "32", "--profile"]),
+])
+def test_limits_cannot_bypass_study_registration(mode, options):
+    with pytest.raises(SystemExit):
+        dense_replay.main([mode, "--output", "unused", *options])

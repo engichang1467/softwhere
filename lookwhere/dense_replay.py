@@ -1,0 +1,290 @@
+"""Run a training-only smoke check, a training-only calibration, or the sealed replay.
+
+Use python -m lookwhere.dense_replay. This module never creates cloud resources.
+"""
+
+import argparse
+from collections import Counter
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import time
+
+import numpy as np
+import torch
+import torch.distributed as dist
+
+from .dense_audit import HEADS, digest, verify_inputs, write_json
+from .dense_batches import pair_donors, replay_loader, train_order
+from .dense_engine import (create_probe, merge_ranks, restore_progress, save_progress,
+                           save_rank, score_step, train_step)
+from .dense_overlap import load_overlap
+from .dense_policies import BUDGETS, load_policies
+from .dense_protocol import (ADE_GROUPS_SHA256, ADE_SHA256, git_revision, group_splits, load_splits,
+                             verify_local_files, verify_registration)
+from .dense_readout import balanced_policy_assignment
+from .device_utils import (cleanup_distributed, get_amp_dtype, init_distributed,
+                           seed_all, synchronize)
+
+
+def _barrier(ctx):
+    if ctx.enabled:
+        dist.barrier()
+    synchronize(ctx.device)
+
+
+def _prepare(args, ctx):
+    smoke = args.mode == "smoke"
+    pilot = args.mode == "pilot"
+    commit = git_revision(require_clean=not smoke)
+    if not smoke:
+        if (ctx.device.type != "tpu" or ctx.world_size != 4 or get_amp_dtype(ctx.device) != torch.bfloat16):
+            raise ValueError("Study A and pilot require four TorchTPU ranks with BF16 extractor autocast")
+        if not args.groups or (not pilot and (not args.registration or not args.registration_sha256)):
+            raise ValueError("Missing preregistration, published digest or split groups")
+        groups = load_overlap(args.groups, audit=args.audit)
+        if digest(groups) != ADE_GROUPS_SHA256:
+            raise ValueError("The ADE split membership differs from the audited groups")
+        if not pilot:
+            verify_registration(args.registration, args.registration_sha256, commit, groups)
+    else:
+        groups = None
+
+    train, evaluation, hashes = load_splits(args.root, args.audit, smoke=smoke, train_only=pilot)
+    if pilot:
+        from .dense_pilot import pilot_splits
+        train, evaluation, hashes = pilot_splits(
+            train, groups, args.seed, limit_fit=args.limit_fit, limit_eval=args.limit_eval)
+    source = json.loads((args.audit / "manifest.json").read_bytes())
+    verify_local_files(train + evaluation, source, ctx.rank, ctx.world_size)
+    if args.mode == "study-a":
+        train, hashes = group_splits(train, evaluation, groups)
+    pins = verify_inputs(args.assets)
+    _barrier(ctx)
+    seed_all(args.seed, ctx.device)
+    policies = load_policies(
+        args.assets / "lookwhere_dinov2.pt", {label: args.assets / label for label in HEADS},
+        ctx.device, seed=args.seed, lookthere_checkpoint=args.assets / "lookthere90.pt",
+    )
+    train = train_order(train, args.seed)
+    assignment = balanced_policy_assignment([r.id for r in train], policies.names, args.seed)
+    donors = {rows[i].id: rows[other].id for rows in (train, evaluation)
+              for i, other in enumerate(pair_donors(rows, hashes, args.seed))}
+    info = dict(
+        mode=args.mode, commit=commit, seed=args.seed, backend=ctx.device.type,
+        world_size=ctx.world_size, batch=ctx.world_size if smoke else 32, train_k=72,
+        eval_k=list(args.budgets), chunk=args.chunk, train_count=len(train), eval_count=len(evaluation),
+        grid=37, resolution=518, maps=4, distance=2, probe="768x150", optimizer="AdamW",
+        learning_rate=0.001, weight_decay=0.01, epochs=1, assignment_sha256=digest(assignment),
+        training_order_sha256=digest([r.id for r in train]), policies=list(policies.names),
+        registration_sha256=args.registration_sha256 if args.mode == "study-a" else None,
+        groups_sha256=None if smoke else ADE_GROUPS_SHA256,
+        evaluation_split={"smoke": "train_smoke", "pilot": "train_calibration", "study-a": "val"}[args.mode],
+        evaluation_order_sha256=digest([r.id for r in evaluation]),
+        ade_sha256=ADE_SHA256, checkpoints=pins, common_allocation=args.common,
+        assignment_counts=dict(Counter(assignment.values())), donor_sha256=digest(donors),
+    )
+    if ctx.is_main:
+        print(f"Verified {len(train)} fitting and {len(evaluation)} {info['evaluation_split']} rows", flush=True)
+    return policies, train, evaluation, hashes, assignment, info, groups
+
+
+def _open_output(path, info, resume, ctx):
+    if ctx.is_main:
+        if resume:
+            if (path / "complete.json").exists() or json.loads((path / "run.json").read_bytes()) != info:
+                raise ValueError("Already complete or incompatible run directory")
+        else:
+            path.mkdir(parents=True, mode=0o700, exist_ok=False)
+            write_json(path / "run.json", info)
+    _barrier(ctx)
+    if json.loads((path / "run.json").read_bytes()) != info:
+        raise ValueError("Distributed ranks disagree on configuration")
+
+
+def _fit(args, ctx, train, hashes, assignment, policies, info, run):
+    probe, optimizer = create_probe(args.seed, ctx.device)
+    identity = digest(info)
+    path = args.output / "readout.pt"
+    batch = info["batch"]
+    steps = math.ceil(len(train) / batch)
+    start = restore_progress(path, identity, probe, optimizer, steps) if args.resume else 0
+    loader = replay_loader(train, hashes, args.seed, ctx, batch, args.workers, start=start)
+    begin = time.perf_counter()
+    for step, rows in enumerate(loader, start=start + 1):
+        values = train_step(policies, probe, optimizer, rows, assignment, ctx.device, chunk=args.chunk)
+        if values["rows"] != min(batch, len(train) - batch * (step - 1)):
+            raise RuntimeError("Distributed row count mismatch")
+        if ctx.is_main and run is not None:
+            elapsed = time.perf_counter() - begin
+            seen = min(batch * step, len(train)) - start * batch
+            run.log({f"probe/{metric}": value for metric, value in values.items()} |
+                    {"probe/step": step, "probe/images_per_s": seen / elapsed})
+            if step <= 3 or step % 25 == 0 or step == steps:
+                print(f"Fit {step}/{steps} CE {values['ce']:.5f} ({seen/elapsed:.2f} images/s)", flush=True)
+        if step % 100 == 0 or step == steps:
+            if ctx.is_main:
+                save_progress(path, identity, probe, optimizer, step)
+            _barrier(ctx)
+
+    # Check committed weights on every rank, including a smoke or resumed run.
+    reference, restored = create_probe(args.seed, ctx.device)
+    if restore_progress(path, identity, reference, restored, steps) != steps:
+        raise RuntimeError("Incomplete probe checkpoint")
+    for local, saved in zip(probe.parameters(), reference.parameters(), strict=True):
+        if not torch.equal(local.detach().cpu(), saved.detach().cpu()) or not torch.isfinite(saved).all().item():
+            raise RuntimeError("Readout disagrees with the committed weights")
+    return reference.eval().requires_grad_(False)
+
+
+def _profile(args, ctx, policies, probe, loader, run):
+    from .wandb_xprof import XProfCapture
+
+    # Never use this multi-policy replay as deployment latency evidence.
+    reader = iter(loader)
+    folder = args.output / "xprof" / f"rank-{ctx.rank}"
+    with XProfCapture(ctx.device, args.output.name, 8, enabled=True, start_step=3,
+                      active_steps=5, profile_dir=folder) as trace:
+        for step in range(8):
+            with trace.step_context(step, label="dense_replay"):
+                score_step(policies, probe, next(reader), ctx.device, k=72, chunk=args.chunk)
+    _barrier(ctx)
+    if ctx.is_main:
+        trace.log_to_wandb(run, title=f"{args.mode} multi-policy replay at K=72")
+    _barrier(ctx)
+    if not any(folder.rglob("*.xplane.pb")):
+        raise RuntimeError("No XProf trace. Keep scoring results and diagnose profiling separately.")
+
+def _evaluate(args, ctx, evaluation, hashes, policies, probe, groups, info, run):
+    loader = replay_loader(evaluation, hashes, args.seed, ctx, info["batch"], args.workers)
+    readout_sha = hashlib.sha256((args.output / "readout.pt").read_bytes()).hexdigest()
+    identity = digest([info, readout_sha])
+    report = {}
+    for k in args.budgets:
+        _barrier(ctx)
+        started = time.perf_counter()
+        results = []
+        for i, rows in enumerate(loader, 1):
+            results.append(score_step(policies, probe, rows, ctx.device, k=k, chunk=args.chunk,
+                                      common=args.common and k == 72, verify_standalone=args.mode == "smoke"))
+            if ctx.is_main and (i == 1 or i % 10 == 0 or i == len(loader)):
+                print(f"Replay K={k} batch {i}/{len(loader)}", flush=True)
+        _barrier(ctx)
+        elapsed = time.perf_counter() - started
+        shards = [args.output / f"k{k}-rank{rank}.npz" for rank in range(ctx.world_size)]
+        save_rank(shards[ctx.rank], results, identity=identity, rank=ctx.rank, k=k)
+        del results
+        _barrier(ctx)
+        if ctx.is_main:
+            merged = merge_ranks(shards, [row.id for row in evaluation], identity=identity, k=k)
+            detail = dict(images=len(merged["ids"]), policies=len(merged["methods"]),
+                          shard_sha256=merged["shard_sha256"], selection_sha256=merged["selection_sha256"])
+            report[str(k)] = detail
+            if groups is not None:
+                from .dense_analysis import analyze_replay
+                from .dense_coverage import analyze_coverage
+
+                validation = groups["val"] if args.mode == "study-a" else []
+                exact = [r["id"] for r in validation if "train_val_sha256" in r["flags"]]
+                near = [r["id"] for r in validation if "train_val_near_group" in r["flags"]]
+                partners = pair_donors(evaluation, hashes, args.seed)
+                donors = {r.id: evaluation[j].id for r, j in zip(evaluation, partners, strict=True)}
+                stats = analyze_replay(merged, args.seed, exclude_exact=exact, exclude_near=near,
+                                       donor_ids=donors)
+                if args.mode == "pilot":
+                    stats["study"] = "train_calibration"
+                    stats["splits"] = {"calibration": stats["splits"]["all"]}
+                coverage = analyze_coverage(merged, evaluation, args.seed)
+                detail.update(multi_policy_seconds=elapsed, analysis=stats, coverage=coverage)
+                if run is not None:
+                    metrics = {f"k{k}/multi_policy_seconds": elapsed, f"k{k}/images": len(evaluation)}
+                    for split, summary in stats["splits"].items():
+                        for method, values in summary["methods"].items():
+                            metrics[f"k{k}/{split}/{method}/miou_pct"] = values["miou_pct"]
+                        for method, values in summary["comparisons"].items():
+                            for name, value in values.items():
+                                metrics[f"k{k}/{split}/vs_{method}/{name}"] = value
+                    for method, values in coverage["methods"].items():
+                        metrics[f"k{k}/{method}/crowded_recall_pct"] = values["crowded_recall_pct"]
+                    run.log(metrics)
+                    run.summary[f"k{k}_selection_sha256"] = merged["selection_sha256"]
+            write_json(args.output / f"k{k}-report.json", detail)
+        _barrier(ctx)
+    if ctx.is_main:
+        write_json(args.output / "scoring.json", report)
+    _barrier(ctx)
+    if args.profile:
+        _profile(args, ctx, policies, probe, loader, run)
+    return report
+
+
+def execute(args, ctx):
+    from .wandb_xprof import finish_distributed_run, init_wandb_run
+
+    policies, train, evaluation, hashes, assignment, info, groups = _prepare(args, ctx)
+    _open_output(args.output, info, args.resume, ctx)
+    logging = args.mode != "smoke" and ctx.is_main
+    with init_wandb_run(name=args.output.name, job_type="dense-replay", device=ctx.device,
+                        enabled=logging, config=info, tags=["ade150", "frozen-probe", args.mode]) as run:
+        probe = _fit(args, ctx, train, hashes, assignment, policies, info, run)
+        report = _evaluate(args, ctx, evaluation, hashes, policies, probe, groups, info, run)
+        if ctx.is_main:
+            with (args.output / "readout.pt").open("rb") as f:
+                checksum = hashlib.file_digest(f, "sha256").hexdigest()
+            outcome = dict(mode=args.mode, identity=digest(info), readout_sha256=checksum,
+                           profile=args.profile, scoring_sha256=digest(report))
+            if run is not None:
+                run.summary.update(outcome)
+                write_json(args.output / "metrics.json", dict(config=info, result=outcome,
+                           wandb_url=run.url, wandb_id=run.id))
+            write_json(args.output / "complete.json", outcome)
+            print(json.dumps(outcome, sort_keys=True))
+    if args.mode != "smoke":
+        finish_distributed_run(ctx)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("smoke", "pilot", "study-a"))
+    parser.add_argument("--root", type=Path, default=Path("personal/dense-data"))
+    parser.add_argument("--audit", type=Path, default=Path("personal/ade-audit"))
+    parser.add_argument("--assets", type=Path, default=Path("personal/dense-assets"))
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--seed", type=int, choices=(42, 43), default=42)
+    parser.add_argument("--budgets", type=int, choices=BUDGETS, nargs="+", default=[72])
+    parser.add_argument("--chunk", type=int, default=1)
+    parser.add_argument("--workers", type=int, default=0)
+    parser.add_argument("--limit-fit", type=int, help="Pilot engineering check only")
+    parser.add_argument("--limit-eval", type=int, help="Pilot engineering check only")
+    parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--groups", type=Path)
+    parser.add_argument("--registration", type=Path)
+    parser.add_argument("--registration-sha256")
+    parser.add_argument("--common", action="store_true", help="Also replay shared allocation at K=72")
+    parser.add_argument("--profile", action="store_true", help="Separate 3+5 replay after scoring")
+    args = parser.parse_args(argv)
+    if args.limit_fit is not None or args.limit_eval is not None:
+        if args.mode != "pilot" or min(args.limit_fit or 0, args.limit_eval or 0) < 2:
+            parser.error("Only a pilot can set both fitting and evaluation limits (at least two each)")
+        if args.profile and args.limit_eval < 256:
+            parser.error("Use at least 256 calibration rows for profiling")
+    if args.mode != "study-a" and (args.registration or args.registration_sha256):
+        parser.error("Training-only modes cannot consume a Study A registration")
+    if len(set(args.budgets)) != len(args.budgets) or args.workers < 0 or args.chunk < 1:
+        parser.error("Use distinct budgets, nonnegative workers and a positive chunk size")
+    if args.mode == "smoke" and args.profile:
+        parser.error("Training-only smoke checks do not collect performance evidence")
+    if (args.common or args.profile) and 72 not in args.budgets:
+        parser.error("Include 72 for common allocation or XProf")
+    os.umask(0o077)
+    ctx = init_distributed()
+    try:
+        execute(args, ctx)
+    finally:
+        cleanup_distributed()
+
+
+if __name__ == "__main__":
+    main()

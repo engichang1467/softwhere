@@ -4,11 +4,18 @@ SoftWhere is a research prototype for replacing LookWhere's hard single-map
 selector with a sampling-free, multi-foveal TokenLearner selector. The current
 proposal and results are summarized in `SoftWhere_Proposal.pdf`.
 
-The latest diagnostic result is positive but still scoped: TokenLearner-SR plus
-mini end-to-end classifier-signal training improves ADE20K small-object coverage
-over the LookWhere single-map baseline across the tested patch budgets. The next
-research step is downstream kNN classification and segmentation, not more local
-coverage tuning.
+The early ADE20K coverage diagnostic improved over single-map LookWhere.
+In subsequent frozen transfer studies, [matched
+spacing](https://github.com/engichang1467/softwhere/pull/25) and a uniform grid
+proved strong controls. The [controlled dense replay](docs/dense-replay.md)
+tests the remaining segmentation question with a common extractor and a
+balanced, shared readout. No claim of faster, more accurate inference follows
+from the coverage diagnostic alone.
+
+Use `make dense-pilot` on a prepared four-chip host for training-only
+calibration. Official scoring is a separate, preregistered operation. See the
+[runbook](docs/dense-replay.md#running-the-replay) for data requirements,
+hardware isolation, Ray input checks and experiment logging.
 
 ## Repository Layout
 

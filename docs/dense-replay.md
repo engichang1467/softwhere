@@ -32,7 +32,7 @@ result from a different budget or faster training cannot clear this test.
 
 ### A. Do the old selectors choose better locations?
 
-Use 20,210 ADE training pairs and 2,000 official validation pairs. Report the
+Audit 20,210 ADE training pairs and 2,000 official validation pairs. Report the
 standard development split, a second result excluding all byte-identical
 train/validation JPEGs (nine expected), and a near-duplicate sensitivity analysis.
 Use 150 classes, raw 1–150 mapped to 0–149 and raw 0 ignored. Evaluate at the
@@ -164,3 +164,108 @@ including labels, scoring, transfer, restore and publication on measured
 rates. Hold 20% of remaining time in reserve. The January 12 decision
 requires complete evidence. Defer vLLM-TorchTPU to the TextAware pilot,
 and TorchTitan, TPU Sync and veRL to measured scaling needs.
+
+## Running the replay
+
+Use a separate four-chip v6e host for the replay. The control machine only
+needs cloud control and SSH/SCP. No target provisions capacity. Run the commands
+below at the Git root **on the remote host**. Keep both frozen inputs and all
+per-image material in the ignored, private `personal/` tree.
+
+### Train-only calibration before scoring
+
+The first calibration excludes nine exact and six visually reviewed near
+matches between ADE training and validation. Fit on 18,176 training images
+and evaluate on 2,019 training images from separate scene groups. The
+scene manifest identifies 18,105 fit groups and 2,010 calibration groups.
+The 2,000 validation images are never needed for this step. An exact
+validation JPEG overlap places the corresponding training copy outside
+both calibration partitions. The same rule applies to the six additional
+perceptual matches. Perceptual hashing can miss altered crops.
+
+* Use the [MIT challenge release](https://data.csail.mit.edu/places/ADEchallenge/ADEChallengeData2016.zip)
+  under `personal/dense-data/ADEChallengeData2016`. The audit host needs the
+  original paired `images/` and `annotations/` trees. Validate archive SHA-256
+  `7ff1be44964418441f542a7cc1e1a650e7dc0fc275f5d23252bc9bbdbc977b29`.
+* Stage `lookwhere_dinov2.pt`, `lookthere90.pt`, and `weights.pt` and
+  `metrics.json` in each of `t242/` and `t243/` under `personal/dense-assets/`.
+  Check [digests and sizes](dense-checkpoints.json) before loading. The
+  distance-two heads are byte-identical to the archived task-gradient controls.
+  Keep the original distance-study metadata.
+* Create new private audit directories using `make dense-audit` and
+  `make dense-overlap` on the audit host. Transfer the two audited directories
+  plus the training tree and assets to the compute host. The loader checks
+  manifest and group digests, byte identity of the selected samples and
+  per-rank configuration. A training-only host can omit both validation trees.
+
+```bash
+# Remote CPU environment, separate from the TorchTPU environment.
+export UV_PROJECT_ENVIRONMENT="$PWD/personal/cpu"
+uv sync --frozen --extra cpu --extra ray
+SOFTWHERE_BACKEND=cpu WANDB_MODE=disabled OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 uv run --no-sync pytest -q
+make dense-smoke
+make dense-input-check
+unset UV_PROJECT_ENVIRONMENT
+
+# Dedicated TPU environment. Check that the host is idle first.
+uv sync --frozen --extra tpu --extra ray
+SOFTWHERE_BACKEND=tpu flock -n personal/tpu-study.lock ./tpu/run_tpu_dist.sh tpu/verify_tpu.py
+WANDB_GROUP=ade-check-42 DENSE_SEED=42 DENSE_LIMIT_FIT=64 DENSE_LIMIT_EVAL=256 \
+  ./tpu/run_dense_replay.sh pilot --budgets 72 --common --profile
+for seed in 42 43; do
+  WANDB_GROUP=ade-calibration-$seed DENSE_SEED=$seed make dense-pilot || break
+done
+```
+
+Each invocation needs a fresh group and clean checkout. The first short
+engineering check tests two training updates, a 256-image replay and a
+separate 3+5-step XProf capture. Never use those two updates to select a
+method. The full calibration uses 568 updates per seed. Calibration labels
+train no selector. The pilot checks the replay implementation and feasibility.
+It cannot select a final Study B intervention operating point before those
+trained arms exist.
+
+The locked CPU loader is the timing reference. `--extra ray` installs Ray
+Core and Ray Data for a separate parity check covering an uneven tail.
+The parity check compares local rank fingerprints with native PyTorch.
+It does not establish a performance benefit, cross-host correctness or
+worker recovery. Keep the production loader unchanged until these are tested.
+
+### Logging and recovery
+
+Provide `WANDB_API_KEY`, `WANDB_PROJECT` and `WANDB_ENTITY` via a private
+mode-0600 `.env`. The repository loader reads these on the host. Keep the
+file on ephemeral storage. Do not add keys to commands, run configurations
+or reports. Rank zero owns W&B. XProf records TPU traces on each rank in a
+separate pass after the scoring timer stops. Check all four trace files,
+the W&B history, the artifact contents and the process exit before citing a
+run. Do not compare the elapsed time of a shared replay against deployment
+latency. Record unit and eligible image population for every timing claim.
+
+`personal/<group>/<mode>-<seed>/` holds the run configuration, readout
+and optimizer checkpoint, rank shards with digests, aggregate per-budget
+reports and completion marker. The study wrapper refuses to overwrite a
+group. For recovery, retain the interrupted directory and inspect the
+recorded `.command`. After rechecking the lock, data, commit and identity,
+use the original launcher under `flock` with `--resume` and the same paths.
+The probe restarts from its committed batch cursor. Scoring can replay. A
+resumed session requires recording its separate W&B identity.
+
+### Official development-split scoring
+
+Refit on all 20,195 eligible training images. Retain all 2,000 official
+validation images in the descriptive result and report the 1,991 and 1,985
+image sensitivity subsets separately. Donors stay in their sensitivity
+strata. Validate 37 methods at 72 sites (13 base policies and two additional
+12-policy scoring conventions) and 13 at each other count. Report donor-cycle
+clustered intervals for the own-map by spacing interaction.
+
+`make dense-replay` requires `DENSE_REGISTRATION` and `DENSE_SHA256` in
+addition to the seed and fresh group. The registered digest binds the
+reviewed commit, cohort, exact intervention operating point, offsets, timing,
+confirmation eligibility and final-checkpoint rule. The private sibling
+files are `pilot.json`, `scene_manifest.json`, `eligibility.json`,
+`timing.json`, `offsets.json` and `checkpoint_rule.json`.
+See [the validation code](../lookwhere/dense_protocol.py). A digest verifies
+provenance. Independent review must assess the evidence. No operating point
+may be invented to open this gate.

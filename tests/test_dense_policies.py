@@ -101,6 +101,7 @@ def test_full_replay_and_common_extractor(batch, k):
     assert not any(p.requires_grad for p in policies.parameters())
     with torch.autocast("cpu", dtype=torch.bfloat16):
         prefix, picks = policies.select(images, ids, k, reassigned=images.flip(0))
+        assert torch.equal(policies.recipient_prefix(images), prefix)
     assert prefix[:, 0, 0].tolist() == [10, 12]
     learned = ("lookwhere", "lookwhere_nms", "t242_d2", "t243_d2")
     assert tuple(picks) == policies.names == (

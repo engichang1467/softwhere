@@ -73,7 +73,7 @@ def _fp32_matmuls():
             torch.set_float32_matmul_precision(previous)
 
 
-def _select(policies, batch, k, device, probe, common=False):
+def _inputs(batch, device, probe):
     images, target, ids, donors, real = batch
     if (not 0 < probe.out_features <= IGNORE_INDEX
             or any(p.dtype != torch.float32 for p in probe.parameters())):
@@ -94,7 +94,12 @@ def _select(policies, batch, k, device, probe, common=False):
     for source in (images, donors):
         if source.device.type == "cpu" and not all(math.isfinite(v) for v in torch.aminmax(source)):
             raise FloatingPointError("Nonfinite input image or donor")
-    images, donors = images.contiguous().to(device), donors.contiguous().to(device)
+    return images.contiguous().to(device), target, ids, donors, real, valid
+
+
+def _select(policies, batch, k, device, probe, common=False):
+    images, target, ids, donors, real, valid = _inputs(batch, device, probe)
+    donors = donors.contiguous().to(device)
     with torch.no_grad():
         prefix, picks = policies.select(images, ids, k, reassigned=donors)
         if tuple(picks) != policies.names:
@@ -122,19 +127,28 @@ def _features(policies, images, prefix, sites):
 
 
 @_fp32_matmuls()
-def train_step(policies, probe, optimizer, batch, assignment, device, *, k=72, chunk=1, retain_pixels=False):
+def train_step(policies, probe, optimizer, batch, assignment, device, *, k=72, chunk=1,
+               retain_pixels=False, dense_fit=False):
     optimizer.zero_grad(set_to_none=True)
     error = None
     try:
-        images, target, ids, real, prefix, picks, packed, valid = _select(policies, batch, k, device, probe)
-        # Reuse the verified host copy instead of dispatching one device slice per row.
-        index = {name: i for i, name in enumerate(picks)}
-        selected = [index[assignment[key]] for key in ids]
-        sites = packed[selected, torch.arange(len(ids), device="cpu")].to(device)
+        if dense_fit:
+            images, target, ids, _, real, valid = _inputs(batch, device, probe)
+            if any(assignment[key] != "dense" for key in ids):
+                raise ValueError("Expected full-grid fitting assignments")
+            prefix = policies.recipient_prefix(images)
+            sites = torch.arange(37**2, device=device).expand(len(images), -1).contiguous()
+        else:
+            images, target, ids, real, prefix, picks, packed, valid = _select(policies, batch, k, device, probe)
+            # Reuse the verified host copy instead of dispatching one device slice per row.
+            index = {name: i for i, name in enumerate(picks)}
+            selected = [index[assignment[key]] for key in ids]
+            sites = packed[selected, torch.arange(len(ids), device="cpu")].to(device)
         labels = target.to(torch.uint8).contiguous().to(device)
         features = _features(policies, images, prefix, sites)
         finite = torch.isfinite(prefix).all() & torch.isfinite(features).all()
-        local = dense_probe_loss(features, sites, probe, labels, ignore_index=IGNORE_INDEX,
+        local = dense_probe_loss(features, None if dense_fit else sites, probe, labels,
+                                 ignore_index=IGNORE_INDEX,
                                  reduction="sum", chunk_size=chunk, retain_pixels=retain_pixels)
         counts = torch.stack((valid.count_nonzero(), real.count_nonzero())).float().to(device)
         stats = torch.cat((local.detach().reshape(1), counts, (~finite).float().reshape(1)))

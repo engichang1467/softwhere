@@ -93,7 +93,9 @@ def _prepare(args, ctx):
         ctx.device, seed=args.seed, lookthere_checkpoint=args.assets / "lookthere90.pt",
     )
     train = train_order(train, args.seed)
-    assignment = balanced_policy_assignment([r.id for r in train], policies.names, args.seed)
+    dense_fit = getattr(args, "fit_policy", "balanced") == "dense"
+    assignment = ({r.id: "dense" for r in train} if dense_fit else
+                  balanced_policy_assignment([r.id for r in train], policies.names, args.seed))
     donors = {rows[i].id: rows[other].id for rows in (train, evaluation)
               for i, other in enumerate(pair_donors(rows, hashes, args.seed))}
     info = dict(
@@ -114,6 +116,8 @@ def _prepare(args, ctx):
         ade_sha256=ADE_SHA256, checkpoints=pins, common_allocation=args.common,
         assignment_counts=dict(Counter(assignment.values())), donor_sha256=digest(donors),
     )
+    if dense_fit:
+        info.update(train_k=37**2, fit_policy="dense", projection="direct_raster")
     if ctx.is_main:
         if args.mode == "speed":
             print(f"Verified index of {len(train)} fit rows for bounded timing only", flush=True)
@@ -147,7 +151,8 @@ def _fit(args, ctx, train, hashes, assignment, policies, info, run):
     begin = time.perf_counter()
     for step, rows in enumerate(loader, start=start + 1):
         values = train_step(policies, probe, optimizer, rows, assignment, ctx.device,
-                            chunk=args.chunk, retain_pixels=args.retain_pixels)
+                            chunk=args.chunk, retain_pixels=args.retain_pixels,
+                            dense_fit=info.get("fit_policy") == "dense")
         if values["rows"] != min(batch, len(train) - batch * (step - 1)):
             raise RuntimeError("Distributed row count mismatch")
         if ctx.is_main and run is not None:
@@ -193,12 +198,13 @@ def _profile_fit(args, ctx, train, hashes, assignment, policies, info, run):
         for step in range(8):
             with trace.step_context(step, label="dense_probe_fit"):
                 train_step(policies, probe, optimizer, next(reader), assignment, ctx.device,
-                           chunk=args.chunk, retain_pixels=args.retain_pixels)
+                           chunk=args.chunk, retain_pixels=args.retain_pixels,
+                           dense_fit=info.get("fit_policy") == "dense")
                 synchronize(ctx.device)
     _barrier(ctx)
     if ctx.is_main:
         label = "saved" if args.retain_pixels else "recomputed"
-        trace.log_to_wandb(run, title=f"Probe training · {label} pixel activations · K=72")
+        trace.log_to_wandb(run, title=f"Probe training · {label} pixel activations · K={info['train_k']}")
     _barrier(ctx)
     if not any(folder.rglob("*.xplane.pb")):
         raise RuntimeError("Missing training trace on this rank")
@@ -381,12 +387,18 @@ def main(argv=None):
     parser.add_argument("--registration", type=Path)
     parser.add_argument("--registration-sha256")
     parser.add_argument("--common", action="store_true", help="Also replay shared allocation at K=72")
+    parser.add_argument("--fit-policy", choices=("balanced", "dense"), default="balanced",
+                        help="Fit on balanced sparse assignments or all raster sites (K=72 pilot scoring only)")
     parser.add_argument("--retain-pixels", action="store_true", help="Save each pixel CE chunk for backward")
     parser.add_argument("--profile-fit", action="store_true", help="Profile a separate copy of the probe fit")
     parser.add_argument("--profile", action="store_true", help="Separate 3+5 replay after scoring")
     parser.add_argument("--score-from", type=Path, help="Fully fitted pilot directory for score-only recovery")
     parser.add_argument("--score-sha256", help="Pinned SHA256 of the prior readout.pt")
     args = parser.parse_args(argv)
+    if args.fit_policy == "dense" and (
+            args.mode != "pilot" or args.budgets != [72] or not args.common or args.score_from is not None
+            or args.policy_batch != 1 or args.chunk != 1 or args.transfer_window != 1):
+        parser.error("Dense fitting requires a K=72 --common pilot without score imports or grouping")
     if (args.score_from is None) != (args.score_sha256 is None):
         parser.error("Supply --score-from and --score-sha256 together")
     if args.score_from is not None and (

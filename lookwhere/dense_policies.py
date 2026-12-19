@@ -114,6 +114,12 @@ class FrozenPolicies(nn.Module):
             self.names += ("lookthere_fixed",)
         self.requires_grad_(False).eval()
 
+    @torch.no_grad()
+    def recipient_prefix(self, images):
+        """Use the scoring prefix without computing any sparse site ranking."""
+        with _selector_precision(images.device):
+            return self._scores(images.float(), "lookwhere")[0]
+
     def _scores(self, images, name=None):
         """Device-only tensor forward. Keep host checks and ranking outside capture."""
         selector = self.transfer.model.selector

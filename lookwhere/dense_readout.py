@@ -151,13 +151,27 @@ def dense_probe_loss(features, indices, head, target, *, grid=37, valid=None, ig
     instead of retaining B full-resolution softmax tensors. Set chunk_size
     to the batch size to avoid recomputation. To preserve the chunk shape,
     retain_pixels saves each chunk for backward at the expense of more HBM.
+    Pass indices=None only for a complete, raster-ordered fitting grid. In
+    this case each cell is observed and there is no sparse interpolation.
     """
     if target.ndim != 3 or len(target) != len(features):
         raise ValueError("Expected one [H,W] target per image")
     if type(chunk_size) is not int or chunk_size < 1:
         raise ValueError("Expected a positive image chunk_size")
     size = _spatial_size(target.shape[-2:])
-    scores = _grid_logits(features, indices, head, grid, valid, project_first)
+    if indices is None:
+        if (type(grid) is not int or grid < 1 or valid is not None or not isinstance(head, nn.Linear)
+                or features.shape != (len(target), grid**2, head.in_features)
+                or not features.is_floating_point() or not project_first):
+            raise ValueError("Expected full raster features without padding")
+        with torch.autocast(features.device.type, enabled=False):
+            dtype = torch.float64 if torch.float64 in (features.dtype, head.weight.dtype) else torch.float32
+            scores = F.linear(features.to(dtype), head.weight.to(dtype))
+            if head.bias is not None:
+                scores = scores + head.bias.to(dtype)
+            scores = scores.transpose(1, 2).reshape(len(features), -1, grid, grid)
+    else:
+        scores = _grid_logits(features, indices, head, grid, valid, project_first)
     if chunk_size >= len(scores):
         return valid_pixel_ce(_resize(scores, size), target, ignore_index=ignore_index, reduction=reduction)
 

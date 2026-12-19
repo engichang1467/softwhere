@@ -45,3 +45,19 @@ def test_block_order_and_slowest_rank():
 def test_bounded_comparison_cannot_become_a_full_fit(opts):
     with pytest.raises(SystemExit):
         dense_replay.main([*opts, "--output", "unused"])
+
+
+@pytest.mark.parametrize("change", ["trace-core", "trace-retained"])
+def test_short_profiler_stays_bounded(change, monkeypatch):
+    from types import SimpleNamespace
+    from contextlib import nullcontext
+
+    calls = []
+    ctx = SimpleNamespace()
+    monkeypatch.setattr(dense_replay, "ray_client", lambda _: nullcontext())
+    monkeypatch.setattr(dense_replay, "init_distributed", lambda: ctx)
+    monkeypatch.setattr(dense_replay, "cleanup_distributed", lambda: None)
+    monkeypatch.setattr(burst, "execute", lambda args, ctx, **kw: calls.append((args.mode, args.change)))
+    monkeypatch.setattr(dense_replay, "execute", lambda *args: pytest.fail("entered full fit"))
+    dense_replay.main(["speed", "--output", "unused", "--change", change, "--loader", "ray-core"])
+    assert calls == [("speed", change)]

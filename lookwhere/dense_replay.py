@@ -114,7 +114,10 @@ def _prepare(args, ctx):
         assignment_counts=dict(Counter(assignment.values())), donor_sha256=digest(donors),
     )
     if ctx.is_main:
-        print(f"Verified {len(train)} fitting and {len(evaluation)} {info['evaluation_split']} rows", flush=True)
+        if args.mode == "speed":
+            print(f"Verified index of {len(train)} fit rows for bounded timing only", flush=True)
+        else:
+            print(f"Verified {len(train)} fitting and {len(evaluation)} {info['evaluation_split']} rows", flush=True)
     return policies, train, evaluation, hashes, assignment, info, groups
 
 
@@ -347,7 +350,8 @@ def execute(args, ctx):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("mode", choices=("smoke", "pilot", "study-a", "speed"))
-    parser.add_argument("--change", choices=("transport", "index", "memory", "combined"))
+    parser.add_argument("--change", choices=("transport", "index", "memory", "combined",
+                                             "trace-core", "trace-retained"))
     parser.add_argument("--root", type=Path, default=Path("personal/dense-data"))
     parser.add_argument("--audit", type=Path, default=Path("personal/ade-audit"))
     parser.add_argument("--assets", type=Path, default=Path("personal/dense-assets"))
@@ -376,7 +380,8 @@ def main(argv=None):
     if (args.mode == "speed") != (args.change is not None):
         parser.error("Use --change only with speed, and always specify it there")
     if args.mode == "speed" and (args.resume or args.profile or args.common or args.loader != "ray-core"
-                                 or args.budgets != [72] or args.chunk != 1 or args.policy_batch != 1):
+                                 or args.budgets != [72] or args.chunk != 1 or args.policy_batch != 1
+                                 or args.metric_workers or args.score_chunk is not None):
         parser.error("The speed check uses its own paired settings")
     if args.transfer_window > 1 and (args.policy_batch != 1 or args.mode != "pilot" or args.profile):
         parser.error("Grouped transfers require a single-policy extractor in an unprofiled pilot")

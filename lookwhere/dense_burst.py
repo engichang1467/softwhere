@@ -1,5 +1,6 @@
 """Bounded, unprofiled input and activation tests on the complete ADE training index."""
 
+import json
 import statistics
 import time
 
@@ -110,13 +111,83 @@ def summarize(rows, order):
                 all_over_five=all(p["gain_pct"] > 5 for p in pairs))
 
 
+def _profile_arm(ctx, args, policies, assignment, config, ref, windows, arm, barrier, open_output):
+    """Time one continuous stream, then trace eight distinct steps separately."""
+    import ray
+    from .device_utils import synchronize
+    from .wandb_xprof import XProfCapture, finish_distributed_run, init_wandb_run
+
+    decode, retain = ARMS[arm]
+    n = 4 * STEPS
+    config.update(profile_fit=True, profile_policy=arm, arms=[arm], pairs=0, measured_steps_per_arm=n,
+                  train_count=BATCH * n, retain_pixels=retain, loader=arm)
+    open_output(args.output, config, False, ctx)
+    probe, opt = create_probe(args.seed, ctx.device)
+    plan = [b for window in windows for b in window]
+    reader = decode(ray, ref, plan, args.workers)
+
+    def step():
+        stats = train_step(policies, probe, opt, next(reader), assignment, ctx.device, chunk=1,
+                           retain_pixels=retain)
+        if stats["rows"] != BATCH:
+            raise RuntimeError("Incomplete probe update")
+        return stats
+
+    folder = args.output / "xprof" / f"rank-{ctx.rank}"
+    history = []
+    with init_wandb_run(name=args.output.name, job_type="dense-speed", device=ctx.device,
+                        enabled=ctx.is_main, config=config, tags=["ade150", "profile", arm]) as run:
+        try:
+            for _ in range(WARMUP):
+                step()
+            barrier(ctx)
+            stamp = time.time()
+            started = time.perf_counter()
+            for _ in range(n):
+                history.append(step())
+            barrier(ctx)
+            elapsed = time.perf_counter() - started
+            report = dict(start_unix=stamp, stop_unix=time.time(), elapsed_s=elapsed, trace_sha256=digest(history))
+            write_json(args.output / f"rank-{ctx.rank}.json", report)
+            barrier(ctx)
+            with XProfCapture(ctx.device, args.output.name, 8, enabled=True, start_step=3, active_steps=5,
+                              profile_dir=folder) as trace:
+                for i in range(8):
+                    with trace.step_context(i, label="dense_probe_fit"):
+                        step()
+                        synchronize(ctx.device)
+        finally:
+            reader.close()
+        if not any(folder.rglob("*.xplane.pb")):
+            raise RuntimeError("Missing per-chip profile")
+        barrier(ctx)
+        if ctx.is_main:
+            records = [json.loads((args.output / f"rank-{i}.json").read_bytes()) for i in range(4)]
+            if len({r["trace_sha256"] for r in records}) != 1:
+                raise RuntimeError("Training traces disagree between ranks")
+            for i, stats in enumerate(history, 1):
+                run.log({"probe/step": i, **{f"probe/{k}": v for k, v in stats.items()}})
+            rate = n * BATCH / max(r["elapsed_s"] for r in records)
+            result = dict(images_s=rate, trace_sha256=report["trace_sha256"],
+                          ranks_sha256=digest(records), identity=digest(config))
+            trace.log_to_wandb(run, title=f"Probe training · {arm} · queue {args.workers}")
+            run.summary.update(result)
+            write_json(args.output / "metrics.json", dict(config=config, result=result,
+                       wandb_url=run.url, wandb_id=run.id))
+            print(f"Warm {arm} throughput {rate:.2f} images/s", flush=True)
+    finish_distributed_run(ctx)
+    if ctx.is_main:
+        write_json(args.output / "complete.json", result)
+
+
 def execute(args, ctx, *, prepare, barrier, open_output):
     import ray
     from .wandb_xprof import finish_distributed_run, init_wandb_run
 
-    if args.mode != "speed" or args.change not in TESTS or args.workers not in (2, 3):
+    profile = args.change in ("trace-core", "trace-retained")
+    if args.mode != "speed" or (not profile and args.change not in TESTS) or args.workers not in (2, 3):
         raise ValueError("Expected a bounded comparison on two or three CPU workers per rank")
-    order = TESTS[args.change]
+    order = TESTS.get(args.change, ())
     policies, train, _, hashes, assignment, config, _ = prepare(args, ctx)
     warmup, windows = _plan(ctx.rank, ctx.world_size, len(train))
     ref = ray.put(ReplayRows(train, hashes, args.seed, 518))
@@ -124,6 +195,9 @@ def execute(args, ctx, *, prepare, barrier, open_output):
                   index_rows=len(train), train_count=PAIRS * STEPS * BATCH, eval_count=0,
                   warmup_steps=WARMUP, measured_steps_per_arm=PAIRS * STEPS, eval_k=[],
                   loader="paired-ray", evaluation_split=None)
+    if profile:
+        return _profile_arm(ctx, args, policies, assignment, config, ref, windows,
+                            args.change.removeprefix("trace-"), barrier, open_output)
     open_output(args.output, config, False, ctx)
     history = []
     with init_wandb_run(name=args.output.name, job_type="dense-speed", device=ctx.device,
@@ -143,8 +217,6 @@ def execute(args, ctx, *, prepare, barrier, open_output):
         write_json(args.output / f"rank-{ctx.rank}.json", history)
         barrier(ctx)
         if ctx.is_main:
-            import json
-
             rows = [json.loads((args.output / f"rank-{r}.json").read_bytes()) for r in range(4)]
             result = summarize(rows, order)
             result.update(identity=digest(config), ranks_sha256=digest(rows), exact=True)

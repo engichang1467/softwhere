@@ -1,6 +1,7 @@
 """Selection-only replay. Adapt the affine probe, never the feature extractors."""
 
 import hashlib
+from itertools import batched
 import math
 from contextlib import contextmanager
 from pathlib import Path
@@ -164,7 +165,8 @@ def train_step(policies, probe, optimizer, batch, assignment, device, *, k=72, c
 
 @torch.no_grad()
 @_fp32_matmuls()
-def score_step(policies, probe, batch, device, *, k=72, chunk=1, common=False, verify_standalone=False):
+def score_step(policies, probe, batch, device, *, k=72, chunk=1, common=False, verify_standalone=False,
+               policy_batch=1, counts_pool=None):
     images, target, ids, real, prefix, picks, packed, _ = _select(policies, batch, k, device, probe, common)
     if verify_standalone:
         for name in ("lookwhere", "lookwhere_nms", "t242_d2", "t243_d2"):
@@ -172,20 +174,37 @@ def score_step(policies, probe, batch, device, *, k=72, chunk=1, common=False, v
             if not torch.equal(solo_ids, picks[name]) or not torch.equal(solo_prefix, prefix):
                 raise RuntimeError(f"Standalone and joint {name} selection disagree at K={k}")
     counts, checks, valid_predictions = [], [torch.isfinite(prefix).all()], []
-    for sites in picks.values():
-        features = _features(policies, images, prefix, sites)
+    if type(policy_batch) is not int or policy_batch not in (1, 2, 4):
+        raise ValueError("policy_batch must be 1, 2 or 4")
+    fingerprint = hashlib.sha256()
+    for group in batched(picks.values(), policy_batch):
+        # Concatenate complete replica batches in method order. Each group
+        # gets the same recipient image/prefix, including the final tail.
+        n = len(group)
+        inputs = images if n == 1 else images.repeat(n, 1, 1, 1)
+        starts = prefix if n == 1 else torch.cat([prefix] * n)
+        sites = group[0] if n == 1 else torch.cat(group)
+        features = _features(policies, inputs, starts, sites)
         checks.append(torch.isfinite(features).all())
         prediction = dense_argmax(features, sites, probe, size=target.shape[-2:], chunk_size=chunk)
-        if prediction.dtype not in (torch.int32, torch.int64) or prediction.shape != target.shape:
+        if prediction.dtype not in (torch.int32, torch.int64) or prediction.shape != (n * len(images), *target.shape[-2:]):
             raise ValueError("Invalid prediction shape or dtype")
         valid_predictions.append(((prediction >= 0) & (prediction < probe.out_features)).all())
-        # IDs 0..254 are lossless in a byte. Keep the full counts in host int64.
-        counts.append(image_counts(prediction.to(torch.uint8).cpu(), target, classes=probe.out_features))
+        for labels in prediction.to(torch.uint8).cpu().split(len(images)):
+            if counts_pool is None:
+                counts.append(image_counts(labels, target, classes=probe.out_features))
+            else:
+                # Only host tensors and integer counting enter the pool. The
+                # bounded lifetime of one score step preserves error handling.
+                counts.append(counts_pool.submit(image_counts, labels, target, probe.out_features))
+            fingerprint.update(labels[real].contiguous().numpy().tobytes())
+    if counts_pool is not None:
+        counts = [future.result() for future in counts]
     if not torch.stack(valid_predictions).all():
         raise ValueError("Invalid prediction before byte conversion")
     if not torch.stack(checks).all():
         raise FloatingPointError("Nonfinite selector prefix or extracted features")
-    return dict(ids=np.asarray(ids)[real.numpy()], methods=tuple(picks),
+    return dict(predictions_sha256=fingerprint.hexdigest(), ids=np.asarray(ids)[real.numpy()], methods=tuple(picks),
                 sites=packed[:, real].transpose(0, 1).numpy().astype(np.int16),
                 counts=np.stack(counts, axis=1)[real.numpy()])
 

@@ -4,6 +4,8 @@ Use python -m lookwhere.dense_replay. This module never creates cloud resources.
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from collections import Counter
 import hashlib
 import json
@@ -78,6 +80,7 @@ def _prepare(args, ctx):
         profile_policy=f"t2{args.seed}_d2" if args.profile else None,
         world_size=ctx.world_size, batch=ctx.world_size if smoke else 32, train_k=72,
         loader=args.loader, workers=args.workers, chunk=args.chunk,
+        score_chunk=args.score_chunk, policy_batch=args.policy_batch, metric_workers=args.metric_workers,
         eval_k=list(args.budgets), train_count=len(train), eval_count=len(evaluation),
         grid=37, resolution=518, maps=4, distance=2, probe="768x150", optimizer="AdamW",
         learning_rate=0.001, weight_decay=0.01, epochs=1, assignment_sha256=digest(assignment),
@@ -163,18 +166,24 @@ def _profile(args, ctx, policies, probe, loader, run):
             with trace.step_context(step, label=method), torch.no_grad(), _fp32_matmuls():
                 images = next(reader)[0].contiguous().to(ctx.device)
                 prefix, sites = policies.select_one(images, 72, method)
+                if args.policy_batch > 1:
+                    # Isolate shape and memory costs. Replicating this one
+                    # policy is not a throughput or accuracy comparison.
+                    images = torch.cat([images] * args.policy_batch)
+                    prefix = torch.cat([prefix] * args.policy_batch)
+                    sites = torch.cat([sites] * args.policy_batch)
                 features = _features(policies, images, prefix, sites)
-                labels = dense_argmax(features, sites, probe, chunk_size=args.chunk)
+                labels = dense_argmax(features, sites, probe, chunk_size=args.score_chunk)
                 labels.to(torch.uint8).cpu()
                 synchronize(ctx.device)
     _barrier(ctx)
     if ctx.is_main:
-        trace.log_to_wandb(run, title=f"{args.mode} standalone {method} at K=72")
+        trace.log_to_wandb(run, title=f"{args.mode} {method} × {args.policy_batch} at K=72")
     _barrier(ctx)
     if not any(folder.rglob("*.xplane.pb")):
         raise RuntimeError("No XProf trace. Keep scoring results and diagnose profiling separately.")
 
-def _evaluate(args, ctx, evaluation, hashes, policies, probe, groups, info, run):
+def _evaluate(args, ctx, evaluation, hashes, policies, probe, groups, info, run, counts_pool):
     loader = loader_for(args.loader, evaluation, hashes, args.seed, ctx, info["batch"], args.workers)
     readout_sha = hashlib.sha256((args.output / "readout.pt").read_bytes()).hexdigest()
     identity = digest([info, readout_sha])
@@ -186,7 +195,8 @@ def _evaluate(args, ctx, evaluation, hashes, policies, probe, groups, info, run)
         results, batch_times = [], []
         previous = started
         for i, rows in enumerate(loader, 1):
-            results.append(score_step(policies, probe, rows, ctx.device, k=k, chunk=args.chunk,
+            results.append(score_step(policies, probe, rows, ctx.device, k=k, chunk=args.score_chunk,
+                                      policy_batch=args.policy_batch, counts_pool=counts_pool,
                                       common=args.common and k == 72, verify_standalone=args.mode == "smoke"))
             now = time.perf_counter()
             batch_times.append(now - previous)
@@ -197,7 +207,8 @@ def _evaluate(args, ctx, evaluation, hashes, policies, probe, groups, info, run)
         elapsed = time.perf_counter() - started
         write_json(args.output / f"k{k}-time-{ctx.rank}.json",
                    dict(start_unix=wall_start, stop_unix=time.time(), elapsed_s=elapsed, rank=ctx.rank,
-                        input_wait_s=loader.wait, batch_s=batch_times))
+                        input_wait_s=loader.wait, batch_s=batch_times,
+                        predictions_sha256=digest([r["predictions_sha256"] for r in results])))
         shards = [args.output / f"k{k}-rank{rank}.npz" for rank in range(ctx.world_size)]
         save_rank(shards[ctx.rank], results, identity=identity, rank=ctx.rank, k=k)
         del results
@@ -208,6 +219,7 @@ def _evaluate(args, ctx, evaluation, hashes, policies, probe, groups, info, run)
             merged = merge_ranks(shards, [row.id for row in evaluation], identity=identity, k=k)
             detail = dict(images=len(merged["ids"]), policies=len(merged["methods"]),
                           shard_sha256=merged["shard_sha256"], selection_sha256=merged["selection_sha256"])
+            detail["predictions_sha256"] = digest([t["predictions_sha256"] for t in timing])
             report[str(k)] = detail
             if groups is not None:
                 from .dense_analysis import analyze_replay
@@ -238,6 +250,7 @@ def _evaluate(args, ctx, evaluation, hashes, policies, probe, groups, info, run)
                     for method, values in coverage["methods"].items():
                         metrics[f"k{k}/{method}/crowded_recall_pct"] = values["crowded_recall_pct"]
                     run.log(metrics)
+                    run.summary[f"k{k}_predictions_sha256"] = detail["predictions_sha256"]
                     run.summary[f"k{k}_selection_sha256"] = merged["selection_sha256"]
             write_json(args.output / f"k{k}-report.json", detail)
         _barrier(ctx)
@@ -258,7 +271,8 @@ def execute(args, ctx):
     with init_wandb_run(name=args.output.name, job_type="dense-replay", device=ctx.device,
                         enabled=logging, config=info, tags=["ade150", "frozen-probe", args.mode]) as run:
         probe = _fit(args, ctx, train, hashes, assignment, policies, info, run)
-        report = _evaluate(args, ctx, evaluation, hashes, policies, probe, groups, info, run)
+        with (ThreadPoolExecutor(args.metric_workers) if args.metric_workers else nullcontext()) as pool:
+            report = _evaluate(args, ctx, evaluation, hashes, policies, probe, groups, info, run, pool)
         if ctx.is_main:
             with (args.output / "readout.pt").open("rb") as f:
                 checksum = hashlib.file_digest(f, "sha256").hexdigest()
@@ -283,6 +297,9 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seed", type=int, choices=(42, 43), default=42)
     parser.add_argument("--budgets", type=int, choices=BUDGETS, nargs="+", default=[72])
+    parser.add_argument("--score-chunk", type=int, help="Readout chunk in evaluation only")
+    parser.add_argument("--metric-workers", type=int, choices=(0, 2, 4), default=0)
+    parser.add_argument("--policy-batch", type=int, choices=(1, 2, 4), default=1)
     parser.add_argument("--chunk", type=int, default=1)
     parser.add_argument("--loader", choices=("native", "ray-core", "ray-data"), default="native")
     parser.add_argument("--workers", type=int, default=0)
@@ -295,6 +312,10 @@ def main(argv=None):
     parser.add_argument("--common", action="store_true", help="Also replay shared allocation at K=72")
     parser.add_argument("--profile", action="store_true", help="Separate 3+5 replay after scoring")
     args = parser.parse_args(argv)
+    if args.score_chunk is None:
+        args.score_chunk = args.chunk
+    if args.score_chunk < 1 or args.score_chunk > 32:
+        parser.error("Scoring chunk must be between 1 and 32")
     if args.limit_fit is not None or args.limit_eval is not None:
         if args.mode != "pilot" or min(args.limit_fit or 0, args.limit_eval or 0) < 2:
             parser.error("Only a pilot can set both fitting and evaluation limits (at least two each)")

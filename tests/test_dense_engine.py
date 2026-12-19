@@ -207,3 +207,37 @@ def test_invalid_prediction_before_byte_conversion(monkeypatch, bad):
     monkeypatch.setattr(dense_engine, "dense_argmax", invalid)
     with pytest.raises(ValueError, match="prediction"):
         score_step(_Tiny(), _fresh()[0], _eight(), _ctx().device)
+
+
+@pytest.mark.parametrize("tile", [1, 2, 4])
+@pytest.mark.parametrize("workers", [0, 2])
+def test_packed_policy_counts_and_prediction_hash(tile, workers):
+    from concurrent.futures import ThreadPoolExecutor
+    from contextlib import nullcontext
+
+    class Three(_Tiny):
+        names = ("one", "two", "three")
+
+        def select(self, images, ids, k, *, reassigned):
+            prefix, choices = super().select(images, ids, k, reassigned=reassigned)
+            choices["three"] = choices["one"] + 200
+            return prefix, choices
+
+    evaluator = Three()
+    probe = _fresh()[0]
+    images, target, ids, donors, real = _eight()
+    real[-1] = False
+    target[-1].fill_(255)
+    batch = (images, target, ids, donors, real)
+    ref = score_step(evaluator, probe, batch, _ctx().device)
+    with (ThreadPoolExecutor(workers) if workers else nullcontext()) as pool:
+        trial = score_step(evaluator, probe, batch, _ctx().device, chunk=8, policy_batch=tile, counts_pool=pool)
+    for key in ("methods", "predictions_sha256"):
+        assert trial[key] == ref[key]
+    for key in ("ids", "sites", "counts"):
+        np.testing.assert_array_equal(trial[key], ref[key])
+
+
+def test_reject_unknown_policy_batch():
+    with pytest.raises(ValueError, match="policy_batch"):
+        score_step(_Tiny(), _fresh()[0], _eight(), _ctx().device, policy_batch=3)

@@ -29,14 +29,14 @@ RECEIPTS = {
 }
 
 
-def session(keys, scenes, seed, preflight, rotate):
+def session(keys, scenes, seed, preflight, rotate, *, policies=METHODS):
     """Rotate whole reversed-order pairs together, preserving within-block order."""
-    plan = schedule(keys, scenes, seed, preflight=preflight)
+    plan = schedule(keys, scenes, seed, preflight=preflight, policies=policies)
     if rotate:
         blocks = plan["blocks"]
         plan["blocks"] = [dict(block, rank=(block["rank"] + 1) % 4)
                           for block in blocks[-1:] + blocks[:-1]]
-        validate_schedule(plan, scenes, preflight)
+        validate_schedule(plan, scenes, preflight, policies)
     return plan
 
 
@@ -60,7 +60,7 @@ def factorial(own, keys, donors):
     return panel
 
 
-def check_gaps(own):
+def check_gaps(own, *, capped=False):
     """Audit the registered slots with a second Euclidean implementation.
 
     Process a bounded number of donors at once. Build the initial distance field
@@ -82,8 +82,15 @@ def check_gaps(own):
             for j in fixed:
                 np.minimum(dist, table[ref[:, j]], out=dist)
             np.put_along_axis(dist, ref.astype(np.int64), -1, axis=1)
+            if capped:
+                edge = np.minimum.reduce([y, x, 36-y, 36-x]) == 0
+                allowance = edge[ref[:, slots]].sum(1)
             for j in slots:
+                if capped:
+                    dist[np.ix_(allowance == 0, edge)] = -1
                 picked = dist.argmax(axis=1)
+                if capped:
+                    allowance -= edge[picked]
                 if not np.array_equal(picked, filled[start:start + 64, j]):
                     raise ValueError("Unexpected completion order or tie")
                 np.minimum(dist, table[picked], out=dist)

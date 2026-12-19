@@ -89,16 +89,15 @@ def geometry(sites):
     return result
 
 
-def block_stats(ns):
-    if ns.shape != (32, 32, len(METHODS)) or ns.dtype.kind != "i" or ns.min() <= 0:
+def block_stats(ns, *, methods=METHODS, candidates=("soft_gap4", "soft_gap8")):
+    if ns.shape != (32, 32, len(methods)) or ns.dtype.kind != "i" or ns.min() <= 0:
         raise ValueError("Require the entire warm latency matrix")
     rng = np.random.default_rng(42)
     samples = rng.integers(32, size=(20_000, 32))
-    times = {m: ns[:, :, j] / 1e6 for j, m in enumerate(METHODS)}
+    times = {m: ns[:, :, j] / 1e6 for j, m in enumerate(methods)}
     result = {}
-    for n in (4, 8):
-        name = f"soft_gap{n}"
-        for ref in METHODS:
+    for name in candidates:
+        for ref in methods:
             if ref == name:
                 continue
             a, b = times[name], times[ref]

@@ -1,0 +1,4 @@
+attempt,exclusion,run,evidence,xprof
+smoke42,superseded,https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/g1smkecq,https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/pr55-evidence/credit-42-smoke-g1smkecq/v0,https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-g1smkecq/v0
+smoke43,superseded,https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/og4ehnsj,https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/pr55-evidence/credit-43-smoke-og4ehnsj/v0,https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-og4ehnsj/v0
+targets42,failed at teardown,https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/s6mnjk3g,https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/pr55-evidence/credit-42-targets-s6mnjk3g/v0,https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-s6mnjk3g/v0

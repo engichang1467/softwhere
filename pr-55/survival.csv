@@ -1,0 +1,5 @@
+seed,arm,frozen_accepted,fresh_accepted,both,neither,original_eligible,alternative_eligible,both_eligible,original_same_slot,original_same_map,original_anywhere,alternative_same_slot,alternative_same_map,alternative_anywhere,same_pair,same_pair_accepted,repriced_accepted,exchange_flips,replay_flips,repriced_conflict,repriced_legal,repriced_void,repriced_tie,repriced_exchange_flips,repriced_replay_flips,changed_sites,changed_slots
+42,live_exchange,1726,1464,823,813,1110,1160,1086,203,1131,1134,3,22,72,186,181,1052,39,48,34,1052,0,0,302,327,677,6317
+42,live_replay,1726,1455,788,861,1105,1158,1080,207,1126,1129,1,19,66,190,188,1051,45,61,29,1051,0,0,316,348,646,5919
+43,live_exchange,1759,1496,820,831,1189,1222,1150,260,1141,1146,7,27,77,224,219,1119,58,65,31,1119,0,0,337,371,707,6624
+43,live_replay,1759,1498,855,814,1186,1214,1148,255,1150,1155,5,28,79,225,219,1115,50,55,33,1115,0,0,317,352,653,6180

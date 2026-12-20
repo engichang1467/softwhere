@@ -1,0 +1,7 @@
+seed,source,attempts,accepted,excluded,no_neighbor,conflict,fallback,void,tie,legal,scored,changed,changed_order,exchange_only,replay_only,robust,reversed
+42,cached,2272,1726,546,18,526,0,2,0,1728,1726,454,454,96,69,163,165
+42,live_exchange,2272,1819,453,15,436,0,2,0,1821,1819,488,488,100,83,178,183
+42,live_replay,2272,1808,464,11,451,0,2,0,1810,1808,482,482,82,77,156,159
+43,cached,2272,1759,513,18,493,0,2,0,1761,1759,482,482,111,71,176,182
+43,live_exchange,2272,1839,433,14,416,0,2,1,1842,1840,504,504,112,76,178,188
+43,live_replay,2272,1844,428,6,418,0,2,2,1848,1846,465,465,89,86,166,175

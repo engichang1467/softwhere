@@ -1,0 +1,3 @@
+seed,interaction_adj_low,miou_gain,miou_adj_low,miou_vs_control,crowded_vs_exchange,crowded_vs_control,pass
+42,False,False,False,True,False,True,False
+43,False,False,False,True,True,True,False

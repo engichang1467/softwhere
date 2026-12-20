@@ -16,11 +16,12 @@ import re
 from tempfile import TemporaryDirectory
 
 from .dense_credit_profile import profile_figures
-from .dense_credit_public import LIVE_MEASURED
+from .dense_credit_protocol import protocol, select_study
+from .dense_credit_public import PINS
 from .dense_credit_readback import _file, _local, _sha
 
 
-MEASURED = "43f6baddc0320886433aa0f9ada10c8a696e19c3"
+MEASURED = PINS["pr54"]
 ARMS = ("smoke", "targets", "control", "exchange", "replay", "exchange1", "replay1")
 CELLS = tuple((seed, arm) for seed in (42, 43) for arm in ARMS)
 
@@ -41,16 +42,17 @@ def _remember(seen, key, value):
     pool.add(value)
 
 
-def _prepare(checks, seed, arm, seen, *, live=False):
+def _prepare(checks, seed, arm, seen, *, live=False, weight=False):
     tag = f"{arm}{seed}"
-    series = "pr55" if live else "pr54"
+    series = protocol(live, weight).series
     root = Path("personal") / f"{series}-{tag}" / f"credit-{seed}"
     identity = dict(seed=seed, arm=arm, role=arm if arm in ("smoke", "targets") else "train")
     _require(root.with_suffix(".status").is_file() and (root.parent / "confirmed.sha256").is_file(),
              "Missing launcher confirmation")
     done, _, sources = _local(root)
     cfg = done["config"]
-    _require(cfg["commit"] == (LIVE_MEASURED if live else MEASURED) and all(cfg[k] == v for k, v in identity.items())
+    _require(cfg["commit"] == PINS[series] and cfg.get("study", "pr54") == series
+              and all(cfg[k] == v for k, v in identity.items())
              and cfg["steps"] == (10 if arm == "smoke" else 568), "Wrong measured job")
     _remember(seen, "run", done["run_id"])
     capture = _file(checks, checks / tag / "capture.json").read_bytes()
@@ -117,14 +119,15 @@ def _verify(row, reference, index, report, plots, seen):
                 monitor_metrics_sha256=_digest(report["monitor"]), figures=figures)
 
 
-def audit(checks: Path, output: Path, *, live=False):
+def audit(checks: Path, output: Path, *, live=False, weight=False):
     """Seal a fresh directory only after every cell, metric and file matches."""
     checks, output = Path(checks), Path(output)
     _require(not output.exists() and not output.is_symlink(), "Choose a fresh audit directory")
     seen = {}
-    if live:
-        arms = ("smoke", "targets", "control", "exchange", "replay", "live_exchange", "live_replay")
-        jobs = [_prepare(checks, seed, arm, seen, live=True) for seed in (42, 43) for arm in arms]
+    study = protocol(live, weight)
+    if live or weight:
+        jobs = [_prepare(checks, seed, arm, seen, live=live, weight=weight)
+                for seed in (42, 43) for arm in study.cells]
     else:
         jobs = [_prepare(checks, seed, arm, seen) for seed, arm in CELLS]
     with TemporaryDirectory(dir=output.parent) as temp:
@@ -135,9 +138,10 @@ def audit(checks: Path, output: Path, *, live=False):
         reports = profile_figures([row for row, _, _ in jobs], plots)
         records = [_verify(*job, report, plots, seen) for job, report in zip(jobs, reports, strict=True)]
         names = {name for record in records for name in record["figures"]}
-        _require(len(records) == 14 and len(names) == 28 and {p.name for p in plots.iterdir()} == names,
+        _require(len(records) == len(jobs) and len(names) == 2 * len(jobs)
+                 and {p.name for p in plots.iterdir()} == names,
                  "Incomplete or unexpected plot inventory")
-        result = dict(measured_commit=LIVE_MEASURED if live else MEASURED, runs=records, plots=len(names),
+        result = dict(measured_commit=PINS[study.series], runs=records, plots=len(names),
                       monitor_source="local monitor.jsonl at audit time")
         with (stage / "audit.json").open("x", encoding="utf-8") as stream:
             json.dump(result, stream, indent=2, sort_keys=True, allow_nan=False)
@@ -151,11 +155,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checks", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--live-study", action="store_true")
+    select_study(parser)
     args = parser.parse_args()
     os.umask(0o077)
-    audit(args.checks, args.output, live=args.live_study)
-    print("Verified 14 jobs, 56 rank captures and 28 profile plots.")
+    result = audit(args.checks, args.output, live=args.live_study, weight=args.weight_study)
+    jobs = len(result["runs"])
+    print(f"Verified {jobs} jobs, {4 * jobs} rank captures and {result['plots']} profile plots.")
 
 
 if __name__ == "__main__":

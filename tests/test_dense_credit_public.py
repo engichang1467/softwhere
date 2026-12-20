@@ -1,11 +1,12 @@
-"""Synthetic PR54 receipts only. No host archives, model imports or W&B."""
+"""Synthetic credit receipts only. No host archives, model imports or W&B."""
 
 import hashlib
 import json
 
 import pytest
 
-from lookwhere.dense_credit_public import public_job
+from lookwhere.dense_credit_protocol import WEIGHT
+from lookwhere.dense_credit_public import PINS, public_job
 
 
 def sha(value):
@@ -42,7 +43,7 @@ def metrics(role):
     return result
 
 
-def job(seed=43, arm="replay", monitor=True, legacy=False):
+def job(seed=43, arm="replay", monitor=True, legacy=False, protocol=None):
     role = arm if arm in ("targets", "smoke") else "train"
     identity = dict(seed=seed, role=role, arm=arm)
     stored = "a" * 64
@@ -55,6 +56,8 @@ def job(seed=43, arm="replay", monitor=True, legacy=False):
                task="valid_pixel_ce", deadband=1e-6, gate_temperature=0.25, inference_batch=1,
                optimizer="AdamW", learning_rate=3e-5, weight_decay=0.01, clip=1.0,
                cadence=0 if role != "train" or arm == "control" else 1 if arm.endswith("1") else 8)
+    if protocol is not None:
+        cfg.update(study=protocol.series, commit=PINS[protocol.series], cadence=protocol.period(arm))
     if role == "train":
         cfg["labels_sha256"] = stored
     stem = f"credit-{seed}-{role}-{arm}"
@@ -96,7 +99,7 @@ def job(seed=43, arm="replay", monitor=True, legacy=False):
                  media=dict(roofline=stored, dashboard=sha("dashboard")))
     files = {k.removesuffix("_sha256") + ".json": v for k, v in hashes.items()}
     files["config.json"] = sha(cfg)
-    for kind, name, members in zip(("pr54-evidence", "xprof-profile"), names, (files, planes), strict=True):
+    for kind, name, members in zip((cfg.get("study", "pr54") + "-evidence", "xprof-profile"), names, (files, planes), strict=True):
         audit["artifacts"][kind] = dict(name=name + ":v2", url=f"{base}/artifacts/{kind}/{name}/v2",
                                         files=4, bytes=812, sha256=members)
     return done, audit, capture
@@ -190,3 +193,26 @@ def test_identity_and_membership(attack):
         audit["media"].clear()
     with pytest.raises(ValueError):
         public_job(done, audit, capture)
+
+
+@pytest.mark.parametrize("seed", [42, 43])
+@pytest.mark.parametrize("arm", WEIGHT.cells)
+def test_weight_receipts_are_study_specific(seed, arm):
+    rows = job(seed, arm, protocol=WEIGHT)
+    assert public_job(*rows) == rows
+    rows[1]["artifacts"]["pr55-evidence"] = rows[1]["artifacts"].pop("pr56-evidence")
+    with pytest.raises(ValueError):
+        public_job(*rows)
+
+
+def test_weight_receipts_reject_live_cadence_even_when_rehashed():
+    class Counterfeit:
+        series = WEIGHT.series
+
+        @staticmethod
+        def period(arm):
+            return 8
+
+    rows = job(43, "flip_replay", protocol=Counterfeit)
+    with pytest.raises(ValueError):
+        public_job(*rows)

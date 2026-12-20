@@ -221,7 +221,10 @@ def _proofs(root, identity):
 
 def _job(row, seen):
     seed, role, arm = row["seed"], row["role"], row["arm"]
-    _require(type(seed) is int and seed in (42, 43) and arm in ARMS, "Unknown seed or arm")
+    from .dense_tile_contract import TILE
+
+    _require(type(seed) is int and seed in (42, 43)
+             and (arm in ARMS or (arm in TILE.arms and role == "score")), "Unknown seed or arm")
     roles = (arm,) if arm in ("targets", "smoke") else ("train", "eval", "evaluation", "score")
     _require(role in roles, "Unknown capture role")
     root = Path(row["root"])

@@ -39,7 +39,7 @@ _HITS = {42: ((6555, 7171, 4122), (5136, 5559, 3304)),
          43: ((6542, 7171, 4122), (5123, 5559, 3304))}
 
 
-def _score(root, keys, seed):
+def _score(root, keys, seed, *, return_panel=False):
     if _checksum(root / "complete.json") != _SCORE[seed]:
         raise ValueError("Unrecognized PR #53 score receipt")
     info, report = confirmed(root, device_check=hardware)
@@ -69,6 +69,10 @@ def _score(root, keys, seed):
             raise ValueError("PR #53 full-mask scores changed")
     if (sites[:, METHODS.index("grid72")] != grid(72)).any():
         raise ValueError("Changed PR #53 grid geometry")
+    if return_panel:
+        return {name: {field: value[:, j] for field, value in panel.items()
+                       if field in ("sites", "counts", "masks", "features")}
+                for name, j in zip(_METHODS, columns, strict=True)}
     return sites[:, columns], panel["counts"][:, columns]
 
 

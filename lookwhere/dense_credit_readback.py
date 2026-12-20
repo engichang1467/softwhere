@@ -101,12 +101,16 @@ def _local(root):
     done = _json(root, "complete.json")
     cfg, metrics = done["config"], done["metrics"]
     seed, arm, role = cfg["seed"], cfg["arm"], cfg["role"]
-    study = next((p for p in STUDIES if p.series == cfg.get("study", "pr54")), None)
+    from .dense_tile_contract import TILE
+    study = next((p for p in (*STUDIES, TILE) if p.series == cfg.get("study", "pr54")), None)
+    expected_role = arm if arm in ("targets", "smoke") else ("score" if study == TILE else "train")
     _require(type(seed) is int and seed in (42, 43) and study is not None and arm in study.cells
-             and role == (arm if arm in ("targets", "smoke") else "train")
+             and role == expected_role
              and cfg["world_size"] == 4 and re.fullmatch("[0-9a-f]{40}", cfg["commit"]),
              "Invalid credit configuration")
     # A missing --weight-study otherwise selects PR54 for shared arm names.
+    if root.parent.name.startswith("pr58-"):
+        _require(study == TILE, "Wrong study for tile group")
     if root.parent.name.startswith("pr57-"):
         _require(study == RETENTION, "Wrong study for PR57 group")
     if root.parent.name.startswith("pr56-"):
@@ -121,20 +125,38 @@ def _local(root):
     stored = _json(root, "metrics.json")
     _require(_digest(stored) in (_digest(metrics), _digest(dict(config=cfg, metrics=metrics))),
              "Local metrics mismatch")
-    if study in (WEIGHT, RETENTION) or "history_sha256" in done:
+    if study in (WEIGHT, RETENTION, TILE) or "history_sha256" in done:
         _require(done.get("history_sha256") == _sha(files["history.json"]), "Invalid history checksum")
     names = [f"credit-{seed}-{arm}-{match[2]}", f"xprof-{match[2]}"]
     _require(done.get("artifacts", names) == names, "Wrong recorded artifact names")
     # The shell finalizes its receipt only after both torchrun and Ray exit.
     status = root.with_suffix(".status")
     seal = root.parent / "confirmed.sha256"
-    if study in (WEIGHT, RETENTION) or status.exists() or seal.exists():
+    if study in (WEIGHT, RETENTION, TILE) or status.exists() or seal.exists():
         fields = _file(root.parent, seal).read_text().strip().split(maxsplit=1)
         _require(len(fields) == 2, "Malformed launcher confirmation")
         checksum, filename = fields
         _require(Path(filename).resolve() == (root / "complete.json").resolve()
                  and checksum == _sha(root / "complete.json")
                  and _file(root.parent, status).read_text().strip() == "0", "Unconfirmed launcher exit")
+    if study == TILE:
+        from .dense_ownership_run import bindings
+        from .dense_tile_contract import order, verify_scope
+        from .dense_tile_windows import windows
+
+        verify_scope(cfg, metrics, _json(root, "history.json"))
+        windows(root)
+        proof = _json(root, "evaluation.json")
+        _require(set(proof) == set(order(seed, arm)) and _digest(proof) == done["evaluation_sha256"]
+                 and _digest(bindings(root)) == done["bindings_sha256"], "Changed tile evaluation")
+        for name, receipt in proof.items():
+            _require(receipt["head_sha256"] == cfg["initial_sha256"]
+                     and receipt["probe_sha256"] == cfg["probe_sha256"]
+                     and receipt["shards"] == [_sha(_file(root, root / name / f"evaluation-{rank}.npz"))
+                                                for rank in range(4)], "Changed tile shard or model")
+        _require(_sha(_file(root, root / "monitor.jsonl"))
+                 == _file(root.parent, root.parent / "monitor.sha256").read_text().strip(),
+                 "Changed tile telemetry")
     if study == RETENTION:
         from .dense_retention_audit import verify_scope
 
@@ -207,16 +229,18 @@ def _history(run, root, cfg):
     """Compare every rank-zero logged step, ignoring unrelated profiler rows."""
     history = _json(root, "history.json")
     stages = {"targets": "target_rank0", "train": "fit"}
+    if cfg.get("study") == "pr58":
+        stages = {"score": "score"}
     expected = set(stages) if cfg["role"] == "smoke" else {cfg["role"]}
     _require(set(history) == expected and type(cfg["steps"]) is int and cfg["steps"] > 0
              and all(len(rows) == cfg["steps"] for rows in history.values()), "Invalid history lengths")
     counts = dict.fromkeys(expected, 0)
     for row in run.scan_history():
-        if cfg.get("study") in (WEIGHT.series, RETENTION.series):
+        if cfg.get("study") in (WEIGHT.series, RETENTION.series, "pr58"):
             logged = [k for k, prefix in stages.items() if row.get(prefix + "/index") is not None]
             if logged:
                 pending = [k for k in stages if k in expected and counts[k] < cfg["steps"]]
-                _require(logged == pending[:1], "Unexpected PR56/57 history stage")
+                _require(logged == pending[:1], "Unexpected PR56/57 history stage" if cfg["study"] != "pr58" else "Unexpected score stage")
         for key in expected:
             prefix = stages[key] + "/"
             if row.get(prefix + "index") is None:

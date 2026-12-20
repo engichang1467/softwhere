@@ -44,6 +44,9 @@ def authenticate(args, ctx, train, evaluation, cfg, groups):
     probe = _probe(args.shared, proof, seed, ctx.device)
     roots = [args.archives / g / f"budget-{s}" for g, s in zip(args.passes, (42, 43))]
     pins = [_checksum(path / "complete.json") for path in roots]
+    if role == "drift":
+        from .dense_budget_drift import prepare_drift
+        return prepare_drift(args, source, probe, roots, pins, cfg["commit"])
     plan, info = design(source, seed, role, cfg["commit"], pins)
     truth = reference(args.archives, source, seed) if ctx.is_main else None
     if ctx.is_main and roots:
@@ -122,6 +125,14 @@ def execute(args, ctx):
                 if ctx.is_main and not smoke:
                     report = collect_bursts(root, plan, keys, truth)
 
+        if role == "drift":
+            from .dense_budget_drift import collect_drift, drift_rank
+            with coordinated(ctx, "reproducing the archived predictions"):
+                drift_rank(request, evaluation, plan, truth, roots[-1], root, info, ctx.rank)
+            with coordinated(ctx, "checking pixel drift"):
+                if ctx.is_main:
+                    report = collect_drift(root, roots[-1], info, plan, keys, truth)
+
         if info["profile_by_rank"]:
             trace = isolated_profiles(ctx, root, run, request, evaluation, plan, info, defer_log=True)
             with coordinated(ctx, "independent profile checks"):
@@ -162,13 +173,17 @@ def execute(args, ctx):
 def main():
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     p.add_argument("--seed", type=int, choices=(42, 43), required=True)
-    p.add_argument("--role", choices=ROLES, required=True)
+    p.add_argument("--role", choices=(*ROLES, "drift"), required=True)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--archives", type=Path, default=Path("personal"))
     p.add_argument("--passes", nargs=2, default=[])
+    p.add_argument("--burst-group")
     args = p.parse_args()
-    if any(not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_-]*", g) for g in args.passes):
-        p.error("Expected two study group names")
+    if (args.role == "drift") != (args.burst_group is not None):
+        p.error("Supply --burst-group only for the drift audit")
+    groups = args.passes + ([args.burst_group] if args.burst_group is not None else [])
+    if any(not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_-]*", g) for g in groups):
+        p.error("Invalid study group name")
     set_inputs(args)
     os.umask(0o077)
     ctx = init_distributed()

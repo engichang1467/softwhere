@@ -259,7 +259,7 @@ def _launch_metadata() -> dict[str, str]:
         if not equals and index + 1 < len(sys.argv):
             value = sys.argv[index + 1]
         if budget:
-            if ((key == "--role" and re.fullmatch("smoke|score|probe|burst|A|B|P[0-3]", value))
+            if ((key == "--role" and re.fullmatch("smoke|score|probe|burst|drift|A|B|P[0-3]", value))
                     or (key == "--seed" and value in ("42", "43"))):
                 if key not in args:
                     args.extend((key, value))

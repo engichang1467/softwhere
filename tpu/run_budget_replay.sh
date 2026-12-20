@@ -11,11 +11,14 @@ unset WANDB_RUN_ID WANDB_RESUME WANDB_NAME WANDB_TAGS WANDB_NOTES SOFTWHERE_MAKE
 export WANDB_CONSOLE=off WANDB_DISABLE_CODE=true WANDB_SAVE_CODE=false WANDB__SAVE_REQUIREMENTS=false
 export WANDB_DISABLE_GIT=true WANDB__DISABLE_META=true WANDB__DISABLE_MACHINE_INFO=true
 export WANDB__DISABLE_STATS=true
-[[ $# == 2 && $1 =~ ^4[23]$ && $2 =~ ^(smoke|score|probe|burst|A|B|P[0-3])$ ]]
+[[ $# == 2 && $1 =~ ^4[23]$ && $2 =~ ^(smoke|score|probe|burst|drift|A|B|P[0-3])$ ]]
 name="budget-$1"
 args=(-m lookwhere.dense_budget_run --seed "$1" --role "$2")
 if [[ $2 != smoke && $2 != score ]]; then
   args+=(--passes "${PASS42:?Supply seed 42 scores}" "${PASS43:?Supply seed 43 scores}")
+fi
+if [[ $2 == drift ]]; then
+  args+=(--burst-group "${BURST:?Supply original B8 group for this seed}")
 fi
 start_study
 trial "$name" "${args[@]}"

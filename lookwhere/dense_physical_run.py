@@ -17,7 +17,9 @@ from .dense_ownership import session
 from .dense_ownership_run import bindings, device_record, profile_receipt
 from .dense_parity import _read
 from .dense_physical import BUDGETS, METHODS, PhysicalRequest, audit_layouts, encode_sites, inspect_widths
-from .dense_physical_audit import configuration, grid_pass, grid_report, isolated_profiles
+from .dense_physical_audit import (
+    configuration, grid_pass, grid_report, isolated_profiles, profile_checks,
+)
 from .dense_physical_reference import archived_controls, merge, score_rank
 from .dense_physical_stats import quality, timing_stats
 from .dense_replay import _barrier, _open_output, _prepare
@@ -178,14 +180,20 @@ def execute(args, ctx):
                     report = collect(root, plan, truth, recipients if args.preflight else keys)
                     if args.preflight:
                         report["smoke_panel"] = small
-        with coordinated(ctx, "record unprofiled outputs"):
-            if ctx.is_main:
-                write_json(root / "scoring.json", report)
+        if not args.audit_role:
+            with coordinated(ctx, "record unprofiled outputs"):
+                if ctx.is_main:
+                    write_json(root / "scoring.json", report)
         _barrier(ctx)
-        capture = isolated_profiles if args.audit_role else profile
-        capture(ctx, root, run, request, evaluation, plan, info["profile_by_rank"])
+        if args.audit_role:
+            isolated_profiles(ctx, root, run, request, evaluation, plan, info)
+        else:
+            profile(ctx, root, run, request, evaluation, plan, info["profile_by_rank"])
         with coordinated(ctx, "verify and publish run"):
             if ctx.is_main:
+                if args.audit_role:
+                    report.update(profile_checks(root, plan, info, truth, keys, report))
+                    write_json(root / "scoring.json", report)
                 proof = profile_receipt(root, info["profile_by_rank"])
                 write_json(root / "profiles.json", proof)
                 outcome = dict(identity=digest(info), scoring_sha256=digest(report),
@@ -195,8 +203,9 @@ def execute(args, ctx):
                 write_json(root / "metrics.json", dict(config=info, result=outcome,
                                                       wandb_url=run.url, wandb_id=run.id))
     finish_distributed_run(ctx)
-    if ctx.is_main:
-        write_json(root / "complete.json", outcome)
+    with coordinated(ctx, "recording completion"):
+        if ctx.is_main:
+            write_json(root / "complete.json", outcome)
 
 
 def main():

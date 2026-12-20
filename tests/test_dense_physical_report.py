@@ -107,3 +107,43 @@ def test_joint_screen_does_not_trade_off_seeds_or_two_different_programs():
     assert report.joint_screen(refs, speed)["joint_pass"] == speed
     refs[1]["quality"]["crowded_screen"] = False
     assert not any(report.joint_screen(refs, speed)["joint_pass"].values())
+
+
+def test_extra_jobs_must_follow_actual_block_and_profile_order():
+    extra = []
+    for i, (seed, role) in enumerate(report.AUDIT_ORDER):
+        start = 50 + 20 * i
+        extra.append(dict(seed=seed, role=role, grid_windows_ns=[[start, start + 6]] * 4,
+                          capture_windows_ns=[[start + j, start + j + 1] for j in (7, 9, 11, 13)]))
+    report.audit_chronology(49, extra)
+    with pytest.raises(ValueError, match="Grid precedes"):
+        report.audit_chronology(50, extra)
+    altered = deepcopy(extra)
+    altered[1]["grid_windows_ns"] = extra[0]["grid_windows_ns"]
+    with pytest.raises(ValueError, match="Grid precedes"):
+        report.audit_chronology(49, altered)
+    altered = deepcopy(extra)
+    altered[-1]["capture_windows_ns"][2] = altered[-1]["capture_windows_ns"][1]
+    with pytest.raises(ValueError, match="Overlapping"):
+        report.audit_chronology(49, altered)
+    with pytest.raises(ValueError, match="order"):
+        report.audit_chronology(49, extra[::-1])
+
+
+def test_export_never_exposes_a_partial_result_and_rejects_existing_output(tmp_path, monkeypatch):
+    out = tmp_path / "output"
+
+    def save(_base, _refs, _rows, output, fail):
+        (output / "timing.json").write_text("{}")
+        assert not out.exists()
+        if fail:
+            raise ValueError("failed final check")
+
+    monkeypatch.setattr(report, "_write", save)
+    with pytest.raises(ValueError, match="final check"):
+        report.export(tmp_path, [], [], out, True)
+    assert not out.exists() and not list(tmp_path.iterdir())
+    report.export(tmp_path, [], [], out)
+    with pytest.raises(FileExistsError):
+        report.export(tmp_path, [], [], out)
+    assert (out / "timing.json").read_text() == "{}"

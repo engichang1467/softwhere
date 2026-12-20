@@ -1,13 +1,15 @@
 """The supplemental pass checks parity. It contributes no ordinary latency rows."""
 
+from contextlib import nullcontext
 from hashlib import sha256
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 import torch
 
-from lookwhere import wandb_xprof
+from lookwhere import dense_physical_audit as audit, wandb_xprof
 from lookwhere.dense_audit import digest, write_json
 from lookwhere.dense_physical import METHODS, feature_hash
 from lookwhere.dense_physical_audit import check_prediction, configuration, grid_report
@@ -52,13 +54,14 @@ def test_cache_check_rejects_mode_token_or_mask_changes():
 def test_grid_digests_match_every_rank_and_image(tmp_path):
     cfg = configuration(base(42), "C", "rev")
     values = np.arange(2019 * 8).reshape(2019, 8).astype(str)
-    truth = {"masks": values, "features": values}
+    sites = np.zeros((2019, 8, 72), dtype=np.int64)
+    truth = {"masks": values, "features": values, "sites": sites}
     for rank in range(4):
-        rows = values[rank::4, METHODS.index("grid64")]
-        stamp = digest(rows.tolist())
+        rows = values[rank::4, METHODS.index("grid64")].tolist()
+        stamp = digest([(rank + i * 4, [0] * 64, v, v, v) for i, v in enumerate(rows)])
         write_json(tmp_path / f"grid-{rank}.json",
                    dict(rank=rank, rows=len(rows), identity=digest(cfg), grid="grid64",
-                        masks=stamp, features=stamp))
+                        observed=stamp, interval=[1, 10]))
     check = grid_report(tmp_path, cfg, truth, {})
     assert check["metrics"]["audit/verified_masks"] == 2019
     assert check["metrics"]["audit/timed"] == 0
@@ -107,3 +110,78 @@ def test_audit_does_not_accept_primary_modes(monkeypatch, tmp_path, flags):
                                       "--output", str(tmp_path / "out"), *flags])
     with pytest.raises(SystemExit, match="2"):
         engine.main()
+
+
+@pytest.mark.parametrize("mutation", ["omit", "duplicate", "swap", "live", "clock"])
+def test_grid_report_detects_partial_or_reordered_observations(mutation, tmp_path):
+    cfg = configuration(base(42), "C", "rev")
+    sites = np.zeros((2019, 8, 72), dtype=np.int64)
+    truth = {"sites": sites, "features": np.full((2019, 8), "hash"),
+             "masks": np.full((2019, 8), "mask")}
+    observed = [(i, [0] * 64, "hash", "mask", "mask") for i in range(0, 2019, 4)]
+    if mutation == "omit":
+        observed.pop()
+    if mutation == "duplicate":
+        observed[-1] = observed[0]
+    if mutation == "swap":
+        observed[1], observed[2] = observed[2], observed[1]
+    if mutation == "live":
+        observed[0] = (*observed[0][:-1], "different")
+    write_json(tmp_path / "grid-0.json", dict(rank=0, rows=505, identity=digest(cfg), grid="grid64",
+               observed=digest(observed), interval=[1, 1] if mutation == "clock" else [1, 2]))
+    with pytest.raises(ValueError, match="full pass"):
+        grid_report(tmp_path, cfg, truth, {})
+
+
+def test_profile_matches_actual_masks_and_sites_in_warm_order(tmp_path):
+    cfg = configuration(base(42), "D", "rev")
+    keys = list(range(8))
+    plan = {"warm": keys[::-1]}
+    sites = np.arange(8 * 8 * 72).reshape(8, 8, 72)
+    masks = np.arange(8 * 8).reshape(8, 8).astype(str)
+    truth = {"sites": sites, "masks": masks}
+    grid = {"grid_windows_ns": [[10, 11]] * 4}
+    for rank, name in enumerate(cfg["profile_by_rank"]):
+        observed = [(sites[i, METHODS.index(name), :int(name[-2:])].tolist(),
+                     masks[i, METHODS.index(name)]) for i in plan["warm"]]
+        write_json(tmp_path / f"capture-{rank}.json",
+                   dict(rank=rank, method=name, interval=[20 + 2 * rank, 21 + 2 * rank],
+                        identity=digest(cfg), precision="highest", observed=digest(observed)))
+    rec = audit.profile_checks(tmp_path, plan, cfg, truth, keys, grid)
+    assert len(set(rec["capture_receipts"])) == 4
+    for changed in ({"masks": masks[::-1]}, {"sites": sites + 1}):
+        with pytest.raises(ValueError, match="isolated profile"):
+            audit.profile_checks(tmp_path, plan, cfg, {**truth, **changed}, keys, grid)
+
+
+def test_isolated_profile_forces_highest_and_restores_caller_precision(monkeypatch, tmp_path):
+    seen = []
+    ctx = SimpleNamespace(is_main=True, rank=0, device="cpu", enabled=False)
+    records = [SimpleNamespace(id=i) for i in range(8)]
+    cfg = configuration(base(42), "C", "rev")
+
+    class Capture:
+        def step_context(self, i, label):
+            assert 3 <= i < 8
+            return nullcontext()
+
+        def log_to_wandb(self, *args, **kwargs):
+            pass
+
+    def request(rgb, key, target):
+        seen.append((key, torch.get_float32_matmul_precision()))
+        return np.arange(64), torch.tensor([key], dtype=torch.uint8)
+
+    monkeypatch.setattr(wandb_xprof, "XProfCapture", lambda *a, **k: nullcontext(Capture()))
+    monkeypatch.setattr(audit, "_rgb", lambda r: r.id)
+    monkeypatch.setattr(audit, "synchronize", lambda _: None)
+    monkeypatch.setattr(audit, "_barrier", lambda _: None)
+    monkeypatch.setattr(audit, "owner_turn", lambda _, i, rank, sig: nullcontext(i == rank))
+    prior = torch.get_float32_matmul_precision()
+    try:
+        torch.set_float32_matmul_precision("medium")
+        audit.isolated_profiles(ctx, tmp_path, None, request, records, {"warm": list(range(8))}, cfg)
+        assert torch.get_float32_matmul_precision() == "medium"
+        assert seen == [(i, "highest") for i in range(8)]
+    finally:
+        torch.set_float32_matmul_precision(prior)

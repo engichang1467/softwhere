@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import shlex
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
@@ -19,7 +20,7 @@ from .dense_ownership_run import device_ids, profile_receipt
 from .dense_ownership_stats import align, compare_sessions, verify_rotation
 from .dense_parity import _read
 from .dense_physical import METHODS
-from .dense_physical_audit import configuration, grid_report
+from .dense_physical_audit import configuration, grid_report, profile_checks, valid_interval
 from .dense_physical_reference import archived_controls
 from .dense_physical_run import collect, design, physical_receipt, score_report
 from .dense_physical_stats import CANDIDATES, CONTROLS, component_hits, pooled
@@ -170,26 +171,56 @@ def scene_totals(labels, scene, sites):
 
 def audit_pass(root, source, ref, role, audit_commit):
     pin = ref["audit"]
-    _, cfg, report, record = receipt(root, source, pin["seed"], role, audit_commit,
+    plan, cfg, report, record = receipt(root, source, pin["seed"], role, audit_commit,
                                     ref["root"], measured=pin["commit"])
-    require(report == grid_report(root, cfg, ref["panel"], physical_receipt(root)), "Changed grid results")
+    grid = grid_report(root, cfg, ref["panel"], physical_receipt(root))
+    grid.update(profile_checks(root, plan, cfg, ref["panel"], ref["keys"], grid))
+    require(report == grid, "Changed grid or capture results")
     require(device_ids(record["chips"]) == device_ids(pin["chips"]) and record["widths"] == pin["widths"]
             and record["reference_sha256"] == pin["receipt"] and record["lock"] == pin["lock"],
             "Changed verification binding")
     return dict(**public_record(record), method=cfg["grid_method"], metrics=report["metrics"],
-                grid_receipts=report["grid_receipts"])
+                grid_receipts=report["grid_receipts"], grid_windows_ns=report["grid_windows_ns"],
+                capture_receipts=report["capture_receipts"], capture_windows_ns=report["capture_windows_ns"])
+
+
+def audit_chronology(last, extra):
+    """Validate observed monotonic windows on this host, including the final A/B boundary."""
+    require(tuple((r["seed"], r["role"]) for r in extra) == AUDIT_ORDER, "Unexpected verification order")
+    for r in extra:
+        windows = r["grid_windows_ns"]
+        captures = r["capture_windows_ns"]
+        require(len(windows) == len(captures) == 4
+                and all(valid_interval(w) and w[0] > last for w in windows),
+                "Grid precedes the previous job or has invalid timestamps")
+        last = max(end for _, end in windows)
+        for window in captures:
+            require(valid_interval(window) and last < window[0], "Overlapping or mistimed profiles")
+            last = window[1]
 
 
 def export(base, references, rows, output, extra=None):
+    if output.exists() or output.is_symlink():
+        raise FileExistsError(output)
+    output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # Stage on the same filesystem. A failed check cannot leave a partial result.
+    with TemporaryDirectory(dir=output.parent, prefix=".physical-") as stage:
+        ready = Path(stage) / "results"
+        ready.mkdir(mode=0o700)
+        _write(base, references, rows, ready, extra)
+        if output.exists() or output.is_symlink():
+            raise FileExistsError(output)
+        ready.rename(output)
+
+
+def _write(base, references, rows, output, extra):
     timing = series(references, rows)
-    output.mkdir(mode=0o700, parents=True, exist_ok=False)
     write_json(output / "timing.json", timing)
     if extra is not None:
         records = [r["audit"] for r in references + rows] + extra
         require(len({r["run"] for r in records}) == len({r["receipt"] for r in records}) == 10,
                 "Repeated audit or W&B identity")
-        require(tuple((r["seed"], r["role"]) for r in extra) == AUDIT_ORDER,
-                "Unexpected verification order")
+        audit_chronology(rows[-1]["intervals"][-1][1], extra)
         write_json(output / "grid-audit.json", extra)
     for ref in references:
         record = public_record(ref["audit"])

@@ -102,8 +102,17 @@ in B, with two synchronization calls per active step. Keep them for
 diagnostics. C and D use the same first eight warmup inputs, profile
 one rank at a time, pair widths on the same chip within a seed, rotate
 assignments across seeds and fence once inside each active profiler
-scope. Every capture uses three warmup and five active steps. Profiler
-spans include instrumentation and cannot replace ordinary request times.
+scope. Every capture uses three warmup and five active steps. C and D
+enforce highest FP32 matmul precision for the readout, check the actual sites
+and returned masks for all eight inputs after capture, and record monotonic
+intervals across the four ranks. Profile spans include instrumentation and
+cannot replace ordinary request times.
+
+The first 42C attempt at `5a94cb35` wrote W&B media but failed libtpu
+teardown. It has no confirmation receipt. The accepted replay uses a fresh
+group. To read the original study outputs, pass `--audits c42-r1 d42 d43 c43`
+to the report command below. The original timing sessions are unchanged.
+For a new study using the group names above, the default audit list applies.
 
 ## Recompute and review
 

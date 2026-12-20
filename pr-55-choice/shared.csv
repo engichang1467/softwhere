@@ -1,0 +1,9 @@
+seed,cohort,arm,common,neither,only_exchange,only_replay,both,change_count,forced_effect,forced_gain,forced_loss,n,original_effect,preferred_any,rival,strict_x,strict_y,third,ties_x,ties_y,vs_natural,winner,x,y,old_rank_rank1,old_rank_rank2,old_rank_rank3_5,old_rank_rank6_18,old_rank_rank19_plus,old_rank_blocked,rank_rank1,rank_rank2,rank_rank3_5,rank_rank6_18,rank_rank19_plus,rank_blocked
+42,all,live_exchange,90,56,0,1,90,3,-1,1,2,90,1,31,1,51,0,83,0,0,-3,6,51,39,1,1,6,25,57,0,6,2,9,20,53,0
+42,all,live_replay,90,56,0,1,90,1,-1,1,2,90,1,31,1,50,0,84,0,0,1,5,51,39,1,2,5,25,57,0,5,4,4,23,54,0
+42,crowd,live_exchange,41,25,0,0,41,2,0,1,1,41,1,13,1,24,0,39,0,0,-2,1,24,17,0,0,3,13,25,0,1,2,3,11,24,0
+42,crowd,live_replay,41,25,0,0,41,1,-1,1,2,41,1,14,1,24,0,37,0,0,0,3,24,17,0,1,2,13,25,0,3,0,2,12,24,0
+43,all,live_exchange,86,66,4,1,86,1,-1,0,1,86,0,21,3,43,0,75,0,0,0,8,44,42,3,4,4,12,63,0,8,3,7,7,61,0
+43,all,live_replay,86,66,4,1,86,0,0,0,0,86,0,22,5,43,0,71,0,0,-2,10,44,42,3,4,5,11,63,0,10,2,6,8,60,0
+43,crowd,live_exchange,32,22,1,1,32,0,0,0,0,32,1,7,2,17,0,26,0,0,1,4,18,14,1,3,0,5,23,0,4,0,4,1,23,0
+43,crowd,live_replay,32,22,1,1,32,0,0,0,0,32,1,7,3,17,0,25,0,0,-1,4,18,14,1,3,0,5,23,0,4,0,3,3,22,0

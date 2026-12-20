@@ -154,7 +154,8 @@ def test_profile_matches_actual_masks_and_sites_in_warm_order(tmp_path):
             audit.profile_checks(tmp_path, plan, cfg, {**truth, **changed}, keys, grid)
 
 
-def test_isolated_profile_forces_highest_and_restores_caller_precision(monkeypatch, tmp_path):
+@pytest.mark.parametrize("invalid", [None, "warm_shape", "active_dtype", "device"])
+def test_isolated_profile_forces_highest_and_restores_caller_precision(monkeypatch, tmp_path, invalid):
     seen = []
     ctx = SimpleNamespace(is_main=True, rank=0, device="cpu", enabled=False)
     records = [SimpleNamespace(id=i) for i in range(8)]
@@ -170,7 +171,14 @@ def test_isolated_profile_forces_highest_and_restores_caller_precision(monkeypat
 
     def request(rgb, key, target):
         seen.append((key, torch.get_float32_matmul_precision()))
-        return np.arange(64), torch.tensor([key], dtype=torch.uint8)
+        mask = torch.full((1, 518, 518), key, dtype=torch.uint8)
+        if invalid == "warm_shape" and key == 0:
+            mask = mask.flatten()
+        if invalid == "active_dtype" and key == 7:
+            mask = mask.view(torch.int8)
+        if invalid == "device" and key == 5:
+            mask = mask.to("meta")
+        return np.arange(64), mask
 
     monkeypatch.setattr(wandb_xprof, "XProfCapture", lambda *a, **k: nullcontext(Capture()))
     monkeypatch.setattr(audit, "_rgb", lambda r: r.id)
@@ -180,7 +188,10 @@ def test_isolated_profile_forces_highest_and_restores_caller_precision(monkeypat
     prior = torch.get_float32_matmul_precision()
     try:
         torch.set_float32_matmul_precision("medium")
-        audit.isolated_profiles(ctx, tmp_path, None, request, records, {"warm": list(range(8))}, cfg)
+        check = pytest.raises(ValueError, match="CPU uint8") if invalid else nullcontext()
+        with check:
+            audit.isolated_profiles(ctx, tmp_path, None, request, records, {"warm": list(range(8))}, cfg)
+        assert (tmp_path / "capture-0.json").exists() == (invalid is None)
         assert torch.get_float32_matmul_precision() == "medium"
         assert seen == [(i, "highest") for i in range(8)]
     finally:

@@ -36,16 +36,23 @@ def configuration(info, role, reference_commit):
                 profile_serial=True, profile_precision="highest", verify_profile_outputs=True)
 
 
+def _mask_sha256(mask):
+    # Hash bytes only after checking the full contract. Reshaping a mask or
+    # reinterpreting its dtype can otherwise preserve every byte.
+    if mask.device.type != "cpu" or mask.dtype != torch.uint8 or mask.shape != (1, 518, 518):
+        raise ValueError("Expected a CPU uint8 [1, 518, 518] mask")
+    return sha256(mask.contiguous().numpy()).hexdigest()
+
+
 def check_prediction(ids, features, fast, live, expected):
     """Compare full masks and the independent B1 reference, including token order."""
     sites, tokens, stamp = expected
     dynamic = live.cpu()
     observed = feature_hash(features)
-    if (not np.array_equal(ids, sites) or observed != tokens or fast.shape != (1, 518, 518)
-            or fast.device.type != "cpu" or fast.dtype != torch.uint8 or not torch.equal(fast, dynamic)):
+    if not np.array_equal(ids, sites) or observed != tokens or not torch.equal(fast, dynamic):
         raise ValueError("Grid geometry, features or pixel labels changed")
-    cached = sha256(fast.contiguous().numpy()).hexdigest()
-    fresh = sha256(dynamic.byte().contiguous().numpy()).hexdigest()
+    cached = _mask_sha256(fast)
+    fresh = _mask_sha256(dynamic.byte())
     if cached != stamp or fresh != stamp:
         raise ValueError("Grid mask hash changed")
     return ids.tolist(), observed, cached, fresh
@@ -161,8 +168,7 @@ def isolated_profiles(ctx, root, run, request, evaluation, plan, info):
                             with trace.step_context(i, label=target):
                                 outputs.append(request(rgb, key, target))
                 stop = time.monotonic_ns()
-                observed = [(sites.tolist(), sha256(mask.contiguous().numpy()).hexdigest())
-                            for sites, mask in outputs]
+                observed = [(sites.tolist(), _mask_sha256(mask)) for sites, mask in outputs]
                 write_json(root / f"capture-{rank}.json",
                            dict(method=target, rank=rank, identity=run_identity,
                                 precision=torch.get_float32_matmul_precision(),

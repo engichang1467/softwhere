@@ -79,9 +79,12 @@ the request clock.
 
 ## Independent audit
 
-Use the revision containing this guide with the same frozen environment.
-The code authenticates the earlier reference commit separately. Run the
-following **after** the last timed process exits. C checks the 8 × 8 grid.
+Use [the audit revision](https://github.com/engichang1467/softwhere/commit/8d31a42c375f8d1eefdd43d701f51699a3df0912)
+for the original C/D captures. The subsequent reporting safeguard checks
+host mask shape and dtype before hashing profile outputs. It changes no
+inference calculation. Use the frozen environment and authenticate the
+earlier reference commit separately. Run the following **after** the last
+timed process exits. C checks the 8 × 8 grid.
 D checks the 8 × 9 grid. Each recomputes interpolation for every image,
 compares live and cached masks and verifies site IDs, token hashes and
 mask hashes against the independent reference. This adds zero timings.
@@ -113,13 +116,18 @@ teardown. It has no confirmation receipt. The accepted replay uses a fresh
 group. To read the original study outputs, pass `--audits c42-r1 d42 d43 c43`
 to the report command below. The original timing sessions are unchanged.
 For a new study using the group names above, the default audit list applies.
+The audit checks that C/D windows begin after timed blocks and run in
+order on a single boot. Also compare launcher exit timestamps across
+jobs to verify complete process teardown before reusing the host.
 
 ## Recompute and review
 
 Use the separate locked CPU extra on the cloud host for the statistics
 and artifact checks. This command rebuilds both sets of 20,000 scene
 resamples and all four sets of 20,000 block resamples from private inputs.
-Specify the tested SHA for each phase. Omit `--audit-commit` to rebuild
+Specify the tested SHA for each phase. The example below reads the
+original measured groups (including the successful retry). For a new
+study, use your own SHAs and group suffixes. Omit `--audit-commit` to rebuild
 only the registered study. The output must be a fresh private directory.
 
 ```bash
@@ -129,7 +137,8 @@ uv sync --frozen --extra cpu
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 TORCH_DEVICE_BACKEND_AUTOLOAD=0 \
     uv run --no-sync python -m lookwhere.dense_physical_report \
     --commit 62f5fa9f869f77a504ebf3bd41beaf594d32bf92 \
-    --audit-commit "$(git rev-parse HEAD)" --output personal/pr51/audit
+    --audit-commit 8d31a42c375f8d1eefdd43d701f51699a3df0912 \
+    --audits c42-r1 d42 d43 c43 --output personal/pr51/recomputed
 ```
 
 Confirm each W&B identity, profile step label, exit and file checksum.

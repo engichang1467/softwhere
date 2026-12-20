@@ -204,7 +204,7 @@ def owner_turn(output: Path, number, rank, plan, *, timeout=600):
             raise RuntimeError(f"Wrong or failed owner receipt for block {number}")
         yield False
 
-def _execute_block(request, dataset, lookup, block, keys, out, number, policies):
+def _execute_block(request, dataset, lookup, block, keys, out, number, policies, encode_sites=None):
     start = time.monotonic_ns()
     rows, sites, stamps, counts = [], [], [], []
     for key, order in zip(block["keys"], block["orders"], strict=True):
@@ -221,6 +221,9 @@ def _execute_block(request, dataset, lookup, block, keys, out, number, policies)
         stamps.append([hashlib.sha256(y.numpy()).hexdigest() for _, _, y in values])
         counts.append(image_counts(torch.cat([y for _, _, y in values]),
                                    target.expand(len(policies), -1, -1), classes=150))
+    if encode_sites is not None:
+        # Mixed-width studies pack private receipts only after timing all requests.
+        sites = encode_sites(sites)
     with (out / f"block-{number}.npz").open("xb") as f:
         np.savez(f, methods=policies, ids=keys, orders=block["orders"], rank=block["rank"],
                  elapsed_ns=rows, sites=sites, stamps=stamps, counts=counts,
@@ -229,7 +232,7 @@ def _execute_block(request, dataset, lookup, block, keys, out, number, policies)
 
 @torch.no_grad()
 @_fp32_matmuls()
-def benchmark(request, evaluation, plan, ctx, out, *, policies=METHODS):
+def benchmark(request, evaluation, plan, ctx, out, *, policies=METHODS, encode_sites=None):
     """No Ray producers, TPU peer collectives, W&B writes or tracing during timing."""
     from .dense_replay import _barrier
     from .dense_shift_run import coordinated
@@ -270,7 +273,7 @@ def benchmark(request, evaluation, plan, ctx, out, *, policies=METHODS):
             if owner:
                 if block["rank"] != ctx.rank:
                     raise ValueError("Incorrect latency owner")
-                _execute_block(request, dataset, lookup, block, block["keys"], out, i, policies)
+                _execute_block(request, dataset, lookup, block, block["keys"], out, i, policies, encode_sites)
                 print(f"Block {i+1}/{len(plan['blocks'])} rank {ctx.rank} complete", flush=True)
     _barrier(ctx)
 

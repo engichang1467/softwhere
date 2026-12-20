@@ -24,14 +24,16 @@ def vacancies(maps, count):
     return np.arange(K).reshape(maps, -1)[:, -count // maps:].ravel()
 
 
-def native(scores):
+def native(scores, *, k=K):
     """Exact stable D2 ranking without dispatching 72 separate CPU tensor ops."""
     if (scores.shape not in ((1, N), (4, N)) or scores.dtype != np.float32
             or not np.isfinite(scores).all()):
         raise ValueError("Expected finite FP32 score maps")
+    if type(k) is not int or (k != K and (k != 64 or len(scores) != 1)):
+        raise ValueError("Only single-map D2 can stop early at the 64-site prefix")
     blocked = set()
     result = []
-    quota = K // len(scores)
+    quota = k // len(scores)
     for row in np.argsort(-scores, axis=1, kind="stable"):
         stop = len(result) + quota
         for cell in row.tolist():

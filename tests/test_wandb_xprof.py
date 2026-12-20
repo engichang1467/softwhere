@@ -565,3 +565,51 @@ def test_launch_fields_are_reserved_when_worker_unknown(monkeypatch):
     metadata = wandb_xprof.collect_runtime_metadata("cpu", config)
     assert metadata["launch_command"] == "make imagenet-h5-train"
     assert "script_command" not in metadata
+
+
+@pytest.mark.parametrize("mode,target", [
+    ("pilot", "dense-pilot"), ("study-a", "dense-replay"), ("smoke", "dense-smoke")])
+def test_dense_launch_labels_preserve_module_and_make_precedence(monkeypatch, mode, target):
+    monkeypatch.setattr(sys, "argv", ["/private/dense_replay.py", mode, "--seed", "42",
+                                     "--registration", "/private/seal", "--output", "secret"])
+    monkeypatch.setenv("SOFTWHERE_MAKE_TARGET", target)
+    monkeypatch.setenv("SOFTWHERE_LAUNCHER", "tpu/run_dense_replay.sh")
+    monkeypatch.setenv("SOFTWHERE_DISTRIBUTED_LAUNCH", "1")
+    worker = f"-m lookwhere.dense_replay {mode} --seed 42"
+    assert wandb_xprof._launch_metadata() == {
+        "script_command": "python " + worker, "launch_command": "make " + target}
+    monkeypatch.delenv("SOFTWHERE_MAKE_TARGET")
+    if mode != "smoke":
+        assert wandb_xprof._launch_metadata()["launch_command"] == "./tpu/run_dense_replay.sh " + mode
+    monkeypatch.delenv("SOFTWHERE_LAUNCHER")
+    assert wandb_xprof._launch_metadata()["launch_command"] == "./tpu/run_tpu_dist.sh " + worker
+
+
+@pytest.mark.parametrize("kind", ["dense-speed", "dense-replay"])
+def test_dense_wandb_sdk_cannot_see_raw_arguments(monkeypatch, kind):
+    monkeypatch.delenv("SOFTWHERE_MAKE_TARGET", raising=False)
+    monkeypatch.setenv("SOFTWHERE_LAUNCHER", "tpu/run_dense_replay.sh")
+    monkeypatch.setenv("WANDB_CONSOLE", "auto")
+    argv = ["/private/dense_replay.py", "speed", "--change=combined", "--output", "/private",
+            "--secret", "hidden", "--", "--seed", "5623"]
+    monkeypatch.setattr(sys, "argv", argv)
+    monkeypatch.setattr(wandb_xprof, "_git_info", lambda: {"git_sha": "deadbee"})
+
+    def open_run(**kwargs):
+        assert sys.argv == ["dense_replay.py"]
+        assert os.environ["WANDB_CONSOLE"] == "off"
+        assert os.environ["WANDB__DISABLE_META"] == "true"
+        cfg = kwargs["config"]
+        assert "hostname" not in cfg and "git_branch" not in cfg
+        assert cfg["git_sha"] == "deadbee"
+        assert cfg["launch_command"] == "./tpu/run_dense_replay.sh speed --change combined"
+        assert cfg["script_command"] == "python -m lookwhere.dense_replay speed --change combined"
+        raise RuntimeError("stop before upload")
+
+    monkeypatch.setattr(wandb_xprof.wandb, "init", open_run)
+    with pytest.raises(RuntimeError, match="stop before upload"):
+        wandb_xprof.init_wandb_run(name="test", job_type=kind, device="cpu", mode="disabled",
+                                  config={"hostname": "private-host", "git_branch": "private-branch"})
+    assert sys.argv is argv and os.environ["WANDB_CONSOLE"] == "auto"
+    monkeypatch.setattr(sys, "argv", ["dense_replay.py", "speed", "--change", "unknown"])
+    assert "unknown" not in str(wandb_xprof._launch_metadata())

@@ -4,11 +4,25 @@ SoftWhere is a research prototype for replacing LookWhere's hard single-map
 selector with a sampling-free, multi-foveal TokenLearner selector. The current
 proposal and results are summarized in `SoftWhere_Proposal.pdf`.
 
-The latest diagnostic result is positive but still scoped: TokenLearner-SR plus
-mini end-to-end classifier-signal training improves ADE20K small-object coverage
-over the LookWhere single-map baseline across the tested patch budgets. The next
-research step is downstream kNN classification and segmentation, not more local
-coverage tuning.
+The early ADE20K coverage diagnostic improved over single-map LookWhere.
+In subsequent frozen transfer studies, [matched
+spacing](https://github.com/engichang1467/softwhere/pull/25) and a uniform grid
+proved strong controls. The [controlled dense replay](docs/dense-replay.md)
+tests the remaining segmentation question with a common extractor and a
+balanced, shared readout. No claim of faster, more accurate inference follows
+from the coverage diagnostic alone.
+
+The [research workflow](docs/ai-research-workflow.md) separates engineering
+checks from the accuracy and inference decision. On the same ADE20K training split
+with two seeds, the
+[Ray optimization](docs/dense-throughput.md) made fitting the dense readout
+1.56× and 1.78× as fast on four v6e chips. In the [two-seed calibration](https://github.com/engichang1467/softwhere/pull/44#issuecomment-7864731494),
+neither seed established a clear pixel mIoU advantage over spacing-matched
+LookWhere at any of the five patch budgets. Use `make dense-pilot` on a
+prepared four-chip host for training-only checks.
+Official scoring is a separate, preregistered operation. See the
+[runbook](docs/dense-replay.md#running-the-replay) for data requirements,
+hardware isolation, Ray input checks and experiment logging.
 
 ## Repository Layout
 
@@ -56,7 +70,7 @@ make prepare-cpu     # CPU-only (local dev / pytest)
 uv sync --frozen --extra tpu   # or --extra cuda / --extra cpu
 ```
 
-Run the test suite locally on CPU:
+For the cloud study, run CPU tests in an isolated cloud environment.
 
 ```bash
 uv sync --frozen --extra cpu
@@ -343,7 +357,7 @@ LookWhere fine-tuning and mini E2E still save final weights only.
 `tpu-info` **isolated via `uv tool install --python 3.12 tpu-top`** into
 `/mnt/data/bin` — keeping them completely separate from TorchTPU's `.venv`.
 
-From your local workstation:
+For remote monitoring, use these SSH clients on the workstation.
 
 ```bash
 # Open a dedicated local terminal window streaming live tpu-top over SSH:
@@ -431,13 +445,13 @@ prompts — they automatically log in `WANDB_MODE=offline` under
 ### 3. Opening the Full Interactive XProf UI
 
 ```bash
-# On the TPU VM or local machine:
+# On the authorized cloud host
 make xprof
 
 # From your laptop, tunnel the TPU VM's XProf UI to http://localhost:6006:
 make xprof-remote VM_NAME=softwhere-spot-1t ZONE=europe-west4-a
 
-# Any teammate can pull any run's raw trace directly from W&B and open XProf locally:
+# On the cloud host, open a permitted W&B trace in XProf
 ./tpu/view_xprof.sh --artifact <entity>/softwhere/xprof-<run_id>:latest
 ```
 
@@ -1551,7 +1565,7 @@ Targets:
 | `make verify-tpu` | `tpu/verify_tpu.py` | Run TorchTPU device, bf16 matmul, and TokenLearner-SR forward/backward smoke test. |
 | `make test` | `uv run --no-sync pytest` | Run unit and TorchTPU compatibility test suite. |
 | `make tpu-top` / `tpu-top-window` / `tpu-tmux` | `tpu/watch_tpu_top.sh`, `tpu/attach_tmux.sh` | Stream live `tpu-top` inline, in a dedicated local terminal window, or in split `tmux`. |
-| `make xprof` / `make xprof-remote` | `tpu/view_xprof.sh` | Launch interactive XProf UI locally (`personal/xprof`), via SSH tunnel, or from a W&B artifact (`--artifact`). |
+| `make xprof` / `make xprof-remote` | `tpu/view_xprof.sh` | Serve the XProf UI on the cloud host (`personal/xprof`), via SSH tunnel, or from a W&B artifact (`--artifact`). |
 | `make wandb-login` / `make wandb-sync` | `wandb login` / `wandb sync` | Authenticate W&B (persisted on `/mnt/data/.wandb_netrc` across Spot preemptions) or upload offline runs. |
 | `make exp1` | `run_exp1_resolution_parity.sh` | Train/evaluate TokenLearner-SR with `diversity=1`; creates `softwhere_head_v10_sr_div1.pt`. |
 | `make exp2` | `run_exp2_selection_policy_ablation.sh` | Compare aggregate, per-map top-k, per-map NMS, distance penalty, random, and LookWhere. |

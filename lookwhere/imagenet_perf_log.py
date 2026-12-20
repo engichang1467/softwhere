@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import re
-import sys
 import time
 import tempfile
 
@@ -110,19 +109,9 @@ def _open(config, ctx):
     tune = config["mode"] == "tune"
     if tune != bool(sweep) or (tune and not run_id):
         raise RuntimeError("Expected W&B agent IDs for tuning only")
-    old = {k: os.environ.get(k) for k in base._PRIVACY}
-    os.environ.update(base._PRIVACY)
-    argv, sys.argv = sys.argv, sys.argv[:1]
-    try:
+    with wb.private_wandb_session():
         run = wb.init_wandb_run(name=config["name"], job_type="imagenet-perf", device=ctx.device,
                                 config=config, tags=["imagenet-1k", config["mode"], config["phase"]])
-    finally:
-        sys.argv = argv
-        for key, value in old.items():
-            if value is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = value
     if not wb.is_wandb_active(run):
         raise RuntimeError("No active W&B run")
     actual = run.settings.mode

@@ -1,0 +1,6 @@
+k,method,faster_than_k72,faster,accurate,retained,crowded_min_lower_pp,joint
+16,soft16,False,False,False,False,-37.82966549576695,False
+32,soft32,False,False,False,False,-23.203485969081516,False
+48,soft48,False,False,False,False,-12.467474849277824,False
+64,soft64,False,False,False,False,-3.916814216696831,False
+72,soft72,False,False,False,True,0.0,False

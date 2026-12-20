@@ -75,13 +75,13 @@ def authenticate(args, ctx, train, evaluation, cfg, groups):
     probe = _probe(args.shared, proof, seed, ctx.device)
     plan = schedule(keys, source["scenes"], seed, role)
     info = dict(mode="mask-projection", commit=cfg["commit"], seed=seed, role=role, world_size=4,
-                inference_batch=1, mask="compiled_tiled50", projection="WHC256",
+                inference_batch=1, mask="screen" if role == "diagnose" else "compiled_tiled50", projection="WHC256",
                 distance=2, calibrated=len(keys), reference_sha256=PINS[seed],
                 calibration_order=digest(keys), checkpoints=source["config"]["checkpoints"],
                 probe_sha256=proof["readout_sha256"], plan_sha256=digest(plan), updates=0,
                 profile_by_rank=targets(seed, role) if role.startswith("P") else [])
     truth = reference(args.archives, source, seed) if ctx.is_main else None
-    if role not in ("smoke", "parity"):
+    if role not in ("smoke", "parity", "diagnose"):
         if len(args.passes) != 2:
             raise ValueError("Need parity receipts")
         pins = [_checksum(args.archives / group / f"mask-{s}" / "complete.json")
@@ -101,6 +101,9 @@ def execute(args, ctx):
     with coordinated(ctx, "authenticating the batch-one references"):
         probe, plan, info, truth = authenticate(args, ctx, train, evaluation, cfg, groups)
     _open_output(root, info, False, ctx)
+    if role == "diagnose":
+        from .dense_mask_diagnose import diagnose
+        return diagnose(ctx, model, probe, evaluation, plan, info, root)
     # No ambient user paths or private receipts are included in the public run.
     with init_wandb_run(name=f"mask-{seed}-{role}", job_type="dense-replay", device=ctx.device,
                         config=info, enabled=ctx.is_main, tags=["ade150", "pr52", role]) as run:
@@ -173,7 +176,7 @@ def execute(args, ctx):
 def main():
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     p.add_argument("--seed", type=int, choices=(42, 43), required=True)
-    p.add_argument("--role", choices=["smoke", "parity", "A", "B", *(f"P{i}" for i in range(8))],
+    p.add_argument("--role", choices=["smoke", "parity", "diagnose", "A", "B", *(f"P{i}" for i in range(8))],
                    required=True)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--archives", type=Path, default=Path("personal"))

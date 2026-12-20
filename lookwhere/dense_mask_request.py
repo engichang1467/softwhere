@@ -106,7 +106,10 @@ def observe(request, rgb, key):
                     raise ValueError(f"Unmatched raw projections on {label}")
                 if (not np.array_equal(ids, original) or not torch.equal(mask, expected)
                         or not torch.equal(features.cpu(), sparse) or not torch.equal(sequence, before)):
-                    raise ValueError(f"Unmatched forward tensors on {label}")
+                    raise ValueError(f"Unmatched {label}: sites={not np.array_equal(ids, original)}, "
+                                     f"pixels={int((mask != expected).sum())}, "
+                                     f"features={int((features.cpu() != sparse).sum())}, "
+                                     f"input={int((sequence != before).sum())}")
             shapes[label] = dict(prefix=prefix, sequence=list(sequence.shape),
                                  sparse=list(features.shape), projected=width)
             inputs.clear()

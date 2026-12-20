@@ -74,8 +74,8 @@ def _losses(ctx, model, readout, batch, data, seed, update):
     prepared = credit.inputs(ctx, model, readout, batch, seed)
     images, prefix, maps, labels, counts = prepared
     fresh, _ = price(ctx, model, readout, batch, seed, update, prepared)
-    if (not np.array_equal(fresh["step"], data["step"]) or
-            (update == 0 and any(not np.array_equal(data[k], v) for k, v in fresh.items()))):
+    if (any(not np.array_equal(data[k], fresh[k]) for k in ("owner", "step"))
+            or (update == 0 and any(not np.array_equal(data[k], v) for k, v in fresh.items()))):
         raise ValueError("Unmatched frozen and live shadow decisions")
     task = credit.task_sum(model, images, prefix, maps, _sites(maps), readout, labels)
     losses, counts_host = [], [int(counts.sum())]
@@ -98,8 +98,10 @@ def _gradients(head, maps, task, losses, totals):
     task_grad, = torch.autograd.grad(task / totals[0], maps)
     upstream = [task_grad]
     for i, loss in enumerate(losses):
-        grad, = torch.autograd.grad(loss / totals[1 + 2 * (i // 2)].clamp_min(1), maps)
+        denominator = totals[1 + 2 * (i // 2)].clamp_min(1)
+        grad, = torch.autograd.grad(loss / denominator, maps, retain_graph=i + 1 < len(losses))
         upstream.append(grad)
+    # Rows 0..4 are task, frozen E/R, live E/R. Rows 5..6 are the live joint updates.
     upstream.extend((task_grad + upstream[3], task_grad + upstream[4]))
     params = list(head.parameters())
     flat = []
@@ -112,7 +114,10 @@ def _gradients(head, maps, task, losses, totals):
 def _measure(gradients, totals):
     # Only small all-reduced head vectors reach CPU. Use double precision
     # here for reporting and retain FP32 for actual clipping and AdamW.
-    task, *aux = gradients.detach().cpu().double()
+    host = gradients.detach().cpu()
+    if not torch.isfinite(host).all():
+        raise FloatingPointError("Nonfinite shadow gradient")
+    task, *aux = host.double()
     pixels, fa, fr, la, lr, ce, *losses = totals.cpu().tolist()
     out = dict(task_pixels=int(pixels), task_ce=ce / pixels, task_norm=task.norm().item())
 
@@ -122,7 +127,7 @@ def _measure(gradients, totals):
         scale = out["task_norm"] * norm
         out[name + "_norm"] = norm
         out[name + "_dot"] = dot
-        out[name + "_cosine"] = dot / scale if scale else 0.
+        out[name + "_cosine"] = min(1., max(-1., dot / scale)) if scale else 0.
         out[name + "_cosine_valid"] = int(scale > 0)
 
     for i, (source, accepted, flipped) in enumerate(zip(_SOURCES, (fa, la), (fr, lr), strict=True)):
@@ -140,6 +145,8 @@ def _apply(head, state, gradient):
     opt = credit.optimizer_for(head)
     opt.load_state_dict(deepcopy(state))
     norm = torch.linalg.vector_norm(gradient)
+    if not math.isfinite(norm.item()):
+        raise FloatingPointError("Nonfinite shadow clipping norm")
     clipped = gradient * (credit.CLIP / (norm + 1e-6)).clamp(max=1)
     params = list(head.parameters())
     for p, g in zip(params, clipped.split([p.numel() for p in params]), strict=True):
@@ -195,12 +202,11 @@ def shadow(ctx, model, head, readout, optimizer, batch, diagnostic, data, seed, 
     gradients = all_reduce_sum(local)
     with coordinated(ctx, "shadow AdamW and diagnostic evaluation"):
         out = _measure(gradients, totals)
-        if not torch.isfinite(gradients.cpu()).all():
-            raise FloatingPointError("Nonfinite shadow gradient")
         scores = _diagnose(ctx, replica, candidate, head, before["optimizer"], readout, diagnostic, seed, gradients)
-    pixels, *losses = all_reduce_sum(scores).cpu().tolist()
+    scores = all_reduce_sum(scores)
     with coordinated(ctx, "checking shadow isolation"):
-        if pixels <= 0 or not all(math.isfinite(v) for v in losses):
+        pixels, *losses = scores.cpu().tolist()
+        if not 0 < pixels <= credit.BATCH * 518**2 or not all(math.isfinite(v) for v in losses):
             raise FloatingPointError("Invalid diagnostic CE or empty diagnostic batch")
         out["diagnostic_pixels"] = int(pixels)
         for name, ce in zip(("before", "control", "live_exchange", "live_replay"), losses, strict=True):

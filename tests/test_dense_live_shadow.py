@@ -202,3 +202,12 @@ def test_real_tokenlearner_head_fork_preserves_cached_graph_and_other_head():
         assert p.data_ptr() != q.data_ptr()
     actual.sum().backward()
     assert all(p.grad is None for p in candidate.parameters())
+
+
+def test_finite_components_with_overflowing_fp32_norm_abort_before_step():
+    head = nn.Linear(3, 2, bias=False)
+    before = credit.fingerprint(head)
+    state = credit.optimizer_for(head).state_dict()
+    with pytest.raises(FloatingPointError, match="clipping norm"):
+        audit._apply(head, state, torch.full((6,), 1e30))
+    assert credit.fingerprint(head) == before

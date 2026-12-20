@@ -138,6 +138,52 @@ teacher and extractor always load from the LookWhere checkpoint for training.
 Checkpoints contain only the trainable stack, saved on CPU under
 `--output-dir/<run id>/`. Pass `--resume <run id>` to continue.
 
+#### Controlled TextAware pilot
+
+Use one output directory for the study. Run the MLP pair first, then the gated
+pair with the same settings. Both commands reuse the seed's distilled selector.
+
+```bash
+pilot=(--data-dir /mnt/data/llava-pretrain
+       --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt
+       --output-dir personal/textaware/pilot --seed 42)
+uv run --no-sync python -m textaware.train "${pilot[@]}" --arms A C
+uv run --no-sync python -m textaware.train "${pilot[@]}" --arms B D
+```
+
+| Arm | Selection | Connector |
+| --- | --- | --- |
+| A | Image only | LLaVA two-layer MLP |
+| C | Question aware | LLaVA two-layer MLP |
+| B | Image only | Gated cross-attention |
+| D | Question aware | Gated cross-attention |
+
+Use `--distill-only` to prepare the head separately or `--arms A C B D` to
+run sequentially. Set the seed to 43 for confirmation with a new shared head.
+For a short smoke test, use a separate output directory and pass
+`--distill-steps 2 --max-steps 2 --batch-size 2 --grad-acc-steps 1`.
+
+1. Stage 1 uses the manifest images and frozen LookWhere selector for 600
+   optimizer updates of image-only spatial KL. It saves the head under
+   `seed-42/selector.pt` and optimizer state under `seed-42/distill.pt`.
+2. Each arm starts from the shared head with a fresh optimizer and trains
+   for 2,000 updates of answer cross-entropy plus spatial KL at weight 1.
+   All arms use the same shuffled full batches, repeating epochs when needed.
+   The default effective batch is 256. The MLP replaces the single image
+   marker with K visual embeddings and masks those positions from loss.
+   MLP generation replays the expanded prompt with caching disabled.
+3. After the first update the trainer checks the selector gradient from
+   answer loss alone. It checks attention gates in B/D, question gradients
+   in C/D and unchanged patch IDs under question changes in A/B.
+   Each arm writes checkpoints and `metrics.jsonl` under its seed directory.
+
+Repeat the same command to resume from complete optimizer updates. The
+trainer checks the manifest and teacher hashes, training settings and shared
+head before reuse. Keep image files fixed in place. The manifest hash covers
+the JSON, not the image bytes. Each rank must see the same output directory.
+This pilot uses caption alignment data. Localized answer comparisons still
+require a separate paired evaluation set.
+
 [SoftWhere CI](.github/workflows/ci.yml) runs on pull requests and pushes to
 `main`. It checks the lockfile, resolves each hardware extra separately, checks
 syntax, and runs the CPU suite with synthetic inputs. These tests require no

@@ -1,19 +1,7 @@
-"""TextAware Vision — Flamingo-style variant with a SoftWhere resampler.
+"""TextAware with a frozen decoder and two visual connectors.
 
-Ported from expedition-tayavision ``models/tiny_aya_flamingo.py`` (commit
-7e088f1). Supports SigLIP2 and sparse LookWhere DINOv2.
-
-Architecture::
-
-    VisionEncoder (frozen)
-        -> SoftWhere multi-foveal resampler  (or Perceiver Resampler)
-        -> gated cross-attention layers interleaved in a frozen causal LM
-
-Unlike a LLaVA-style VLM, image features are **not** spliced into the text
-sequence.  The text keeps a
-single ``<image>`` marker per image which records *where* the image occurs;
-media tokens are injected through cross-attention whose ``tanh`` gates start at
-zero, so an untrained model reproduces the frozen LLM exactly.
+The gated path conditions interleaved decoder layers on separate visual media.
+The LLaVA MLP replaces each sample's single image marker with its sparse sites.
 """
 
 from __future__ import annotations
@@ -42,6 +30,27 @@ from textaware.flamingo import (
     condition_layers,
     create_resampler,
 )
+
+
+def insert_visual_tokens(marker, text, visual, mask, positions, labels):
+    """Replace one marker per row with K embeddings, preserving left/right padding."""
+    batch, length, _ = text.shape
+    k = visual.shape[1]
+    rows = torch.arange(batch, device=text.device)[:, None]
+    start = marker.long().argmax(1, keepdim=True)
+    offset = torch.arange(length + k - 1, device=text.device)[None] - start
+    inside = (offset >= 0) & (offset < k)
+    visual_index = offset.clamp(0, k - 1)
+    source = start + offset - visual_index
+    embeddings = torch.where(inside[..., None], visual.to(text.dtype)[rows, visual_index],
+                             text[rows, source])
+    mask = torch.ones_like(marker, dtype=torch.long) if mask is None else mask
+    if positions is None:
+        positions = (mask.long().cumsum(-1) - 1).clamp_min(0)
+    positions = positions.expand(batch, -1)[rows, source] + visual_index
+    if labels is not None:
+        labels = labels[rows, source].masked_fill(inside, -100)
+    return embeddings, mask[rows, source], positions, labels
 
 
 class SigLIPVisionEncoder(nn.Module):
@@ -127,17 +136,19 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
                 config.vision_tower_config = self.vision_encoder.vision_model.config.to_dict()
             self.resampler = create_resampler(config).to(config.dtype)
 
-        self.xattn_blocks, self.xattn_layer_indices = add_gated_cross_attention(
-            self.language_model,
-            lm_hidden_size=config.llm_hidden_size,
-            media_hidden_size=config.llm_hidden_size,
-            every_n_layers=config.cross_attn_every_n_layers,
-            dim_head=config.xattn_head_dim,
-            heads=config.xattn_num_heads,
-            ff_mult=config.xattn_ff_mult,
-            only_attend_immediate_media=config.only_attend_immediate_media,
-        )
-        self.xattn_blocks.to(self.get_input_embeddings().weight.dtype)
+        self.xattn_blocks, self.xattn_layer_indices = nn.ModuleList(), []
+        if config.connector_type == "gated":
+            self.xattn_blocks, self.xattn_layer_indices = add_gated_cross_attention(
+                self.language_model,
+                lm_hidden_size=config.llm_hidden_size,
+                media_hidden_size=config.llm_hidden_size,
+                every_n_layers=config.cross_attn_every_n_layers,
+                dim_head=config.xattn_head_dim,
+                heads=config.xattn_num_heads,
+                ff_mult=config.xattn_ff_mult,
+                only_attend_immediate_media=config.only_attend_immediate_media,
+            )
+            self.xattn_blocks.to(self.get_input_embeddings().weight.dtype)
 
         # An input-only offset keeps the frozen vocabulary and tied output head intact.
         self.media_marker_delta = (
@@ -428,17 +439,22 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         # text_time[b, t] = number of <image> markers at or before position t.
         text_time = offset.unsqueeze(1) + (input_ids == self.image_token_id).cumsum(dim=1)
 
-        media = state["media"].to(dtype=self.get_input_embeddings().weight.dtype)
-        condition_layers(
-            self.language_model,
-            media,
-            text_time,
-            state["media_valid"],
-            state.get("media_bias"),
-        )
-
         if inputs_embeds is None:
             inputs_embeds = self.get_input_embeddings()(input_ids)
+
+        if self.config.connector_type == "mlp":
+            if has_markers:
+                if not (state["counts"] == 1).all():
+                    raise ValueError("MLP alignment expects one image per example")
+                inputs_embeds, attention_mask, position_ids, labels = insert_visual_tokens(
+                    input_ids == self.image_token_id, inputs_embeds, state["media_tokens"],
+                    attention_mask, position_ids, labels,
+                )
+        else:
+            condition_layers(
+                self.language_model, state["media"].to(inputs_embeds.dtype), text_time,
+                state["media_valid"], state.get("media_bias"),
+            )
 
         if self.media_marker_delta is not None:
             # Multiply by a 0/1 mask rather than indexing, so the parameter
@@ -485,6 +501,16 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
     @torch.no_grad()
     def generate(self, *args, **kwargs):
         """Generate text, resetting any media cached by a previous call."""
+        # A decoded image marker would request a nonexistent extra image
+        # on the next uncached replay. Reserve this token for prompt inputs.
+        if self._image_token_id is not None:
+            generation = kwargs.get("generation_config") or self.generation_config
+            suppressed = kwargs.get("suppress_tokens", generation.suppress_tokens) or []
+            kwargs["suppress_tokens"] = sorted({*suppressed, self.image_token_id})
+        if self.config.connector_type == "mlp":
+            # Generation tracks text IDs only. Replay the expanded visual prefix
+            # so cache offsets never silently count a single marker as K sites.
+            kwargs["use_cache"] = False
         self._media_state = None
         clear_layer_conditioning(self.language_model)
         try:

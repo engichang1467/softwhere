@@ -61,6 +61,7 @@ class TextAwareConfig(PretrainedConfig):
         lookwhere_checkpoint: str | None = None,
         selector_head: str | None = None,
         llm_revision: str | None = None,
+        connector_type: str = "gated",
         **kwargs,
     ):
         self.lookwhere_checkpoint = str(lookwhere_checkpoint) if lookwhere_checkpoint else None
@@ -99,6 +100,11 @@ class TextAwareConfig(PretrainedConfig):
             raise ValueError(f"Unknown selection_mode: {selection_mode}")
         if selection_mode == "question_aware" and resampler_type != "softwhere":
             raise ValueError("question_aware selection requires the SoftWhere resampler")
+        if connector_type not in ("mlp", "gated"):
+            raise ValueError("Expected mlp or gated connector")
+        if connector_type == "mlp" and not lookwhere_checkpoint:
+            raise ValueError("The MLP connector requires sparse LookWhere features")
+        self.connector_type = connector_type
         self.selection_mode = selection_mode
         self.resampler_type = resampler_type
         self.connector_intermediate_size = connector_intermediate_size
@@ -114,7 +120,7 @@ class TextAwareConfig(PretrainedConfig):
         self.xattn_head_dim = xattn_head_dim
         self.xattn_ff_mult = xattn_ff_mult
         self.only_attend_immediate_media = only_attend_immediate_media
-        self.train_media_token_embedding = train_media_token_embedding
+        self.train_media_token_embedding = train_media_token_embedding and connector_type == "gated"
         self._text_config_obj = None
         super().__init__(torch_dtype=torch_dtype, **kwargs)
 

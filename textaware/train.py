@@ -1,14 +1,8 @@
-"""Flamingo-style caption alignment for the TextAware VLM.
-
-Ported from expedition-tayavision ``pipeline/train_flamingo.py`` (commit
-7e088f1), made device-agnostic for TPU v6e, CUDA and CPU. Only the resampler,
-the gated cross-attention blocks and the ``<image>`` marker offset train. The
-vision tower and the language model stay frozen. The tanh gates start at zero,
-so step 0 is exactly the frozen text-only LLM.
+"""Caption alignment, shared spatial KL distillation and controlled TextAware tuning.
 
   python -m textaware.train --data-dir /mnt/data/llava-pretrain
+  python -m textaware.train --data-dir DATA --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt --arms A C
   torchrun --nproc_per_node=4 -m textaware.train --data-dir ... (multi-chip)
-  python -m textaware.train --resampler perceiver ...          (ablation)
 """
 
 from __future__ import annotations
@@ -27,6 +21,7 @@ from torch.utils.data.distributed import DistributedSampler
 
 import textaware  # noqa: F401  (puts lookwhere/ on sys.path)
 from device_utils import (
+    all_reduce_sum,
     amp_autocast,
     cleanup_distributed,
     get_amp_dtype,
@@ -36,7 +31,7 @@ from device_utils import (
     save_checkpoint_cpu,
     seed_all,
 )
-from wandb_xprof import init_wandb_run
+from wandb_xprof import StepPerfTracker, init_wandb_run
 
 
 def parse_args(argv=None):
@@ -51,6 +46,10 @@ def parse_args(argv=None):
     p.add_argument("--cache-dir", help="Hugging Face cache for pretrained models and tokenizers")
     p.add_argument("--lookwhere-checkpoint", help="Use sparse DINOv2 from lookwhere_dinov2.pt")
     p.add_argument("--selector-head", help="Optional pretrained TokenLearner SR head state dict")
+    pilot = p.add_mutually_exclusive_group()
+    pilot.add_argument("--arms", nargs="+", choices=list("ABCD"), help="Shared distillation then these arms")
+    pilot.add_argument("--distill-only", action="store_true", help="Prepare the shared selector and stop")
+    p.add_argument("--distill-steps", type=int, default=600)
     # Resampler
     p.add_argument("--selection-mode", choices=("image_only", "question_aware"), default="image_only")
     p.add_argument("--resampler", choices=("softwhere", "perceiver"), default="softwhere")
@@ -75,7 +74,7 @@ def parse_args(argv=None):
     p.add_argument("--max-grad-norm", type=float, default=1.0)
     p.add_argument("--diversity-loss-weight", type=float)
     p.add_argument("--max-seq-len", type=int, default=2048)
-    p.add_argument("--max-steps", type=int, default=0, help="stop after this many optimiser steps (0 = all)")
+    p.add_argument("--max-steps", type=int, default=0, help="Updates per arm (default 2000 in a pilot, one epoch otherwise)")
     p.add_argument("--num-workers", type=int, default=4)
     p.add_argument("--save-steps", type=int, default=500)
     p.add_argument("--seed", type=int, default=42)
@@ -84,6 +83,19 @@ def parse_args(argv=None):
     args = p.parse_args(argv)
     if args.diversity_loss_weight is None:
         args.diversity_loss_weight = 0.0 if args.lookwhere_checkpoint else 0.1
+    args.arm = None
+    args.connector_type = "gated"
+    if args.arms or args.distill_only:
+        if not args.lookwhere_checkpoint or args.llm != "qwen3" or args.resampler != "softwhere":
+            p.error("The controlled pilot requires --lookwhere-checkpoint, Qwen3 and SoftWhere")
+        if args.selector_head or args.resume or args.diversity_loss_weight or args.epochs != 1:
+            p.error("Pilot runs manage their own shared head, resume, epoch count and CE + KL objective")
+        args.arms = args.arms or []
+        args.max_steps = args.max_steps or 2000
+        if min(args.distill_steps, args.max_steps, args.batch_size, args.grad_acc_steps, args.save_steps) < 1:
+            p.error("Pilot step counts and batch sizes must be positive")
+        if args.seed not in (42, 43):
+            p.error("Use development seed 42 or confirmation seed 43")
     return args
 
 
@@ -96,6 +108,7 @@ def build_model_config(args):
         lookwhere_checkpoint=args.lookwhere_checkpoint,
         selector_head=args.selector_head,
         selection_mode=args.selection_mode,
+        connector_type=args.connector_type,
         resampler_type=args.resampler,
         num_foveal_tokens=args.num_foveal_tokens,
         softwhere_variant=args.softwhere_variant,
@@ -115,11 +128,14 @@ def _unwrap(model):
 
 
 def save_trainable(path, model, optimizer, lr_scheduler, step: int) -> None:
-    """Save only the trainable Flamingo stack plus optimiser state, on CPU."""
+    """Publish a complete optimizer boundary without exposing partial files."""
     raw = _unwrap(model)
+    path = Path(path)
+    temp = path.with_suffix(".tmp")
     save_checkpoint_cpu(
         {
             "step": step,
+            "pilot": getattr(raw, "pilot", None),
             "llm_model_name": raw.config.llm_model_name,
             "llm_revision": raw.config.llm_revision,
             "resampler": raw.resampler.state_dict(),
@@ -128,8 +144,9 @@ def save_trainable(path, model, optimizer, lr_scheduler, step: int) -> None:
             "optimizer": optimizer.state_dict(),
             "lr_scheduler": lr_scheduler.state_dict(),
         },
-        path,
+        temp,
     )
+    temp.replace(path)
 
 
 def load_trainable(model, ckpt: dict) -> None:
@@ -139,6 +156,8 @@ def load_trainable(model, ckpt: dict) -> None:
     unregistered references to the xattn blocks.
     """
     raw = _unwrap(model)
+    if getattr(raw, "pilot", None) is not None and ckpt.get("pilot") != raw.pilot:
+        raise ValueError("Checkpoint arm or shared selector differs")
     if "llm_model_name" not in ckpt and raw.language_model.config.model_type == "qwen3":
         raise ValueError("Legacy checkpoints predate Qwen3. Specify the original Tiny Aya --llm base or global.")
     if "llm_model_name" in ckpt and (ckpt["llm_model_name"], ckpt.get("llm_revision")) != (
@@ -161,6 +180,10 @@ def latest_checkpoint(run_dir: Path) -> Path | None:
 def build_lr_scheduler(optimizer, total_steps: int, warmup_ratio: float, lr: float):
     """Linear warmup then cosine decay to 1% of the peak learning rate."""
     warmup = int(total_steps * warmup_ratio)
+    if warmup == 0:
+        return torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer, T_max=max(1, total_steps), eta_min=lr * 0.01
+        )
     return torch.optim.lr_scheduler.SequentialLR(
         optimizer,
         schedulers=[
@@ -182,10 +205,21 @@ def epoch_indices(n: int, epoch: int, rank: int, world_size: int, seed: int) -> 
 
 def main(argv=None):
     args = parse_args(argv)
+    ctx = init_distributed(args.device)
+    try:
+        if args.arms or args.distill_only:
+            from textaware.pilot import run_pilot
+            run_pilot(args, ctx)
+        else:
+            run_alignment(args, ctx)
+    finally:
+        cleanup_distributed()
+
+
+def run_alignment(args, dist_ctx):
     from textaware.data import AlignmentDataset, FlamingoProcessor, collate_fn
     from textaware.model import TextAwareForConditionalGeneration
 
-    dist_ctx = init_distributed(args.device)
     device = dist_ctx.device
     seed_all(args.seed, device)
     if args.batch_size % dist_ctx.world_size:
@@ -204,7 +238,11 @@ def main(argv=None):
         print(f"run {run_id} on {device} x{dist_ctx.world_size}, per-rank batch {per_rank_bs}")
 
     model = TextAwareForConditionalGeneration(model_config)
+    if args.arm:
+        model.pilot = {"arm": args.arm, "selector_sha256": args.head_digest, "seed": args.seed}
     processor = FlamingoProcessor(model_config)
+    if args.arm:
+        processor.question_aware = True  # Validate identical question spans in every arm.
     model.setup_tokenizer(processor.tokenizer)  # registers <image>, resizes embeddings
     trainable = model.configure_trainable_parameters()
 
@@ -228,7 +266,11 @@ def main(argv=None):
     dataset = AlignmentDataset(processor, args.data_dir, args.max_seq_len)
     steps_per_epoch = math.ceil(math.ceil(len(dataset) / dist_ctx.world_size) / per_rank_bs)
     total_opt_steps = args.epochs * steps_per_epoch // args.grad_acc_steps
-    if args.max_steps:
+    if args.arm:
+        steps_per_epoch = len(dataset) // args.batch_size
+        total_opt_steps = args.max_steps
+        args.epochs = math.ceil(total_opt_steps * args.grad_acc_steps / steps_per_epoch)
+    elif args.max_steps:
         total_opt_steps = min(total_opt_steps, args.max_steps)
 
     optimizer = torch.optim.AdamW(trainable, lr=args.lr, weight_decay=args.weight_decay)
@@ -246,6 +288,18 @@ def main(argv=None):
         if dist_ctx.is_main:
             print(f"resumed {ckpt_path} at micro-step {step}")
 
+    if args.arm:
+        if step % args.grad_acc_steps or step > total_opt_steps * args.grad_acc_steps:
+            raise ValueError("Checkpoint is outside the controlled update schedule")
+        if step == total_opt_steps * args.grad_acc_steps:
+            return
+    metrics_path = run_dir / "metrics.jsonl"
+    if args.arm and dist_ctx.is_main:
+        # A crash may leave metrics beyond the most recent optimizer checkpoint.
+        if metrics_path.exists():
+            committed = step // args.grad_acc_steps
+            lines = metrics_path.read_text().splitlines(keepends=True)
+            metrics_path.write_text("".join(lines[:committed]))
     # Validate a resumed checkpoint before replacing the original run metadata.
     if dist_ctx.is_main:
         (run_dir / "config.json").write_text(
@@ -253,22 +307,31 @@ def main(argv=None):
         )
     collate = partial(collate_fn, pad_token_id=processor.tokenizer.pad_token_id)
     model.train()
-    acc = {k: torch.zeros((), device=device) for k in ("loss", "ce_loss", "diversity_loss", "spatial_kl")}
+    acc = {k: torch.zeros((), device=device) for k in (
+        "loss", "ce_loss", "diversity_loss", "spatial_kl", "text_length", "decoder_length"
+    )}
 
     with init_wandb_run(
         name=run_id,
-        job_type="textaware-align",
+        job_type=f"textaware-{args.arm}" if args.arm else "textaware-align",
         device=device,
         config={**vars(args), **model_config.to_dict()},
         project=args.wandb_project,
         mode=args.wandb_mode,
         enabled=dist_ctx.is_main,
-        run_id=run_id,
+        run_id=getattr(args, "wandb_id", run_id),
         resume="allow",
     ) as run:
         done = False
+        if args.arm and device.type == "cuda":
+            torch.accelerator.reset_peak_memory_stats(device)
+        perf = StepPerfTracker(device)
+        perf.start_step()
+        first_update = step // args.grad_acc_steps + 1
         for epoch in range(step // steps_per_epoch, args.epochs):
             indices = epoch_indices(len(dataset), epoch, dist_ctx.rank, dist_ctx.world_size, args.seed)
+            if args.arm:
+                indices = indices[:steps_per_epoch * per_rank_bs]
             skip = step - epoch * steps_per_epoch
             loader = DataLoader(
                 dataset,
@@ -281,6 +344,12 @@ def main(argv=None):
             )
             for batch in loader:
                 batch = {k: v.to(device, non_blocking=True) if v is not None else None for k, v in batch.items()}
+                if args.arm:
+                    valid = (batch["question_mask"].any(dim=1)
+                             & (batch["input_ids"] == raw.image_token_id).sum(1).eq(1)
+                             & batch["labels"].ne(-100).any(dim=1))
+                    if all_reduce_sum(valid.int().sum()).item() != args.batch_size:
+                        raise ValueError("Every pilot example needs one image, a question and a valid answer")
                 with amp_autocast(device):
                     out = model(**batch, use_cache=False)
                     ce = out.loss.float() / args.grad_acc_steps
@@ -290,43 +359,63 @@ def main(argv=None):
                 scaler.scale(loss).backward()
                 for k, v in (("loss", loss), ("ce_loss", ce), ("diversity_loss", div), ("spatial_kl", kl)):
                     acc[k] += v.detach()
+                acc["text_length"] += batch["attention_mask"].sum(-1).float().mean() / args.grad_acc_steps
+                acc["decoder_length"] += out.logits.shape[1] / args.grad_acc_steps
+                del out
                 step += 1
 
                 if step % args.grad_acc_steps:
                     continue
                 scaler.unscale_(optimizer)
-                grad_norm = torch.nn.utils.clip_grad_norm_(trainable, args.max_grad_norm)
+                grad_norm = torch.nn.utils.clip_grad_norm_(trainable, args.max_grad_norm, error_if_nonfinite=bool(args.arm))
                 scaler.step(optimizer)
                 scaler.update()
                 lr_scheduler.step()
                 optimizer.zero_grad(set_to_none=True)
                 opt_step = step // args.grad_acc_steps
 
+                diagnostics = perf.end_step(opt_step - 1, args.batch_size * args.grad_acc_steps)
+                if args.arm:
+                    if opt_step == first_update:
+                        from textaware.pilot import check_answer_path
+                        diagnostics.update(check_answer_path(raw, batch, dist_ctx))
+                    reduced = all_reduce_sum(torch.stack(list(acc.values()))) / dist_ctx.world_size
+                    for value, mean in zip(acc.values(), reduced.unbind()):
+                        value.copy_(mean)
                 if dist_ctx.is_main:
                     log = {f"train/{k}": v.item() for k, v in acc.items()}
                     log.update({
+                        **diagnostics,
                         "train/step": opt_step,
+                        "train/trainable_parameters": n_train,
+                        "train/visual_length": raw.num_media_tokens,
                         "train/grad_norm": grad_norm.item(),
                         "train/lr": lr_scheduler.get_last_lr()[0],
                         **{f"train/{k}": v for k, v in raw.gate_values().items()},
                     })
+                    if args.arm:
+                        if device.type == "cuda":
+                            log["train/peak_allocated_bytes"] = torch.accelerator.max_memory_allocated(device)
+                        with metrics_path.open("a") as stream:
+                            stream.write(json.dumps(log) + "\n")
                     if run is not None:
                         run.log(log)
                     print(f"epoch {epoch} step {opt_step} loss {log['train/loss']:.4f}", flush=True)
-                    if opt_step % args.save_steps == 0:
+                    if opt_step % args.save_steps == 0 and opt_step != total_opt_steps:
                         save_trainable(run_dir / f"checkpoint_{step}.pt", model, optimizer, lr_scheduler, step)
                 for v in acc.values():
                     v.zero_()
+                perf.start_step()
                 if args.max_steps and opt_step >= args.max_steps:
                     done = True
                     break
             if done:
                 break
 
+        perf.stop()
         if dist_ctx.is_main:
             save_trainable(run_dir / f"checkpoint_{step}.pt", model, optimizer, lr_scheduler, step)
             print(f"saved {run_dir / f'checkpoint_{step}.pt'}")
-    cleanup_distributed()
 
 
 if __name__ == "__main__":

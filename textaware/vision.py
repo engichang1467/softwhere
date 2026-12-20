@@ -12,6 +12,27 @@ from stage2_model import _keep_gate
 from textaware.resampler import pairwise_overlap
 
 
+def student_head(config, selector):
+    return TokenLearnerSelectorHead(
+        dim=selector.model.embed_dim, num_tokens=config.num_foveal_tokens, variant=config.softwhere_variant,
+        agg=config.softwhere_agg, sr_mode="conv", sr_ratio=selector.resolution_multiplier,
+    )
+
+
+def spatial_scores(head, tokens, target, grid):
+    """The identical FP32 map objective for distillation and answer tuning."""
+    # Match Stage2Model.maps at the full resolution: resize logits before softplus.
+    raw = head(tokens, return_sr_logits=True)
+    logits = F.interpolate(raw, size=(grid, grid), mode="bilinear", align_corners=False)
+    maps = (F.softplus(logits) + 1e-6).flatten(2)
+    scores = head._aggregate(maps).squeeze(1)
+    spatial_kl = F.kl_div(
+        F.log_softmax(scores, dim=-1), F.softmax(target, dim=-1),
+        reduction="batchmean",
+    )
+    return maps, scores, spatial_kl
+
+
 class FrozenLookWhere(LookWhereDownstream):
     """One shared low-resolution teacher and one frozen sparse extractor."""
 
@@ -33,16 +54,28 @@ class SparseResampler(nn.Module):
         self.grid = encoder.high_res_grid_size
         self.distance = config.softwhere_nms_min_dist
         width = encoder.selector.model.embed_dim
-        self.head = TokenLearnerSelectorHead(
-            dim=width, num_tokens=config.num_foveal_tokens, variant=config.softwhere_variant,
-            agg=config.softwhere_agg, sr_mode="conv", sr_ratio=encoder.selector.resolution_multiplier,
-        )
+        self.head = student_head(config, encoder.selector)
         if config.selector_head and not encoder.selector.model.pos_embed.is_meta:
             self.head.load_state_dict(load_state_dict_cpu(config.selector_head))
-        self.project = nn.Linear(width, config.llm_hidden_size)
+        if config.connector_type == "mlp":
+            from transformers import LlavaConfig
+            from transformers.models.llava.modeling_llava import LlavaMultiModalProjector
+
+            projector_config = LlavaConfig(
+                vision_config={"model_type": "clip_vision_model", "hidden_size": width,
+                               "num_attention_heads": encoder.extractor.model.blocks[0].attn.num_heads},
+                text_config=dict(config.text_config),
+            )
+            self.project = LlavaMultiModalProjector(projector_config)
+        else:
+            self.project = nn.Linear(width, config.llm_hidden_size)
         self.question_projection = None
         if config.selection_mode == "question_aware":
-            self.question_projection = nn.Linear(config.llm_hidden_size, width, bias=False)
+            # Keep the decoder RNG stream identical in B and D, and initialize
+            # the question path identically in C and D regardless of connector.
+            with torch.random.fork_rng(devices=[]):
+                torch.random.default_generator.manual_seed(torch.initial_seed() ^ 0x5151)
+                self.question_projection = nn.Linear(config.llm_hidden_size, width, bias=False)
 
     def forward(self, images, encoder, question=None):
         with torch.autocast(images.device.type, enabled=False):
@@ -55,15 +88,7 @@ class SparseResampler(nn.Module):
                 context = self.question_projection(F.layer_norm(question.float(), (question.size(-1),)))
                 tokens = tokens + context[:, None]
 
-            # Match Stage2Model.maps at the full resolution: resize logits before softplus.
-            raw = self.head(tokens, return_sr_logits=True)
-            logits = F.interpolate(raw, size=(self.grid, self.grid), mode="bilinear", align_corners=False)
-            maps = (F.softplus(logits) + 1e-6).flatten(2)
-            scores = self.head._aggregate(maps).squeeze(1)
-            spatial_kl = F.kl_div(
-                F.log_softmax(scores, dim=-1), F.softmax(teacher["selector_map"], dim=-1),
-                reduction="batchmean",
-            )
+            maps, scores, spatial_kl = spatial_scores(self.head, tokens, teacher["selector_map"], self.grid)
             ids = select_per_map_nms_native(maps.detach(), self.num_media_tokens, self.grid, self.distance)
             gate = _keep_gate(scores, ids)
 

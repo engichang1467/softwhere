@@ -3,7 +3,7 @@
 Ported from expedition-tayavision ``pipeline/train_flamingo.py`` (commit
 7e088f1), made device-agnostic for TPU v6e, CUDA and CPU. Only the resampler,
 the gated cross-attention blocks and the ``<image>`` marker offset train. The
-vision tower and the Tiny Aya LLM stay frozen. The tanh gates start at zero,
+vision tower and the language model stay frozen. The tanh gates start at zero,
 so step 0 is exactly the frozen text-only LLM.
 
   python -m textaware.train --data-dir /mnt/data/llava-pretrain
@@ -40,12 +40,15 @@ from wandb_xprof import init_wandb_run
 
 
 def parse_args(argv=None):
+    from textaware.config import DEFAULT_LLM, LLM_NAMES
+
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data-dir", required=True, help="LLaVA-Pretrain root with blip_laion_cc_sbu_558k.json")
     p.add_argument("--output-dir", default="personal/textaware")
     p.add_argument("--resume", default=None, help="run id under --output-dir to resume")
     p.add_argument("--device", default=None, help="tpu | cuda | cpu (default: softwhere_config)")
-    p.add_argument("--llm", choices=("base", "global"), default="global")
+    p.add_argument("--llm", choices=tuple(LLM_NAMES), default=DEFAULT_LLM)
+    p.add_argument("--cache-dir", help="Hugging Face cache for pretrained models and tokenizers")
     p.add_argument("--lookwhere-checkpoint", help="Use sparse DINOv2 from lookwhere_dinov2.pt")
     p.add_argument("--selector-head", help="Optional pretrained TokenLearner SR head state dict")
     # Resampler
@@ -89,6 +92,7 @@ def build_model_config(args):
 
     return TextAwareConfig(
         llm_model_name=LLM_NAMES[args.llm],
+        cache_dir=args.cache_dir,
         lookwhere_checkpoint=args.lookwhere_checkpoint,
         selector_head=args.selector_head,
         selection_mode=args.selection_mode,
@@ -116,6 +120,8 @@ def save_trainable(path, model, optimizer, lr_scheduler, step: int) -> None:
     save_checkpoint_cpu(
         {
             "step": step,
+            "llm_model_name": raw.config.llm_model_name,
+            "llm_revision": raw.config.llm_revision,
             "resampler": raw.resampler.state_dict(),
             "xattn_blocks": raw.xattn_blocks.state_dict(),
             "media_marker_delta": raw.media_marker_delta,
@@ -133,6 +139,12 @@ def load_trainable(model, ckpt: dict) -> None:
     unregistered references to the xattn blocks.
     """
     raw = _unwrap(model)
+    if "llm_model_name" not in ckpt and raw.language_model.config.model_type == "qwen3":
+        raise ValueError("Legacy checkpoints predate Qwen3. Specify the original Tiny Aya --llm base or global.")
+    if "llm_model_name" in ckpt and (ckpt["llm_model_name"], ckpt.get("llm_revision")) != (
+        raw.config.llm_model_name, raw.config.llm_revision
+    ):
+        raise ValueError("Checkpoint language model or revision differs from the requested backbone")
     raw.resampler.load_state_dict(ckpt["resampler"])
     raw.xattn_blocks.load_state_dict(ckpt["xattn_blocks"])
     delta = ckpt.get("media_marker_delta")
@@ -187,9 +199,8 @@ def main(argv=None):
     model_config.dtype = compute_dtype
     if dist_ctx.is_main:
         run_dir.mkdir(parents=True, exist_ok=True)
-        (run_dir / "config.json").write_text(
-            json.dumps({"args": vars(args), "model_config": model_config.to_dict()}, indent=2, default=str)
-        )
+        # Snapshot the pretrained sources before model construction embeds their configs.
+        run_config = {"args": vars(args), "model_config": model_config.to_dict()}
         print(f"run {run_id} on {device} x{dist_ctx.world_size}, per-rank batch {per_rank_bs}")
 
     model = TextAwareForConditionalGeneration(model_config)
@@ -235,6 +246,11 @@ def main(argv=None):
         if dist_ctx.is_main:
             print(f"resumed {ckpt_path} at micro-step {step}")
 
+    # Validate a resumed checkpoint before replacing the original run metadata.
+    if dist_ctx.is_main:
+        (run_dir / "config.json").write_text(
+            json.dumps(run_config, indent=2, default=str)
+        )
     collate = partial(collate_fn, pad_token_id=processor.tokenizer.pad_token_id)
     model.train()
     acc = {k: torch.zeros((), device=device) for k in ("loss", "ce_loss", "diversity_loss", "spatial_kl")}

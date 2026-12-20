@@ -52,6 +52,7 @@ def build_config(**overrides) -> TextAwareConfig:
         cross_attn_every_n_layers=2,
         image_token_id=IMAGE_TOKEN_ID,
         torch_dtype="float32",
+        llm_model_name="CohereLabs/tiny-aya-global",
         text_config=text_config,
         vision_tower_config=vision_tower_config,
     )
@@ -703,6 +704,7 @@ def test_question_mask_from_rendered_chat_and_padding(tmp_path):
     backend = Tokenizer(models.WordLevel(dict(zip(vocab, range(len(vocab)))), unk_token="[UNK]"))
     backend.pre_tokenizer = pre_tokenizers.WhitespaceSplit()
     processor = FlamingoProcessor.__new__(FlamingoProcessor)
+    processor.chat_options = {}
     processor.question_aware = True
     processor.lookwhere_transform = None
     processor.image_processor = lambda **kwargs: {"pixel_values": torch.zeros(1, 3, 64, 64)}

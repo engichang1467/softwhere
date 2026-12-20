@@ -1,4 +1,4 @@
-"""Model config for the TextAware Flamingo VLM (SigLIP2 or LookWhere + Tiny Aya LLM).
+"""Model config for the TextAware Flamingo VLM (Qwen3 by default, optional Tiny Aya).
 
 Merges expedition-tayavision's ``TinyAyaVisionConfig`` and
 ``TinyAyaFlamingoConfig`` and keeps only the fields the Flamingo path reads.
@@ -11,7 +11,10 @@ from pathlib import Path
 
 from transformers import CONFIG_MAPPING, PretrainedConfig
 
+DEFAULT_LLM = "qwen3"
+QWEN3_REVISION = "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
 LLM_NAMES = {
+    DEFAULT_LLM: "Qwen/Qwen3-1.7B",
     "base": "CohereLabs/tiny-aya-base",
     "global": "CohereLabs/tiny-aya-global",
 }
@@ -29,7 +32,7 @@ class TextAwareConfig(PretrainedConfig):
         vision_grid_size: int = 27,
         vision_feature_layer: int | None = -1,
         # --- LLM (frozen) ---
-        llm_model_name: str = LLM_NAMES["global"],
+        llm_model_name: str = LLM_NAMES[DEFAULT_LLM],
         llm_hidden_size: int = 2048,
         image_token: str = "<image>",
         image_token_id: int | None = None,
@@ -57,6 +60,7 @@ class TextAwareConfig(PretrainedConfig):
         train_media_token_embedding: bool = True,
         lookwhere_checkpoint: str | None = None,
         selector_head: str | None = None,
+        llm_revision: str | None = None,
         **kwargs,
     ):
         self.lookwhere_checkpoint = str(lookwhere_checkpoint) if lookwhere_checkpoint else None
@@ -82,7 +86,10 @@ class TextAwareConfig(PretrainedConfig):
         self.vision_grid_size = vision_grid_size
         self.vision_feature_layer = vision_feature_layer
         self.llm_model_name = llm_model_name
-        self.llm_hidden_size = llm_hidden_size
+        if llm_model_name == LLM_NAMES[DEFAULT_LLM] and llm_revision is None:
+            llm_revision = QWEN3_REVISION
+        self.llm_revision = llm_revision
+        self.llm_hidden_size = text_config["hidden_size"] if text_config else llm_hidden_size
         self.image_token = image_token
         self.image_token_id = image_token_id
         self.cache_dir = cache_dir or None

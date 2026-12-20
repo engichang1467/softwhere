@@ -69,7 +69,7 @@ make test
 Ported from expedition-tayavision (`trishanu/flamingo-softwhere`, 7e088f1).
 By default a frozen SigLIP2 tower feeds a SoftWhere resampler (8 TokenLearner foveae + 32
 NMS-selected patches = 40 media tokens per image). Gated cross-attention
-blocks feed those tokens into a frozen Tiny Aya LLM. A straight-through
+blocks feed those tokens into frozen Qwen3-1.7B. A straight-through
 keep-gate on the cross-attention logits lets the language-modelling loss train
 which patches the selector keeps. The tanh gates start at zero, so step 0 is
 exactly the frozen text-only LLM.
@@ -86,6 +86,16 @@ uv run --no-sync python -m textaware.train --resampler perceiver ...   # Perceiv
 ```
 
 `--data-dir` holds LLaVA-Pretrain (`blip_laion_cc_sbu_558k.json` plus images).
+
+The default `--llm qwen3` loads `Qwen/Qwen3-1.7B` and its tokenizer and
+chat template at revision `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`.
+The alignment loader uses `enable_thinking=False` and masks the entire
+generation prompt. For inference with the same template, pass
+`**processor.chat_options` to `tokenizer.apply_chat_template` with
+`add_generation_prompt=True`. Generation defaults to greedy decoding
+with the pinned Qwen stop IDs. Use `--cache-dir` for a local Hugging Face
+cache. For existing Tiny Aya runs, specify the original `--llm global` or
+`--llm base` when resuming.
 
 Pass `--selection-mode question_aware` with the SoftWhere resampler to condition
 patch scores on the user question. The default `image_only` preserves existing

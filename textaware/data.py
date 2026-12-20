@@ -16,7 +16,7 @@ from transformers import AutoImageProcessor, AutoTokenizer
 
 
 class FlamingoProcessor:
-    """LookWhere or SigLIP2 image processor + Tiny Aya tokenizer.
+    """LookWhere or SigLIP2 image processor + Qwen3 or Tiny Aya tokenizer.
 
     The ``<image>`` token is registered by
     ``TextAwareForConditionalGeneration.setup_tokenizer``, which also resizes
@@ -25,6 +25,9 @@ class FlamingoProcessor:
     """
 
     def __init__(self, config):
+        from textaware.config import LLM_NAMES
+
+        self.chat_options = {"enable_thinking": False} if config.llm_model_name == LLM_NAMES["qwen3"] else {}
         self.question_aware = config.selection_mode == "question_aware"
         self.lookwhere_transform = None
         if config.lookwhere_checkpoint:
@@ -36,7 +39,7 @@ class FlamingoProcessor:
                 config.vision_model_name, cache_dir=config.cache_dir
             )
         self.tokenizer = AutoTokenizer.from_pretrained(
-            config.llm_model_name, cache_dir=config.cache_dir
+            config.llm_model_name, revision=config.llm_revision, cache_dir=config.cache_dir
         )
 
     def __call__(self, text: str, images=None, **kwargs) -> dict[str, torch.Tensor]:
@@ -77,15 +80,21 @@ class AlignmentDataset(torch.utils.data.Dataset):
                 [user, {"role": "assistant", "content": response}],
                 tokenize=False,
                 add_generation_prompt=False,
+                **self.processor.chat_options,
             )
             prompt_text = tokenizer.apply_chat_template(
-                [user], tokenize=False, add_generation_prompt=True
+                [user], tokenize=False, add_generation_prompt=True, **self.processor.chat_options
             )
         else:
             full_text = prompt + response
             prompt_text = prompt
 
-        extra = {}
+        token_options = {}
+        if self.processor.chat_options:
+            if not full_text.startswith(prompt_text):
+                raise ValueError("Qwen3 chat template did not preserve the generation prompt")
+            token_options["add_special_tokens"] = False
+        extra = dict(token_options)
         if self.processor.question_aware:
             # Locate user content in the prompt alone. Searching the entire
             # conversation could accidentally match a repeated answer.
@@ -100,7 +109,11 @@ class AlignmentDataset(torch.utils.data.Dataset):
             full_text, images=image, truncation=True, max_length=self.max_seq_len, **extra
         )
         input_ids = processed["input_ids"].squeeze(0)
-        num_prompt_tokens = self.processor(prompt_text)["input_ids"].shape[-1]
+        prompt_ids = self.processor(prompt_text, **token_options)["input_ids"][0]
+        num_prompt_tokens = len(prompt_ids)
+        if self.processor.chat_options and (len(input_ids) <= num_prompt_tokens
+                                            or not torch.equal(input_ids[:num_prompt_tokens], prompt_ids)):
+            raise ValueError("Truncated or inconsistent Qwen3 prompt leaves no reliable answer span")
         labels = input_ids.clone()
         labels[:num_prompt_tokens] = -100
         item = {
@@ -112,6 +125,8 @@ class AlignmentDataset(torch.utils.data.Dataset):
         if self.processor.question_aware:
             left, right = processed["offset_mapping"].squeeze(0).unbind(-1)
             mask = (left >= start) & (right <= start + len(content)) & (right > left)
+            # Qwen tokenizes the newline beside <image> separately.
+            mask &= torch.tensor([bool(full_text[a:b].strip()) for a, b in zip(left.tolist(), right.tolist())])
             mask &= ~torch.isin(input_ids, torch.tensor(tokenizer.all_special_ids, dtype=input_ids.dtype))
             item["question_mask"] = mask & labels.eq(-100) & item["attention_mask"].bool()
         return item

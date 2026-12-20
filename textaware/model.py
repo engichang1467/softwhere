@@ -1,4 +1,4 @@
-"""Tiny Aya Vision — Flamingo-style variant with a SoftWhere resampler.
+"""TextAware Vision — Flamingo-style variant with a SoftWhere resampler.
 
 Ported from expedition-tayavision ``models/tiny_aya_flamingo.py`` (commit
 7e088f1). Supports SigLIP2 and sparse LookWhere DINOv2.
@@ -7,7 +7,7 @@ Architecture::
 
     VisionEncoder (frozen)
         -> SoftWhere multi-foveal resampler  (or Perceiver Resampler)
-        -> gated cross-attention layers interleaved in a frozen Cohere2 LLM
+        -> gated cross-attention layers interleaved in a frozen causal LM
 
 Unlike a LLaVA-style VLM, image features are **not** spliced into the text
 sequence.  The text keeps a
@@ -18,6 +18,7 @@ zero, so an untrained model reproduces the frozen LLM exactly.
 
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass
 
 import torch
@@ -56,7 +57,7 @@ class SigLIPVisionEncoder(nn.Module):
         else:
             self.vision_model = SiglipVisionModel.from_pretrained(
                 config.vision_model_name,
-                torch_dtype=config.torch_dtype,
+                dtype=config.dtype,
                 cache_dir=config.cache_dir,
             )
         self.vision_model.requires_grad_(False)
@@ -88,7 +89,7 @@ class TextAwareOutput(ModelOutput):
 
 
 class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
-    """Flamingo-style multilingual VLM on top of the Tiny Aya backbones."""
+    """Flamingo-style multilingual VLM with Qwen3 or Tiny Aya."""
 
     config_class = TextAwareConfig
     main_input_name = "input_ids"
@@ -99,6 +100,21 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
     def __init__(self, config: TextAwareConfig, **kwargs):
         super().__init__(config, **kwargs)
 
+        if config.text_config is not None:
+            text_config_cls = CONFIG_MAPPING[config.text_config["model_type"]]
+            text_cfg = text_config_cls.from_dict(config.text_config)
+            self.language_model = AutoModelForCausalLM.from_config(text_cfg)
+        else:
+            self.language_model = AutoModelForCausalLM.from_pretrained(
+                config.llm_model_name,
+                dtype=config.dtype,
+                revision=config.llm_revision,
+                cache_dir=config.cache_dir,
+            )
+            config.text_config = self.language_model.config.to_dict()
+            config._text_config_obj = None  # invalidate cached config
+
+        config.llm_hidden_size = self.language_model.config.hidden_size
         if config.lookwhere_checkpoint:
             from textaware.vision import FrozenLookWhere, SparseResampler
 
@@ -109,20 +125,7 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
             self.vision_encoder = SigLIPVisionEncoder(config)
             if config.vision_tower_config is None:
                 config.vision_tower_config = self.vision_encoder.vision_model.config.to_dict()
-            self.resampler = create_resampler(config).to(config.torch_dtype)
-
-        if config.text_config is not None:
-            text_config_cls = CONFIG_MAPPING[config.text_config["model_type"]]
-            text_cfg = text_config_cls.from_dict(config.text_config)
-            self.language_model = AutoModelForCausalLM.from_config(text_cfg)
-        else:
-            self.language_model = AutoModelForCausalLM.from_pretrained(
-                config.llm_model_name,
-                torch_dtype=config.torch_dtype,
-                cache_dir=config.cache_dir,
-            )
-            config.text_config = self.language_model.config.to_dict()
-            config._text_config_obj = None  # invalidate cached config
+            self.resampler = create_resampler(config).to(config.dtype)
 
         self.xattn_blocks, self.xattn_layer_indices = add_gated_cross_attention(
             self.language_model,
@@ -136,20 +139,21 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         )
         self.xattn_blocks.to(self.get_input_embeddings().weight.dtype)
 
-        # Learned offset added to the frozen `<image>` marker embedding.  A
-        # dedicated (hidden,) parameter rather than the full embedding matrix:
-        # for tiny-aya-global that tensor is 262144 x 2048 = 537M values, so
-        # unfreezing it to train one row would put 1 GiB of gradient into every
-        # DDP all-reduce (and 2 GiB of AdamW state on the GPU) to update 2048
-        # numbers -- and decoupled weight decay would quietly pull on all the
-        # frozen rows, and on the tied lm_head with them.
+        # An input-only offset keeps the frozen vocabulary and tied output head intact.
         self.media_marker_delta = (
-            nn.Parameter(torch.zeros(config.llm_hidden_size, dtype=config.torch_dtype))
+            nn.Parameter(torch.zeros(config.llm_hidden_size, dtype=config.dtype))
             if config.train_media_token_embedding
             else None
         )
 
-        self.generation_config = self.language_model.generation_config
+        self.generation_config = deepcopy(self.language_model.generation_config)
+        if self.language_model.config.model_type == "qwen3":
+            # Keep the pinned stop IDs but disable the checkpoint's sampling defaults.
+            self.generation_config.do_sample = False
+            self.generation_config.num_beams = 1
+            self.generation_config.temperature = 1.0
+            self.generation_config.top_p = 1.0
+            self.generation_config.top_k = 50
         self._image_token_id: int | None = config.image_token_id
         self._media_state: dict | None = None
 
@@ -175,9 +179,9 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
     def setup_tokenizer(self, tokenizer) -> None:
         """Register the ``<image>`` marker token and resize the embeddings.
 
-        The freshly added row is initialised to the mean of the pretrained
-        embedding matrix so the frozen LLM sees an in-distribution vector even
-        before the marker embedding is trained.
+        Initialize a newly allocated row to the pretrained embedding mean.
+        When the tokenizer fits the existing padded vocabulary, preserve all
+        tied output logits and let the input-only marker offset train.
         """
         num_added = tokenizer.add_special_tokens(
             {"additional_special_tokens": [self.config.image_token]}
@@ -185,14 +189,11 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         self._image_token_id = tokenizer.convert_tokens_to_ids(self.config.image_token)
         self.config.image_token_id = self._image_token_id
 
-        if num_added > 0:
-            old_embeddings = self.language_model.get_input_embeddings().weight.data
-            mean_embedding = old_embeddings.mean(dim=0, keepdim=True).clone()
-            self.language_model.resize_token_embeddings(len(tokenizer))
+        if num_added > 0 and len(tokenizer) > self.get_input_embeddings().num_embeddings:
             with torch.no_grad():
-                self.language_model.get_input_embeddings().weight.data[
-                    self._image_token_id
-                ] = mean_embedding
+                mean_embedding = self.get_input_embeddings().weight.mean(dim=0)
+                self.language_model.resize_token_embeddings(len(tokenizer), mean_resizing=False)
+                self.get_input_embeddings().weight[self._image_token_id].copy_(mean_embedding)
             self.config.text_config = self.language_model.config.to_dict()
             self.config._text_config_obj = None  # invalidate cached config
 

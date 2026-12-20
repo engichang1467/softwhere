@@ -1,4 +1,4 @@
-"""Read back one finished PR54 W&B run. No publishing or accelerator imports.
+"""Read back one finished K72 training or decision W&B run. No publishing or accelerator imports.
 
 Call verify(root, destination) in a fresh reporting process. Downloads go in a
 new private directory per attempt. Only whitelisted public receipt fields leave
@@ -15,7 +15,8 @@ from tempfile import mkdtemp
 
 
 _EVIDENCE = ("metrics.json", "config.json", "profiles.json", "history.json")
-_ARMS = ("control", "exchange", "replay", "exchange1", "replay1", "targets", "smoke")
+_ARMS = ("control", "exchange", "replay", "exchange1", "replay1", "targets", "smoke",
+         "live_exchange", "live_replay")
 _RUN = re.compile(r"https://(?:wandb\.ai|forge\.coreweave\.com/wandb)/"
                   r"([A-Za-z0-9_-]+)/softwhere/runs/([a-zA-Z0-9_-]+)")
 
@@ -57,7 +58,7 @@ def _local(root):
     _require(type(seed) is int and seed in (42, 43) and arm in _ARMS
              and role == (arm if arm in ("targets", "smoke") else "train")
              and cfg["world_size"] == 4 and re.fullmatch("[0-9a-f]{40}", cfg["commit"]),
-             "Invalid PR54 configuration")
+             "Invalid credit configuration")
     match = _RUN.fullmatch(done["url"])
     _require(match and match[2] == done["run_id"], "Invalid W&B identity")
     _require(isinstance(metrics, dict) and metrics and all(
@@ -97,7 +98,9 @@ def _local(root):
                      "Missing, duplicate or corrupt profile capture")
             if suffix == "xplane.pb":
                 planes[f"{label}/plugins/profile/capture/rank-{rank}.xplane.pb"] = matches[0]
-    return done, match[1], {"pr54-evidence": files, "xprof-profile": planes}
+    kind = "pr55-evidence" if cfg.get("study") == "pr55" else "pr54-evidence"
+    _require(not arm.startswith("live_") or kind == "pr55-evidence", "Wrong study for live fit")
+    return done, match[1], {kind: files, "xprof-profile": planes}
 
 
 def _run(entity, run_id):
@@ -224,7 +227,8 @@ def verify(root: Path, destination: Path) -> dict:
         _require(not any(f.name.endswith((".pt", ".pth", ".safetensors", ".npz", ".npy"))
                          for f in run.files()), "Unexpected private run file")
         stage = "W&B artifacts"
-        names = {"pr54-evidence": f"credit-{cfg['seed']}-{cfg['arm']}-{run_id}",
+        kind = "pr55-evidence" if cfg.get("study") == "pr55" else "pr54-evidence"
+        names = {kind: f"credit-{cfg['seed']}-{cfg['arm']}-{run_id}",
                  "xprof-profile": f"xprof-{run_id}"}
         found = {}
         for art in run.logged_artifacts():
@@ -242,7 +246,7 @@ def verify(root: Path, destination: Path) -> dict:
         media = _media(run, summary, root, out / "media")
         return dict(run_id=run_id, url=done["url"], seed=cfg["seed"], role=cfg["role"],
                     arm=cfg["arm"], commit=cfg["commit"], summary_metrics=len(done["metrics"]),
-                    history_rows=history_rows, history_sha256=artifacts["pr54-evidence"]["sha256"]["history.json"],
+                    history_rows=history_rows, history_sha256=artifacts[kind]["sha256"]["history.json"],
                     metrics_sha256=done["metrics_sha256"], profiles_sha256=done["profiles_sha256"],
                     complete_sha256=_sha(root / "complete.json"), artifacts=artifacts, media=media)
     except ReadbackError:

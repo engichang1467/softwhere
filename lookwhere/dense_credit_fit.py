@@ -92,9 +92,42 @@ def targets(ctx, root, common, model, readout, train, loader, run):
     return history, result, decision
 
 
-def fit(ctx, root, info, model, head, readout, train, loader, data, decision, run):
+def _fit_arm(info):
+    if info["role"] == "smoke":
+        return "live_replay" if info.get("study") == "pr55" else "replay"
+    return info["arm"]
+
+
+def _diagnostic(ctx, train, hashes, seed):
+    """One untouched final fit batch, never a calibration or validation example."""
+    from .dense_credit import STEPS
+
+    loader = loader_for("ray-cached", train, hashes, seed, ctx, BATCH, 2, start=STEPS - 1)
+    keys = rank_order(train, ctx.rank, STEPS)[-LOCAL:]
+    with closing(iter(loader)) as reader:
+        return _fetch(reader, keys, 0, ctx)
+
+
+def _verify_counts(arm, history, decision):
+    if arm.startswith("live_"):
+        for i, row in enumerate(history):
+            if (not 0 <= row["active"] <= BATCH or (i % 8 and row["active"])):
+                raise ValueError("Live decision outside the registered batches")
+        return
+    expected = decision["primary" if cadence(arm) == 8 else "full"]["accepted"]
+    if sum(row["active"] for row in history) != (expected if cadence(arm) else 0):
+        raise ValueError("Training used the wrong auxiliary cohort")
+
+
+def fit(ctx, root, info, model, head, readout, train, loader, data, decision, run, *, hashes=None):
     seed = info["seed"]
-    arm = "replay" if info["role"] == "smoke" else info["arm"]
+    arm = _fit_arm(info)
+    live_study = info.get("study") == "pr55"
+    observe = live_study and (arm == "control" or info["role"] == "smoke")
+    diagnostic = _diagnostic(ctx, train, hashes, seed) if observe else None
+    update = step
+    if arm.startswith("live_"):
+        from .dense_live import step as update
     keys = rank_order(train, ctx.rank, info["steps"])
     head.requires_grad_(True)
     optimizer = optimizer_for(head)
@@ -106,7 +139,17 @@ def fit(ctx, root, info, model, head, readout, train, loader, data, decision, ru
             tic = perf_counter()
             batch = _fetch(reader, keys, i, ctx)
             local = subset(data, slice(i * LOCAL, (i+1) * LOCAL))
-            values = step(ctx, model, head, readout, optimizer, batch, local, seed, arm, i)
+            shadow_metrics = {}
+            if observe and i in (0, 136, 280, 424, 560):
+                from .dense_live_shadow import shadow
+
+                start = perf_counter()
+                probe = shadow(ctx, model, head, readout, optimizer, batch, diagnostic, local, seed, i)
+                synchronize(ctx.device)
+                shadow_metrics = {f"shadow_{k}": v for k, v in probe.items()}
+                shadow_metrics["shadow_wall_s"] = perf_counter() - start
+            values = update(ctx, model, head, readout, optimizer, batch, local, seed, arm, i)
+            values.update(shadow_metrics)
             _log(ctx, run, history, loader, i, values, tic, "fit")
             if (i+1) % 142 == 0 or i+1 == info["steps"] or (info["role"] == "smoke" and i == 1):
                 optimizer = recovery(root, info, ctx, head, optimizer, i + 1)
@@ -116,9 +159,7 @@ def fit(ctx, root, info, model, head, readout, train, loader, data, decision, ru
     with coordinated(ctx, "checking exact exposures"):
         if ctx.is_main:
             active = sum(x["active"] for x in history)
-            expected = decision["primary" if cadence(arm) == 8 else "full"]["accepted"]
-            if active != (expected if cadence(arm) else 0):
-                raise ValueError("Training used the wrong auxiliary cohort")
+            _verify_counts(arm, history, decision)
             total = sum(x["pixels"] for x in history)
             metrics = dict(
                 updates=len(history), exposures=BATCH * len(history), active=active, pixels=total,
@@ -137,8 +178,14 @@ def profile(ctx, root, info, model, head, initial, readout, train, hashes, data)
     seed, arm = info["seed"], info["arm"]
     keys = rank_order(train, ctx.rank, info["steps"])
     labels = [f"{arm}_r{r}" for r in range(4)]
-    if arm == "smoke":
-        arm = "replay"
+    arm = _fit_arm(info)
+    update = step
+    if arm.startswith("live_"):
+        from functools import partial
+        from .dense_live import step as live_step
+
+        # XProf measures the actual treatment without the survival-only teacher.
+        update = partial(live_step, audit=False)
     loader = loader_for("ray-cached", train, hashes, seed, ctx, BATCH, 2)
     folder = root / "xprof" / f"rank-{ctx.rank}"
     final = fingerprint(head)
@@ -160,7 +207,7 @@ def profile(ctx, root, info, model, head, initial, readout, train, hashes, data)
                         target_step(ctx, model, readout, batch, seed, i)
                 else:
                     local = subset(data, slice(i * LOCAL, (i+1) * LOCAL))
-                    step(ctx, model, head, readout, optimizer, batch, local, seed, arm, i)
+                    update(ctx, model, head, readout, optimizer, batch, local, seed, arm, i)
                 synchronize(ctx.device)
 
             if i == 0:

@@ -44,44 +44,34 @@ def panel(maps, ids, seed):
     return np.stack(layouts, 1)
 
 
-def merge(root, info, source):
+def read_panel(root, info, ids, methods):
+    """Merge both frozen probes and real-row balanced mask hashes by recipient."""
     identity = digest(info)
-    ids = source["ids"][:info["eval_count"]]
-    panels, hashes, reference, layout = {}, {}, [], None
+    panels, hashes, layout = {}, {}, None
     for name in READOUTS:
         data = merge_ranks([root / f"{name}-rank{r}.npz" for r in range(4)], ids,
                            identity=digest([identity, name]), k=K)
-        if tuple(data["methods"]) != METHODS:
-            raise ValueError("Unexpected hybrid methods")
+        if tuple(data["methods"]) != methods:
+            raise ValueError("Unexpected panel methods")
         if layout is None:
             layout = data["sites"]
-            audit_panel(layout, ids, info["seed"])
         elif not np.array_equal(data["sites"], layout):
             raise ValueError("Probe selections differ")
         counts = data["counts"]
-        if (counts.shape != (len(ids), len(METHODS), 2, 150) or counts.dtype.kind not in "iu"
+        if (counts.shape != (len(ids), len(methods), 2, 150) or counts.dtype.kind not in "iu"
                 or counts.min() < 0 or counts.max() > 518**2 or (counts[:, :, 0] > counts[:, :, 1]).any()):
             raise ValueError("Malformed score counts")
         pixels = counts.sum((2, 3))
         if (pixels != pixels[:, :1]).any():
             raise ValueError("Inconsistent valid pixels across policies")
-        reference.append(counts)
         panels[name] = data
         hashes[name] = {x: data[x] for x in ("shard_sha256", "selection_sha256")}
-    ref = np.stack(reference, axis=1)
-    ix = [METHODS.index(x) for x in ("soft_native", "matched_native")]
-    check_native(source, ids, layout[:, ix], ref[:, :, ix])
-    for name, ref_name in (("grid", "grid"), ("random_d2", "random")):
-        i = METHODS.index(name)
-        if (not np.array_equal(layout[:, i], source[ref_name][:len(ids)])
-                or not np.array_equal(ref[:, :, i], source[ref_name + "_counts"][:len(ids)])):
-            raise ValueError("Changed grid or random control")
     stamps, parts = {}, []
     for r in range(4):
         path = root / f"masks-{r}.npz"
         parts.append(_checksum(path))
         with np.load(path, allow_pickle=False) as f:
-            if (str(f["identity"]) != identity or f["stamps"].shape != (len(f["ids"]), len(METHODS))
+            if (str(f["identity"]) != identity or f["stamps"].shape != (len(f["ids"]), len(methods))
                     or f["stamps"].dtype != np.dtype("U64")):
                 raise ValueError("Mismatched mask receipt")
             for key, row in zip(f["ids"], f["stamps"], strict=True):
@@ -92,6 +82,35 @@ def merge(root, info, source):
         raise ValueError("Missing masks")
     hashes["masks"] = parts
     return panels, np.stack([stamps[i] for i in ids]), hashes
+
+
+def merge(root, info, source):
+    ids = source["ids"][:info["eval_count"]]
+    panels, stamps, hashes = read_panel(root, info, ids, METHODS)
+    layout = panels["shared"]["sites"]
+    audit_panel(layout, ids, info["seed"])
+    reference = [panels[name]["counts"] for name in READOUTS]
+    ref = np.stack(reference, axis=1)
+    ix = [METHODS.index(x) for x in ("soft_native", "matched_native")]
+    check_native(source, ids, layout[:, ix], ref[:, :, ix])
+    for name, ref_name in (("grid", "grid"), ("random_d2", "random")):
+        i = METHODS.index(name)
+        if (not np.array_equal(layout[:, i], source[ref_name][:len(ids)])
+                or not np.array_equal(ref[:, :, i], source[ref_name + "_counts"][:len(ids)])):
+            raise ValueError("Changed grid or random control")
+    return panels, stamps, hashes
+
+
+def save_panel(out, ctx, info, rows, stamps):
+    with coordinated(ctx, "writing panel shards"):
+        identity = digest(info)
+        for j, name in enumerate(READOUTS):
+            save_rank(out / f"{name}-rank{ctx.rank}.npz", [r[j] for r in rows],
+                      identity=digest([identity, name]), rank=ctx.rank, k=K)
+        with (out / f"masks-{ctx.rank}.npz").open("xb") as f:
+            np.savez(f, identity=identity, ids=np.concatenate([x[0]["ids"] for x in rows]),
+                     stamps=np.concatenate(stamps))
+    _barrier(ctx)
 
 
 @torch.no_grad()
@@ -109,15 +128,7 @@ def run_score(out, ctx, model, probes, source, info, loader):
             rows.append(scores)
             stamps.append(np.asarray(batch_hashes, dtype="U64").T)
         _time_loop(loader, ctx, "score", out, step)
-    with coordinated(ctx, "writing hybrid shards"):
-        identity = digest(info)
-        for j, name in enumerate(READOUTS):
-            save_rank(out / f"{name}-rank{ctx.rank}.npz", [r[j] for r in rows],
-                      identity=digest([identity, name]), rank=ctx.rank, k=K)
-        with (out / f"masks-{ctx.rank}.npz").open("xb") as f:
-            np.savez(f, identity=identity, ids=np.concatenate([x[0]["ids"] for x in rows]),
-                     stamps=np.concatenate(stamps))
-    _barrier(ctx)
+    save_panel(out, ctx, info, rows, stamps)
     with coordinated(ctx, "replaying archive checks"):
         if ctx.is_main:
             panels, _, pins = merge(out, info, source)

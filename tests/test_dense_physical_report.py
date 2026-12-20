@@ -1,6 +1,7 @@
 """Guard the public inference table, cross-seed pairing and isolated timing units."""
 
 from copy import deepcopy
+import csv
 
 import numpy as np
 import pytest
@@ -147,3 +148,42 @@ def test_export_never_exposes_a_partial_result_and_rejects_existing_output(tmp_p
     with pytest.raises(FileExistsError):
         report.export(tmp_path, [], [], out)
     assert (out / "timing.json").read_text() == "{}"
+
+
+def test_physical_summary_does_not_publish_individual_requests():
+    fields = ("p50_ms", "p90_ms", "p95_ms", "rank_p50_ms", "b1_miou_pct",
+              "replay_miou_pct", "count_changes", "mask_changes", "site_changes")
+    metrics = dict.fromkeys(fields, 1)
+    raw = dict(metrics, first_ms=[31, 32, 33, 35], per_image=[123])
+    record = {"summary": {"grid64": raw}}
+    assert report.public_record(record)["summary"]["grid64"] == metrics
+    assert raw["per_image"] == [123]  # unchanged for private verification
+
+
+def test_public_tables_only_export_pooled_endpoints_and_complete_blocks(tmp_path):
+    times = np.arange(1, 32 * 32 * 8 + 1).reshape(32, 32, 8)
+    blocks = [{"rank": i % 4, "keys": ["private"]} for i in range(32)]
+    row = {"times_ns": times, "plan": {"blocks": blocks}}
+    totals = dict(images=810, targets=8489, hits=list(range(8)), percent=[0.1] * 8)
+    tables = dict.fromkeys(("crowded", "crowded_two", "eligible", "eligible_two"), totals)
+    ref = {"audit": {"seed": 42, "quality": {"tables": tables}}, "keys": ["private"]}
+    report._aggregate_tables(tmp_path, [ref], [row], {"order": ["42A"]})
+    assert {p.name for p in tmp_path.iterdir()} == {"latency.csv", "recall.csv", "block-medians.csv"}
+    for name, n in (("recall", 32), ("latency", 8), ("block-medians", 256)):
+        raw = (tmp_path / f"{name}.csv").read_text()
+        assert "private" not in raw
+        rows = list(csv.DictReader(raw.splitlines()))
+        assert len(rows) == n
+        assert not {"row", "elapsed_ns", "position", "scene", "image"} & rows[0].keys()
+        if name == "latency":
+            assert all(r["count"] == "1024" for r in rows)
+            assert float(rows[0]["p50_ms"]) == pytest.approx(np.median(times[:, :, 0]) / 1e6)
+        if name == "block-medians":
+            assert all(r["count"] == "32" for r in rows)
+            assert float(rows[8]["median_ns"]) == np.median(times[1, :, 0])
+
+
+def test_public_export_rejects_a_single_request_block(tmp_path):
+    row = {"times_ns": np.ones((32, 1, 8), dtype=int)}
+    with pytest.raises(ValueError, match="Incomplete timing"):
+        report._aggregate_tables(tmp_path, [], [row], {"order": ["42A"]})

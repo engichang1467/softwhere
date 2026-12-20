@@ -1,4 +1,4 @@
-"""Recheck the physical B1 experiment from private inputs and export anonymous statistics."""
+"""Recheck the physical B1 experiment from private inputs and export aggregate statistics."""
 
 import argparse
 import csv
@@ -17,7 +17,7 @@ from .dense_gap_report import ORDER, block_values, require
 from .dense_hybrid_run import confirmed
 from .dense_overlap import load_overlap
 from .dense_ownership_run import device_ids, profile_receipt
-from .dense_ownership_stats import align, compare_sessions, verify_rotation
+from .dense_ownership_stats import compare_sessions, verify_rotation
 from .dense_parity import _read
 from .dense_physical import METHODS
 from .dense_physical_audit import configuration, grid_report, profile_checks, valid_interval
@@ -119,7 +119,15 @@ def joint_screen(references, speed):
 
 def public_record(audit):
     # Preserve evidence that the chip map was checked without publishing its addresses.
-    return {k: v for k, v in audit.items() if k != "chips"}
+    result = {k: v for k, v in audit.items() if k != "chips"}
+    if "summary" in audit:
+        # Whitelist aggregated metrics. Even unlabeled first-call times describe
+        # individual requests. Keep them with the private study records.
+        fields = ("p50_ms", "p90_ms", "p95_ms", "rank_p50_ms", "b1_miou_pct",
+                  "replay_miou_pct", "count_changes", "mask_changes", "site_changes")
+        result["summary"] = {m: {field: stats[field] for field in fields}
+                             for m, stats in audit["summary"].items()}
+    return result
 
 
 def series(references, rows):
@@ -230,24 +238,42 @@ def _write(base, references, rows, output, extra):
         groups = scene_totals(labels, scene, ref["panel"]["sites"])
         require(groups.shape == (2010, 9) and groups.sum(0).tolist() ==
                 [8489, *record["quality"]["tables"]["crowded"]["hits"]], "Pooled hit mismatch")
-        with (output / f"crowded-{seed}.csv").open("x", newline="") as f:
-            writer = csv.writer(f)
-            writer.writerow(["targets", *METHODS])
-            writer.writerows(groups)
         # Class totals support independent point estimates. Intervals need private scenes.
         record["intersection_union"] = ref["panel"]["counts"].sum(axis=0).tolist()
         write_json(output / f"coverage-{seed}.json", record)
-    rotated = np.argsort(align(rows[0]["plan"], rows[1]["plan"]))
-    with (output / "ordinary.csv").open("x", newline="") as f:
+    _aggregate_tables(output, references, rows, timing)
+
+
+def _aggregate_tables(output, references, rows, timing):
+    """Keep each scene and request private. A timing unit pools 32 requests."""
+    with (output / "recall.csv").open("x", newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(["session", "block", "slot", "rank", "row", "method", "position", "elapsed_ns"])
+        writer.writerow(["seed", "method", "endpoint", "images", "components", "hits", "recall_pct"])
+        for ref in references:
+            audit = ref["audit"]
+            for endpoint in ("crowded", "crowded_two", "eligible", "eligible_two"):
+                totals = audit["quality"]["tables"][endpoint]
+                for method, hits, rate in zip(METHODS, totals["hits"], totals["percent"], strict=True):
+                    writer.writerow([audit["seed"], method, endpoint, totals["images"],
+                                     totals["targets"], hits, rate])
+    with ((output / "block-medians.csv").open("x", newline="") as blocks,
+          (output / "latency.csv").open("x", newline="") as pooled_file):
+        units, quantiles = csv.writer(blocks), csv.writer(pooled_file)
+        units.writerow(["session", "slot", "rank", "method", "count", "median_ns"])
+        quantiles.writerow(["session", "method", "count", "p50_ms", "p90_ms", "p95_ms"])
         for label, row in zip(timing["order"], rows, strict=True):
-            for i, block in enumerate(row["plan"]["blocks"]):
-                canonical = rotated[i] if label.endswith("B") else i
-                for j, order in enumerate(block["orders"]):
-                    for k, name in enumerate(METHODS):
-                        writer.writerow([label, canonical, i, block["rank"], j, name,
-                                         order.index(name), row["times_ns"][i, j, k]])
+            values = row["times_ns"]
+            require(values.shape == (32, 32, len(METHODS)) and values.dtype.kind in "iu"
+                    and values.min() > 0, "Incomplete timing populations")
+            require(len(row["plan"]["blocks"]) == 32, "Incomplete block plan")
+            medians = np.median(values, axis=1)
+            for slot, block in enumerate(row["plan"]["blocks"]):
+                for method, ns in zip(METHODS, medians[slot], strict=True):
+                    units.writerow([label, slot, block["rank"], method, values.shape[1], ns])
+            for j, method in enumerate(METHODS):
+                samples = values[:, :, j].ravel()
+                pct = np.percentile(samples / 1e6, [50, 90, 95])
+                quantiles.writerow([label, method, samples.size, *pct])
 
 
 def main():

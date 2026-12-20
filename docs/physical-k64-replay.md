@@ -147,6 +147,14 @@ artifact contains all ranks, including the separate smoke and reference
 captures. Verify every downloaded file and all rendered figures. Use
 the [PR discussion](https://github.com/engichang1467/softwhere/pull/51)
 for measured revisions, figures, findings and the standalone public
-checker. The public export supports recomputing crowded intervals,
-pixel mIoU point estimates and paired timings without image identifiers.
-Recomputing segmentation intervals requires the private per-scene counts.
+checker. Use the public tables to recompute pooled crowded recall, mIoU
+differences between reported estimates, paired intervals from 32-request
+block medians and both screening decisions. Rebuilding class totals,
+scene intervals, original request percentiles and within-block balance
+requires the private inputs.
+
+Only reviewed aggregate CSVs from the analysis directory are eligible
+for release. Keep all working JSON receipts, per-class arrays, individual
+hashes, scene records and request times private, even when anonymous.
+Never publish the contents of a working directory. Inspect the release
+inventory and verify a fresh download against the manifest.

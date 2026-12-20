@@ -10,6 +10,7 @@ from .dense_audit import digest, write_json
 from .dense_engine import _checksum, _fp32_matmuls
 from .dense_hybrid_latency import _rgb
 from .dense_mask_latency import benchmark, collect, schedule
+from .dense_mask_lookup import ROLES, SOURCE, lookup_profiles, lookup_schedule, lookup_summary
 from .dense_mask_parity import PINS, check_graph, hardware, reference, score, score_receipts
 from .dense_mask_request import Replay, observe
 from .dense_mask_screen import graph_count
@@ -44,14 +45,18 @@ def gate(archives, groups, info, keys, truth):
     """Require accepted full parity receipts from this revision on both seeds."""
     if len(groups) != 2 or any(not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_-]*", g) for g in groups):
         raise ValueError("Supply both fresh parity groups")
+    lookup = info["role"] in ROLES
     pins = []
     for seed, group in zip((42, 43), groups, strict=True):
         root = archives / group / f"mask-{seed}"
         cfg, report = confirmed(root)
-        if (cfg["role"] != "parity" or cfg["seed"] != seed or cfg["commit"] != info["commit"]
+        if (cfg["role"] != ("LP" if lookup else "parity") or cfg["seed"] != seed or cfg["commit"] != info["commit"]
                 or cfg["reference_sha256"] != PINS[seed] or cfg["calibrated"] != 2019
                 or report["metrics"]["audit/verified"] != 2019 * 32 or report["metrics"]["audit/exact"] != 1):
             raise ValueError("Missing full parity on this revision")
+        if lookup and (report["graphs"] != [2] * 4 or cfg.get("pack_sha256") != SOURCE
+                       or cfg["projection"] != "compiled_lookup" or cfg["mask"] != "eager_bounded"):
+            raise ValueError("Unverified lookup graphs or implementation")
         if [digest(_read(root / f"rows-{r}.json")) for r in range(4)] != report["receipts"]:
             raise ValueError("Missing or corrupt rank proof")
         if seed == info["seed"]:
@@ -84,7 +89,8 @@ def authenticate(args, ctx, train, evaluation, cfg, groups):
         raise ValueError("Wrong development population")
     proof = source["provenance"]["shared"]["receipt"]
     probe = _probe(args.shared, proof, seed, ctx.device)
-    plan = schedule(keys, source["scenes"], seed, role)
+    make_plan = lookup_schedule if role in ROLES else schedule
+    plan = make_plan(keys, source["scenes"], seed, role)
     info = dict(mode="mask-projection", commit=cfg["commit"], seed=seed, role=role, world_size=4,
                 inference_batch=1, mask="screen" if role == "diagnose" else "eager_bounded", projection="WHC256",
                 distance=2, calibrated=len(keys), reference_sha256=PINS[seed],
@@ -92,6 +98,12 @@ def authenticate(args, ctx, train, evaluation, cfg, groups):
                 probe_sha256=proof["readout_sha256"], plan_sha256=digest(plan), updates=0,
                 profile_by_rank=targets(seed, role) if role.startswith("P") else [])
     truth = reference(args.archives, source, seed) if ctx.is_main else None
+    if role in ROLES:
+        from .dense_mask_raw import verify_operators
+        verify_operators()
+        if _checksum(Path(__file__).with_name("dense_mask_pack.py")) != SOURCE:
+            raise ValueError("Unexpected lookup implementation")
+        info.update(projection="compiled_lookup", pack_sha256=SOURCE, profile_by_rank=lookup_profiles(seed, role))
     if role == "stages":
         # Post-study diagnostics can only attach to the pinned historical passes.
         from .dense_mask_raw import MEASURED, verify_operators
@@ -106,7 +118,7 @@ def authenticate(args, ctx, train, evaluation, cfg, groups):
             if completed[seed-42]["config"][field] != info[field]:
                 raise ValueError(f"Incompatible diagnostic {field}")
         info.update(measured=MEASURED, parity_sha256=[p["receipt"] for p in completed])
-    elif role not in ("smoke", "parity", "diagnose"):
+    elif role not in ("smoke", "parity", "LP", "diagnose"):
         if len(args.passes) != 2:
             raise ValueError("Need parity receipts")
         pins = [_checksum(args.archives / group / f"mask-{s}" / "complete.json")
@@ -135,12 +147,15 @@ def execute(args, ctx):
                         config=info, enabled=ctx.is_main, tags=["ade150", "pr52", role]) as run:
         with coordinated(ctx, "measuring widths"), _fp32_matmuls():
             request = Replay(model, probe, seed, ctx.device)
+            if role in ROLES:
+                from .dense_mask_pack import LookupProjection
+                request.project = LookupProjection(model.transfer.model.extractor.model, compile=True)
             key = plan["warm"][0]
             before = graph_count()
             shapes = observe(request, _rgb(evaluation[keys.index(key)]), key)
             graphs = graph_count()
-            if graphs != before:
-                raise ValueError("Unexpected graph in eager replay")
+            if graphs - before != (2 if role in ROLES else 0):
+                raise ValueError("Unexpected projection graph count")
             write_json(root / f"shape-{ctx.rank}.json", shapes)
             write_json(root / f"chip-{ctx.rank}.json", device_record(ctx.rank))
             write_json(root / f"graphs-{ctx.rank}.json", {"unique": graphs - before})
@@ -150,7 +165,7 @@ def execute(args, ctx):
         report = {}
         with coordinated(ctx, "verifying four unique chip owners"):
             device = hardware(root)
-        if role in ("smoke", "parity"):
+        if role in ("smoke", "parity", "LP"):
             indices = ([keys.index(k) for b in plan["blocks"] for k in b["keys"]]
                        if role == "smoke" else list(range(len(keys))))
             with coordinated(ctx, "checking every feature and mask byte"):
@@ -159,13 +174,13 @@ def execute(args, ctx):
             with coordinated(ctx, "comparing every independent reference"):
                 if ctx.is_main:
                     report = score_receipts(root, info, keys, indices, truth)
-        if role in ("smoke", "A", "B"):
+        if role in ("smoke", "A", "B", "LA", "LB"):
             benchmark(request, evaluation, plan, ctx, root, graphs)
             with coordinated(ctx, "authenticating the timing panels"):
                 if ctx.is_main:
-                    ns, first, hashes = collect(root, plan, keys, truth)
+                    ns, first, hashes = collect(root, plan, keys, truth, lookup=role in ROLES)
                     if role != "smoke":
-                        report = timing(ns, first)
+                        report = lookup_summary(ns, first) if role in ROLES else timing(ns, first)
                     report.update(blocks=hashes)
                     report["metrics"].update({"audit/exact": 1, "audit/timed": int(ns.size)})
         if role == "stages":
@@ -211,7 +226,7 @@ def execute(args, ctx):
 def main():
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     p.add_argument("--seed", type=int, choices=(42, 43), required=True)
-    p.add_argument("--role", choices=["smoke", "parity", "diagnose", "raw", "stages", "A", "B", *(f"P{i}" for i in range(8))],
+    p.add_argument("--role", choices=["smoke", "parity", "diagnose", "raw", "stages", "A", "B", *(f"P{i}" for i in range(8)), *ROLES],
                    required=True)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--archives", type=Path, default=Path("personal"))

@@ -8,13 +8,15 @@ import math
 from pathlib import Path
 from statistics import median
 
+from .dense_mask_xprof import targets
+
 
 def require(condition, reason):
     if not condition:
         raise ValueError(reason)
 
 
-def check_evidence(study, profiles, captures):
+def check_evidence(study, profiles, captures, runs):
     audits = study["raw_supplement"]
     require([a["seed"] for a in audits] == [42, 43], "Incomplete raw audit")
     for audit in audits:
@@ -43,6 +45,25 @@ def check_evidence(study, profiles, captures):
     require(host.keys() == device.keys()
             and all(host[k]["xplane_sha256"] == device[k]["xplane_sha256"]
                     and host[k]["rank"] == device[k]["rank"] for k in host), "Unpaired captures")
+    jobs = {(str(j["seed"]), j["role"]): j for j in study["measurements"] if j.get("artifact")}
+    group_ids = {(str(s), f"P{i}") for s in (42, 43) for i in range(8)}
+    listed = [r for r in runs if r["role"].startswith("P")]
+    require(set(jobs) == group_ids and len(listed) == len({j["run"] for j in jobs.values()}) == 16
+            and {(r["seed"], r["role"], r["wandb_url"]) for r in listed}
+            == {(s, role, job["run"]) for (s, role), job in jobs.items()}, "Missing or misassigned run")
+    for (s, role), job in jobs.items():
+        run = job["run"]
+        project, run_id = run.rsplit("/runs/", 1)
+        url = job["artifact"]["url"]
+        require(run_id and url == f"{project}/artifacts/xprof-profile/xprof-{run_id}/v0",
+                "Wrong artifact owner")
+        for rank, label in enumerate(targets(int(s), role)):
+            variant, method = label.split("__")
+            k = (s, method, variant)
+            require(k in device and host[k]["role"] == device[k]["role"] == role
+                    and device[k]["rank"] == str(rank)
+                    and device[k]["wandb_url"] == run and device[k]["xprof_artifact"] == url,
+                    "Incorrect profile assignment")
     summary = {}
     for k in ("64", "72"):
         times, calls = [], []
@@ -77,4 +98,4 @@ if __name__ == "__main__":
         with (root / name).open(newline="") as f:
             return list(csv.DictReader(f))
 
-    print(check_evidence(manifest, read("profiles.csv"), read("captures.csv")))
+    print(check_evidence(manifest, read("profiles.csv"), read("captures.csv"), read("runs.csv")))

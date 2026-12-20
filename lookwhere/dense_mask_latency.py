@@ -38,6 +38,8 @@ def schedule(keys, scenes, seed, role):
 
 
 def labels(panel):
+    if panel == "lookup":
+        return [a.replace("base__", "mask__").replace("test__", "both__") for a in ARMS]
     if panel not in CHANGES:
         raise ValueError("Unknown timing panel")
     return [a.replace("test__", panel + "__") for a in ARMS]
@@ -133,7 +135,7 @@ def verify_panel(z, block, panel, observed, last):
     return ns, positions[:, 0], stop
 
 
-def collect(root, plan, keys, truth):
+def collect(root, plan, keys, truth, *, lookup=False):
     index = {k: i for i, k in enumerate(keys)}
 
     def stamp(ids, copies):
@@ -147,7 +149,8 @@ def collect(root, plan, keys, truth):
             raise ValueError("Invalid warmup")
         last = clock_checks(warm["intervals"], (len(plan["warm"]) * 32,), last)
         checks.append(_checksum(path))
-    values, first = {p: [] for p in CHANGES}, {p: [] for p in CHANGES}
+    panels = ("lookup",) if lookup else CHANGES
+    values, first = {p: [] for p in panels}, {p: [] for p in panels}
     for i, block in enumerate(plan["blocks"]):
         wanted = stamp(block["keys"], 2)
         for panel in block["panels"]:

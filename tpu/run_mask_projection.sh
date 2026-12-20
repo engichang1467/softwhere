@@ -21,10 +21,10 @@ elif [[ $# == 2 && $1 =~ ^4[23]$ && $2 == pack ]]; then
   args=(-m lookwhere.dense_mask_pack --seed "$1" --compile)
   marker=complete
 else
-  [[ $# == 2 && $1 =~ ^4[23]$ && $2 =~ ^(smoke|parity|diagnose|raw|stages|A|B|P[0-7])$ ]]
+  [[ $# == 2 && $1 =~ ^4[23]$ && $2 =~ ^(smoke|parity|diagnose|raw|stages|A|B|P[0-7]|L[PAB0-3])$ ]]
   name="mask-$1"
   args=(-m lookwhere.dense_mask_run --seed "$1" --role "$2")
-  if [[ $2 != smoke && $2 != parity && $2 != diagnose ]]; then
+  if [[ $2 != smoke && $2 != LP && $2 != parity && $2 != diagnose ]]; then
     args+=(--passes "${PASS42:?Supply seed 42 parity}" "${PASS43:?Supply seed 43 parity}")
   fi
   marker=complete

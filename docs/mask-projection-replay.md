@@ -283,7 +283,7 @@ uv run --no-sync python -m lookwhere.dense_mask_pack_gate personal/pr52/release
 ```
 
 The latter fails on a raw mismatch or duplicated XPlane and reconciles artifact
-sizes before permitting the additional component diagnostic.
+sizes, owners and scheduled chip assignments before permitting the additional component diagnostic.
 Use the same frozen inputs, software and VM. The model loads from the same
 archives as the original replay. New synthetic images and site orders are
 generated on the cloud host. The compiled function covers only the 1,369 × 14
@@ -312,10 +312,58 @@ Each timed operation starts after device synchronization with the FP32 image
 and sites already on the chip. End after positional addition, site selection
 and synchronization, before prefix concatenation. Check the timed results
 outside the clock. Exclude six warmups per chip and width. Measure 16 blocks
-of six fresh inputs. Each block uses all six orders of dense, eager WHC256
+of six distinct, prechecked inputs. Each block uses all six orders of dense, eager WHC256
 and compiled lookup. Require at least 5% lower pooled median on the 96 inputs
 and 13 strict wins in 16 block medians against each control for every width,
 chip and seed. A per-seed `screen/pass` checks timing and numerical conditions.
 For a positive overall decision require both confirmed receipts, all 32 paired
 comparisons and the separate compiler checks. Synthetic component time never
 substitutes for host-to-mask latency.
+
+### Independent lowering check
+
+Stop the extension if any seed, width, rank, control or backend check fails.
+The extra device budget is 90 minutes inclusive of independent checks.
+A shared compiler cache can leave fewer HLO files than the number of graphs.
+Keep the timed files. For a separate untimed check, assign each worker a
+fresh `TORCHINDUCTOR_CACHE_DIR` and a unique
+`TORCH_TPU_TIER2_COMPILATION_CACHE` name before importing Torch.
+Run `compare` on the same 102 examples in each width order, then revisit
+both widths and check the graph count again. Match both pre-optimization
+and optimized HLO by width, ignoring source maps and specialization ordinals.
+Verify the FP32 accumulator input, both gathers, transpose and zero padding.
+A separate check cannot identify the exact executable loaded for each timed call.
+
+### Conditional image follow-up
+
+Follow the [separate protocol](https://github.com/engichang1467/softwhere/pull/52#issuecomment-7884810595)
+only after both synthetic passes and the backend audit. The operator file
+is pinned to the component study at `f43cb75`. Both full parity jobs use all
+four original paths, replacing the selected projection with compiled packing.
+Run from a single clean follow-up revision. Check each receipt, rank binding,
+and specialization log before continuing. Keep XProf separate.
+
+```bash
+unset SOFTWHERE_PACK_HLO
+export TORCH_LOGS=recompiles,graph_breaks
+export PASS42=replication52-lp42 PASS43=replication52-lp43
+for s in 42 43; do
+    WANDB_GROUP=replication52-lp$s ./tpu/run_mask_projection.sh "$s" LP
+done
+for job in 42A 42B 43B 43A; do
+    WANDB_GROUP=replication52-l$job ./tpu/run_mask_projection.sh "${job:0:2}" "L${job:2}"
+done
+for s in 42 43; do
+    for r in L0 L1 L2 L3; do
+        WANDB_GROUP=replication52-$s$r ./tpu/run_mask_projection.sh "$s" "$r"
+    done
+done
+```
+
+The `lookup` panel compares `mask` against `both`, so only the projection
+changes. Each policy must save at least 5% at pooled p50 and win at least
+13 of 16 paired block medians in all four sessions. Form a descriptive
+95% interval for the median of block differences by resampling whole blocks
+20,000 times with NumPy seed 42. For sensitivity exclude both observations
+for each image where either member was first. Only 14 pairs per block remain.
+Repeated timings on development scenes provide no independent accuracy evidence.

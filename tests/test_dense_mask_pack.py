@@ -115,19 +115,27 @@ def test_packing_trigger_authenticates_raw_parity_and_device_artifacts():
     raw = [dict(seed=s, metrics={"raw/changed_images": 0, "raw/scalars": 843_522_048},
                 rank_totals=[[["policy", 1, 1, 843_522_048, 0, 0, 0, 0]]]) for s in (42, 43)]
     study = dict(raw_supplement=raw, measurements=[])
-    rows = []
+    from lookwhere.dense_mask_xprof import targets
+
+    rows, runs = [], []
     for i in range(16):
-        study["measurements"].append(dict(artifact=dict(bytes=8, files=4, url=str(i))))
-        for variant in ("base", "mask", "project", "both"):
+        seed, role = 42 + i // 8, f"P{i%8}"
+        run = f"https://example.org/project/runs/id{i}"
+        url = f"https://example.org/project/artifacts/xprof-profile/xprof-id{i}/v0"
+        runs.append(dict(seed=str(seed), role=role, wandb_url=run))
+        study["measurements"].append(dict(seed=seed, role=role, run=run, artifact=dict(bytes=8, files=4, url=url)))
+        for rank, label in enumerate(targets(seed, role)):
+            variant, method = label.split("__")
             active = int(variant in ("project", "both"))
-            rows.append(dict(seed=str(42 + i//8), method=f"layout{i%8}_{64 if i%2 else 72}",
-                             variant=variant, rank=str(i%4), xplane_bytes=2, xplane_sha256=str(len(rows)),
-                             xprof_artifact=str(i), host_select_n=active, host_pad_n=0,
-                             marker_index_select_n=5*active, marker_index_select_us=10*active,
-                             host_pack_active_us=100*active, host_projection_ops=3+active))
+            rows.append(dict(**runs[-1], method=method, variant=variant, rank=str(rank),
+                             xplane_bytes=2, xplane_sha256=str(len(rows)), xprof_artifact=url,
+                             host_select_n=active, host_pad_n=0, marker_index_select_n=5*active,
+                             marker_index_select_us=10*active, host_pack_active_us=100*active,
+                             host_projection_ops=3+active))
+    host = [row.copy() for row in rows]
 
     def check():
-        return check_evidence(study, rows, rows)
+        return check_evidence(study, rows, host, runs)
 
     assert check() == {"64": (100, 1), "72": (100, 1)}
     for row, key, bad, message in [
@@ -135,9 +143,17 @@ def test_packing_trigger_authenticates_raw_parity_and_device_artifacts():
             (rows[-1], "xplane_sha256", "0", "Duplicate"),
             (rows[-1], "xplane_bytes", 1, "totals"),
             (rows[-1], "marker_index_select_n", 4, "Ambiguous"),
-            (rows[-1], "rank", "1", "Changed TPU")]:
+            (rows[-1], "rank", "1", "Unpaired"),
+            (host[1], "xplane_sha256", "different", "Unpaired"),
+            (host[1], "role", "P3", "assignment"),
+            (rows[0], "wandb_url", runs[1]["wandb_url"], "assignment"),
+            (runs[0], "wandb_url", runs[1]["wandb_url"], "misassigned")]:
         old = row[key]
         row[key] = bad
         with pytest.raises(ValueError, match=message):
             check()
         row[key] = old
+    # A permutation keeps all per-artifact bytes and file counts unchanged.
+    rows[0]["xprof_artifact"], rows[-1]["xprof_artifact"] = rows[-1]["xprof_artifact"], rows[0]["xprof_artifact"]
+    with pytest.raises(ValueError, match="assignment"):
+        check()

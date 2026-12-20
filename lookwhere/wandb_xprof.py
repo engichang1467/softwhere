@@ -258,7 +258,7 @@ def _launch_metadata() -> dict[str, str]:
         if not equals and index + 1 < len(sys.argv):
             value = sys.argv[index + 1]
         if mask or screen or packing:
-            if (mask and (key == "--role" and re.fullmatch("smoke|parity|diagnose|raw|stages|A|B|P[0-7]", value))
+            if (mask and (key == "--role" and re.fullmatch("smoke|parity|diagnose|raw|stages|A|B|P[0-7]|L[PAB0-3]", value))
                     or ((mask or packing) and key == "--seed" and value in ("42", "43"))):
                 if key not in args:
                     args.extend((key, value))

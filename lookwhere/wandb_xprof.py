@@ -217,6 +217,7 @@ def _launch_metadata() -> dict[str, str]:
     # Workers can run from an output directory or be invoked with an absolute path.
     worker = next((f"{folder}/{script}" for folder in ("lookwhere", "tools", "tpu")
                    if script.endswith(".py") and (_REPO_ROOT / folder / script).is_file()), None)
+    gap = worker == "lookwhere/dense_gap_run.py"
     hybrid = worker == "lookwhere/dense_hybrid_run.py"
     replay = worker == "lookwhere/dense_ownership_run.py"
     dense = worker == "lookwhere/dense_replay.py"
@@ -230,6 +231,9 @@ def _launch_metadata() -> dict[str, str]:
         if token == "--":
             break
         key, equals, value = token.partition("=")
+        if gap and token in {"--rotate", "--preflight"}:
+            args.append(token)
+            continue
         if not equals and index + 1 < len(sys.argv):
             value = sys.argv[index + 1]
         if ((dense and key == "--change" and dense_mode == "speed"
@@ -244,6 +248,8 @@ def _launch_metadata() -> dict[str, str]:
     meta = {}
     if worker:
         entry = ["-m", "lookwhere.dense_replay"] if dense else [worker]
+        if gap:
+            entry = ["-m", "lookwhere.dense_gap_run"]
         if hybrid or replay:
             entry = ["-m", "lookwhere.dense_hybrid_run" if hybrid else "lookwhere.dense_ownership_run"]
             if "--preflight" in sys.argv:
@@ -256,6 +262,11 @@ def _launch_metadata() -> dict[str, str]:
         r"|benchmark-imagenet(?:-smoke|-batch|-sync|-prefetch|-compile|-profile)?", target
     ):
         meta["launch_command"] = f"make {target}"
+    elif gap and launcher == "tpu/run_gap_feasibility.sh" and "--seed" in args:
+        seed = args[args.index("--seed") + 1]
+        role = "B" if "--rotate" in args else "A"
+        meta["launch_command"] = f"./{launcher} {seed} {role}" + (
+            " --preflight" if "--preflight" in args else "")
     elif (hybrid or (replay and "--study" in args)) and launcher == "tpu/run_dense_replay.sh":
         study = "hybrid" if hybrid else args[args.index("--study")+1]
         meta["launch_command"] = f"./tpu/run_dense_replay.sh {study}" + (

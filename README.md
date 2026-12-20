@@ -184,6 +184,80 @@ the JSON, not the image bytes. Each rank must see the same output directory.
 This pilot uses caption alignment data. Localized answer comparisons still
 require a separate paired evaluation set.
 
+#### Localized questions and paired acceptance tests
+
+Generate candidate pairs from ADE20K semantic masks with the TextAware extra
+installed. The root should contain `objectInfo150.txt`, `images/validation`
+and `annotations/validation`.
+
+```bash
+ade=/mnt/data/ADEChallengeData2016
+uv run --no-sync python -m textaware.localized --root "$ade" --output drafts.jsonl
+```
+
+Each JSONL row has an image path relative to the root, image ID, pixel
+fingerprint, review flags and two questions. Each question has a `question`,
+a single reference `answer` and a `target` list of zero-based row-major sites
+in the 37×37 center crop. The generator matches the 518-pixel crop, takes
+the majority label per patch and proposes two distinct classes with single
+connected components of 3–25 patches. Coordinates are percentages of that crop.
+
+Have an independent reviewer check the crop, both targets, questions and
+answers. Exclude ambiguous objects and answer cues. Verify image permissions
+and exclude any images used in training, tuning or prior evaluation.
+Set `reviewed` and `fresh` to true only after those checks. These fields are
+human attestations. The evaluator checks pixel fingerprints for changes,
+duplicates and overlap between development and confirmation. It cannot detect
+all near-duplicates or establish the training history of an image.
+
+Freeze separate `dev.jsonl` and `confirm.jsonl` files. Choose the primary
+connector and the smallest meaningful absolute gain before opening the
+confirmation set. The example uses the MLP and five percentage points.
+Use separate, new output directories for each run.
+
+```bash
+evaluation=(--root "$ade" --pilot personal/textaware/pilot
+            --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt
+            --cache-dir personal/hf --primary mlp --both)
+uv run --no-sync python -m textaware.evaluate "${evaluation[@]}" \
+    --manifest dev.jsonl --minimum-gain 0.05 --output eval-dev
+uv run --no-sync python -m textaware.evaluate "${evaluation[@]}" \
+    --manifest confirm.jsonl --development eval-dev/report.json --output eval-confirm
+```
+
+Omit `--both` to run only the primary pair. Use `--primary gated` for B/D.
+For a small exploratory run add `--seeds 42 --budgets 72`. The default runs
+both seeds and 16, 72, 128 and 136 sites. Each arm also gets a question-only
+control. Add `--dense` when all 1,369 sites fit in memory.
+
+- `registration.json` records the primary connector, checkpoint hashes and
+  protocol before the evaluator reads the question manifest.
+- Per-seed, per-arm JSONL files preserve each question, reference answer,
+  ordered sites, prediction, target hit, exact match and reference log
+  probability in natural log units. A target hit needs at least one selected
+  site in the target. Greedy decoding uses up to 16 new tokens without a
+  cache. Exact match normalizes Unicode, case, punctuation and whitespace.
+  Empty and incorrect answers stay in the denominator.
+- `report.json` gives fractions, paired differences and intervals. For each
+  question, the matched and swapped runs use the same decoder prompt, image
+  and prefix. Only the ordered sites change. The extractor recomputes
+  features at those sites. The report also compares C with A and D with B
+  and gives the secondary interaction (D − B) − (C − A) when both pairs run.
+
+The primary family at 72 sites contains eight tests across two contrasts
+(aware versus image-only and matched versus swapped), two metrics and both
+seeds. The bootstrap uses 20,000 draws with seed 42. Each draw resamples
+images with both questions, all arms and all budgets together. Nominal
+two-sided 95% intervals accompany the Bonferroni intervals for the primary
+family. A pass requires every adjusted lower bound to exceed zero.
+
+The planning estimate targets 80% power per contrast using a normal
+approximation and an upper Wilson estimate of development discordance,
+counting images as independent units. Use the largest estimate across the
+family with a floor of 200 confirmation images. Development results, short
+training schedules, incomplete evidence, unreviewed data and underpowered
+confirmation runs remain exploratory.
+
 [SoftWhere CI](.github/workflows/ci.yml) runs on pull requests and pushes to
 `main`. It checks the lockfile, resolves each hardware extra separately, checks
 syntax, and runs the CPU suite with synthetic inputs. These tests require no

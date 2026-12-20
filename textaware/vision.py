@@ -77,7 +77,8 @@ class SparseResampler(nn.Module):
                 torch.random.default_generator.manual_seed(torch.initial_seed() ^ 0x5151)
                 self.question_projection = nn.Linear(config.llm_hidden_size, width, bias=False)
 
-    def forward(self, images, encoder, question=None):
+    def selection_maps(self, images, encoder, question=None):
+        """Return the unconditioned prefix and differentiable maps, before budget allocation."""
         with torch.autocast(images.device.type, enabled=False):
             with torch.no_grad():
                 teacher = encoder.selector(images.float(), fp32_resize=True)
@@ -89,14 +90,25 @@ class SparseResampler(nn.Module):
                 tokens = tokens + context[:, None]
 
             maps, scores, spatial_kl = spatial_scores(self.head, tokens, teacher["selector_map"], self.grid)
-            ids = select_per_map_nms_native(maps.detach(), self.num_media_tokens, self.grid, self.distance)
+        return teacher["prefix_tokens"], maps, scores, spatial_kl
+
+    def select(self, maps, budget):
+        return select_per_map_nms_native(maps.detach(), budget, self.grid, self.distance)
+
+    def extract_sites(self, images, encoder, prefix, ids, gate=None):
+        """Recompute the transformer sequence with the supplied ordered original sites."""
+        patches = encoder.extractor(images.float(), prefix, ids, keep_gate=gate, return_sparse=True)
+        return self.project(patches)
+
+    def forward(self, images, encoder, question=None):
+        prefix, maps, scores, spatial_kl = self.selection_maps(images, encoder, question)
+        with torch.autocast(images.device.type, enabled=False):
+            ids = self.select(maps, self.num_media_tokens)
             gate = _keep_gate(scores, ids)
 
         # Frozen parameters still allow answer gradients through the keep gate.
-        patches = encoder.extractor(images.float(), teacher["prefix_tokens"], ids,
-                                    keep_gate=gate, return_sparse=True)
         return {
-            "media_tokens": self.project(patches),
+            "media_tokens": self.extract_sites(images, encoder, prefix, ids, gate),
             "attn": maps,
             "patch_indices": ids,
             "spatial_kl": spatial_kl,

@@ -90,6 +90,27 @@ def test_shared_pilot(weights, tmp_path, monkeypatch):
     lines = (final.parent / "metrics.jsonl").read_text().splitlines()
     assert [json.loads(row)["train/step"] for row in lines] == [1, 2]
     assert shared.stat().st_mtime_ns == stamp
+    from textaware.evaluate import main as evaluate
+    from textaware.localized import fingerprint
+
+    questions = [dict(question="which bus", answer="red", target=[0, 1]),
+                 dict(question="which blue", answer="bus", target=[2, 3])]
+    with Image.open(tmp_path / "image.png") as image:
+        pair = dict(id="synthetic", image="image.png", sha256=fingerprint(image), questions=questions)
+    pairs = tmp_path / "pairs.jsonl"
+    pairs.write_text(json.dumps(pair))
+    output = tmp_path / "report"
+    evaluate(["--pilot", str(tmp_path), "--manifest", str(pairs), "--root", str(tmp_path),
+              "--lookwhere-checkpoint", str(weights[0]), "--output", str(output), "--device", "cpu",
+              "--primary", "mlp", "--both", "--seeds", "42", "--budgets", "72"])
+    report = json.loads((output / "report.json").read_text())
+    assert report["status"] == "exploratory"
+    assert "42/72/interaction/answer_accuracy" in report["contrasts"]
+    for arm in "CD":
+        results = json.loads((output / f"42-{arm}.jsonl").read_text())["results"]
+        assert results[0]["sites"] == results[4]["sites"]
+        assert results[1]["sites"] == results[3]["sites"]
+        assert len(results[0]["sites"]) == 72
     manifest.write_text(json.dumps(rows[::-1]) + "\n")
     with pytest.raises(ValueError, match="protocol changed"):
         train.main([*args, "--arms", "A"])

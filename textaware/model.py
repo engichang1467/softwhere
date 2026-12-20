@@ -404,6 +404,7 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         labels: torch.LongTensor | None = None,
         use_cache: bool | None = None,
         question_mask: torch.Tensor | None = None,
+        visual_tokens: torch.Tensor | None = None,
         **kwargs,
     ) -> TextAwareOutput:
         if input_ids is None:
@@ -415,7 +416,18 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         has_markers = bool((input_ids == self.image_token_id).any())
         is_decode_step = self._past_length(cache) > 0
 
-        if pixel_values is not None and has_markers:
+        if visual_tokens is not None:
+            # Evaluation replay uses exactly one precomputed sequence per prompt.
+            counts = input_ids.eq(self.image_token_id).sum(1)
+            if (self.training or pixel_values is not None or is_decode_step or not counts.eq(1).all()
+                    or visual_tokens.ndim != 3 or visual_tokens.size(0) != len(input_ids)
+                    or not visual_tokens.size(1) or visual_tokens.size(2) != self.config.llm_hidden_size):
+                raise ValueError("Replay requires eval mode and one visual sequence per image prompt")
+            state = dict(media=visual_tokens[:, None], media_tokens=visual_tokens, counts=counts,
+                         media_valid=counts.bool()[:, None], attn=None, diversity_loss=None)
+            offset = torch.zeros_like(counts)
+            self._media_state = state
+        elif pixel_values is not None and has_markers:
             state = self._build_media(input_ids, pixel_values, question_mask, attention_mask, labels)
             self._media_state = state
             offset = torch.zeros_like(state["counts"])
@@ -526,6 +538,7 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         build ``text_time``); pixel values are only needed on the first step,
         after which the resampled media stay cached on the model.
         """
+        visual_tokens = kwargs.pop("visual_tokens", None)
         question_mask = kwargs.pop("question_mask", None)
         kwargs.pop("inputs_embeds", None)
         model_inputs = self.language_model.prepare_inputs_for_generation(
@@ -537,6 +550,7 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
 
         if self._past_length(cache) == 0:
             model_inputs["pixel_values"] = pixel_values
+            model_inputs["visual_tokens"] = visual_tokens
             if question_mask is not None:
                 # Uncached generation replays the prompt plus generated tokens.
                 extra = input_ids.shape[1] - question_mask.shape[1]

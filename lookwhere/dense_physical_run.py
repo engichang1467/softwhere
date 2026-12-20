@@ -17,6 +17,7 @@ from .dense_ownership import session
 from .dense_ownership_run import bindings, device_record, profile_receipt
 from .dense_parity import _read
 from .dense_physical import BUDGETS, METHODS, PhysicalRequest, audit_layouts, encode_sites, inspect_widths
+from .dense_physical_audit import configuration, grid_pass, grid_report, isolated_profiles
 from .dense_physical_reference import archived_controls, merge, score_rank
 from .dense_physical_stats import quality, timing_stats
 from .dense_replay import _barrier, _open_output, _prepare
@@ -125,10 +126,15 @@ def execute(args, ctx):
         ref = args.archives / args.source / f"physical-{seed}" if args.source else None
         reference_sha = _checksum(ref / "complete.json") if ref else None
         plan, info = design(source, seed, role, cfg["commit"], ref_sha=reference_sha, preflight=args.preflight)
+        ref_commit = cfg["commit"]
+        if args.audit_role:
+            ref_commit = _read(ref / "run.json")["commit"]
+            info = configuration(info, args.audit_role, ref_commit)
+            role = args.audit_role
         if ctx.is_main:
             previous = archived_controls(args.archives, source, seed)
             if ref:
-                truth = load_reference(ref, source, previous, seed, cfg["commit"])
+                truth = load_reference(ref, source, previous, seed, ref_commit)
     _open_output(root, info, False, ctx)
     title = f"physical-{seed}-{role}" + ("-pre" if args.preflight else "")
     with init_wandb_run(name=title, job_type="dense-replay", device=ctx.device, config=info,
@@ -158,7 +164,14 @@ def execute(args, ctx):
                     else:
                         truth, report = score_report(root, info, keys, previous, args.archives.parent)
             _barrier(ctx)
-        if not args.reference:
+        if args.audit_role:
+            with coordinated(ctx, "cached versus live grid"), _fp32_matmuls():
+                grid_pass(request, evaluation, info, ctx.rank, root, ref)
+            _barrier(ctx)
+            with coordinated(ctx, "grid parity on all chips"):
+                if ctx.is_main:
+                    report = grid_report(root, info, truth, physical_receipt(root))
+        elif not args.reference:
             benchmark(request, evaluation, plan, ctx, root, policies=METHODS, encode_sites=encode_sites)
             with coordinated(ctx, "parity against physical B1"):
                 if ctx.is_main:
@@ -169,7 +182,8 @@ def execute(args, ctx):
             if ctx.is_main:
                 write_json(root / "scoring.json", report)
         _barrier(ctx)
-        profile(ctx, root, run, request, evaluation, plan, info["profile_by_rank"])
+        capture = isolated_profiles if args.audit_role else profile
+        capture(ctx, root, run, request, evaluation, plan, info["profile_by_rank"])
         with coordinated(ctx, "verify and publish run"):
             if ctx.is_main:
                 proof = profile_receipt(root, info["profile_by_rank"])
@@ -188,6 +202,7 @@ def execute(args, ctx):
 def main():
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     p.add_argument("--seed", type=int, choices=(42, 43), required=True)
+    p.add_argument("--audit", dest="audit_role", choices=("C", "D"), help="Separate verification and serial XProf only")
     p.add_argument("--rotate", action="store_true")
     p.add_argument("--preflight", action="store_true")
     p.add_argument("--output", type=Path, required=True)
@@ -197,8 +212,8 @@ def main():
     args = p.parse_args()
     if (sum((args.reference, args.preflight, bool(args.source))) != 1
             or (args.source and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", args.source))
-            or (args.rotate and not args.source)):
-        p.error("Select exactly one of reference, preflight, or authenticated timing")
+            or (args.rotate and not args.source) or (args.audit_role and (not args.source or args.rotate))):
+        p.error("Use reference, preflight, or a source for timing or isolated audit")
     base = args.archives
     args.shared = base / f"pr44-rfast{args.seed}" / f"pilot-{args.seed}"
     args.dense = base / f"pr44-rdense{args.seed}" / f"pilot-{args.seed}"

@@ -247,6 +247,7 @@ def _launch_metadata() -> dict[str, str]:
             value = sys.argv[index + 1]
         if ((dense and key == "--change" and dense_mode == "speed"
              and value in {"transport", "index", "memory", "combined", "trace-core", "trace-retained"})
+                or (physical and key == "--audit" and value in {"C", "D"})
                 or (replay and key == "--study" and value in {"ownership", "border", "ranked"})
                 or (replay and key == "--role" and value in {"score", "single", "same", "rotate"})
                 or (key in numeric and re.fullmatch(r"-?\d+(?:\.\d+)?", value))
@@ -275,6 +276,8 @@ def _launch_metadata() -> dict[str, str]:
                               or (physical and launcher == "tpu/run_physical_replay.sh")):
         seed = args[args.index("--seed") + 1]
         role = "reference" if "--reference" in args else ("B" if "--rotate" in args else "A")
+        if physical and "--audit" in args:
+            role = args[args.index("--audit") + 1]
         meta["launch_command"] = f"./{launcher} {seed} {role}" + (
             " --preflight" if "--preflight" in args else "")
     elif (hybrid or (replay and "--study" in args)) and launcher == "tpu/run_dense_replay.sh":

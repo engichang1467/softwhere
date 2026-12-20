@@ -10,9 +10,10 @@ unset WANDB_RUN_ID WANDB_RESUME WANDB_NAME WANDB_TAGS WANDB_NOTES SOFTWHERE_MAKE
 export WANDB_CONSOLE=off WANDB_DISABLE_CODE=true WANDB_SAVE_CODE=false WANDB__SAVE_REQUIREMENTS=false
 export WANDB_DISABLE_GIT=true WANDB__DISABLE_META=true WANDB__DISABLE_MACHINE_INFO=true
 export WANDB__DISABLE_STATS=true
-if [[ $# == 1 && $1 == screen ]]; then
+if [[ $# == 1 && $1 =~ ^(screen|projection)$ ]]; then
   name=screen
-  args=(-m lookwhere.dense_mask_screen --compile)
+  args=(-m lookwhere.dense_mask_screen)
+  if [[ $1 == screen ]]; then args+=(--compile); else args+=(--projection); fi
   marker=metrics
 else
   [[ $# == 2 && $1 =~ ^4[23]$ && $2 =~ ^(smoke|parity|A|B|P[0-7])$ ]]

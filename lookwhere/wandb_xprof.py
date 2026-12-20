@@ -243,7 +243,7 @@ def _launch_metadata() -> dict[str, str]:
         if token == "--":
             break
         key, equals, value = token.partition("=")
-        if screen and token == "--compile":
+        if screen and token in {"--compile", "--projection"}:
             args.append(token)
             continue
         if physical and token == "--reference":
@@ -285,7 +285,7 @@ def _launch_metadata() -> dict[str, str]:
     ):
         meta["launch_command"] = f"make {target}"
     elif screen and launcher == "tpu/run_mask_projection.sh":
-        meta["launch_command"] = f"./{launcher} screen"
+        meta["launch_command"] = f"./{launcher} " + ("projection" if "--projection" in args else "screen")
     elif mask and launcher == "tpu/run_mask_projection.sh" and "--role" in args and "--seed" in args:
         meta["launch_command"] = f"./{launcher} " + args[args.index("--seed")+1] + " " + args[args.index("--role")+1]
     elif "--seed" in args and ((gap and launcher == "tpu/run_gap_feasibility.sh")

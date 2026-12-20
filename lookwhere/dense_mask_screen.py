@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 import torch
 from torch import nn
+from torch.nn import functional as F
 
 from .dense_audit import write_json
 from .dense_engine import _fp32_matmuls
@@ -103,6 +104,54 @@ def time_masks(inputs, compiled, rank):
     return records
 
 
+def investigate_projection(device):
+    """Diagnose shape-sensitive BF16 differences without using study inputs."""
+    torch.manual_seed(52)
+    conv = nn.Conv2d(3, 768, 14, stride=14).to(device)
+    pos = torch.randn(1, 1369, 768).to(device)
+    result = {}
+    for k in (64, 72):
+        image = torch.randn(1, 3, 518, 518)
+        ix = torch.randperm(1369)[:k]
+        ids, x = ix[None].to(device), image.to(device)
+        patches = image.reshape(3, 37, 14, 37, 14).permute(1, 3, 0, 2, 4).reshape(-1, 3, 14, 14)[ix]
+        with amp_autocast(device):
+            full = conv(x).flatten(2).transpose(1, 2)
+            expected = (full + pos)[0][ids].cpu().float()
+            # Distinguish errors in packing, bias, position or the projection itself.
+            base = full.cpu()[0][ix[None]].float()
+            observed = {}
+
+            def compare(tag, z):
+                with torch.autocast(device.type, enabled=False):
+                    y = (z + pos[0][ids]).cpu().float()
+                    diff = (expected - y).abs()
+                    raw = (base - z.cpu().float()).abs()
+                    observed[tag] = dict(max_abs=diff.max().item(), changed=int((diff != 0).sum()),
+                                         raw=raw.max().item(), dtype=str(z.dtype))
+
+            from .dense_mask_ops import compact_image
+            for h in [1, 2, 4, 8, k // 4, k // 2, k]:
+                packed = patches.reshape(h, k // h, 3, 14, 14).permute(2, 0, 3, 1, 4)
+                packed = packed.reshape(1, 3, 14 * h, 14 * (k // h)).contiguous()
+                if h == 8 and not torch.equal(packed, compact_image(x, ids).cpu()):
+                    raise ValueError("Incorrect pixels")
+                compare(f"h{h}", conv(packed.to(device)).flatten(2).transpose(1, 2))
+            batch = patches.contiguous().to(device)
+            compare("batch", conv(batch).reshape(1, k, -1))
+            for perm, order in (("chw", (0, 1, 2, 3)), ("hwc", (0, 2, 3, 1)),
+                                ("cwh", (0, 1, 3, 2)), ("whc", (0, 3, 2, 1))):
+                data = batch.permute(order).reshape(1, k, -1)
+                weight = conv.weight.permute(order).reshape(768, -1)
+                compare(perm, F.linear(data, weight, conv.bias))
+                with torch.autocast(device.type, enabled=False):
+                    a, w = data.bfloat16(), weight.bfloat16()
+                    compare(perm + "_bias", F.linear(a, w) + conv.bias.bfloat16())
+                    compare(perm + "_fp", (F.linear(a.float(), w.float()) + conv.bias.bfloat16().float()).bfloat16())
+        result[str(k)] = observed
+    return result
+
+
 def check_projection(device):
     torch.manual_seed(52)
     conv = nn.Conv2d(3, 768, 14, stride=14).to(device)
@@ -127,14 +176,18 @@ def execute(args, ctx):
 
     if ctx.world_size != 4 or ctx.device.type != "tpu":
         raise ValueError("Four-chip TPU required")
-    config = dict(world_size=4, synthetic=True, seed=52, compile=args.compile, updates=0,
+    config = dict(world_size=4, synthetic=True, projection_only=args.projection, seed=52, compile=args.compile, updates=0,
                   commit=(args.output.parent / "commit").read_text().strip())
     root = args.output
     _open_output(root, config, False, ctx)
     with coordinated(ctx, "screen"):
-        projection = check_projection(ctx.device)
-        inputs = list(synthetic(ctx.device))
-        masks = time_masks(inputs, args.compile, ctx.rank)
+        if args.projection:
+            projection = investigate_projection(ctx.device)
+            masks = {}
+        else:
+            projection = check_projection(ctx.device)
+            inputs = list(synthetic(ctx.device))
+            masks = time_masks(inputs, args.compile, ctx.rank)
         write_json(root / f"screen-{ctx.rank}.json", dict(projection=projection, masks=masks))
     _barrier(ctx)
     with coordinated(ctx, "recording the screen"):
@@ -148,8 +201,12 @@ def execute(args, ctx):
                 if ok:
                     summary[k + "/median_ms"] = float(np.median([v["p50_ms"] for v in values]))
             for k in ("64", "72"):
-                summary[f"project{k}/max_abs"] = max(d["projection"][k] for d in data)
-            with init_wandb_run(name="mask-synthetic", job_type="dense-replay", device=ctx.device,
+                if args.projection:
+                    for tag in data[0]["projection"][k]:
+                        summary[f"project{k}/{tag}"] = max(d["projection"][k][tag]["max_abs"] for d in data)
+                else:
+                    summary[f"project{k}/max_abs"] = max(d["projection"][k] for d in data)
+            with init_wandb_run(name="project-check" if args.projection else "mask-synthetic", job_type="dense-replay", device=ctx.device,
                                 config=config, tags=["pr52", "synthetic"]) as run:
                 run.log(summary)
                 run.summary.update(summary)
@@ -161,7 +218,9 @@ def execute(args, ctx):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    p.add_argument("--compile", action="store_true")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--compile", action="store_true")
+    mode.add_argument("--projection", action="store_true")
     p.add_argument("--output", type=Path, required=True)
     args = p.parse_args()
     context = init_distributed()

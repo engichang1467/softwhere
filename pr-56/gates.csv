@@ -1,0 +1,15 @@
+seed,check,contrast,metric,statistic,value,comparison,threshold,passed
+42,interaction_adj_low,interaction,miou,adj_low,-0.8463086945957868,>,0,False
+42,miou_gain,flip_replay-flip_exchange,miou,delta,-0.05863096255647804,≥,0.5,False
+42,miou_adj_low,flip_replay-flip_exchange,miou,adj_low,-0.5785930817330065,>,0,False
+42,miou_vs_control,flip_replay-control,miou,delta,0.4104813642157481,>,0,True
+42,miou_vs_uniform,flip_replay-uniform_replay,miou,delta,0.046502174172857735,>,0,True
+42,crowded_vs_exchange,flip_replay-flip_exchange,crowded_recall,low,-2.1153446742263022,≥,-0.5,False
+42,crowded_vs_control,flip_replay-control,crowded_recall,low,4.991677523234127,≥,-0.5,True
+43,interaction_adj_low,interaction,miou,adj_low,-0.7054692991214635,>,0,False
+43,miou_gain,flip_replay-flip_exchange,miou,delta,-0.278285216632451,≥,0.5,False
+43,miou_adj_low,flip_replay-flip_exchange,miou,adj_low,-0.7400555289970883,>,0,False
+43,miou_vs_control,flip_replay-control,miou,delta,0.0907157192686121,>,0,True
+43,miou_vs_uniform,flip_replay-uniform_replay,miou,delta,0.04244962051122059,>,0,True
+43,crowded_vs_exchange,flip_replay-flip_exchange,crowded_recall,low,-3.6596418565963833,≥,-0.5,False
+43,crowded_vs_control,flip_replay-control,crowded_recall,low,4.397432888466286,≥,-0.5,True

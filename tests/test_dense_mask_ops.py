@@ -2,7 +2,7 @@ import pytest
 import torch
 from torch import nn
 
-from lookwhere.dense_mask_ops import MaskEndpoint, compact_image, compact_projection
+from lookwhere.dense_mask_ops import ColumnProjection, MaskEndpoint, compact_image, compact_projection
 from lookwhere.dense_readout import _argmax_from_grid
 
 
@@ -147,3 +147,21 @@ def test_no_silent_replay(kind):
     with pytest.raises(ValueError, match="Partial"):
         impl(torch.ones(1, 150, 2, 2))
     assert impl.replays == 0
+
+
+@pytest.mark.parametrize("k", [64, 72])
+@pytest.mark.parametrize("with_bias", [True, False])
+def test_packed_order(model, k, with_bias):
+    if not with_bias:
+        model.patch_embed.proj.bias = None
+    q = torch.Generator().manual_seed(52)
+    image = torch.randn((1, 3, 518, 518), generator=q, dtype=torch.double)
+    sites = torch.cat((torch.tensor([1368, 0]), torch.randperm(1367, generator=q)[:k-2] + 1))[None]
+    adapter = ColumnProjection(model, dtype=torch.double)
+    actual = adapter(image, sites)
+    original = model.patch_embed.proj(image).flatten(2).transpose(1, 2)
+    assert actual.shape == (1, k, 4) and adapter.weight.shape == (4, 3584)
+    assert not adapter.state_dict() and not list(adapter.parameters())
+    torch.testing.assert_close(actual, original[0][sites], rtol=1e-10, atol=1e-10)
+    with pytest.raises(ValueError):
+        adapter(image, sites - 1)

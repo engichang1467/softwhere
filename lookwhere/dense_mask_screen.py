@@ -12,7 +12,7 @@ from torch.nn import functional as F
 
 from .dense_audit import write_json
 from .dense_engine import _fp32_matmuls
-from .dense_mask_ops import KERNELS, MaskEndpoint, compact_projection
+from .dense_mask_ops import ColumnProjection, KERNELS, MaskEndpoint, compact_projection
 from .dense_parity import _read
 from .dense_readout import _argmax_from_grid
 from .dense_replay import _barrier, _open_output
@@ -109,6 +109,9 @@ def investigate_projection(device, rank):
     torch.manual_seed(52)
     conv = nn.Conv2d(3, 768, 14, stride=14).to(device)
     pos = torch.randn(1, 1369, 768).to(device)
+    snapshot = SimpleNamespace(patch_embed=SimpleNamespace(proj=conv, norm=nn.Identity(), flatten=True),
+                               pos_embed=pos)
+    packed_op = ColumnProjection(snapshot, dtype=torch.bfloat16)
     result = {}
     for k in (64, 72):
         image = torch.randn(1, 3, 518, 518)
@@ -150,6 +153,7 @@ def investigate_projection(device, rank):
                     compare(perm + "_fp", (F.linear(a.float(), w.float()) + conv.bias.bfloat16().float()).bfloat16())
         # Stress the narrow candidates across independent images and sites.
         torch.manual_seed(5200 + 100 * k + rank)
+        raw = changed = 0
         for n in range(48):
             x = torch.randn(1, 3, 518, 518).to(device)
             ix = torch.cat([torch.tensor([0, 36, 1332, 1368]), torch.randperm(1295)[:k-4] + 37])
@@ -160,6 +164,11 @@ def investigate_projection(device, rank):
                     raise ValueError("BF16 autocast required")
                 expected = (full + pos)[0][ids].cpu().float()
                 base = full[0][ids].cpu().float()
+                actual = packed_op(x, ids)
+                if actual.shape != base.shape or actual.dtype != torch.bfloat16:
+                    raise ValueError("Incorrect packed output")
+                raw += int((actual.cpu().float() != base).sum())
+                changed += int(((actual + pos[0][ids]).cpu().float() != expected).sum())
                 packed = compact_image(x, ids)
                 for width in (1, 2, 4):
                     q = packed.reshape(1, 3, k//4, 14, 4, 14).transpose(3, 4)
@@ -172,6 +181,9 @@ def investigate_projection(device, rank):
                         observed[name]["changed"] += last["changed"]
                         for field in ("max_abs", "raw"):
                             observed[name][field] = max(last[field], observed[name][field])
+        if raw or changed:
+            raise ValueError(f"Packed projection K{k} changed {raw} raw and {changed} positioned values")
+        observed["packed"] = dict(max_abs=0., changed=changed, raw_changed=raw, images=48)
         result[str(k)] = observed
     return result
 

@@ -4,6 +4,7 @@ from functools import partial
 
 import torch
 from torch import nn
+from torch.nn import functional as F
 
 from .dense_readout import _argmax_from_grid, _resize
 from .device_utils import maybe_compile
@@ -16,18 +17,19 @@ def compact_image(image, sites):
         raise ValueError("Expected one 518 RGB input with 64 or 72 ordered sites")
     if sites.device.type == "cpu" and ((sites < 0).any() or (sites >= 37 * 37).any()):
         raise ValueError("Invalid patch index")
-    # Flatten (image row, patch column). Select 14 runs per patch.
-    # Four-column diagnostic layout. Require independent BF16 checks.
-    width = 4
-    cols = sites.reshape(-1, 1, width)
-    offset = torch.arange(14, device=image.device)[None, :, None]
-    rows = ((cols // 37) * 14 + offset) * 37 + cols % 37
-    runs = image.reshape(1, 3, 518 * 37, 14).index_select(2, rows.flatten())
-    return runs.reshape(1, 3, -1, width * 14)
+    # Reproduce convolution input packing for the rejected layout controls.
+    x = gather_rows(image, sites, torch.arange(14, device=image.device))
+    return x.reshape(3, -1, 4, 14, 14).transpose(2, 3).reshape(1, 3, -1, 56)
 
 
-def compact_projection(model, image, sites):
-    """Use the original convolution and bias, with positions from the full grid."""
+def gather_rows(image, sites, offset):
+    ids = sites.reshape(-1, 1)
+    rows = (ids // 37 * 14 + offset) * 37 + ids % 37
+    runs = image.reshape(3, 518 * 37, 14).index_select(1, rows.flatten())
+    return runs.reshape(3, -1, 14, 14)
+
+
+def validate_embedding(model):
     embed = model.patch_embed
     proj = embed.proj
     if (not isinstance(proj, nn.Conv2d) or proj.kernel_size != (14, 14)
@@ -37,8 +39,47 @@ def compact_projection(model, image, sites):
             or not isinstance(embed.norm, (nn.Identity, nn.LayerNorm))
             or model.pos_embed.shape != (1, 1369, proj.out_channels)):
         raise ValueError("Incompatible patch embedding or position grid")
+    return proj
+
+
+def compact_projection(model, image, sites):
+    """Diagnostic control. Narrower convolutions can change accumulation order."""
+    proj = validate_embedding(model)
     tokens = proj(compact_image(image, sites)).flatten(2).transpose(1, 2)
-    return embed.norm(tokens) + model.pos_embed[0][sites]
+    return model.patch_embed.norm(tokens) + model.pos_embed[0][sites]
+
+
+def columns(x):
+    """[K,3,14,14] -> [K,14*256]. Pad each W tap, never the site axis.
+
+    A single 588-wide linear projection differed from full BF16 convolution.
+    Preserve fourteen 42-product groups in (width, height, channel) order.
+    This is an empirical v6e recipe, not a portable bitwise guarantee.
+    """
+    by_column = x.permute(0, 3, 2, 1).reshape(len(x), 14, 42)
+    return F.pad(by_column, (0, 214)).flatten(1)
+
+
+class ColumnProjection(nn.Module):
+    """Frozen inference snapshot. Recreate after changing weights or precision."""
+
+    def __init__(self, model, *, dtype):
+        super().__init__()
+        proj = validate_embedding(model)
+        self.register_buffer("weight", columns(proj.weight.detach().to(dtype)), persistent=False)
+        bias = proj.bias.detach().to(dtype).clone() if proj.bias is not None else None
+        self.register_buffer("bias", bias, persistent=False)
+        self.register_buffer("offset", torch.arange(14, device=proj.weight.device), persistent=False)
+
+    def forward(self, image, sites):
+        if (image.shape != (1, 3, 518, 518) or sites.shape not in ((1, 64), (1, 72))
+                or sites.dtype != torch.long or not image.device == sites.device == self.weight.device):
+            raise ValueError("Unexpected compact projection input")
+        if sites.device.type == "cpu" and ((sites < 0).any() or (sites >= 1369).any()):
+            raise ValueError("Invalid compact projection site")
+        patches = gather_rows(image, sites, self.offset).transpose(0, 1)
+        x = columns(patches.to(self.weight.dtype))
+        return F.linear(x, self.weight, self.bias).unsqueeze(0)
 
 
 def _checked(scores, size):

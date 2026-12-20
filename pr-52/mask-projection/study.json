@@ -1,0 +1,7773 @@
+{
+  "accepted": {
+    "active_steps": 320,
+    "changed_predictions": 0,
+    "checked_profile_calls": 512,
+    "parity": 129216,
+    "profiles": 64,
+    "timed": 196608,
+    "warmup_checks": 14336
+  },
+  "baseline_repeats": {
+    "42A": {
+      "median_abs_baseline_pair_ms": 0.9808647500000021,
+      "median_abs_proj_delta_ms": 0.26899525000000324,
+      "median_base_range_ms": 1.5580277500000008,
+      "median_second_minus_first_ms": -0.06968724999999765,
+      "median_third_minus_first_ms": -0.3769427500000013,
+      "quartiles_ms": [
+        35.832291749999996,
+        39.28558775,
+        40.493028875,
+        43.027071375000006
+      ]
+    },
+    "42B": {
+      "median_abs_baseline_pair_ms": 1.1852979999999995,
+      "median_abs_proj_delta_ms": 0.30976975000000273,
+      "median_base_range_ms": 1.9690549999999973,
+      "median_second_minus_first_ms": 0.3927502500000024,
+      "median_third_minus_first_ms": -0.015941999999999013,
+      "quartiles_ms": [
+        35.487753999999995,
+        35.71868524999999,
+        36.72266175,
+        39.01973025
+      ]
+    },
+    "43A": {
+      "median_abs_baseline_pair_ms": 1.0227897500000012,
+      "median_abs_proj_delta_ms": 0.3063772500000006,
+      "median_base_range_ms": 2.06841,
+      "median_second_minus_first_ms": 0.12611024999999998,
+      "median_third_minus_first_ms": 0.5970177499999991,
+      "quartiles_ms": [
+        37.169388999999995,
+        38.676524,
+        37.73080525,
+        38.293847875
+      ]
+    },
+    "43B": {
+      "median_abs_baseline_pair_ms": 0.8316497500000004,
+      "median_abs_proj_delta_ms": 0.283932250000003,
+      "median_base_range_ms": 1.3878299999999975,
+      "median_second_minus_first_ms": 0.3677899999999994,
+      "median_third_minus_first_ms": 0.1136297500000012,
+      "quartiles_ms": [
+        34.768370250000004,
+        39.169137750000004,
+        39.680033,
+        41.310418875
+      ]
+    }
+  },
+  "commit": "215fe2b3264f0a80b0f2140b8af7b47de0fe5f95",
+  "conditions": {
+    "batch": 1,
+    "calibration_images": 2019,
+    "calibration_scenes": 2010,
+    "hardware": "single TPU v6e-4 host",
+    "mask": "eager_bounded",
+    "patch_widths": [
+      64,
+      72
+    ],
+    "projects": [
+      "full",
+      "WHC256"
+    ],
+    "seeds": [
+      42,
+      43
+    ],
+    "timed_scenes": 1024,
+    "trial_order": [
+      "42A",
+      "42B",
+      "43B",
+      "43A"
+    ],
+    "updates": 0
+  },
+  "diagnostics": {
+    "diag42": {
+      "commit": "6c87183232d54c1cf91b96a49b59458f7a11db00",
+      "measures": {
+        "compiled_bounded/calls": 224,
+        "compiled_bounded/features": 0,
+        "compiled_bounded/masks": 5,
+        "compiled_bounded/pixels": 5,
+        "compiled_bounded/replays": 0,
+        "compiled_bounded/sites": 0,
+        "compiled_checked/calls": 224,
+        "compiled_checked/features": 0,
+        "compiled_checked/masks": 5,
+        "compiled_checked/pixels": 5,
+        "compiled_checked/replays": 0,
+        "compiled_checked/sites": 0,
+        "compiled_tiled/calls": 224,
+        "compiled_tiled/features": 0,
+        "compiled_tiled/masks": 5,
+        "compiled_tiled/pixels": 5,
+        "compiled_tiled/replays": 0,
+        "compiled_tiled/sites": 0,
+        "eager_bounded/calls": 224,
+        "eager_bounded/features": 0,
+        "eager_bounded/masks": 0,
+        "eager_bounded/pixels": 0,
+        "eager_bounded/replays": 0,
+        "eager_bounded/sites": 0,
+        "eager_checked/calls": 224,
+        "eager_checked/features": 0,
+        "eager_checked/masks": 0,
+        "eager_checked/pixels": 0,
+        "eager_checked/replays": 0,
+        "eager_checked/sites": 0,
+        "eager_tiled/calls": 224,
+        "eager_tiled/features": 0,
+        "eager_tiled/masks": 0,
+        "eager_tiled/pixels": 0,
+        "eager_tiled/replays": 0,
+        "eager_tiled/sites": 0,
+        "project/calls": 224,
+        "project/features": 0,
+        "project/masks": 0,
+        "project/pixels": 0,
+        "project/sites": 0
+      },
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/wam55j33",
+      "wall": 49
+    },
+    "diag43": {
+      "commit": "6c87183232d54c1cf91b96a49b59458f7a11db00",
+      "measures": {
+        "compiled_bounded/calls": 224,
+        "compiled_bounded/features": 0,
+        "compiled_bounded/masks": 2,
+        "compiled_bounded/pixels": 2,
+        "compiled_bounded/replays": 0,
+        "compiled_bounded/sites": 0,
+        "compiled_checked/calls": 224,
+        "compiled_checked/features": 0,
+        "compiled_checked/masks": 2,
+        "compiled_checked/pixels": 2,
+        "compiled_checked/replays": 0,
+        "compiled_checked/sites": 0,
+        "compiled_tiled/calls": 224,
+        "compiled_tiled/features": 0,
+        "compiled_tiled/masks": 2,
+        "compiled_tiled/pixels": 2,
+        "compiled_tiled/replays": 0,
+        "compiled_tiled/sites": 0,
+        "eager_bounded/calls": 224,
+        "eager_bounded/features": 0,
+        "eager_bounded/masks": 0,
+        "eager_bounded/pixels": 0,
+        "eager_bounded/replays": 0,
+        "eager_bounded/sites": 0,
+        "eager_checked/calls": 224,
+        "eager_checked/features": 0,
+        "eager_checked/masks": 0,
+        "eager_checked/pixels": 0,
+        "eager_checked/replays": 0,
+        "eager_checked/sites": 0,
+        "eager_tiled/calls": 224,
+        "eager_tiled/features": 0,
+        "eager_tiled/masks": 0,
+        "eager_tiled/pixels": 0,
+        "eager_tiled/replays": 0,
+        "eager_tiled/sites": 0,
+        "project/calls": 224,
+        "project/features": 0,
+        "project/masks": 0,
+        "project/pixels": 0,
+        "project/sites": 0
+      },
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/6qnxj20p",
+      "wall": 80
+    },
+    "order1": {
+      "commit": "75aeaa887105eae9969296905e81a474931a48cf",
+      "measures": {
+        "raw64/chw": 90,
+        "raw64/chw_128": 102,
+        "raw64/chw_4": 103,
+        "raw64/chw_fold": 99,
+        "raw64/chw_row": 94,
+        "raw64/conv_16_4": 93,
+        "raw64/conv_1_1": 103,
+        "raw64/conv_1_64": 90,
+        "raw64/conv_1_8": 90,
+        "raw64/conv_2_32": 103,
+        "raw64/conv_2_8": 103,
+        "raw64/conv_4_8": 103,
+        "raw64/conv_8_8": 98,
+        "raw64/cwh": 86,
+        "raw64/cwh_128": 91,
+        "raw64/cwh_4": 103,
+        "raw64/cwh_fold": 102,
+        "raw64/cwh_row": 89,
+        "raw64/hcw": 89,
+        "raw64/hcw_128": 94,
+        "raw64/hcw_4": 107,
+        "raw64/hcw_fold": 95,
+        "raw64/hcw_row": 69,
+        "raw64/hwc": 109,
+        "raw64/hwc_128": 120,
+        "raw64/hwc_16": 95,
+        "raw64/hwc_4": 93,
+        "raw64/hwc_8": 88,
+        "raw64/hwc_row": 87,
+        "raw64/padded74_w2": 93,
+        "raw64/padded74_w37": 103,
+        "raw64/same_input": 0,
+        "raw64/split37": 97,
+        "raw64/wch": 101,
+        "raw64/wch_128": 70,
+        "raw64/wch_4": 101,
+        "raw64/wch_fold": 102,
+        "raw64/wch_row": 76,
+        "raw64/whc": 82,
+        "raw64/whc_128": 105,
+        "raw64/whc_16": 79,
+        "raw64/whc_4": 98,
+        "raw64/whc_8": 90,
+        "raw64/whc_row": 80,
+        "raw72/chw": 114,
+        "raw72/chw_128": 102,
+        "raw72/chw_4": 99,
+        "raw72/chw_fold": 103,
+        "raw72/chw_row": 105,
+        "raw72/conv_18_4": 113,
+        "raw72/conv_1_1": 114,
+        "raw72/conv_1_72": 104,
+        "raw72/conv_1_9": 104,
+        "raw72/conv_2_36": 114,
+        "raw72/conv_2_9": 131,
+        "raw72/conv_4_9": 114,
+        "raw72/conv_8_9": 114,
+        "raw72/cwh": 93,
+        "raw72/cwh_128": 98,
+        "raw72/cwh_4": 107,
+        "raw72/cwh_fold": 108,
+        "raw72/cwh_row": 88,
+        "raw72/hcw": 114,
+        "raw72/hcw_128": 93,
+        "raw72/hcw_4": 112,
+        "raw72/hcw_fold": 94,
+        "raw72/hcw_row": 108,
+        "raw72/hwc": 98,
+        "raw72/hwc_128": 127,
+        "raw72/hwc_16": 94,
+        "raw72/hwc_4": 104,
+        "raw72/hwc_8": 105,
+        "raw72/hwc_row": 95,
+        "raw72/padded74_w2": 113,
+        "raw72/padded74_w37": 114,
+        "raw72/same_input": 0,
+        "raw72/split37": 131,
+        "raw72/wch": 106,
+        "raw72/wch_128": 87,
+        "raw72/wch_4": 114,
+        "raw72/wch_fold": 107,
+        "raw72/wch_row": 81,
+        "raw72/whc": 95,
+        "raw72/whc_128": 117,
+        "raw72/whc_16": 87,
+        "raw72/whc_4": 99,
+        "raw72/whc_8": 104,
+        "raw72/whc_row": 88
+      },
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/kh5srcr2",
+      "wall": 42
+    },
+    "order2": {
+      "commit": "14f0327a9a6d0affd1203890269274e13007386c",
+      "measures": {
+        "raw64/chw": 90,
+        "raw64/chw_128": 102,
+        "raw64/chw_4": 103,
+        "raw64/chw_fold": 99,
+        "raw64/chw_row": 94,
+        "raw64/column_128": 80,
+        "raw64/column_192": 39,
+        "raw64/column_256": 0,
+        "raw64/column_512": 0,
+        "raw64/column_64": 86,
+        "raw64/conv_16_4": 93,
+        "raw64/conv_1_1": 103,
+        "raw64/conv_1_64": 90,
+        "raw64/conv_1_8": 90,
+        "raw64/conv_2_32": 103,
+        "raw64/conv_2_8": 103,
+        "raw64/conv_4_8": 103,
+        "raw64/conv_8_8": 98,
+        "raw64/cwh": 86,
+        "raw64/cwh_128": 91,
+        "raw64/cwh_4": 103,
+        "raw64/cwh_fold": 102,
+        "raw64/cwh_row": 89,
+        "raw64/hcw": 89,
+        "raw64/hcw_128": 94,
+        "raw64/hcw_4": 107,
+        "raw64/hcw_fold": 95,
+        "raw64/hcw_row": 69,
+        "raw64/hwc": 109,
+        "raw64/hwc_128": 120,
+        "raw64/hwc_16": 95,
+        "raw64/hwc_4": 93,
+        "raw64/hwc_8": 88,
+        "raw64/hwc_row": 87,
+        "raw64/padded74_w2": 93,
+        "raw64/padded74_w37": 103,
+        "raw64/same_input": 0,
+        "raw64/split37": 97,
+        "raw64/tap_128": 80,
+        "raw64/tap_192": 41,
+        "raw64/tap_256": 0,
+        "raw64/tap_512": 0,
+        "raw64/tap_64": 86,
+        "raw64/wch": 101,
+        "raw64/wch_128": 70,
+        "raw64/wch_4": 101,
+        "raw64/wch_fold": 102,
+        "raw64/wch_row": 76,
+        "raw64/whc": 82,
+        "raw64/whc_128": 105,
+        "raw64/whc_16": 79,
+        "raw64/whc_4": 98,
+        "raw64/whc_8": 90,
+        "raw64/whc_row": 80,
+        "raw72/chw": 114,
+        "raw72/chw_128": 102,
+        "raw72/chw_4": 99,
+        "raw72/chw_fold": 103,
+        "raw72/chw_row": 105,
+        "raw72/column_128": 88,
+        "raw72/column_192": 37,
+        "raw72/column_256": 0,
+        "raw72/column_512": 0,
+        "raw72/column_64": 112,
+        "raw72/conv_18_4": 113,
+        "raw72/conv_1_1": 114,
+        "raw72/conv_1_72": 104,
+        "raw72/conv_1_9": 104,
+        "raw72/conv_2_36": 114,
+        "raw72/conv_2_9": 131,
+        "raw72/conv_4_9": 114,
+        "raw72/conv_8_9": 114,
+        "raw72/cwh": 93,
+        "raw72/cwh_128": 98,
+        "raw72/cwh_4": 107,
+        "raw72/cwh_fold": 108,
+        "raw72/cwh_row": 88,
+        "raw72/hcw": 114,
+        "raw72/hcw_128": 93,
+        "raw72/hcw_4": 112,
+        "raw72/hcw_fold": 94,
+        "raw72/hcw_row": 108,
+        "raw72/hwc": 98,
+        "raw72/hwc_128": 127,
+        "raw72/hwc_16": 94,
+        "raw72/hwc_4": 104,
+        "raw72/hwc_8": 105,
+        "raw72/hwc_row": 95,
+        "raw72/padded74_w2": 113,
+        "raw72/padded74_w37": 114,
+        "raw72/same_input": 0,
+        "raw72/split37": 131,
+        "raw72/tap_128": 88,
+        "raw72/tap_192": 53,
+        "raw72/tap_256": 0,
+        "raw72/tap_512": 0,
+        "raw72/tap_64": 112,
+        "raw72/wch": 106,
+        "raw72/wch_128": 87,
+        "raw72/wch_4": 114,
+        "raw72/wch_fold": 107,
+        "raw72/wch_row": 81,
+        "raw72/whc": 95,
+        "raw72/whc_128": 117,
+        "raw72/whc_16": 87,
+        "raw72/whc_4": 99,
+        "raw72/whc_8": 104,
+        "raw72/whc_row": 88
+      },
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/1tonrxtw",
+      "wall": 32
+    },
+    "packed2": {
+      "commit": "de489b2c06f183d2ea9364a6dd8ca423a2005c90",
+      "measures": {
+        "diff64/raw_cached_fp": 0,
+        "diff64/raw_cast_input": 0,
+        "diff64/raw_fresh_256": 0,
+        "diff64/raw_fresh_512": 0,
+        "diff64/raw_linear_256": 0,
+        "diff64/raw_linear_512": 0,
+        "diff64/raw_packed": 264,
+        "diff64/raw_positioned": 264,
+        "diff64/raw_repeat_dense": 0,
+        "diff64/raw_tap_256": 0,
+        "diff64/raw_tap_512": 0,
+        "diff72/raw_cached_fp": 0,
+        "diff72/raw_cast_input": 0,
+        "diff72/raw_fresh_256": 0,
+        "diff72/raw_fresh_512": 0,
+        "diff72/raw_linear_256": 0,
+        "diff72/raw_linear_512": 0,
+        "diff72/raw_packed": 300,
+        "diff72/raw_positioned": 300,
+        "diff72/raw_repeat_dense": 0,
+        "diff72/raw_tap_256": 0,
+        "diff72/raw_tap_512": 0,
+        "project64/batch": 0.001953125,
+        "project64/chw": 0.0,
+        "project64/chw_bias": 0.0,
+        "project64/chw_fp": 0.015625,
+        "project64/cwh": 0.0,
+        "project64/cwh_bias": 0.0,
+        "project64/cwh_fp": 0.015625,
+        "project64/h1": 0.001953125,
+        "project64/h16": 0.0,
+        "project64/h2": 0.001953125,
+        "project64/h32": 0.0,
+        "project64/h4": 0.001953125,
+        "project64/h64": 0.0,
+        "project64/h8": 0.001953125,
+        "project64/hwc": 0.001953125,
+        "project64/hwc_bias": 0.001953125,
+        "project64/hwc_fp": 0.015625,
+        "project64/w1_stress": 0.0078125,
+        "project64/w2_stress": 0.0078125,
+        "project64/w4_stress": 0.0078125,
+        "project64/whc": 0.0078125,
+        "project64/whc_bias": 0.0078125,
+        "project64/whc_fp": 0.015625,
+        "project72/batch": 0.001953125,
+        "project72/chw": 0.000244140625,
+        "project72/chw_bias": 0.000244140625,
+        "project72/chw_fp": 0.01562511920928955,
+        "project72/cwh": 0.001953125,
+        "project72/cwh_bias": 0.001953125,
+        "project72/cwh_fp": 0.01562511920928955,
+        "project72/h1": 0.001953125,
+        "project72/h18": 0.001953125,
+        "project72/h2": 0.001953125,
+        "project72/h36": 0.001953125,
+        "project72/h4": 0.001953125,
+        "project72/h72": 0.001953125,
+        "project72/h8": 0.001953125,
+        "project72/hwc": 0.001953125,
+        "project72/hwc_bias": 0.001953125,
+        "project72/hwc_fp": 0.01562511920928955,
+        "project72/w1_stress": 0.0078125,
+        "project72/w2_stress": 0.0078125,
+        "project72/w4_stress": 0.0078125,
+        "project72/whc": 0.001953125,
+        "project72/whc_bias": 0.001953125,
+        "project72/whc_fp": 0.01562511920928955
+      },
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/hnphio5w",
+      "wall": 63
+    },
+    "probe1": {
+      "commit": "b7b11540706c03b0eb153f0ffac8089f53f4d02b",
+      "measures": {
+        "project64/batch": 0.001953125,
+        "project64/chw": 0.0,
+        "project64/chw_bias": 0.0,
+        "project64/chw_fp": 0.015625,
+        "project64/cwh": 0.0,
+        "project64/cwh_bias": 0.0,
+        "project64/cwh_fp": 0.015625,
+        "project64/h1": 0.001953125,
+        "project64/h16": 0.0,
+        "project64/h2": 0.001953125,
+        "project64/h32": 0.0,
+        "project64/h4": 0.001953125,
+        "project64/h64": 0.0,
+        "project64/h8": 0.001953125,
+        "project64/hwc": 0.001953125,
+        "project64/hwc_bias": 0.001953125,
+        "project64/hwc_fp": 0.015625,
+        "project64/whc": 0.0078125,
+        "project64/whc_bias": 0.0078125,
+        "project64/whc_fp": 0.015625,
+        "project72/batch": 0.001953125,
+        "project72/chw": 0.001953125,
+        "project72/chw_bias": 0.001953125,
+        "project72/chw_fp": 0.015625,
+        "project72/cwh": 0.001953125,
+        "project72/cwh_bias": 0.001953125,
+        "project72/cwh_fp": 0.015625,
+        "project72/h1": 0.001953125,
+        "project72/h18": 0.0,
+        "project72/h2": 0.001953125,
+        "project72/h36": 0.0,
+        "project72/h4": 0.001953125,
+        "project72/h72": 0.0,
+        "project72/h8": 0.001953125,
+        "project72/hwc": 0.0,
+        "project72/hwc_bias": 0.0,
+        "project72/hwc_fp": 0.015625,
+        "project72/whc": 0.00390625,
+        "project72/whc_bias": 0.00390625,
+        "project72/whc_fp": 0.015625
+      },
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/7trrbu0q",
+      "wall": 47
+    },
+    "probe2": {
+      "commit": "f1974e691f52b2a6b15ead49bff91b6be0423e97",
+      "measures": {
+        "project64/batch": 0.001953125,
+        "project64/chw": 0.0,
+        "project64/chw_bias": 0.0,
+        "project64/chw_fp": 0.015625,
+        "project64/cwh": 0.0,
+        "project64/cwh_bias": 0.0,
+        "project64/cwh_fp": 0.015625,
+        "project64/h1": 0.001953125,
+        "project64/h16": 0.0,
+        "project64/h2": 0.001953125,
+        "project64/h32": 0.0,
+        "project64/h4": 0.001953125,
+        "project64/h64": 0.0,
+        "project64/h8": 0.001953125,
+        "project64/hwc": 0.001953125,
+        "project64/hwc_bias": 0.001953125,
+        "project64/hwc_fp": 0.015625,
+        "project64/w1_stress": 0.0078125,
+        "project64/w2_stress": 0.0078125,
+        "project64/w4_stress": 0.0078125,
+        "project64/whc": 0.0078125,
+        "project64/whc_bias": 0.0078125,
+        "project64/whc_fp": 0.015625,
+        "project72/batch": 0.001953125,
+        "project72/chw": 0.000244140625,
+        "project72/chw_bias": 0.000244140625,
+        "project72/chw_fp": 0.01562511920928955,
+        "project72/cwh": 0.001953125,
+        "project72/cwh_bias": 0.001953125,
+        "project72/cwh_fp": 0.01562511920928955,
+        "project72/h1": 0.001953125,
+        "project72/h18": 0.001953125,
+        "project72/h2": 0.001953125,
+        "project72/h36": 0.001953125,
+        "project72/h4": 0.001953125,
+        "project72/h72": 0.001953125,
+        "project72/h8": 0.001953125,
+        "project72/hwc": 0.001953125,
+        "project72/hwc_bias": 0.001953125,
+        "project72/hwc_fp": 0.01562511920928955,
+        "project72/w1_stress": 0.0078125,
+        "project72/w2_stress": 0.0078125,
+        "project72/w4_stress": 0.0078125,
+        "project72/whc": 0.001953125,
+        "project72/whc_bias": 0.001953125,
+        "project72/whc_fp": 0.01562511920928955
+      },
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/8pxr2n1m",
+      "wall": 62
+    },
+    "probe3": {
+      "commit": "f1974e691f52b2a6b15ead49bff91b6be0423e97",
+      "measures": {
+        "project64/batch": 0.001953125,
+        "project64/chw": 0.0,
+        "project64/chw_bias": 0.0,
+        "project64/chw_fp": 0.015625,
+        "project64/cwh": 0.0,
+        "project64/cwh_bias": 0.0,
+        "project64/cwh_fp": 0.015625,
+        "project64/h1": 0.001953125,
+        "project64/h16": 0.0,
+        "project64/h2": 0.001953125,
+        "project64/h32": 0.0,
+        "project64/h4": 0.001953125,
+        "project64/h64": 0.0,
+        "project64/h8": 0.001953125,
+        "project64/hwc": 0.001953125,
+        "project64/hwc_bias": 0.001953125,
+        "project64/hwc_fp": 0.015625,
+        "project64/w1_stress": 0.0078125,
+        "project64/w2_stress": 0.0078125,
+        "project64/w4_stress": 0.0078125,
+        "project64/whc": 0.0078125,
+        "project64/whc_bias": 0.0078125,
+        "project64/whc_fp": 0.015625,
+        "project72/batch": 0.001953125,
+        "project72/chw": 0.000244140625,
+        "project72/chw_bias": 0.000244140625,
+        "project72/chw_fp": 0.01562511920928955,
+        "project72/cwh": 0.001953125,
+        "project72/cwh_bias": 0.001953125,
+        "project72/cwh_fp": 0.01562511920928955,
+        "project72/h1": 0.001953125,
+        "project72/h18": 0.001953125,
+        "project72/h2": 0.001953125,
+        "project72/h36": 0.001953125,
+        "project72/h4": 0.001953125,
+        "project72/h72": 0.001953125,
+        "project72/h8": 0.001953125,
+        "project72/hwc": 0.001953125,
+        "project72/hwc_bias": 0.001953125,
+        "project72/hwc_fp": 0.01562511920928955,
+        "project72/w1_stress": 0.0078125,
+        "project72/w2_stress": 0.0078125,
+        "project72/w4_stress": 0.0078125,
+        "project72/whc": 0.001953125,
+        "project72/whc_bias": 0.001953125,
+        "project72/whc_fp": 0.01562511920928955
+      },
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/dje9islz",
+      "wall": 86
+    },
+    "screen1": {
+      "commit": "44e4d856c2eb19cadc58942a3d4b43a669efdb74",
+      "measures": {
+        "compiled_bounded/eligible": 1,
+        "compiled_bounded/median_ms": 2.1846725,
+        "compiled_checked/eligible": 1,
+        "compiled_checked/median_ms": 2.47596725,
+        "compiled_tiled/eligible": 1,
+        "compiled_tiled/median_ms": 2.117595,
+        "eager_bounded/eligible": 1,
+        "eager_bounded/median_ms": 3.4056075000000003,
+        "eager_checked/eligible": 1,
+        "eager_checked/median_ms": 4.8107575,
+        "eager_tiled/eligible": 1,
+        "eager_tiled/median_ms": 3.82694725,
+        "project64/max_abs": 0.001953125,
+        "project72/max_abs": 0.001953125,
+        "reference/eligible": 1,
+        "reference/median_ms": 5.152582
+      },
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/9ff3fx68",
+      "wall": 45
+    },
+    "sig1": {
+      "commit": "81d895668f3a0cbf0384dd0bf1d2cfe1ada01f0a",
+      "measures": {
+        "levels64/full_r0": 20,
+        "levels64/full_r1": 3,
+        "levels64/full_r2": 20,
+        "levels64/full_r3": 20,
+        "levels64/linear_r0": 20,
+        "levels64/linear_r1": 3,
+        "levels64/linear_r2": 13,
+        "levels64/linear_r3": 16,
+        "levels64/thin_r0": 16,
+        "levels64/thin_r1": 3,
+        "levels64/thin_r2": 16,
+        "levels64/thin_r3": 12,
+        "levels64/wide_r0": 20,
+        "levels64/wide_r1": 9,
+        "levels64/wide_r2": 20,
+        "levels64/wide_r3": 16,
+        "levels72/full_r0": 20,
+        "levels72/full_r1": 3,
+        "levels72/full_r2": 20,
+        "levels72/full_r3": 20,
+        "levels72/linear_r0": 20,
+        "levels72/linear_r1": 3,
+        "levels72/linear_r2": 13,
+        "levels72/linear_r3": 16,
+        "levels72/thin_r0": 16,
+        "levels72/thin_r1": 3,
+        "levels72/thin_r2": 16,
+        "levels72/thin_r3": 12,
+        "levels72/wide_r0": 20,
+        "levels72/wide_r1": 3,
+        "levels72/wide_r2": 20,
+        "levels72/wide_r3": 20
+      },
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/ccdjhumy",
+      "wall": 57
+    }
+  },
+  "excluded": [
+    {
+      "cause": "Early BF16 packing changed values. Halted before W&B.",
+      "commit": "960e89b9db5367b47ef55c8cd6429d92b922962f",
+      "exit": 1,
+      "run": null,
+      "tag": "packed",
+      "wall": 56
+    },
+    {
+      "cause": "Compiled tiled mask changed real pixels in preflight.",
+      "commit": "51856329dfebd8d32e242fc656692f5751150490",
+      "exit": 1,
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/ix9z390v",
+      "tag": "pre42a",
+      "wall": 33
+    },
+    {
+      "commit": "215fe2b3264f0a80b0f2140b8af7b47de0fe5f95",
+      "exit": 15,
+      "included": false,
+      "markers": [
+        "SLICE_FAILURE_CHIP_DRIVER_ERROR"
+      ],
+      "metrics": {
+        "audit/exact": 1,
+        "audit/unique_images": 2019,
+        "audit/verified": 64608
+      },
+      "receipt": "ed742b382da2a56ad240a1556cbf9956e049aa822f6f29db1cae2a3c2b2527a4",
+      "role": "parity",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/9o2wvxlx",
+      "seed": 42,
+      "tag": "pass42",
+      "wall": 742
+    },
+    {
+      "commit": "820ac90c441bfea43c6c987dc16dfbc224d01521",
+      "exit": 15,
+      "included": false,
+      "markers": [
+        "SLICE_FAILURE_CHIP_DRIVER_ERROR"
+      ],
+      "metrics": {
+        "audit/exact": 1,
+        "audit/staged": 896
+      },
+      "receipt": "50120c52eb1dfe8f1f5bf8cde77e2646bb4708ddecb74309e0bd05c1106b71f9",
+      "role": "stages",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/mnhd6orc",
+      "seed": 43,
+      "tag": "stage43",
+      "wall": 108
+    }
+  ],
+  "figures": 50,
+  "framework_groups": {
+    "argmax": [
+      "argmax"
+    ],
+    "bilinear": [
+      "upsample_bilinear2d"
+    ],
+    "cast": [
+      "to_copy",
+      "_to_copy"
+    ],
+    "checks": [
+      "abs",
+      "eq",
+      "ne",
+      "le",
+      "all"
+    ],
+    "conv": [
+      "convolution"
+    ],
+    "index": [
+      "index",
+      "index_select",
+      "gather",
+      "constant_pad_nd"
+    ],
+    "linear": [
+      "linear"
+    ],
+    "masking": [
+      "masked_fill",
+      "masked_fill_"
+    ]
+  },
+  "gates": {
+    "blocks": 32,
+    "bootstrap": 20000,
+    "bootstrap_seed": 42,
+    "confidence": 0.95,
+    "min_wins": 25,
+    "p50_ratio_max": 0.95
+  },
+  "measurements": [
+    {
+      "artifact": null,
+      "capture_warnings": 0,
+      "history_rows": 1,
+      "metrics": 3,
+      "role": "parity",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/yprqrxfy",
+      "seed": 42,
+      "wall_s": 680,
+      "xprof_scalars": 0
+    },
+    {
+      "artifact": null,
+      "capture_warnings": 0,
+      "history_rows": 1,
+      "metrics": 3,
+      "role": "parity",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/4mfl8v10",
+      "seed": 43,
+      "wall_s": 655,
+      "xprof_scalars": 0
+    },
+    {
+      "artifact": null,
+      "capture_warnings": 0,
+      "history_rows": 1,
+      "metrics": 122,
+      "role": "A",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/n16mcis3",
+      "seed": 42,
+      "wall_s": 2233,
+      "xprof_scalars": 0
+    },
+    {
+      "artifact": null,
+      "capture_warnings": 0,
+      "history_rows": 1,
+      "metrics": 122,
+      "role": "B",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/oaif28u9",
+      "seed": 42,
+      "wall_s": 2097,
+      "xprof_scalars": 0
+    },
+    {
+      "artifact": null,
+      "capture_warnings": 0,
+      "history_rows": 1,
+      "metrics": 122,
+      "role": "B",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/vra3r927",
+      "seed": 43,
+      "wall_s": 2172,
+      "xprof_scalars": 0
+    },
+    {
+      "artifact": null,
+      "capture_warnings": 0,
+      "history_rows": 1,
+      "metrics": 122,
+      "role": "A",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/o1qecog6",
+      "seed": 43,
+      "wall_s": 2130,
+      "xprof_scalars": 0
+    },
+    {
+      "artifact": {
+        "bytes": 39226396,
+        "digest": "c5c3fb7af421bc98d900b3822fe12bd0",
+        "files": 4,
+        "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-yurijcui/v0"
+      },
+      "capture_warnings": 0,
+      "history_rows": 2,
+      "metrics": 3,
+      "role": "P0",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/yurijcui",
+      "seed": 42,
+      "wall_s": 53,
+      "xprof_scalars": 29
+    },
+    {
+      "artifact": {
+        "bytes": 39213312,
+        "digest": "4df550fb368c07ef9e5246830eb3402c",
+        "files": 4,
+        "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-65f4baoe/v0"
+      },
+      "capture_warnings": 0,
+      "history_rows": 2,
+      "metrics": 3,
+      "role": "P1",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/65f4baoe",
+      "seed": 42,
+      "wall_s": 52,
+      "xprof_scalars": 29
+    },
+    {
+      "artifact": {
+        "bytes": 39224773,
+        "digest": "34238e7adde1403af3a92e57f258592e",
+        "files": 4,
+        "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-ozd39rpg/v0"
+      },
+      "capture_warnings": 0,
+      "history_rows": 2,
+      "metrics": 3,
+      "role": "P2",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/ozd39rpg",
+      "seed": 42,
+      "wall_s": 55,
+      "xprof_scalars": 29
+    },
+    {
+      "artifact": {
+        "bytes": 39219430,
+        "digest": "16cce8929ecd1e9c1ea7301743c0b7c6",
+        "files": 4,
+        "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-mu5anfx6/v0"
+      },
+      "capture_warnings": 0,
+      "history_rows": 2,
+      "metrics": 3,
+      "role": "P3",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/mu5anfx6",
+      "seed": 42,
+      "wall_s": 54,
+      "xprof_scalars": 29
+    },
+    {
+      "artifact": {
+        "bytes": 37630532,
+        "digest": "168d1b954beb635a2fc709d1480c8bf9",
+        "files": 4,
+        "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-gf126xpd/v0"
+      },
+      "capture_warnings": 0,
+      "history_rows": 2,
+      "metrics": 3,
+      "role": "P4",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/gf126xpd",
+      "seed": 42,
+      "wall_s": 53,
+      "xprof_scalars": 29
+    },
+    {
+      "artifact": {
+        "bytes": 37633173,
+        "digest": "2565ebf07e9a34df4c70455f64c7e387",
+        "files": 4,
+        "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-7o156fy1/v0"
+      },
+      "capture_warnings": 0,
+      "history_rows": 2,
+      "metrics": 3,
+      "role": "P5",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/7o156fy1",
+      "seed": 42,
+      "wall_s": 51,
+      "xprof_scalars": 29
+    },
+    {
+      "artifact": {
+        "bytes": 37627355,
+        "digest": "4f54d93fafdd5ce63666997de7a96763",
+        "files": 4,
+        "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-4jyz3d2y/v0"
+      },
+      "capture_warnings": 0,
+      "history_rows": 2,
+      "metrics": 3,
+      "role": "P6",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/4jyz3d2y",
+      "seed": 42,
+      "wall_s": 51,
+      "xprof_scalars": 29
+    },
+    {
+      "artifact": {
+        "bytes": 37639488,
+        "digest": "d2e9916ad40f31e871d59dbfaec121a4",
+        "files": 4,
+        "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-odatzl3j/v0"
+      },
+      "capture_warnings": 0,
+      "history_rows": 2,
+      "metrics": 3,
+      "role": "P7",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/odatzl3j",
+      "seed": 42,
+      "wall_s": 53,
+      "xprof_scalars": 29
+    },
+    {
+      "artifact": {
+        "bytes": 39229370,
+        "digest": "83f45f3ca8364fded19842295a592cc7",
+        "files": 4,
+        "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-zyuwu8s9/v0"
+      },
+      "capture_warnings": 0,
+      "history_rows": 2,
+      "metrics": 3,
+      "role": "P0",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/zyuwu8s9",
+      "seed": 43,
+      "wall_s": 51,
+      "xprof_scalars": 29
+    },
+    {
+      "artifact": {
+        "bytes": 39210565,
+        "digest": "1f7d0751e5e6a48c5a8ccb1b49a65252",
+        "files": 4,
+        "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-o1g8vopv/v0"
+      },
+      "capture_warnings": 0,
+      "history_rows": 2,
+      "metrics": 3,
+      "role": "P1",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/o1g8vopv",
+      "seed": 43,
+      "wall_s": 52,
+      "xprof_scalars": 29
+    },
+    {
+      "artifact": {
+        "bytes": 39209969,
+        "digest": "d254bad235548d9f82cbab83b0fca257",
+        "files": 4,
+        "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-xnvhurxs/v0"
+      },
+      "capture_warnings": 0,
+      "history_rows": 2,
+      "metrics": 3,
+      "role": "P2",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/xnvhurxs",
+      "seed": 43,
+      "wall_s": 51,
+      "xprof_scalars": 29
+    },
+    {
+      "artifact": {
+        "bytes": 39230682,
+        "digest": "63e8d7b925f4bb5a78b2a7195a16b985",
+        "files": 4,
+        "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-0ptd3b6p/v0"
+      },
+      "capture_warnings": 0,
+      "history_rows": 2,
+      "metrics": 3,
+      "role": "P3",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/0ptd3b6p",
+      "seed": 43,
+      "wall_s": 53,
+      "xprof_scalars": 29
+    },
+    {
+      "artifact": {
+        "bytes": 37650017,
+        "digest": "d977366825e8e6e092f78419a9ae96f8",
+        "files": 4,
+        "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-zvlj9wmk/v0"
+      },
+      "capture_warnings": 0,
+      "history_rows": 2,
+      "metrics": 3,
+      "role": "P4",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/zvlj9wmk",
+      "seed": 43,
+      "wall_s": 51,
+      "xprof_scalars": 29
+    },
+    {
+      "artifact": {
+        "bytes": 37639385,
+        "digest": "ac72bcbbdc5ee71d23358f595ab4b944",
+        "files": 4,
+        "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-kut2jjut/v0"
+      },
+      "capture_warnings": 0,
+      "history_rows": 2,
+      "metrics": 3,
+      "role": "P5",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/kut2jjut",
+      "seed": 43,
+      "wall_s": 51,
+      "xprof_scalars": 29
+    },
+    {
+      "artifact": {
+        "bytes": 37628661,
+        "digest": "ad04285483a60080742a219f84a52405",
+        "files": 4,
+        "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-cjqm1kt0/v0"
+      },
+      "capture_warnings": 0,
+      "history_rows": 2,
+      "metrics": 3,
+      "role": "P6",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/cjqm1kt0",
+      "seed": 43,
+      "wall_s": 50,
+      "xprof_scalars": 29
+    },
+    {
+      "artifact": {
+        "bytes": 37620404,
+        "digest": "828c787a9a9fff2e39b053258ec540fd",
+        "files": 4,
+        "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-70p7qnh6/v0"
+      },
+      "capture_warnings": 0,
+      "history_rows": 2,
+      "metrics": 3,
+      "role": "P7",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/70p7qnh6",
+      "seed": 43,
+      "wall_s": 52,
+      "xprof_scalars": 29
+    }
+  ],
+  "preflight": [
+    {
+      "receipt": "5a710e8b5d0731cfcdac68419fed7623999561eb8c254a6c67cca7475a6bad32",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/em0rd63e",
+      "seed": 42,
+      "summary_metrics": 4,
+      "wall": 105
+    },
+    {
+      "receipt": "e6722e5ce7f0360c8ad67198c302f857b86916a95f2cadc43de7b4ce37f635cc",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/pgzbdzmv",
+      "seed": 43,
+      "summary_metrics": 4,
+      "wall": 101
+    }
+  ],
+  "raw_supplement": [
+    {
+      "commit": "820ac90c441bfea43c6c987dc16dfbc224d01521",
+      "history_rows": 1,
+      "metrics": {
+        "grid64/image_changes": 0,
+        "grid64/max_abs": 0.0,
+        "grid64/patch_changes": 0,
+        "grid64/scalar_changes": 0,
+        "grid72/image_changes": 0,
+        "grid72/max_abs": 0.0,
+        "grid72/patch_changes": 0,
+        "grid72/scalar_changes": 0,
+        "matched64/image_changes": 0,
+        "matched64/max_abs": 0.0,
+        "matched64/patch_changes": 0,
+        "matched64/scalar_changes": 0,
+        "matched72/image_changes": 0,
+        "matched72/max_abs": 0.0,
+        "matched72/patch_changes": 0,
+        "matched72/scalar_changes": 0,
+        "raw/changed_images": 0,
+        "raw/comparisons": 16152,
+        "raw/scalars": 843522048,
+        "soft_full64/image_changes": 0,
+        "soft_full64/max_abs": 0.0,
+        "soft_full64/patch_changes": 0,
+        "soft_full64/scalar_changes": 0,
+        "soft_native72/image_changes": 0,
+        "soft_native72/max_abs": 0.0,
+        "soft_native72/patch_changes": 0,
+        "soft_native72/scalar_changes": 0,
+        "soft_rank72/image_changes": 0,
+        "soft_rank72/max_abs": 0.0,
+        "soft_rank72/patch_changes": 0,
+        "soft_rank72/scalar_changes": 0,
+        "soft_skip64/image_changes": 0,
+        "soft_skip64/max_abs": 0.0,
+        "soft_skip64/patch_changes": 0,
+        "soft_skip64/scalar_changes": 0
+      },
+      "operators": "a557fd8ecacc2534695884c9c695383035d1410e1f6dec842ab9f4f045945342",
+      "rank_totals": [
+        [
+          [
+            "soft_rank72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_full64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_skip64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_native72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "matched64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "matched72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "grid64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "grid72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ]
+        ],
+        [
+          [
+            "soft_rank72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_full64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_skip64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_native72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "matched64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "matched72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "grid64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "grid72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ]
+        ],
+        [
+          [
+            "soft_rank72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_full64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_skip64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_native72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "matched64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "matched72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "grid64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "grid72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ]
+        ],
+        [
+          [
+            "soft_rank72",
+            504,
+            36288,
+            27869184,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_full64",
+            504,
+            32256,
+            24772608,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_skip64",
+            504,
+            32256,
+            24772608,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_native72",
+            504,
+            36288,
+            27869184,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "matched64",
+            504,
+            32256,
+            24772608,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "matched72",
+            504,
+            36288,
+            27869184,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "grid64",
+            504,
+            32256,
+            24772608,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "grid72",
+            504,
+            36288,
+            27869184,
+            0,
+            0,
+            0,
+            0.0
+          ]
+        ]
+      ],
+      "receipt": "04813f7f1c9338176f73bc07254f7872abf4582204b5b810ee026136f1fad491",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/iykd84gi",
+      "seed": 42,
+      "tag": "raw42",
+      "wall": 57
+    },
+    {
+      "commit": "820ac90c441bfea43c6c987dc16dfbc224d01521",
+      "history_rows": 1,
+      "metrics": {
+        "grid64/image_changes": 0,
+        "grid64/max_abs": 0.0,
+        "grid64/patch_changes": 0,
+        "grid64/scalar_changes": 0,
+        "grid72/image_changes": 0,
+        "grid72/max_abs": 0.0,
+        "grid72/patch_changes": 0,
+        "grid72/scalar_changes": 0,
+        "matched64/image_changes": 0,
+        "matched64/max_abs": 0.0,
+        "matched64/patch_changes": 0,
+        "matched64/scalar_changes": 0,
+        "matched72/image_changes": 0,
+        "matched72/max_abs": 0.0,
+        "matched72/patch_changes": 0,
+        "matched72/scalar_changes": 0,
+        "raw/changed_images": 0,
+        "raw/comparisons": 16152,
+        "raw/scalars": 843522048,
+        "soft_full64/image_changes": 0,
+        "soft_full64/max_abs": 0.0,
+        "soft_full64/patch_changes": 0,
+        "soft_full64/scalar_changes": 0,
+        "soft_native72/image_changes": 0,
+        "soft_native72/max_abs": 0.0,
+        "soft_native72/patch_changes": 0,
+        "soft_native72/scalar_changes": 0,
+        "soft_rank72/image_changes": 0,
+        "soft_rank72/max_abs": 0.0,
+        "soft_rank72/patch_changes": 0,
+        "soft_rank72/scalar_changes": 0,
+        "soft_skip64/image_changes": 0,
+        "soft_skip64/max_abs": 0.0,
+        "soft_skip64/patch_changes": 0,
+        "soft_skip64/scalar_changes": 0
+      },
+      "operators": "a557fd8ecacc2534695884c9c695383035d1410e1f6dec842ab9f4f045945342",
+      "rank_totals": [
+        [
+          [
+            "soft_rank72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_full64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_skip64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_native72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "matched64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "matched72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "grid64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "grid72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ]
+        ],
+        [
+          [
+            "soft_rank72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_full64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_skip64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_native72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "matched64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "matched72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "grid64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "grid72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ]
+        ],
+        [
+          [
+            "soft_rank72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_full64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_skip64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_native72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "matched64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "matched72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "grid64",
+            505,
+            32320,
+            24821760,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "grid72",
+            505,
+            36360,
+            27924480,
+            0,
+            0,
+            0,
+            0.0
+          ]
+        ],
+        [
+          [
+            "soft_rank72",
+            504,
+            36288,
+            27869184,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_full64",
+            504,
+            32256,
+            24772608,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_skip64",
+            504,
+            32256,
+            24772608,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "soft_native72",
+            504,
+            36288,
+            27869184,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "matched64",
+            504,
+            32256,
+            24772608,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "matched72",
+            504,
+            36288,
+            27869184,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "grid64",
+            504,
+            32256,
+            24772608,
+            0,
+            0,
+            0,
+            0.0
+          ],
+          [
+            "grid72",
+            504,
+            36288,
+            27869184,
+            0,
+            0,
+            0,
+            0.0
+          ]
+        ]
+      ],
+      "receipt": "b6d7e086482828dc2ff18cd1d7c914ec09a40c20c093651cfef38ac23fcb7b2b",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/73tvs1hl",
+      "seed": 43,
+      "tag": "raw43",
+      "wall": 57
+    }
+  ],
+  "sources": {
+    "uv_lock_sha256": "a4057452922caddb91577bad248a0a334e6cbc6ed9942005c1001df35498b7af",
+    "versions": {
+      "libtpu": "0.0.54",
+      "numpy": "2.5.5",
+      "timm": "1.0.32",
+      "torch": "2.15.0+cpu",
+      "torch-tpu": "0.3.0",
+      "torchvision": "0.29.2+cpu",
+      "wandb": "0.31.3",
+      "xprof": "2.24.3"
+    },
+    "weights": {
+      "lookthere90.pt": {
+        "bytes": 448780906,
+        "sha256": "588fd2cdc4d21450ab7f9e08ba17b350e8e8286e5d4ebcfcade0e36b5610a75b"
+      },
+      "lookwhere_dinov2.pt": {
+        "bytes": 443319506,
+        "sha256": "14c6bc607aca099e54ae717c4707f76b89b5552259e2bb586c87c53f0442aea1"
+      },
+      "t242.metrics.json": {
+        "bytes": 86219,
+        "sha256": "e1c562f646d086ced949a8d1891f631fc3bb89785648042403304ba8351ee537"
+      },
+      "t242.weights.pt": {
+        "bytes": 346546571,
+        "sha256": "59c4ef1a837bec62160d51e59448a2c74e59ada262c785622caeeb3f08c8b75a"
+      },
+      "t243.metrics.json": {
+        "bytes": 86228,
+        "sha256": "f652641ddfb821e072bb38f45ca57c51c0b3f361bd1d45d50aa9735f0ff4377b"
+      },
+      "t243.weights.pt": {
+        "bytes": 346546571,
+        "sha256": "1806aa950cb16f48814bbb57dda862a82935d9fec020daeb0f1798ca088e415b"
+      }
+    }
+  },
+  "stages": [
+    {
+      "checked": 896,
+      "commit": "820ac90c441bfea43c6c987dc16dfbc224d01521",
+      "history_rows": 1,
+      "inputs": 28,
+      "median_us": {
+        "base__grid64": {
+          "argmax": 1595.535,
+          "embed": 790.75,
+          "guard": 1795.1005,
+          "interpolate": 500.305,
+          "mask_total": 5282.5845,
+          "prepare": 8630.605,
+          "projection_total": 790.75,
+          "readout": 270.685,
+          "resize": 812.525,
+          "return": 1075.5255,
+          "selector": 2483.1155,
+          "upload": 2455.93,
+          "vit": 11108.705
+        },
+        "base__grid72": {
+          "argmax": 1594.985,
+          "embed": 788.5645,
+          "guard": 1794.385,
+          "interpolate": 496.695,
+          "mask_total": 5267.655,
+          "prepare": 8300.585,
+          "projection_total": 788.5645,
+          "readout": 267.835,
+          "resize": 817.26,
+          "return": 1055.995,
+          "selector": 2413.76,
+          "upload": 2415.265,
+          "vit": 11085.2545
+        },
+        "base__matched64": {
+          "argmax": 1589.2495,
+          "embed": 805.1,
+          "guard": 1792.36,
+          "interpolate": 469.87,
+          "mask_total": 5249.5195,
+          "neighbors": 1295.07,
+          "nms": 194.25,
+          "prepare": 8212.1445,
+          "projection_total": 805.1,
+          "readout": 492.87,
+          "resize": 838.115,
+          "return": 1025.45,
+          "scores": 281.295,
+          "selector": 2609.525,
+          "site_upload": 200.98,
+          "upload": 2420.59,
+          "vit": 11204.495
+        },
+        "base__matched72": {
+          "argmax": 1596.905,
+          "embed": 810.58,
+          "guard": 1790.895,
+          "interpolate": 470.32,
+          "mask_total": 5281.535,
+          "neighbors": 1302.3995,
+          "nms": 197.505,
+          "prepare": 8660.955,
+          "projection_total": 810.58,
+          "readout": 490.695,
+          "resize": 836.245,
+          "return": 1052.49,
+          "scores": 287.25,
+          "selector": 2656.125,
+          "site_upload": 207.54,
+          "upload": 2388.925,
+          "vit": 11450.0195
+        },
+        "base__soft_full64": {
+          "argmax": 1598.02,
+          "embed": 807.345,
+          "guard": 1791.495,
+          "interpolate": 468.43,
+          "layout": 684.945,
+          "mask_total": 5267.94,
+          "neighbors": 1307.8745,
+          "nms": 471.52,
+          "prepare": 8323.615,
+          "projection_total": 807.345,
+          "readout": 496.17,
+          "resize": 834.7555,
+          "return": 1036.095,
+          "scores": 353.625,
+          "selector": 2927.3445,
+          "site_upload": 228.54,
+          "upload": 2358.025,
+          "vit": 11145.1395
+        },
+        "base__soft_native72": {
+          "argmax": 1592.7095,
+          "embed": 799.015,
+          "guard": 1794.345,
+          "interpolate": 468.71,
+          "mask_total": 5288.0,
+          "neighbors": 1289.67,
+          "nms": 472.32,
+          "prepare": 7989.82,
+          "projection_total": 799.015,
+          "readout": 502.1095,
+          "resize": 837.5705,
+          "return": 1053.9,
+          "scores": 353.135,
+          "selector": 2928.285,
+          "site_upload": 211.175,
+          "upload": 2395.66,
+          "vit": 11173.1945
+        },
+        "base__soft_rank72": {
+          "argmax": 1594.675,
+          "embed": 817.31,
+          "guard": 1789.865,
+          "interpolate": 472.965,
+          "layout": 685.895,
+          "mask_total": 5252.7595,
+          "neighbors": 1303.185,
+          "nms": 473.62,
+          "prepare": 8845.835,
+          "projection_total": 817.31,
+          "readout": 494.995,
+          "resize": 838.83,
+          "return": 1033.065,
+          "scores": 354.44,
+          "selector": 2908.93,
+          "site_upload": 224.605,
+          "upload": 2449.8095,
+          "vit": 11198.035
+        },
+        "base__soft_skip64": {
+          "argmax": 1596.57,
+          "embed": 799.945,
+          "guard": 1793.81,
+          "interpolate": 472.79,
+          "layout": 4.225,
+          "mask_total": 5288.625,
+          "neighbors": 1292.04,
+          "nms": 468.4,
+          "prepare": 8175.7,
+          "projection_total": 799.945,
+          "readout": 496.64,
+          "resize": 839.06,
+          "return": 1052.735,
+          "scores": 337.665,
+          "selector": 2926.11,
+          "site_upload": 209.065,
+          "upload": 2332.695,
+          "vit": 11170.5395
+        },
+        "both__grid64": {
+          "argmax": 1584.745,
+          "embed": 471.825,
+          "gather": 711.2095,
+          "guard": 423.195,
+          "interpolate": 491.485,
+          "mask_total": 3555.86,
+          "pack": 372.275,
+          "prepare": 8391.484,
+          "projection_total": 1555.925,
+          "readout": 268.69,
+          "resize": 737.915,
+          "return": 795.78,
+          "selector": 2486.1,
+          "upload": 2495.095,
+          "vit": 11287.01
+        },
+        "both__grid72": {
+          "argmax": 1586.465,
+          "embed": 464.315,
+          "gather": 718.9055,
+          "guard": 427.78,
+          "interpolate": 498.255,
+          "mask_total": 3550.745,
+          "pack": 370.35,
+          "prepare": 8697.195,
+          "projection_total": 1539.0995,
+          "readout": 271.05,
+          "resize": 738.51,
+          "return": 803.225,
+          "selector": 2435.875,
+          "upload": 2411.31,
+          "vit": 11203.075
+        },
+        "both__matched64": {
+          "argmax": 1584.01,
+          "embed": 458.27,
+          "gather": 738.515,
+          "guard": 449.075,
+          "interpolate": 469.0,
+          "mask_total": 3556.0505,
+          "neighbors": 1282.75,
+          "nms": 191.565,
+          "pack": 371.175,
+          "prepare": 8562.16,
+          "projection_total": 1565.2455,
+          "readout": 490.725,
+          "resize": 739.06,
+          "return": 768.615,
+          "scores": 284.955,
+          "selector": 2571.335,
+          "site_upload": 206.86,
+          "upload": 2386.705,
+          "vit": 11000.0195
+        },
+        "both__matched72": {
+          "argmax": 1586.665,
+          "embed": 467.275,
+          "gather": 719.895,
+          "guard": 449.935,
+          "interpolate": 468.995,
+          "mask_total": 3559.935,
+          "neighbors": 1315.05,
+          "nms": 199.915,
+          "pack": 374.42,
+          "prepare": 8479.655,
+          "projection_total": 1566.77,
+          "readout": 495.165,
+          "resize": 736.575,
+          "return": 770.35,
+          "scores": 285.1605,
+          "selector": 2593.27,
+          "site_upload": 205.08,
+          "upload": 2452.56,
+          "vit": 11263.6945
+        },
+        "both__soft_full64": {
+          "argmax": 1586.4,
+          "embed": 462.41,
+          "gather": 732.985,
+          "guard": 446.53,
+          "interpolate": 472.92,
+          "layout": 688.39,
+          "mask_total": 3567.48,
+          "neighbors": 1297.6245,
+          "nms": 471.015,
+          "pack": 374.84,
+          "prepare": 8250.045,
+          "projection_total": 1567.825,
+          "readout": 492.18,
+          "resize": 740.2795,
+          "return": 785.47,
+          "scores": 369.5,
+          "selector": 2902.4695,
+          "site_upload": 227.0,
+          "upload": 2449.755,
+          "vit": 11062.38
+        },
+        "both__soft_native72": {
+          "argmax": 1585.27,
+          "embed": 465.745,
+          "gather": 722.37,
+          "guard": 445.225,
+          "interpolate": 466.89,
+          "mask_total": 3558.765,
+          "neighbors": 1302.175,
+          "nms": 471.545,
+          "pack": 370.585,
+          "prepare": 8019.3095,
+          "projection_total": 1551.8645,
+          "readout": 494.15,
+          "resize": 737.77,
+          "return": 777.435,
+          "scores": 361.825,
+          "selector": 2919.425,
+          "site_upload": 210.96,
+          "upload": 2538.5695,
+          "vit": 11180.66
+        },
+        "both__soft_rank72": {
+          "argmax": 1584.925,
+          "embed": 460.545,
+          "gather": 717.585,
+          "guard": 451.865,
+          "interpolate": 473.72,
+          "layout": 689.535,
+          "mask_total": 3544.18,
+          "neighbors": 1304.65,
+          "nms": 477.43,
+          "pack": 377.645,
+          "prepare": 8393.795,
+          "projection_total": 1561.5645,
+          "readout": 490.5245,
+          "resize": 737.63,
+          "return": 764.2,
+          "scores": 354.69,
+          "selector": 2943.2095,
+          "site_upload": 228.2,
+          "upload": 2464.835,
+          "vit": 11194.0045
+        },
+        "both__soft_skip64": {
+          "argmax": 1583.64,
+          "embed": 464.53,
+          "gather": 728.9045,
+          "guard": 448.1,
+          "interpolate": 465.765,
+          "layout": 4.095,
+          "mask_total": 3562.59,
+          "neighbors": 1292.745,
+          "nms": 467.78,
+          "pack": 371.085,
+          "prepare": 8188.2,
+          "projection_total": 1563.745,
+          "readout": 489.56,
+          "resize": 736.625,
+          "return": 799.475,
+          "scores": 363.345,
+          "selector": 2880.38,
+          "site_upload": 211.605,
+          "upload": 2385.37,
+          "vit": 11084.15
+        },
+        "mask__grid64": {
+          "argmax": 1588.36,
+          "embed": 789.565,
+          "guard": 424.57,
+          "interpolate": 493.825,
+          "mask_total": 3569.14,
+          "prepare": 8649.245,
+          "projection_total": 789.565,
+          "readout": 270.21,
+          "resize": 736.85,
+          "return": 795.39,
+          "selector": 2449.6,
+          "upload": 2488.675,
+          "vit": 11140.4245
+        },
+        "mask__grid72": {
+          "argmax": 1586.645,
+          "embed": 801.69,
+          "guard": 432.305,
+          "interpolate": 500.735,
+          "mask_total": 3573.2405,
+          "prepare": 8320.0945,
+          "projection_total": 801.69,
+          "readout": 275.35,
+          "resize": 739.5355,
+          "return": 797.645,
+          "selector": 2419.79,
+          "upload": 2337.3245,
+          "vit": 11259.024
+        },
+        "mask__matched64": {
+          "argmax": 1583.55,
+          "embed": 813.135,
+          "guard": 448.205,
+          "interpolate": 472.875,
+          "mask_total": 3533.475,
+          "neighbors": 1304.12,
+          "nms": 193.35,
+          "prepare": 8282.445,
+          "projection_total": 813.135,
+          "readout": 497.19,
+          "resize": 739.365,
+          "return": 759.095,
+          "scores": 284.49,
+          "selector": 2589.04,
+          "site_upload": 204.86,
+          "upload": 2418.6,
+          "vit": 10996.02
+        },
+        "mask__matched72": {
+          "argmax": 1585.135,
+          "embed": 797.395,
+          "guard": 451.385,
+          "interpolate": 474.125,
+          "mask_total": 3550.61,
+          "neighbors": 1308.61,
+          "nms": 203.9,
+          "prepare": 8693.3645,
+          "projection_total": 797.395,
+          "readout": 491.08,
+          "resize": 737.965,
+          "return": 774.185,
+          "scores": 280.97,
+          "selector": 2610.43,
+          "site_upload": 203.785,
+          "upload": 2430.51,
+          "vit": 11247.7645
+        },
+        "mask__soft_full64": {
+          "argmax": 1582.735,
+          "embed": 819.565,
+          "guard": 445.37,
+          "interpolate": 468.69,
+          "layout": 690.13,
+          "mask_total": 3530.26,
+          "neighbors": 1291.565,
+          "nms": 472.67,
+          "prepare": 8238.39,
+          "projection_total": 819.565,
+          "readout": 498.77,
+          "resize": 739.03,
+          "return": 758.905,
+          "scores": 367.77,
+          "selector": 2971.37,
+          "site_upload": 221.16,
+          "upload": 2441.71,
+          "vit": 10996.1695
+        },
+        "mask__soft_native72": {
+          "argmax": 1585.775,
+          "embed": 794.575,
+          "guard": 441.37,
+          "interpolate": 466.655,
+          "mask_total": 3551.9945,
+          "neighbors": 1271.24,
+          "nms": 471.66,
+          "prepare": 8181.345,
+          "projection_total": 794.575,
+          "readout": 501.475,
+          "resize": 735.805,
+          "return": 778.915,
+          "scores": 335.275,
+          "selector": 2952.8395,
+          "site_upload": 208.66,
+          "upload": 2398.375,
+          "vit": 11088.55
+        },
+        "mask__soft_rank72": {
+          "argmax": 1586.58,
+          "embed": 810.9,
+          "guard": 452.1845,
+          "interpolate": 473.275,
+          "layout": 685.475,
+          "mask_total": 3518.7345,
+          "neighbors": 1304.35,
+          "nms": 473.295,
+          "prepare": 8484.1545,
+          "projection_total": 810.9,
+          "readout": 497.59,
+          "resize": 738.485,
+          "return": 752.695,
+          "scores": 347.43,
+          "selector": 2955.115,
+          "site_upload": 225.47,
+          "upload": 2427.28,
+          "vit": 11135.5745
+        },
+        "mask__soft_skip64": {
+          "argmax": 1587.615,
+          "embed": 810.815,
+          "guard": 450.51,
+          "interpolate": 471.31,
+          "layout": 4.275,
+          "mask_total": 3577.01,
+          "neighbors": 1298.0555,
+          "nms": 469.17,
+          "prepare": 8260.67,
+          "projection_total": 810.815,
+          "readout": 489.485,
+          "resize": 736.39,
+          "return": 792.06,
+          "scores": 346.78,
+          "selector": 2928.435,
+          "site_upload": 210.585,
+          "upload": 2355.95,
+          "vit": 11147.3595
+        },
+        "project__grid64": {
+          "argmax": 1597.555,
+          "embed": 463.515,
+          "gather": 718.93,
+          "guard": 1797.56,
+          "interpolate": 496.245,
+          "mask_total": 5275.4295,
+          "pack": 370.7,
+          "prepare": 8586.0595,
+          "projection_total": 1573.39,
+          "readout": 268.935,
+          "resize": 819.955,
+          "return": 1056.66,
+          "selector": 2436.4345,
+          "upload": 2446.75,
+          "vit": 11152.33
+        },
+        "project__grid72": {
+          "argmax": 1592.175,
+          "embed": 467.8995,
+          "gather": 714.06,
+          "guard": 1795.165,
+          "interpolate": 502.29,
+          "mask_total": 5312.01,
+          "pack": 372.225,
+          "prepare": 8457.805,
+          "projection_total": 1555.74,
+          "readout": 269.5,
+          "resize": 812.895,
+          "return": 1091.1,
+          "selector": 2458.855,
+          "upload": 2414.5455,
+          "vit": 11147.7695
+        },
+        "project__matched64": {
+          "argmax": 1593.18,
+          "embed": 466.055,
+          "gather": 721.05,
+          "guard": 1790.315,
+          "interpolate": 466.78,
+          "mask_total": 5270.22,
+          "neighbors": 1309.715,
+          "nms": 192.815,
+          "pack": 367.4695,
+          "prepare": 8204.93,
+          "projection_total": 1556.7745,
+          "readout": 492.81,
+          "resize": 834.23,
+          "return": 1045.915,
+          "scores": 286.03,
+          "selector": 2565.5595,
+          "site_upload": 201.3,
+          "upload": 2406.3045,
+          "vit": 11259.9595
+        },
+        "project__matched72": {
+          "argmax": 1593.615,
+          "embed": 463.055,
+          "gather": 720.115,
+          "guard": 1795.47,
+          "interpolate": 468.99,
+          "mask_total": 5267.1945,
+          "neighbors": 1302.7,
+          "nms": 197.885,
+          "pack": 370.8,
+          "prepare": 8653.26,
+          "projection_total": 1552.945,
+          "readout": 505.01,
+          "resize": 834.8395,
+          "return": 1039.165,
+          "scores": 286.97,
+          "selector": 2648.425,
+          "site_upload": 204.57,
+          "upload": 2372.485,
+          "vit": 11208.429
+        },
+        "project__soft_full64": {
+          "argmax": 1598.93,
+          "embed": 463.27,
+          "gather": 731.205,
+          "guard": 1795.3495,
+          "interpolate": 474.65,
+          "layout": 682.065,
+          "mask_total": 5294.665,
+          "neighbors": 1315.64,
+          "nms": 468.76,
+          "pack": 378.95,
+          "prepare": 8419.645,
+          "projection_total": 1581.4,
+          "readout": 504.88,
+          "resize": 837.71,
+          "return": 1061.38,
+          "scores": 348.15,
+          "selector": 2958.3345,
+          "site_upload": 226.585,
+          "upload": 2451.765,
+          "vit": 11238.295
+        },
+        "project__soft_native72": {
+          "argmax": 1596.375,
+          "embed": 465.7495,
+          "gather": 716.08,
+          "guard": 1790.865,
+          "interpolate": 471.1495,
+          "mask_total": 5275.35,
+          "neighbors": 1289.195,
+          "nms": 470.635,
+          "pack": 372.9,
+          "prepare": 8149.475,
+          "projection_total": 1552.34,
+          "readout": 491.775,
+          "resize": 829.78,
+          "return": 1046.29,
+          "scores": 342.05,
+          "selector": 2901.11,
+          "site_upload": 212.225,
+          "upload": 2363.69,
+          "vit": 11010.819
+        },
+        "project__soft_rank72": {
+          "argmax": 1597.0395,
+          "embed": 472.51,
+          "gather": 732.515,
+          "guard": 1795.29,
+          "interpolate": 475.6,
+          "layout": 691.285,
+          "mask_total": 5278.01,
+          "neighbors": 1311.36,
+          "nms": 474.085,
+          "pack": 374.64,
+          "prepare": 8243.4445,
+          "projection_total": 1574.88,
+          "readout": 501.465,
+          "resize": 835.405,
+          "return": 1050.3,
+          "scores": 361.255,
+          "selector": 3007.72,
+          "site_upload": 225.085,
+          "upload": 2385.035,
+          "vit": 11213.52
+        },
+        "project__soft_skip64": {
+          "argmax": 1594.795,
+          "embed": 464.57,
+          "gather": 729.23,
+          "guard": 1792.76,
+          "interpolate": 468.11,
+          "layout": 4.43,
+          "mask_total": 5259.195,
+          "neighbors": 1312.7695,
+          "nms": 466.45,
+          "pack": 373.45,
+          "prepare": 8155.955,
+          "projection_total": 1559.11,
+          "readout": 502.535,
+          "resize": 836.215,
+          "return": 1032.92,
+          "scores": 377.53,
+          "selector": 2953.21,
+          "site_upload": 212.86,
+          "upload": 2304.07,
+          "vit": 11243.83
+        }
+      },
+      "quartiles_us": {
+        "base__grid64": {
+          "argmax": [
+            1586.555,
+            1601.8275
+          ],
+          "embed": [
+            773.3475,
+            811.04
+          ],
+          "guard": [
+            1790.6375,
+            1800.24
+          ],
+          "interpolate": [
+            487.9275,
+            509.1475
+          ],
+          "mask_total": [
+            5199.4575,
+            5326.3075
+          ],
+          "prepare": [
+            8121.89675,
+            9048.82675
+          ],
+          "projection_total": [
+            773.3475,
+            811.04
+          ],
+          "readout": [
+            260.0,
+            278.53
+          ],
+          "resize": [
+            806.8825,
+            817.4925
+          ],
+          "return": [
+            984.3325,
+            1116.005
+          ],
+          "selector": [
+            2371.9275,
+            2535.27
+          ],
+          "upload": [
+            2188.16,
+            2690.38925
+          ],
+          "vit": [
+            11045.32675,
+            11364.5875
+          ]
+        },
+        "base__grid72": {
+          "argmax": [
+            1587.0525,
+            1609.967
+          ],
+          "embed": [
+            779.78,
+            808.7325
+          ],
+          "guard": [
+            1790.7625,
+            1800.21
+          ],
+          "interpolate": [
+            488.2825,
+            504.4175
+          ],
+          "mask_total": [
+            5206.855,
+            5353.025
+          ],
+          "prepare": [
+            7804.5175,
+            8863.5525
+          ],
+          "projection_total": [
+            779.78,
+            808.7325
+          ],
+          "readout": [
+            255.4775,
+            284.98
+          ],
+          "resize": [
+            811.4475,
+            825.49
+          ],
+          "return": [
+            1020.2975,
+            1123.9975
+          ],
+          "selector": [
+            2327.09425,
+            2479.61475
+          ],
+          "upload": [
+            2244.0025,
+            2581.885
+          ],
+          "vit": [
+            10761.005,
+            11458.64
+          ]
+        },
+        "base__matched64": {
+          "argmax": [
+            1586.2925,
+            1597.0425
+          ],
+          "embed": [
+            780.7075,
+            821.0675
+          ],
+          "guard": [
+            1785.5475,
+            1793.8375
+          ],
+          "interpolate": [
+            457.5725,
+            478.225
+          ],
+          "mask_total": [
+            5194.9025,
+            5285.0175
+          ],
+          "neighbors": [
+            1232.2025,
+            1350.6175
+          ],
+          "nms": [
+            182.9625,
+            205.3375
+          ],
+          "prepare": [
+            7844.9,
+            9173.56725
+          ],
+          "projection_total": [
+            780.7075,
+            821.0675
+          ],
+          "readout": [
+            471.07675,
+            508.055
+          ],
+          "resize": [
+            829.1075,
+            846.635
+          ],
+          "return": [
+            977.6025,
+            1057.565
+          ],
+          "scores": [
+            274.02,
+            297.42525
+          ],
+          "selector": [
+            2526.45,
+            2713.55
+          ],
+          "site_upload": [
+            195.715,
+            206.1325
+          ],
+          "upload": [
+            2063.16,
+            2735.8675
+          ],
+          "vit": [
+            10862.88925,
+            11511.185
+          ]
+        },
+        "base__matched72": {
+          "argmax": [
+            1588.2455,
+            1601.0625
+          ],
+          "embed": [
+            788.95,
+            834.89
+          ],
+          "guard": [
+            1784.65425,
+            1796.08
+          ],
+          "interpolate": [
+            462.755,
+            481.275
+          ],
+          "mask_total": [
+            5226.8475,
+            5380.065
+          ],
+          "neighbors": [
+            1234.44,
+            1359.55
+          ],
+          "nms": [
+            189.46,
+            209.615
+          ],
+          "prepare": [
+            8095.24,
+            9136.00425
+          ],
+          "projection_total": [
+            788.95,
+            834.89
+          ],
+          "readout": [
+            476.655,
+            505.05
+          ],
+          "resize": [
+            823.57,
+            844.8575
+          ],
+          "return": [
+            1004.1525,
+            1134.27
+          ],
+          "scores": [
+            269.0325,
+            294.9475
+          ],
+          "selector": [
+            2550.18,
+            2739.7375
+          ],
+          "site_upload": [
+            194.485,
+            215.9
+          ],
+          "upload": [
+            2055.1275,
+            2750.62725
+          ],
+          "vit": [
+            10889.6225,
+            11708.3325
+          ]
+        },
+        "base__soft_full64": {
+          "argmax": [
+            1591.3125,
+            1601.585
+          ],
+          "embed": [
+            788.0125,
+            835.7525
+          ],
+          "guard": [
+            1783.0325,
+            1796.315
+          ],
+          "interpolate": [
+            459.935,
+            481.4775
+          ],
+          "layout": [
+            673.465,
+            721.0125
+          ],
+          "mask_total": [
+            5217.13175,
+            5341.5925
+          ],
+          "neighbors": [
+            1250.2975,
+            1363.1725
+          ],
+          "nms": [
+            461.355,
+            478.6175
+          ],
+          "prepare": [
+            7819.66,
+            9140.49
+          ],
+          "projection_total": [
+            788.0125,
+            835.7525
+          ],
+          "readout": [
+            481.59,
+            517.3675
+          ],
+          "resize": [
+            827.3975,
+            851.4875
+          ],
+          "return": [
+            995.84225,
+            1110.9225
+          ],
+          "scores": [
+            325.4325,
+            486.4975
+          ],
+          "selector": [
+            2824.3375,
+            3040.3175
+          ],
+          "site_upload": [
+            215.2825,
+            236.2275
+          ],
+          "upload": [
+            2176.6375,
+            2654.83
+          ],
+          "vit": [
+            10681.08175,
+            11389.59
+          ]
+        },
+        "base__soft_native72": {
+          "argmax": [
+            1586.8875,
+            1601.0625
+          ],
+          "embed": [
+            785.895,
+            821.38575
+          ],
+          "guard": [
+            1786.86,
+            1799.4125
+          ],
+          "interpolate": [
+            464.865,
+            481.26
+          ],
+          "mask_total": [
+            5208.34,
+            5346.4675
+          ],
+          "neighbors": [
+            1247.515,
+            1343.56
+          ],
+          "nms": [
+            460.5075,
+            484.5875
+          ],
+          "prepare": [
+            7614.68975,
+            8708.62925
+          ],
+          "projection_total": [
+            785.895,
+            821.38575
+          ],
+          "readout": [
+            467.53,
+            511.65725
+          ],
+          "resize": [
+            822.45,
+            845.18
+          ],
+          "return": [
+            989.8175,
+            1114.185
+          ],
+          "scores": [
+            322.6375,
+            405.58
+          ],
+          "selector": [
+            2776.915,
+            3028.38225
+          ],
+          "site_upload": [
+            201.8675,
+            219.3675
+          ],
+          "upload": [
+            2026.98475,
+            2591.6225
+          ],
+          "vit": [
+            10854.1825,
+            11496.70925
+          ]
+        },
+        "base__soft_rank72": {
+          "argmax": [
+            1589.125,
+            1604.085
+          ],
+          "embed": [
+            802.3975,
+            841.5
+          ],
+          "guard": [
+            1786.9975,
+            1795.7175
+          ],
+          "interpolate": [
+            463.0775,
+            480.7325
+          ],
+          "layout": [
+            672.49225,
+            751.0575
+          ],
+          "mask_total": [
+            5225.985,
+            5348.6375
+          ],
+          "neighbors": [
+            1249.105,
+            1347.6875
+          ],
+          "nms": [
+            466.32,
+            486.69
+          ],
+          "prepare": [
+            7803.8,
+            9720.39675
+          ],
+          "projection_total": [
+            802.3975,
+            841.5
+          ],
+          "readout": [
+            488.5325,
+            508.385
+          ],
+          "resize": [
+            830.0325,
+            842.6125
+          ],
+          "return": [
+            994.0025,
+            1094.9225
+          ],
+          "scores": [
+            326.595,
+            435.445
+          ],
+          "selector": [
+            2825.025,
+            3061.43075
+          ],
+          "site_upload": [
+            218.9025,
+            233.2825
+          ],
+          "upload": [
+            2149.9375,
+            2681.5925
+          ],
+          "vit": [
+            10784.91175,
+            11627.03
+          ]
+        },
+        "base__soft_skip64": {
+          "argmax": [
+            1588.2025,
+            1599.77675
+          ],
+          "embed": [
+            779.9025,
+            822.7875
+          ],
+          "guard": [
+            1787.5,
+            1797.7725
+          ],
+          "interpolate": [
+            459.745,
+            478.1125
+          ],
+          "layout": [
+            3.86,
+            4.955
+          ],
+          "mask_total": [
+            5228.67675,
+            5319.1
+          ],
+          "neighbors": [
+            1267.315,
+            1324.815
+          ],
+          "nms": [
+            459.51275,
+            490.165
+          ],
+          "prepare": [
+            7685.3375,
+            8538.8075
+          ],
+          "projection_total": [
+            779.9025,
+            822.7875
+          ],
+          "readout": [
+            478.815,
+            511.7075
+          ],
+          "resize": [
+            829.28,
+            846.29
+          ],
+          "return": [
+            998.7225,
+            1095.965
+          ],
+          "scores": [
+            322.6125,
+            400.085
+          ],
+          "selector": [
+            2814.4725,
+            3090.46575
+          ],
+          "site_upload": [
+            204.38,
+            214.38
+          ],
+          "upload": [
+            2083.17,
+            2602.0425
+          ],
+          "vit": [
+            10909.42175,
+            11394.09425
+          ]
+        },
+        "both__grid64": {
+          "argmax": [
+            1578.2825,
+            1592.4825
+          ],
+          "embed": [
+            454.775,
+            475.1825
+          ],
+          "gather": [
+            691.1,
+            725.7675
+          ],
+          "guard": [
+            412.11,
+            439.1225
+          ],
+          "interpolate": [
+            483.4125,
+            503.03275
+          ],
+          "mask_total": [
+            3504.57725,
+            3658.75725
+          ],
+          "pack": [
+            365.0,
+            377.01825
+          ],
+          "prepare": [
+            7968.92975,
+            9533.44975
+          ],
+          "projection_total": [
+            1508.3225,
+            1588.68325
+          ],
+          "readout": [
+            256.5125,
+            279.305
+          ],
+          "resize": [
+            731.0975,
+            743.7725
+          ],
+          "return": [
+            749.105,
+            929.5025
+          ],
+          "selector": [
+            2374.19,
+            2567.1375
+          ],
+          "upload": [
+            2160.855,
+            2906.06225
+          ],
+          "vit": [
+            10894.47175,
+            11613.7075
+          ]
+        },
+        "both__grid72": {
+          "argmax": [
+            1580.2375,
+            1591.7375
+          ],
+          "embed": [
+            454.1675,
+            487.0125
+          ],
+          "gather": [
+            693.18175,
+            732.8425
+          ],
+          "guard": [
+            406.515,
+            445.42
+          ],
+          "interpolate": [
+            488.8525,
+            506.4875
+          ],
+          "mask_total": [
+            3493.39,
+            3608.0125
+          ],
+          "pack": [
+            360.9625,
+            382.565
+          ],
+          "prepare": [
+            8089.32475,
+            9126.73475
+          ],
+          "projection_total": [
+            1512.2275,
+            1588.4325
+          ],
+          "readout": [
+            260.06,
+            279.255
+          ],
+          "resize": [
+            734.75475,
+            744.6225
+          ],
+          "return": [
+            746.0675,
+            837.6525
+          ],
+          "selector": [
+            2340.2625,
+            2504.8925
+          ],
+          "upload": [
+            2169.685,
+            2667.92
+          ],
+          "vit": [
+            11013.31,
+            11456.3025
+          ]
+        },
+        "both__matched64": {
+          "argmax": [
+            1578.75975,
+            1591.4575
+          ],
+          "embed": [
+            449.15,
+            471.2425
+          ],
+          "gather": [
+            713.88175,
+            746.975
+          ],
+          "guard": [
+            422.945,
+            458.01775
+          ],
+          "interpolate": [
+            455.795,
+            479.28
+          ],
+          "mask_total": [
+            3468.8025,
+            3590.50425
+          ],
+          "neighbors": [
+            1246.26775,
+            1340.2975
+          ],
+          "nms": [
+            182.13,
+            203.2775
+          ],
+          "pack": [
+            358.1975,
+            382.06
+          ],
+          "prepare": [
+            8095.12,
+            9073.09
+          ],
+          "projection_total": [
+            1536.47675,
+            1597.805
+          ],
+          "readout": [
+            473.795,
+            506.2975
+          ],
+          "resize": [
+            732.325,
+            745.77
+          ],
+          "return": [
+            735.2125,
+            800.5525
+          ],
+          "scores": [
+            273.45,
+            301.19
+          ],
+          "selector": [
+            2473.60525,
+            2634.04425
+          ],
+          "site_upload": [
+            197.7875,
+            215.4125
+          ],
+          "upload": [
+            2145.0575,
+            2540.12475
+          ],
+          "vit": [
+            10659.0625,
+            11515.36475
+          ]
+        },
+        "both__matched72": {
+          "argmax": [
+            1580.30225,
+            1591.4825
+          ],
+          "embed": [
+            438.61,
+            491.7825
+          ],
+          "gather": [
+            696.85525,
+            740.27225
+          ],
+          "guard": [
+            426.5825,
+            468.3625
+          ],
+          "interpolate": [
+            458.65,
+            483.545
+          ],
+          "mask_total": [
+            3469.81,
+            3639.63425
+          ],
+          "neighbors": [
+            1252.8275,
+            1350.5425
+          ],
+          "nms": [
+            191.285,
+            210.0125
+          ],
+          "pack": [
+            366.735,
+            384.34
+          ],
+          "prepare": [
+            8027.5075,
+            9002.2575
+          ],
+          "projection_total": [
+            1509.4175,
+            1614.6725
+          ],
+          "readout": [
+            474.4875,
+            511.155
+          ],
+          "resize": [
+            731.18,
+            742.7575
+          ],
+          "return": [
+            704.705,
+            833.835
+          ],
+          "scores": [
+            273.71,
+            292.3575
+          ],
+          "selector": [
+            2527.92,
+            2660.72
+          ],
+          "site_upload": [
+            195.14,
+            211.855
+          ],
+          "upload": [
+            2091.85,
+            2901.4675
+          ],
+          "vit": [
+            10847.60225,
+            11767.09225
+          ]
+        },
+        "both__soft_full64": {
+          "argmax": [
+            1581.0975,
+            1590.0975
+          ],
+          "embed": [
+            449.155,
+            487.0875
+          ],
+          "gather": [
+            704.33175,
+            756.41
+          ],
+          "guard": [
+            423.515,
+            456.255
+          ],
+          "interpolate": [
+            464.8525,
+            484.3675
+          ],
+          "layout": [
+            672.05,
+            722.6675
+          ],
+          "mask_total": [
+            3492.1175,
+            3597.3875
+          ],
+          "neighbors": [
+            1249.245,
+            1349.3425
+          ],
+          "nms": [
+            462.485,
+            484.1375
+          ],
+          "pack": [
+            364.1625,
+            389.165
+          ],
+          "prepare": [
+            7868.41225,
+            9297.27225
+          ],
+          "projection_total": [
+            1524.915,
+            1615.8375
+          ],
+          "readout": [
+            473.93,
+            523.0325
+          ],
+          "resize": [
+            733.0475,
+            748.0025
+          ],
+          "return": [
+            733.92,
+            808.59
+          ],
+          "scores": [
+            327.8825,
+            478.865
+          ],
+          "selector": [
+            2817.58,
+            3033.9675
+          ],
+          "site_upload": [
+            216.65,
+            234.975
+          ],
+          "upload": [
+            2089.28,
+            2670.1625
+          ],
+          "vit": [
+            10881.3925,
+            11399.61725
+          ]
+        },
+        "both__soft_native72": {
+          "argmax": [
+            1577.345,
+            1590.3075
+          ],
+          "embed": [
+            448.305,
+            472.575
+          ],
+          "gather": [
+            712.215,
+            738.25
+          ],
+          "guard": [
+            415.43,
+            462.7975
+          ],
+          "interpolate": [
+            458.5475,
+            473.2625
+          ],
+          "mask_total": [
+            3514.5125,
+            3602.0025
+          ],
+          "neighbors": [
+            1237.2775,
+            1325.3425
+          ],
+          "nms": [
+            460.4,
+            480.1925
+          ],
+          "pack": [
+            363.16425,
+            379.195
+          ],
+          "prepare": [
+            7797.7825,
+            8925.9925
+          ],
+          "projection_total": [
+            1530.6375,
+            1591.3475
+          ],
+          "readout": [
+            467.615,
+            499.135
+          ],
+          "resize": [
+            733.8925,
+            747.2775
+          ],
+          "return": [
+            740.965,
+            812.9075
+          ],
+          "scores": [
+            327.6,
+            473.385
+          ],
+          "selector": [
+            2822.64225,
+            3023.198
+          ],
+          "site_upload": [
+            203.9275,
+            215.59
+          ],
+          "upload": [
+            2046.31225,
+            2658.1625
+          ],
+          "vit": [
+            10680.51,
+            11566.2375
+          ]
+        },
+        "both__soft_rank72": {
+          "argmax": [
+            1578.97,
+            1588.51
+          ],
+          "embed": [
+            452.0,
+            472.1225
+          ],
+          "gather": [
+            708.495,
+            729.87
+          ],
+          "guard": [
+            426.3975,
+            465.07
+          ],
+          "interpolate": [
+            465.3675,
+            482.87
+          ],
+          "layout": [
+            674.105,
+            723.52
+          ],
+          "mask_total": [
+            3491.2,
+            3573.9975
+          ],
+          "neighbors": [
+            1264.185,
+            1352.115
+          ],
+          "nms": [
+            465.09,
+            483.93325
+          ],
+          "pack": [
+            363.945,
+            383.54
+          ],
+          "prepare": [
+            7924.00725,
+            9302.7675
+          ],
+          "projection_total": [
+            1522.5,
+            1589.6925
+          ],
+          "readout": [
+            475.21,
+            515.06725
+          ],
+          "resize": [
+            732.4125,
+            744.7175
+          ],
+          "return": [
+            724.95,
+            790.2425
+          ],
+          "scores": [
+            333.01,
+            495.665
+          ],
+          "selector": [
+            2860.6,
+            3079.04
+          ],
+          "site_upload": [
+            225.47,
+            237.3925
+          ],
+          "upload": [
+            2138.8525,
+            2700.819
+          ],
+          "vit": [
+            10855.58,
+            11380.98225
+          ]
+        },
+        "both__soft_skip64": {
+          "argmax": [
+            1576.1425,
+            1593.025
+          ],
+          "embed": [
+            449.4475,
+            471.3775
+          ],
+          "gather": [
+            708.69,
+            744.355
+          ],
+          "guard": [
+            424.93,
+            464.09
+          ],
+          "interpolate": [
+            456.1075,
+            474.08
+          ],
+          "layout": [
+            3.6825,
+            4.84
+          ],
+          "mask_total": [
+            3501.7975,
+            3593.08
+          ],
+          "neighbors": [
+            1217.3275,
+            1336.14
+          ],
+          "nms": [
+            456.355,
+            478.0375
+          ],
+          "pack": [
+            363.5275,
+            378.41
+          ],
+          "prepare": [
+            7893.31475,
+            8942.37
+          ],
+          "projection_total": [
+            1524.2075,
+            1593.545
+          ],
+          "readout": [
+            472.1675,
+            507.7675
+          ],
+          "resize": [
+            734.0,
+            740.74
+          ],
+          "return": [
+            716.8925,
+            816.4775
+          ],
+          "scores": [
+            329.3575,
+            494.4175
+          ],
+          "selector": [
+            2786.3575,
+            3006.4675
+          ],
+          "site_upload": [
+            203.3525,
+            215.3825
+          ],
+          "upload": [
+            2062.7225,
+            2729.825
+          ],
+          "vit": [
+            10637.8625,
+            11631.00225
+          ]
+        },
+        "mask__grid64": {
+          "argmax": [
+            1578.1425,
+            1593.135
+          ],
+          "embed": [
+            783.255,
+            816.6025
+          ],
+          "guard": [
+            416.5925,
+            446.1175
+          ],
+          "interpolate": [
+            488.43,
+            504.815
+          ],
+          "mask_total": [
+            3512.60225,
+            3601.4625
+          ],
+          "prepare": [
+            7890.285,
+            9598.5475
+          ],
+          "projection_total": [
+            783.255,
+            816.6025
+          ],
+          "readout": [
+            261.4075,
+            279.7725
+          ],
+          "resize": [
+            732.3375,
+            743.63
+          ],
+          "return": [
+            750.8225,
+            858.79
+          ],
+          "selector": [
+            2362.21,
+            2542.1775
+          ],
+          "upload": [
+            2306.4025,
+            2773.9825
+          ],
+          "vit": [
+            10970.47175,
+            11402.6875
+          ]
+        },
+        "mask__grid72": {
+          "argmax": [
+            1582.0,
+            1593.48
+          ],
+          "embed": [
+            775.33,
+            817.25
+          ],
+          "guard": [
+            411.3975,
+            460.79
+          ],
+          "interpolate": [
+            494.445,
+            510.53425
+          ],
+          "mask_total": [
+            3534.08225,
+            3615.9125
+          ],
+          "prepare": [
+            7889.06725,
+            8793.27475
+          ],
+          "projection_total": [
+            775.33,
+            817.25
+          ],
+          "readout": [
+            259.4125,
+            282.9425
+          ],
+          "resize": [
+            735.53,
+            746.475
+          ],
+          "return": [
+            769.475,
+            843.9325
+          ],
+          "selector": [
+            2323.9925,
+            2504.625
+          ],
+          "upload": [
+            2113.5975,
+            2562.98025
+          ],
+          "vit": [
+            10827.17725,
+            11430.7925
+          ]
+        },
+        "mask__matched64": {
+          "argmax": [
+            1577.6975,
+            1587.6475
+          ],
+          "embed": [
+            774.6675,
+            826.985
+          ],
+          "guard": [
+            423.885,
+            461.9275
+          ],
+          "interpolate": [
+            457.3775,
+            485.9325
+          ],
+          "mask_total": [
+            3501.66475,
+            3585.7875
+          ],
+          "neighbors": [
+            1245.485,
+            1330.555
+          ],
+          "nms": [
+            185.8075,
+            202.9775
+          ],
+          "prepare": [
+            7635.5275,
+            9084.9675
+          ],
+          "projection_total": [
+            774.6675,
+            826.985
+          ],
+          "readout": [
+            478.5625,
+            508.0875
+          ],
+          "resize": [
+            733.68,
+            744.77
+          ],
+          "return": [
+            720.5475,
+            797.0875
+          ],
+          "scores": [
+            276.8325,
+            303.55
+          ],
+          "selector": [
+            2468.00725,
+            2637.23
+          ],
+          "site_upload": [
+            200.145,
+            212.7175
+          ],
+          "upload": [
+            2127.0075,
+            2720.4225
+          ],
+          "vit": [
+            10650.87,
+            11592.7
+          ]
+        },
+        "mask__matched72": {
+          "argmax": [
+            1575.47,
+            1592.2275
+          ],
+          "embed": [
+            780.8925,
+            826.9625
+          ],
+          "guard": [
+            412.16975,
+            463.8925
+          ],
+          "interpolate": [
+            460.475,
+            483.6375
+          ],
+          "mask_total": [
+            3474.57725,
+            3585.11
+          ],
+          "neighbors": [
+            1258.41,
+            1339.13
+          ],
+          "nms": [
+            192.26,
+            213.1825
+          ],
+          "prepare": [
+            7982.7275,
+            9357.655
+          ],
+          "projection_total": [
+            780.8925,
+            826.9625
+          ],
+          "readout": [
+            477.605,
+            503.215
+          ],
+          "resize": [
+            730.9025,
+            748.59775
+          ],
+          "return": [
+            741.4925,
+            800.6375
+          ],
+          "scores": [
+            268.68,
+            290.81
+          ],
+          "selector": [
+            2508.2125,
+            2687.7525
+          ],
+          "site_upload": [
+            198.6475,
+            210.9075
+          ],
+          "upload": [
+            2017.4575,
+            2640.73
+          ],
+          "vit": [
+            10889.4065,
+            11621.815
+          ]
+        },
+        "mask__soft_full64": {
+          "argmax": [
+            1573.7875,
+            1590.245
+          ],
+          "embed": [
+            797.4925,
+            833.205
+          ],
+          "guard": [
+            415.6525,
+            465.11
+          ],
+          "interpolate": [
+            461.87,
+            481.945
+          ],
+          "layout": [
+            679.26,
+            734.5025
+          ],
+          "mask_total": [
+            3481.9125,
+            3567.46175
+          ],
+          "neighbors": [
+            1246.4675,
+            1351.9925
+          ],
+          "nms": [
+            457.755,
+            487.0125
+          ],
+          "prepare": [
+            7794.495,
+            9169.23175
+          ],
+          "projection_total": [
+            797.4925,
+            833.205
+          ],
+          "readout": [
+            468.8725,
+            517.7225
+          ],
+          "resize": [
+            734.2225,
+            743.135
+          ],
+          "return": [
+            715.1325,
+            800.46
+          ],
+          "scores": [
+            333.825,
+            445.5075
+          ],
+          "selector": [
+            2855.2225,
+            3045.66
+          ],
+          "site_upload": [
+            216.8025,
+            230.5475
+          ],
+          "upload": [
+            2091.7275,
+            2692.9175
+          ],
+          "vit": [
+            10854.5915,
+            11449.079
+          ]
+        },
+        "mask__soft_native72": {
+          "argmax": [
+            1577.01925,
+            1590.23925
+          ],
+          "embed": [
+            774.48,
+            835.485
+          ],
+          "guard": [
+            421.1125,
+            463.1875
+          ],
+          "interpolate": [
+            461.9575,
+            473.18
+          ],
+          "mask_total": [
+            3488.6475,
+            3603.76925
+          ],
+          "neighbors": [
+            1232.5575,
+            1294.455
+          ],
+          "nms": [
+            455.6625,
+            484.8575
+          ],
+          "prepare": [
+            7871.5075,
+            9067.7025
+          ],
+          "projection_total": [
+            774.48,
+            835.485
+          ],
+          "readout": [
+            477.49,
+            517.935
+          ],
+          "resize": [
+            730.5325,
+            741.1925
+          ],
+          "return": [
+            731.90725,
+            839.1125
+          ],
+          "scores": [
+            312.015,
+            397.52775
+          ],
+          "selector": [
+            2807.63225,
+            3020.3175
+          ],
+          "site_upload": [
+            204.1625,
+            215.9575
+          ],
+          "upload": [
+            2155.2125,
+            2622.055
+          ],
+          "vit": [
+            10642.74925,
+            11500.90225
+          ]
+        },
+        "mask__soft_rank72": {
+          "argmax": [
+            1578.43525,
+            1594.1225
+          ],
+          "embed": [
+            780.95,
+            833.22
+          ],
+          "guard": [
+            429.32,
+            459.8175
+          ],
+          "interpolate": [
+            462.9075,
+            477.3325
+          ],
+          "layout": [
+            669.61025,
+            718.1975
+          ],
+          "mask_total": [
+            3484.00725,
+            3577.30475
+          ],
+          "neighbors": [
+            1265.185,
+            1339.4675
+          ],
+          "nms": [
+            458.7275,
+            482.4975
+          ],
+          "prepare": [
+            7832.79,
+            9093.41725
+          ],
+          "projection_total": [
+            780.95,
+            833.22
+          ],
+          "readout": [
+            476.5325,
+            515.95
+          ],
+          "resize": [
+            732.89,
+            743.5725
+          ],
+          "return": [
+            712.11,
+            793.1425
+          ],
+          "scores": [
+            318.8575,
+            426.5325
+          ],
+          "selector": [
+            2834.175,
+            3029.37475
+          ],
+          "site_upload": [
+            219.4375,
+            229.3375
+          ],
+          "upload": [
+            2193.3775,
+            2703.4425
+          ],
+          "vit": [
+            10834.48425,
+            11544.95
+          ]
+        },
+        "mask__soft_skip64": {
+          "argmax": [
+            1582.3275,
+            1592.2875
+          ],
+          "embed": [
+            781.815,
+            821.865
+          ],
+          "guard": [
+            423.685,
+            466.7125
+          ],
+          "interpolate": [
+            463.195,
+            483.33225
+          ],
+          "layout": [
+            3.885,
+            4.495
+          ],
+          "mask_total": [
+            3522.40825,
+            3650.095
+          ],
+          "neighbors": [
+            1243.6825,
+            1342.58
+          ],
+          "nms": [
+            462.2825,
+            475.94
+          ],
+          "prepare": [
+            7916.68,
+            8744.4275
+          ],
+          "projection_total": [
+            781.815,
+            821.865
+          ],
+          "readout": [
+            474.7725,
+            507.0475
+          ],
+          "resize": [
+            731.6725,
+            742.29
+          ],
+          "return": [
+            751.0225,
+            870.5575
+          ],
+          "scores": [
+            315.6625,
+            465.465
+          ],
+          "selector": [
+            2804.28,
+            3041.1975
+          ],
+          "site_upload": [
+            200.575,
+            215.7175
+          ],
+          "upload": [
+            2078.4925,
+            2657.255
+          ],
+          "vit": [
+            10751.525,
+            11449.91425
+          ]
+        },
+        "project__grid64": {
+          "argmax": [
+            1589.91925,
+            1601.52475
+          ],
+          "embed": [
+            448.775,
+            492.74
+          ],
+          "gather": [
+            702.4325,
+            732.6475
+          ],
+          "guard": [
+            1789.2125,
+            1803.145
+          ],
+          "interpolate": [
+            485.375,
+            512.3825
+          ],
+          "mask_total": [
+            5206.73725,
+            5336.085
+          ],
+          "pack": [
+            364.745,
+            380.5725
+          ],
+          "prepare": [
+            8096.46,
+            9405.1525
+          ],
+          "projection_total": [
+            1521.5725,
+            1597.595
+          ],
+          "readout": [
+            259.435,
+            277.2025
+          ],
+          "resize": [
+            811.7425,
+            826.5425
+          ],
+          "return": [
+            995.455,
+            1108.0075
+          ],
+          "selector": [
+            2367.705,
+            2502.455
+          ],
+          "upload": [
+            2225.815,
+            2655.2825
+          ],
+          "vit": [
+            10866.79175,
+            11352.5725
+          ]
+        },
+        "project__grid72": {
+          "argmax": [
+            1586.385,
+            1599.7975
+          ],
+          "embed": [
+            460.14175,
+            482.8025
+          ],
+          "gather": [
+            694.5525,
+            733.145
+          ],
+          "guard": [
+            1791.235,
+            1802.44
+          ],
+          "interpolate": [
+            489.93,
+            507.2375
+          ],
+          "mask_total": [
+            5223.56,
+            5340.1425
+          ],
+          "pack": [
+            361.2275,
+            383.615
+          ],
+          "prepare": [
+            8110.4125,
+            9288.14
+          ],
+          "projection_total": [
+            1526.17225,
+            1606.78
+          ],
+          "readout": [
+            261.695,
+            276.055
+          ],
+          "resize": [
+            809.3325,
+            820.4175
+          ],
+          "return": [
+            1005.4475,
+            1141.8325
+          ],
+          "selector": [
+            2341.32,
+            2522.5525
+          ],
+          "upload": [
+            2209.8175,
+            2671.545
+          ],
+          "vit": [
+            10785.4475,
+            11393.33
+          ]
+        },
+        "project__matched64": {
+          "argmax": [
+            1587.72,
+            1596.3625
+          ],
+          "embed": [
+            443.2225,
+            475.5525
+          ],
+          "gather": [
+            708.2775,
+            737.99
+          ],
+          "guard": [
+            1784.0475,
+            1795.91
+          ],
+          "interpolate": [
+            459.38,
+            483.9475
+          ],
+          "mask_total": [
+            5219.03,
+            5311.3425
+          ],
+          "neighbors": [
+            1264.8625,
+            1355.3875
+          ],
+          "nms": [
+            184.2725,
+            206.0525
+          ],
+          "pack": [
+            355.6625,
+            381.83675
+          ],
+          "prepare": [
+            7891.45475,
+            9257.06425
+          ],
+          "projection_total": [
+            1532.2125,
+            1590.77225
+          ],
+          "readout": [
+            476.1375,
+            502.275
+          ],
+          "resize": [
+            826.9775,
+            843.4675
+          ],
+          "return": [
+            1009.0675,
+            1083.48425
+          ],
+          "scores": [
+            272.36,
+            303.3175
+          ],
+          "selector": [
+            2494.97,
+            2692.2625
+          ],
+          "site_upload": [
+            197.215,
+            208.38
+          ],
+          "upload": [
+            2067.2325,
+            2648.9925
+          ],
+          "vit": [
+            10790.425,
+            11548.0965
+          ]
+        },
+        "project__matched72": {
+          "argmax": [
+            1586.65,
+            1597.9875
+          ],
+          "embed": [
+            447.91,
+            474.63
+          ],
+          "gather": [
+            708.4375,
+            738.2075
+          ],
+          "guard": [
+            1788.6025,
+            1800.5625
+          ],
+          "interpolate": [
+            460.025,
+            476.905
+          ],
+          "mask_total": [
+            5212.0475,
+            5329.86225
+          ],
+          "neighbors": [
+            1275.13575,
+            1354.97475
+          ],
+          "nms": [
+            187.3575,
+            207.25
+          ],
+          "pack": [
+            360.43,
+            387.36
+          ],
+          "prepare": [
+            7909.59725,
+            9289.4375
+          ],
+          "projection_total": [
+            1532.735,
+            1584.9175
+          ],
+          "readout": [
+            477.985,
+            514.0725
+          ],
+          "resize": [
+            828.65,
+            840.7775
+          ],
+          "return": [
+            1005.6875,
+            1103.21
+          ],
+          "scores": [
+            272.4825,
+            298.38
+          ],
+          "selector": [
+            2538.7675,
+            2737.5225
+          ],
+          "site_upload": [
+            196.4875,
+            209.0325
+          ],
+          "upload": [
+            2067.1,
+            2780.7225
+          ],
+          "vit": [
+            10946.6275,
+            11645.52
+          ]
+        },
+        "project__soft_full64": {
+          "argmax": [
+            1593.145,
+            1604.765
+          ],
+          "embed": [
+            455.065,
+            473.8025
+          ],
+          "gather": [
+            721.92475,
+            754.435
+          ],
+          "guard": [
+            1787.3925,
+            1804.47825
+          ],
+          "interpolate": [
+            461.55,
+            485.06
+          ],
+          "layout": [
+            664.8325,
+            716.95
+          ],
+          "mask_total": [
+            5239.56225,
+            5333.99675
+          ],
+          "neighbors": [
+            1284.965,
+            1349.45
+          ],
+          "nms": [
+            463.76,
+            482.77
+          ],
+          "pack": [
+            374.91,
+            389.185
+          ],
+          "prepare": [
+            7595.415,
+            9013.2175
+          ],
+          "projection_total": [
+            1550.3525,
+            1616.645
+          ],
+          "readout": [
+            483.115,
+            518.0175
+          ],
+          "resize": [
+            822.72325,
+            851.3225
+          ],
+          "return": [
+            998.575,
+            1092.6725
+          ],
+          "scores": [
+            326.765,
+            412.3875
+          ],
+          "selector": [
+            2921.1225,
+            3071.5525
+          ],
+          "site_upload": [
+            217.4725,
+            231.9825
+          ],
+          "upload": [
+            2189.97475,
+            2696.53
+          ],
+          "vit": [
+            10978.35975,
+            11839.23
+          ]
+        },
+        "project__soft_native72": {
+          "argmax": [
+            1587.1075,
+            1597.7025
+          ],
+          "embed": [
+            437.0025,
+            492.7575
+          ],
+          "gather": [
+            694.08,
+            725.79
+          ],
+          "guard": [
+            1785.765,
+            1794.685
+          ],
+          "interpolate": [
+            456.0025,
+            482.54
+          ],
+          "mask_total": [
+            5233.815,
+            5360.79
+          ],
+          "neighbors": [
+            1243.46725,
+            1342.6975
+          ],
+          "nms": [
+            462.79,
+            486.5625
+          ],
+          "pack": [
+            356.1725,
+            378.855
+          ],
+          "prepare": [
+            7649.6275,
+            8706.71725
+          ],
+          "projection_total": [
+            1491.5825,
+            1594.265
+          ],
+          "readout": [
+            480.1575,
+            504.7675
+          ],
+          "resize": [
+            821.29,
+            840.77
+          ],
+          "return": [
+            1016.5625,
+            1134.0225
+          ],
+          "scores": [
+            326.0675,
+            392.7025
+          ],
+          "selector": [
+            2820.17,
+            3038.135
+          ],
+          "site_upload": [
+            203.005,
+            219.2575
+          ],
+          "upload": [
+            2129.8975,
+            2617.40725
+          ],
+          "vit": [
+            10740.95,
+            11566.00675
+          ]
+        },
+        "project__soft_rank72": {
+          "argmax": [
+            1590.1975,
+            1601.75
+          ],
+          "embed": [
+            459.74025,
+            480.22
+          ],
+          "gather": [
+            715.8625,
+            753.03
+          ],
+          "guard": [
+            1787.3975,
+            1801.48175
+          ],
+          "interpolate": [
+            461.44025,
+            487.42
+          ],
+          "layout": [
+            669.5,
+            710.4275
+          ],
+          "mask_total": [
+            5239.38,
+            5331.64
+          ],
+          "neighbors": [
+            1273.315,
+            1339.26225
+          ],
+          "nms": [
+            460.2575,
+            489.14
+          ],
+          "pack": [
+            365.8475,
+            384.215
+          ],
+          "prepare": [
+            7769.7875,
+            9193.78
+          ],
+          "projection_total": [
+            1555.655,
+            1620.7575
+          ],
+          "readout": [
+            486.895,
+            514.1925
+          ],
+          "resize": [
+            826.24575,
+            846.5925
+          ],
+          "return": [
+            1010.8,
+            1096.13575
+          ],
+          "scores": [
+            329.635,
+            515.4075
+          ],
+          "selector": [
+            2876.9225,
+            3135.42775
+          ],
+          "site_upload": [
+            218.0225,
+            235.0625
+          ],
+          "upload": [
+            2179.76425,
+            2650.78
+          ],
+          "vit": [
+            10832.74225,
+            11570.03175
+          ]
+        },
+        "project__soft_skip64": {
+          "argmax": [
+            1587.45475,
+            1599.3925
+          ],
+          "embed": [
+            447.8475,
+            472.4925
+          ],
+          "gather": [
+            706.5025,
+            750.655
+          ],
+          "guard": [
+            1788.42725,
+            1800.28
+          ],
+          "interpolate": [
+            453.795,
+            480.6725
+          ],
+          "layout": [
+            3.7325,
+            4.7875
+          ],
+          "mask_total": [
+            5207.865,
+            5316.02
+          ],
+          "neighbors": [
+            1264.7175,
+            1350.19325
+          ],
+          "nms": [
+            457.5875,
+            477.22
+          ],
+          "pack": [
+            365.1075,
+            379.4975
+          ],
+          "prepare": [
+            7951.94725,
+            8857.3
+          ],
+          "projection_total": [
+            1531.905,
+            1598.63
+          ],
+          "readout": [
+            480.155,
+            511.6175
+          ],
+          "resize": [
+            827.085,
+            842.9525
+          ],
+          "return": [
+            989.68,
+            1087.6175
+          ],
+          "scores": [
+            333.695,
+            428.9825
+          ],
+          "selector": [
+            2846.33,
+            3102.415
+          ],
+          "site_upload": [
+            205.83325,
+            220.2375
+          ],
+          "upload": [
+            2070.185,
+            2655.11925
+          ],
+          "vit": [
+            10793.25425,
+            11656.92
+          ]
+        }
+      },
+      "receipt": "166606af97602016aa54b78bc415f81c453edef86573350955286b3f5bdbd442",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/6sx43w4s",
+      "seed": 42,
+      "tag": "stage42",
+      "wall": 78
+    },
+    {
+      "checked": 896,
+      "commit": "820ac90c441bfea43c6c987dc16dfbc224d01521",
+      "history_rows": 1,
+      "inputs": 28,
+      "median_us": {
+        "base__grid64": {
+          "argmax": 1600.155,
+          "embed": 799.845,
+          "guard": 1801.565,
+          "interpolate": 501.185,
+          "mask_total": 5293.745,
+          "prepare": 8740.27,
+          "projection_total": 799.845,
+          "readout": 278.38,
+          "resize": 820.115,
+          "return": 1053.935,
+          "selector": 2370.44,
+          "upload": 2216.425,
+          "vit": 10672.605
+        },
+        "base__grid72": {
+          "argmax": 1600.135,
+          "embed": 799.335,
+          "guard": 1800.29,
+          "interpolate": 500.01,
+          "mask_total": 5312.0395,
+          "prepare": 8409.82,
+          "projection_total": 799.335,
+          "readout": 275.665,
+          "resize": 826.1,
+          "return": 1103.045,
+          "selector": 2368.794,
+          "upload": 2226.715,
+          "vit": 10714.6945
+        },
+        "base__matched64": {
+          "argmax": 1600.02,
+          "embed": 813.12,
+          "guard": 1800.36,
+          "interpolate": 470.58,
+          "mask_total": 5272.255,
+          "neighbors": 1313.805,
+          "nms": 193.05,
+          "prepare": 8210.73,
+          "projection_total": 813.12,
+          "readout": 488.405,
+          "resize": 850.235,
+          "return": 1019.28,
+          "scores": 275.485,
+          "selector": 2435.515,
+          "site_upload": 208.24,
+          "upload": 2295.235,
+          "vit": 10657.29
+        },
+        "base__matched72": {
+          "argmax": 1600.35,
+          "embed": 820.7,
+          "guard": 1800.065,
+          "interpolate": 470.45,
+          "mask_total": 5283.595,
+          "neighbors": 1323.1545,
+          "nms": 200.315,
+          "prepare": 8365.78,
+          "projection_total": 820.7,
+          "readout": 486.405,
+          "resize": 853.365,
+          "return": 1015.335,
+          "scores": 280.235,
+          "selector": 2478.1895,
+          "site_upload": 207.19,
+          "upload": 2275.31,
+          "vit": 10950.7095
+        },
+        "base__soft_full64": {
+          "argmax": 1599.955,
+          "embed": 824.205,
+          "guard": 1796.14,
+          "interpolate": 470.005,
+          "layout": 678.825,
+          "mask_total": 5327.1195,
+          "neighbors": 1321.095,
+          "nms": 470.73,
+          "prepare": 8395.5045,
+          "projection_total": 824.205,
+          "readout": 490.365,
+          "resize": 847.255,
+          "return": 1082.395,
+          "scores": 331.5105,
+          "selector": 2768.785,
+          "site_upload": 231.965,
+          "upload": 2261.665,
+          "vit": 10808.9495
+        },
+        "base__soft_native72": {
+          "argmax": 1600.175,
+          "embed": 822.905,
+          "guard": 1798.7895,
+          "interpolate": 470.76,
+          "mask_total": 5292.6645,
+          "neighbors": 1330.725,
+          "nms": 469.945,
+          "prepare": 8183.835,
+          "projection_total": 822.905,
+          "readout": 498.655,
+          "resize": 853.985,
+          "return": 1024.9,
+          "scores": 338.08,
+          "selector": 2778.2195,
+          "site_upload": 217.03,
+          "upload": 2275.01,
+          "vit": 10732.8395
+        },
+        "base__soft_rank72": {
+          "argmax": 1598.67,
+          "embed": 824.85,
+          "guard": 1798.385,
+          "interpolate": 475.7,
+          "layout": 686.555,
+          "mask_total": 5285.2895,
+          "neighbors": 1326.335,
+          "nms": 470.02,
+          "prepare": 8318.485,
+          "projection_total": 824.85,
+          "readout": 491.03,
+          "resize": 851.365,
+          "return": 1036.4,
+          "scores": 334.65,
+          "selector": 2806.4195,
+          "site_upload": 232.025,
+          "upload": 2286.4645,
+          "vit": 10725.0345
+        },
+        "base__soft_skip64": {
+          "argmax": 1601.4995,
+          "embed": 816.225,
+          "guard": 1801.365,
+          "interpolate": 472.73,
+          "layout": 4.375,
+          "mask_total": 5316.3,
+          "neighbors": 1324.685,
+          "nms": 471.24,
+          "prepare": 8121.8145,
+          "projection_total": 816.225,
+          "readout": 499.645,
+          "resize": 850.435,
+          "return": 1069.435,
+          "scores": 322.325,
+          "selector": 2788.3555,
+          "site_upload": 217.445,
+          "upload": 2205.71,
+          "vit": 10536.345
+        },
+        "both__grid64": {
+          "argmax": 1589.38,
+          "embed": 478.675,
+          "gather": 729.9795,
+          "guard": 424.81,
+          "interpolate": 501.63,
+          "mask_total": 3573.06,
+          "pack": 379.525,
+          "prepare": 8559.05,
+          "projection_total": 1596.25,
+          "readout": 275.56,
+          "resize": 746.07,
+          "return": 799.94,
+          "selector": 2324.205,
+          "upload": 2211.095,
+          "vit": 10846.1
+        },
+        "both__grid72": {
+          "argmax": 1589.625,
+          "embed": 474.59,
+          "gather": 718.6755,
+          "guard": 422.665,
+          "interpolate": 502.34,
+          "mask_total": 3607.66,
+          "pack": 374.575,
+          "prepare": 8326.915,
+          "projection_total": 1559.97,
+          "readout": 271.485,
+          "resize": 744.565,
+          "return": 816.84,
+          "selector": 2328.97,
+          "upload": 2155.18,
+          "vit": 10623.805
+        },
+        "both__matched64": {
+          "argmax": 1588.52,
+          "embed": 462.705,
+          "gather": 733.96,
+          "guard": 451.815,
+          "interpolate": 471.0,
+          "mask_total": 3589.48,
+          "neighbors": 1303.0345,
+          "nms": 202.755,
+          "pack": 374.335,
+          "prepare": 8272.65,
+          "projection_total": 1577.56,
+          "readout": 485.285,
+          "resize": 741.855,
+          "return": 762.73,
+          "scores": 279.995,
+          "selector": 2491.92,
+          "site_upload": 209.72,
+          "upload": 2242.98,
+          "vit": 10580.284
+        },
+        "both__matched72": {
+          "argmax": 1590.58,
+          "embed": 478.13,
+          "gather": 736.9555,
+          "guard": 451.88,
+          "interpolate": 470.455,
+          "mask_total": 3593.375,
+          "neighbors": 1301.395,
+          "nms": 194.705,
+          "pack": 376.895,
+          "prepare": 8378.54,
+          "projection_total": 1613.6595,
+          "readout": 488.6995,
+          "resize": 741.745,
+          "return": 781.88,
+          "scores": 288.6,
+          "selector": 2515.9545,
+          "site_upload": 207.71,
+          "upload": 2316.235,
+          "vit": 10604.2145
+        },
+        "both__soft_full64": {
+          "argmax": 1587.725,
+          "embed": 476.995,
+          "gather": 741.775,
+          "guard": 453.48,
+          "interpolate": 472.23,
+          "layout": 684.755,
+          "mask_total": 3579.17,
+          "neighbors": 1327.69,
+          "nms": 473.615,
+          "pack": 378.445,
+          "prepare": 8350.1745,
+          "projection_total": 1599.26,
+          "readout": 486.32,
+          "resize": 744.74,
+          "return": 784.01,
+          "scores": 315.09,
+          "selector": 2849.7645,
+          "site_upload": 228.865,
+          "upload": 2244.834,
+          "vit": 10892.0595
+        },
+        "both__soft_native72": {
+          "argmax": 1593.195,
+          "embed": 473.64,
+          "gather": 736.285,
+          "guard": 467.885,
+          "interpolate": 472.435,
+          "mask_total": 3534.12,
+          "neighbors": 1330.05,
+          "nms": 474.435,
+          "pack": 378.51,
+          "prepare": 8502.38,
+          "projection_total": 1591.4195,
+          "readout": 502.28,
+          "resize": 740.87,
+          "return": 733.49,
+          "scores": 341.64,
+          "selector": 2800.48,
+          "site_upload": 214.34,
+          "upload": 2223.23,
+          "vit": 10645.39
+        },
+        "both__soft_rank72": {
+          "argmax": 1591.325,
+          "embed": 471.99,
+          "gather": 734.0,
+          "guard": 448.205,
+          "interpolate": 470.955,
+          "layout": 680.225,
+          "mask_total": 3563.71,
+          "neighbors": 1340.91,
+          "nms": 470.855,
+          "pack": 379.86,
+          "prepare": 8350.5045,
+          "projection_total": 1596.695,
+          "readout": 495.045,
+          "resize": 743.56,
+          "return": 758.8845,
+          "scores": 330.18,
+          "selector": 2865.74,
+          "site_upload": 234.025,
+          "upload": 2184.25,
+          "vit": 10790.6095
+        },
+        "both__soft_skip64": {
+          "argmax": 1591.6595,
+          "embed": 467.07,
+          "gather": 739.885,
+          "guard": 450.31,
+          "interpolate": 471.685,
+          "layout": 4.27,
+          "mask_total": 3570.315,
+          "neighbors": 1293.665,
+          "nms": 468.055,
+          "pack": 378.36,
+          "prepare": 8254.595,
+          "projection_total": 1589.57,
+          "readout": 497.26,
+          "resize": 741.355,
+          "return": 766.36,
+          "scores": 322.475,
+          "selector": 2803.985,
+          "site_upload": 217.585,
+          "upload": 2115.45,
+          "vit": 10626.545
+        },
+        "mask__grid64": {
+          "argmax": 1589.345,
+          "embed": 798.38,
+          "guard": 442.85,
+          "interpolate": 498.445,
+          "mask_total": 3567.41,
+          "prepare": 8678.3545,
+          "projection_total": 798.38,
+          "readout": 278.02,
+          "resize": 742.395,
+          "return": 782.3,
+          "selector": 2321.205,
+          "upload": 2277.72,
+          "vit": 10758.4945
+        },
+        "mask__grid72": {
+          "argmax": 1588.295,
+          "embed": 798.33,
+          "guard": 431.25,
+          "interpolate": 501.56,
+          "mask_total": 3566.475,
+          "prepare": 8505.925,
+          "projection_total": 798.33,
+          "readout": 272.22,
+          "resize": 743.4605,
+          "return": 799.345,
+          "selector": 2376.07,
+          "upload": 2229.92,
+          "vit": 10772.305
+        },
+        "mask__matched64": {
+          "argmax": 1590.605,
+          "embed": 808.61,
+          "guard": 461.9,
+          "interpolate": 470.7955,
+          "mask_total": 3604.455,
+          "neighbors": 1308.125,
+          "nms": 196.52,
+          "prepare": 8217.44,
+          "projection_total": 808.61,
+          "readout": 492.4,
+          "resize": 744.59,
+          "return": 780.3405,
+          "scores": 282.085,
+          "selector": 2534.48,
+          "site_upload": 209.9595,
+          "upload": 2268.349,
+          "vit": 10835.0095
+        },
+        "mask__matched72": {
+          "argmax": 1592.64,
+          "embed": 806.39,
+          "guard": 455.075,
+          "interpolate": 472.07,
+          "mask_total": 3583.68,
+          "neighbors": 1324.0445,
+          "nms": 202.405,
+          "prepare": 8381.85,
+          "projection_total": 806.39,
+          "readout": 491.415,
+          "resize": 746.47,
+          "return": 779.895,
+          "scores": 276.01,
+          "selector": 2472.0345,
+          "site_upload": 210.675,
+          "upload": 2323.225,
+          "vit": 10771.89
+        },
+        "mask__soft_full64": {
+          "argmax": 1590.59,
+          "embed": 834.0355,
+          "guard": 447.305,
+          "interpolate": 472.22,
+          "layout": 679.5,
+          "mask_total": 3583.93,
+          "neighbors": 1326.9,
+          "nms": 480.335,
+          "prepare": 8313.1395,
+          "projection_total": 834.0355,
+          "readout": 489.97,
+          "resize": 743.59,
+          "return": 809.345,
+          "scores": 322.05,
+          "selector": 2815.05,
+          "site_upload": 231.46,
+          "upload": 2200.525,
+          "vit": 10724.1895
+        },
+        "mask__soft_native72": {
+          "argmax": 1589.12,
+          "embed": 799.875,
+          "guard": 453.48,
+          "interpolate": 468.765,
+          "mask_total": 3550.7005,
+          "neighbors": 1318.575,
+          "nms": 474.16,
+          "prepare": 8261.31,
+          "projection_total": 799.875,
+          "readout": 494.055,
+          "resize": 742.605,
+          "return": 760.34,
+          "scores": 329.615,
+          "selector": 2823.525,
+          "site_upload": 216.925,
+          "upload": 2170.455,
+          "vit": 10747.44
+        },
+        "mask__soft_rank72": {
+          "argmax": 1588.1045,
+          "embed": 826.7195,
+          "guard": 460.965,
+          "interpolate": 474.47,
+          "layout": 683.685,
+          "mask_total": 3561.535,
+          "neighbors": 1305.67,
+          "nms": 471.56,
+          "prepare": 8253.385,
+          "projection_total": 826.7195,
+          "readout": 493.945,
+          "resize": 747.04,
+          "return": 778.31,
+          "scores": 324.055,
+          "selector": 2839.74,
+          "site_upload": 232.62,
+          "upload": 2295.67,
+          "vit": 10689.994
+        },
+        "mask__soft_skip64": {
+          "argmax": 1588.325,
+          "embed": 804.875,
+          "guard": 455.82,
+          "interpolate": 473.3,
+          "layout": 4.3,
+          "mask_total": 3580.385,
+          "neighbors": 1302.36,
+          "nms": 468.025,
+          "prepare": 8514.8945,
+          "projection_total": 804.875,
+          "readout": 500.935,
+          "resize": 744.005,
+          "return": 773.055,
+          "scores": 332.51,
+          "selector": 2746.7,
+          "site_upload": 217.615,
+          "upload": 2169.515,
+          "vit": 10645.4145
+        },
+        "project__grid64": {
+          "argmax": 1601.21,
+          "embed": 471.31,
+          "gather": 721.685,
+          "guard": 1800.1695,
+          "interpolate": 500.565,
+          "mask_total": 5304.1195,
+          "pack": 376.215,
+          "prepare": 8787.875,
+          "projection_total": 1570.695,
+          "readout": 273.585,
+          "resize": 824.955,
+          "return": 1064.165,
+          "selector": 2348.2245,
+          "upload": 2194.535,
+          "vit": 10654.6045
+        },
+        "project__grid72": {
+          "argmax": 1601.0505,
+          "embed": 471.61,
+          "gather": 719.91,
+          "guard": 1806.825,
+          "interpolate": 502.56,
+          "mask_total": 5295.695,
+          "pack": 375.6,
+          "prepare": 8947.815,
+          "projection_total": 1576.36,
+          "readout": 273.695,
+          "resize": 822.2,
+          "return": 1063.8595,
+          "selector": 2335.4695,
+          "upload": 2202.735,
+          "vit": 10766.8095
+        },
+        "project__matched64": {
+          "argmax": 1598.68,
+          "embed": 469.425,
+          "gather": 737.575,
+          "guard": 1798.31,
+          "interpolate": 475.565,
+          "mask_total": 5360.495,
+          "neighbors": 1320.085,
+          "nms": 189.545,
+          "pack": 379.77,
+          "prepare": 8079.9395,
+          "projection_total": 1590.875,
+          "readout": 503.75,
+          "resize": 850.2,
+          "return": 1100.145,
+          "scores": 279.9,
+          "selector": 2542.605,
+          "site_upload": 212.59,
+          "upload": 2335.37,
+          "vit": 10701.515
+        },
+        "project__matched72": {
+          "argmax": 1600.1505,
+          "embed": 477.505,
+          "gather": 740.05,
+          "guard": 1798.75,
+          "interpolate": 477.785,
+          "mask_total": 5311.615,
+          "neighbors": 1313.7445,
+          "nms": 198.835,
+          "pack": 371.445,
+          "prepare": 8451.5795,
+          "projection_total": 1590.515,
+          "readout": 485.515,
+          "resize": 851.6095,
+          "return": 1046.86,
+          "scores": 279.145,
+          "selector": 2519.5,
+          "site_upload": 206.925,
+          "upload": 2275.245,
+          "vit": 10808.5095
+        },
+        "project__soft_full64": {
+          "argmax": 1601.1945,
+          "embed": 477.9345,
+          "gather": 743.59,
+          "guard": 1799.17,
+          "interpolate": 470.2295,
+          "layout": 689.3345,
+          "mask_total": 5298.84,
+          "neighbors": 1317.515,
+          "nms": 475.565,
+          "pack": 379.34,
+          "prepare": 8555.615,
+          "projection_total": 1606.8245,
+          "readout": 497.285,
+          "resize": 851.295,
+          "return": 1046.83,
+          "scores": 336.735,
+          "selector": 2930.275,
+          "site_upload": 233.49,
+          "upload": 2246.7595,
+          "vit": 10673.0545
+        },
+        "project__soft_native72": {
+          "argmax": 1601.025,
+          "embed": 467.065,
+          "gather": 729.505,
+          "guard": 1798.715,
+          "interpolate": 474.435,
+          "mask_total": 5292.255,
+          "neighbors": 1330.34,
+          "nms": 470.1445,
+          "pack": 378.56,
+          "prepare": 8296.805,
+          "projection_total": 1584.385,
+          "readout": 496.845,
+          "resize": 853.725,
+          "return": 1038.61,
+          "scores": 337.88,
+          "selector": 2792.1045,
+          "site_upload": 215.76,
+          "upload": 2181.365,
+          "vit": 10665.45
+        },
+        "project__soft_rank72": {
+          "argmax": 1601.41,
+          "embed": 468.92,
+          "gather": 737.36,
+          "guard": 1799.53,
+          "interpolate": 471.86,
+          "layout": 681.985,
+          "mask_total": 5323.4245,
+          "neighbors": 1306.91,
+          "nms": 474.1295,
+          "pack": 373.67,
+          "prepare": 8260.445,
+          "projection_total": 1582.795,
+          "readout": 497.205,
+          "resize": 851.24,
+          "return": 1059.74,
+          "scores": 329.48,
+          "selector": 2776.3605,
+          "site_upload": 230.48,
+          "upload": 2170.41,
+          "vit": 10549.4745
+        },
+        "project__soft_skip64": {
+          "argmax": 1601.72,
+          "embed": 469.64,
+          "gather": 741.075,
+          "guard": 1800.735,
+          "interpolate": 474.92,
+          "layout": 4.25,
+          "mask_total": 5320.9995,
+          "neighbors": 1296.83,
+          "nms": 466.09,
+          "pack": 375.575,
+          "prepare": 8360.675,
+          "projection_total": 1585.39,
+          "readout": 493.655,
+          "resize": 855.235,
+          "return": 1044.795,
+          "scores": 327.91,
+          "selector": 2796.8345,
+          "site_upload": 217.215,
+          "upload": 2139.76,
+          "vit": 10835.075
+        }
+      },
+      "quartiles_us": {
+        "base__grid64": {
+          "argmax": [
+            1592.565,
+            1603.1525
+          ],
+          "embed": [
+            775.4025,
+            835.33
+          ],
+          "guard": [
+            1794.41925,
+            1807.555
+          ],
+          "interpolate": [
+            488.0475,
+            510.9725
+          ],
+          "mask_total": [
+            5232.43225,
+            5358.555
+          ],
+          "prepare": [
+            8198.1875,
+            9464.68
+          ],
+          "projection_total": [
+            775.4025,
+            835.33
+          ],
+          "readout": [
+            265.80775,
+            282.8425
+          ],
+          "resize": [
+            812.9025,
+            832.25
+          ],
+          "return": [
+            1009.8875,
+            1126.83
+          ],
+          "selector": [
+            2304.2125,
+            2448.6125
+          ],
+          "upload": [
+            2027.72,
+            2427.97
+          ],
+          "vit": [
+            9903.87,
+            10986.2625
+          ]
+        },
+        "base__grid72": {
+          "argmax": [
+            1592.07,
+            1605.19575
+          ],
+          "embed": [
+            786.1675,
+            823.2725
+          ],
+          "guard": [
+            1792.685,
+            1809.8525
+          ],
+          "interpolate": [
+            494.23175,
+            510.025
+          ],
+          "mask_total": [
+            5245.0825,
+            5365.345
+          ],
+          "prepare": [
+            8040.6475,
+            8949.54475
+          ],
+          "projection_total": [
+            786.1675,
+            823.2725
+          ],
+          "readout": [
+            267.1,
+            279.9975
+          ],
+          "resize": [
+            807.155,
+            834.585
+          ],
+          "return": [
+            996.055,
+            1130.485
+          ],
+          "selector": [
+            2267.0825,
+            2436.915
+          ],
+          "upload": [
+            2055.3775,
+            2409.3575
+          ],
+          "vit": [
+            10172.16975,
+            11024.04975
+          ]
+        },
+        "base__matched64": {
+          "argmax": [
+            1593.3575,
+            1605.41325
+          ],
+          "embed": [
+            791.41425,
+            836.76
+          ],
+          "guard": [
+            1794.9725,
+            1807.7475
+          ],
+          "interpolate": [
+            465.02975,
+            481.865
+          ],
+          "mask_total": [
+            5189.12,
+            5331.50225
+          ],
+          "neighbors": [
+            1238.7275,
+            1357.01
+          ],
+          "nms": [
+            185.61,
+            201.76
+          ],
+          "prepare": [
+            7690.8475,
+            8935.03425
+          ],
+          "projection_total": [
+            791.41425,
+            836.76
+          ],
+          "readout": [
+            462.17725,
+            498.5925
+          ],
+          "resize": [
+            837.3725,
+            866.1025
+          ],
+          "return": [
+            981.92525,
+            1078.20225
+          ],
+          "scores": [
+            266.5975,
+            294.6975
+          ],
+          "selector": [
+            2348.9125,
+            2595.96475
+          ],
+          "site_upload": [
+            201.9325,
+            213.1625
+          ],
+          "upload": [
+            2137.175,
+            2553.935
+          ],
+          "vit": [
+            9934.1025,
+            10992.195
+          ]
+        },
+        "base__matched72": {
+          "argmax": [
+            1592.1225,
+            1608.0325
+          ],
+          "embed": [
+            789.8175,
+            842.39
+          ],
+          "guard": [
+            1793.9975,
+            1805.6525
+          ],
+          "interpolate": [
+            461.98075,
+            476.9575
+          ],
+          "mask_total": [
+            5219.2065,
+            5388.625
+          ],
+          "neighbors": [
+            1197.175,
+            1365.025
+          ],
+          "nms": [
+            189.61675,
+            212.055
+          ],
+          "prepare": [
+            8002.3175,
+            9360.07425
+          ],
+          "projection_total": [
+            789.8175,
+            842.39
+          ],
+          "readout": [
+            460.7575,
+            499.795
+          ],
+          "resize": [
+            839.9375,
+            860.85
+          ],
+          "return": [
+            984.2175,
+            1116.245
+          ],
+          "scores": [
+            268.975,
+            305.74
+          ],
+          "selector": [
+            2399.8425,
+            2626.0
+          ],
+          "site_upload": [
+            201.0575,
+            211.675
+          ],
+          "upload": [
+            2082.7275,
+            2477.7325
+          ],
+          "vit": [
+            10169.91975,
+            11121.494
+          ]
+        },
+        "base__soft_full64": {
+          "argmax": [
+            1592.61,
+            1611.41
+          ],
+          "embed": [
+            791.46225,
+            845.83775
+          ],
+          "guard": [
+            1791.554,
+            1802.13
+          ],
+          "interpolate": [
+            466.23,
+            482.905
+          ],
+          "layout": [
+            671.475,
+            746.9325
+          ],
+          "mask_total": [
+            5230.1325,
+            5396.74
+          ],
+          "neighbors": [
+            1266.0525,
+            1347.395
+          ],
+          "nms": [
+            459.2375,
+            479.76275
+          ],
+          "prepare": [
+            7826.52975,
+            8941.2625
+          ],
+          "projection_total": [
+            791.46225,
+            845.83775
+          ],
+          "readout": [
+            468.26,
+            516.01
+          ],
+          "resize": [
+            834.745,
+            857.245
+          ],
+          "return": [
+            974.34,
+            1142.31
+          ],
+          "scores": [
+            302.095,
+            358.555
+          ],
+          "selector": [
+            2696.3075,
+            2903.955
+          ],
+          "site_upload": [
+            225.6425,
+            244.54225
+          ],
+          "upload": [
+            2099.12975,
+            2494.32
+          ],
+          "vit": [
+            10080.10975,
+            11134.18975
+          ]
+        },
+        "base__soft_native72": {
+          "argmax": [
+            1589.52,
+            1608.6075
+          ],
+          "embed": [
+            798.0925,
+            844.2175
+          ],
+          "guard": [
+            1792.6475,
+            1807.28
+          ],
+          "interpolate": [
+            461.435,
+            476.5425
+          ],
+          "mask_total": [
+            5224.9875,
+            5317.3825
+          ],
+          "neighbors": [
+            1241.66,
+            1361.49425
+          ],
+          "nms": [
+            459.605,
+            488.0875
+          ],
+          "prepare": [
+            7775.4225,
+            8977.974
+          ],
+          "projection_total": [
+            798.0925,
+            844.2175
+          ],
+          "readout": [
+            482.13975,
+            519.8125
+          ],
+          "resize": [
+            841.0125,
+            863.59
+          ],
+          "return": [
+            976.7975,
+            1076.7475
+          ],
+          "scores": [
+            306.9,
+            371.3925
+          ],
+          "selector": [
+            2719.4275,
+            2978.8
+          ],
+          "site_upload": [
+            211.535,
+            232.7575
+          ],
+          "upload": [
+            2052.95975,
+            2407.68
+          ],
+          "vit": [
+            9974.1325,
+            11153.26175
+          ]
+        },
+        "base__soft_rank72": {
+          "argmax": [
+            1589.12675,
+            1604.99
+          ],
+          "embed": [
+            794.9675,
+            843.465
+          ],
+          "guard": [
+            1794.6325,
+            1805.595
+          ],
+          "interpolate": [
+            468.3375,
+            482.45425
+          ],
+          "layout": [
+            667.735,
+            712.6175
+          ],
+          "mask_total": [
+            5195.71,
+            5363.0075
+          ],
+          "neighbors": [
+            1274.655,
+            1344.9025
+          ],
+          "nms": [
+            459.4,
+            480.4925
+          ],
+          "prepare": [
+            7563.78225,
+            8735.075
+          ],
+          "projection_total": [
+            794.9675,
+            843.465
+          ],
+          "readout": [
+            466.85225,
+            509.8925
+          ],
+          "resize": [
+            831.1925,
+            864.2675
+          ],
+          "return": [
+            977.4375,
+            1087.49
+          ],
+          "scores": [
+            301.405,
+            376.2075
+          ],
+          "selector": [
+            2714.865,
+            2898.545
+          ],
+          "site_upload": [
+            225.77,
+            236.545
+          ],
+          "upload": [
+            2077.6025,
+            2452.6975
+          ],
+          "vit": [
+            10235.24,
+            11161.41725
+          ]
+        },
+        "base__soft_skip64": {
+          "argmax": [
+            1594.5125,
+            1608.09
+          ],
+          "embed": [
+            791.6725,
+            839.98
+          ],
+          "guard": [
+            1794.70675,
+            1803.77225
+          ],
+          "interpolate": [
+            468.34,
+            481.8175
+          ],
+          "layout": [
+            3.8775,
+            4.945
+          ],
+          "mask_total": [
+            5202.52475,
+            5383.785
+          ],
+          "neighbors": [
+            1274.0075,
+            1370.8325
+          ],
+          "nms": [
+            457.93,
+            487.61425
+          ],
+          "prepare": [
+            7451.9825,
+            8789.6025
+          ],
+          "projection_total": [
+            791.6725,
+            839.98
+          ],
+          "readout": [
+            488.3975,
+            509.50725
+          ],
+          "resize": [
+            839.545,
+            861.83
+          ],
+          "return": [
+            969.5925,
+            1117.7
+          ],
+          "scores": [
+            305.6225,
+            354.41
+          ],
+          "selector": [
+            2706.1775,
+            2981.225
+          ],
+          "site_upload": [
+            211.72,
+            221.665
+          ],
+          "upload": [
+            1995.33475,
+            2540.17675
+          ],
+          "vit": [
+            10221.405,
+            10883.6225
+          ]
+        },
+        "both__grid64": {
+          "argmax": [
+            1581.7225,
+            1599.9125
+          ],
+          "embed": [
+            449.71,
+            484.9725
+          ],
+          "gather": [
+            718.34725,
+            739.27425
+          ],
+          "guard": [
+            402.825,
+            443.4975
+          ],
+          "interpolate": [
+            491.485,
+            516.365
+          ],
+          "mask_total": [
+            3503.225,
+            3620.4525
+          ],
+          "pack": [
+            364.6575,
+            384.97
+          ],
+          "prepare": [
+            7914.895,
+            9265.1425
+          ],
+          "projection_total": [
+            1538.46675,
+            1614.6975
+          ],
+          "readout": [
+            261.72,
+            283.48
+          ],
+          "resize": [
+            736.83,
+            754.5475
+          ],
+          "return": [
+            711.765,
+            861.4425
+          ],
+          "selector": [
+            2252.9425,
+            2417.11
+          ],
+          "upload": [
+            1961.5975,
+            2632.35225
+          ],
+          "vit": [
+            10184.46,
+            11181.74175
+          ]
+        },
+        "both__grid72": {
+          "argmax": [
+            1584.0,
+            1598.03
+          ],
+          "embed": [
+            446.6825,
+            484.925
+          ],
+          "gather": [
+            702.7775,
+            732.34
+          ],
+          "guard": [
+            412.295,
+            453.18
+          ],
+          "interpolate": [
+            490.39,
+            512.7
+          ],
+          "mask_total": [
+            3554.0575,
+            3648.515
+          ],
+          "pack": [
+            364.635,
+            381.3625
+          ],
+          "prepare": [
+            7686.1065,
+            9143.66925
+          ],
+          "projection_total": [
+            1519.57,
+            1596.3675
+          ],
+          "readout": [
+            264.495,
+            287.61
+          ],
+          "resize": [
+            738.565,
+            753.5325
+          ],
+          "return": [
+            769.1475,
+            912.095
+          ],
+          "selector": [
+            2201.39,
+            2374.94425
+          ],
+          "upload": [
+            1977.3425,
+            2285.915
+          ],
+          "vit": [
+            9965.08425,
+            11161.25975
+          ]
+        },
+        "both__matched64": {
+          "argmax": [
+            1581.39,
+            1598.3975
+          ],
+          "embed": [
+            445.3825,
+            486.2375
+          ],
+          "gather": [
+            713.195,
+            748.5275
+          ],
+          "guard": [
+            432.8125,
+            467.795
+          ],
+          "interpolate": [
+            461.0725,
+            478.815
+          ],
+          "mask_total": [
+            3490.665,
+            3647.885
+          ],
+          "neighbors": [
+            1272.0425,
+            1346.0775
+          ],
+          "nms": [
+            182.845,
+            211.6825
+          ],
+          "pack": [
+            363.505,
+            382.9775
+          ],
+          "prepare": [
+            7856.275,
+            8944.3615
+          ],
+          "projection_total": [
+            1530.2925,
+            1603.92
+          ],
+          "readout": [
+            470.885,
+            510.4275
+          ],
+          "resize": [
+            733.43725,
+            749.13
+          ],
+          "return": [
+            695.1575,
+            843.6825
+          ],
+          "scores": [
+            268.575,
+            287.32
+          ],
+          "selector": [
+            2434.8925,
+            2617.805
+          ],
+          "site_upload": [
+            203.7325,
+            213.7825
+          ],
+          "upload": [
+            2153.3275,
+            2475.76
+          ],
+          "vit": [
+            10220.1425,
+            11070.9625
+          ]
+        },
+        "both__matched72": {
+          "argmax": [
+            1578.695,
+            1595.84325
+          ],
+          "embed": [
+            443.075,
+            505.1075
+          ],
+          "gather": [
+            710.0825,
+            761.4375
+          ],
+          "guard": [
+            421.185,
+            482.7775
+          ],
+          "interpolate": [
+            460.465,
+            482.8275
+          ],
+          "mask_total": [
+            3467.82975,
+            3671.7875
+          ],
+          "neighbors": [
+            1236.86425,
+            1381.09025
+          ],
+          "nms": [
+            190.9125,
+            202.8325
+          ],
+          "pack": [
+            366.4575,
+            388.61
+          ],
+          "prepare": [
+            7884.08175,
+            9261.2525
+          ],
+          "projection_total": [
+            1531.3925,
+            1654.4875
+          ],
+          "readout": [
+            468.9,
+            514.0125
+          ],
+          "resize": [
+            737.2,
+            747.315
+          ],
+          "return": [
+            710.445,
+            861.44475
+          ],
+          "scores": [
+            267.77,
+            308.165
+          ],
+          "selector": [
+            2421.85,
+            2596.10725
+          ],
+          "site_upload": [
+            200.86,
+            216.66
+          ],
+          "upload": [
+            2095.42,
+            2471.23
+          ],
+          "vit": [
+            10179.13,
+            10982.04475
+          ]
+        },
+        "both__soft_full64": {
+          "argmax": [
+            1584.965,
+            1595.7475
+          ],
+          "embed": [
+            444.8575,
+            492.7675
+          ],
+          "gather": [
+            712.7975,
+            762.29
+          ],
+          "guard": [
+            426.91,
+            473.4425
+          ],
+          "interpolate": [
+            467.5125,
+            478.2775
+          ],
+          "layout": [
+            674.32,
+            717.135
+          ],
+          "mask_total": [
+            3532.8425,
+            3655.91
+          ],
+          "neighbors": [
+            1237.34,
+            1365.6475
+          ],
+          "nms": [
+            457.065,
+            484.1675
+          ],
+          "pack": [
+            369.8775,
+            387.29
+          ],
+          "prepare": [
+            7663.125,
+            8885.275
+          ],
+          "projection_total": [
+            1528.035,
+            1643.435
+          ],
+          "readout": [
+            468.56,
+            509.08
+          ],
+          "resize": [
+            737.1875,
+            753.2
+          ],
+          "return": [
+            712.0325,
+            847.4175
+          ],
+          "scores": [
+            300.2675,
+            347.685
+          ],
+          "selector": [
+            2672.255,
+            2945.31
+          ],
+          "site_upload": [
+            224.2625,
+            236.74
+          ],
+          "upload": [
+            2139.29,
+            2583.39025
+          ],
+          "vit": [
+            9956.635,
+            11040.51475
+          ]
+        },
+        "both__soft_native72": {
+          "argmax": [
+            1587.385,
+            1597.2825
+          ],
+          "embed": [
+            454.195,
+            490.295
+          ],
+          "gather": [
+            720.9425,
+            762.2925
+          ],
+          "guard": [
+            438.7725,
+            474.7725
+          ],
+          "interpolate": [
+            461.5,
+            478.325
+          ],
+          "mask_total": [
+            3496.885,
+            3574.9725
+          ],
+          "neighbors": [
+            1257.87,
+            1366.6425
+          ],
+          "nms": [
+            465.1025,
+            486.65
+          ],
+          "pack": [
+            371.8825,
+            388.0725
+          ],
+          "prepare": [
+            7971.0925,
+            8964.3525
+          ],
+          "projection_total": [
+            1545.965,
+            1644.645
+          ],
+          "readout": [
+            486.6625,
+            514.0375
+          ],
+          "resize": [
+            736.5275,
+            748.00575
+          ],
+          "return": [
+            707.585,
+            776.2175
+          ],
+          "scores": [
+            304.6375,
+            357.95
+          ],
+          "selector": [
+            2734.735,
+            2940.60175
+          ],
+          "site_upload": [
+            210.5275,
+            223.44
+          ],
+          "upload": [
+            1994.5475,
+            2548.7125
+          ],
+          "vit": [
+            9949.51925,
+            11072.14925
+          ]
+        },
+        "both__soft_rank72": {
+          "argmax": [
+            1585.5025,
+            1600.8275
+          ],
+          "embed": [
+            442.165,
+            493.67
+          ],
+          "gather": [
+            722.2875,
+            755.275
+          ],
+          "guard": [
+            433.4675,
+            478.005
+          ],
+          "interpolate": [
+            466.435,
+            481.2775
+          ],
+          "layout": [
+            658.865,
+            711.08
+          ],
+          "mask_total": [
+            3496.3875,
+            3622.77775
+          ],
+          "neighbors": [
+            1273.17675,
+            1374.8575
+          ],
+          "nms": [
+            464.1975,
+            484.515
+          ],
+          "pack": [
+            374.2275,
+            391.8275
+          ],
+          "prepare": [
+            8003.6925,
+            8855.77725
+          ],
+          "projection_total": [
+            1558.8775,
+            1628.88
+          ],
+          "readout": [
+            479.8875,
+            506.555
+          ],
+          "resize": [
+            736.3175,
+            752.3975
+          ],
+          "return": [
+            719.5675,
+            792.7025
+          ],
+          "scores": [
+            317.3375,
+            367.2475
+          ],
+          "selector": [
+            2717.55,
+            2977.56225
+          ],
+          "site_upload": [
+            228.495,
+            241.14
+          ],
+          "upload": [
+            1962.4025,
+            2437.17
+          ],
+          "vit": [
+            10002.15225,
+            11040.54175
+          ]
+        },
+        "both__soft_skip64": {
+          "argmax": [
+            1584.3775,
+            1597.7775
+          ],
+          "embed": [
+            449.795,
+            480.32
+          ],
+          "gather": [
+            716.0225,
+            753.25
+          ],
+          "guard": [
+            433.6775,
+            475.7275
+          ],
+          "interpolate": [
+            461.5925,
+            480.9925
+          ],
+          "layout": [
+            3.9675,
+            4.77
+          ],
+          "mask_total": [
+            3491.69,
+            3629.2875
+          ],
+          "neighbors": [
+            1222.3625,
+            1342.785
+          ],
+          "nms": [
+            462.2475,
+            478.4175
+          ],
+          "pack": [
+            367.7725,
+            387.1825
+          ],
+          "prepare": [
+            7901.6425,
+            9010.09925
+          ],
+          "projection_total": [
+            1551.0725,
+            1628.52275
+          ],
+          "readout": [
+            481.89,
+            508.035
+          ],
+          "resize": [
+            737.4575,
+            747.71
+          ],
+          "return": [
+            713.6325,
+            797.645
+          ],
+          "scores": [
+            308.14,
+            366.205
+          ],
+          "selector": [
+            2720.2975,
+            2893.8475
+          ],
+          "site_upload": [
+            212.57,
+            226.7275
+          ],
+          "upload": [
+            1951.495,
+            2581.75
+          ],
+          "vit": [
+            10050.0575,
+            10990.8025
+          ]
+        },
+        "mask__grid64": {
+          "argmax": [
+            1583.1175,
+            1595.635
+          ],
+          "embed": [
+            779.4425,
+            813.1475
+          ],
+          "guard": [
+            404.255,
+            463.73
+          ],
+          "interpolate": [
+            486.5075,
+            505.565
+          ],
+          "mask_total": [
+            3494.70825,
+            3663.56
+          ],
+          "prepare": [
+            8163.97175,
+            8989.43925
+          ],
+          "projection_total": [
+            779.4425,
+            813.1475
+          ],
+          "readout": [
+            265.41,
+            282.8525
+          ],
+          "resize": [
+            734.045,
+            752.53
+          ],
+          "return": [
+            747.115,
+            870.5525
+          ],
+          "selector": [
+            2247.9075,
+            2479.8975
+          ],
+          "upload": [
+            2075.9175,
+            2411.275
+          ],
+          "vit": [
+            10123.66,
+            11089.8425
+          ]
+        },
+        "mask__grid72": {
+          "argmax": [
+            1584.605,
+            1594.1625
+          ],
+          "embed": [
+            777.895,
+            814.78
+          ],
+          "guard": [
+            409.27,
+            455.55
+          ],
+          "interpolate": [
+            491.48,
+            511.0175
+          ],
+          "mask_total": [
+            3482.3525,
+            3620.6625
+          ],
+          "prepare": [
+            7919.45425,
+            9161.215
+          ],
+          "projection_total": [
+            777.895,
+            814.78
+          ],
+          "readout": [
+            266.0725,
+            285.7625
+          ],
+          "resize": [
+            736.7575,
+            753.1325
+          ],
+          "return": [
+            724.51975,
+            834.3225
+          ],
+          "selector": [
+            2303.1275,
+            2463.68675
+          ],
+          "upload": [
+            2145.49,
+            2503.935
+          ],
+          "vit": [
+            10095.82425,
+            11122.09425
+          ]
+        },
+        "mask__matched64": {
+          "argmax": [
+            1582.38475,
+            1596.9725
+          ],
+          "embed": [
+            787.03,
+            836.945
+          ],
+          "guard": [
+            417.695,
+            479.5425
+          ],
+          "interpolate": [
+            465.415,
+            477.22
+          ],
+          "mask_total": [
+            3531.5625,
+            3664.42425
+          ],
+          "neighbors": [
+            1258.425,
+            1358.2325
+          ],
+          "nms": [
+            192.645,
+            205.265
+          ],
+          "prepare": [
+            7740.44675,
+            8932.40225
+          ],
+          "projection_total": [
+            787.03,
+            836.945
+          ],
+          "readout": [
+            475.5775,
+            512.065
+          ],
+          "resize": [
+            738.74,
+            752.0825
+          ],
+          "return": [
+            736.375,
+            840.645
+          ],
+          "scores": [
+            268.155,
+            296.7825
+          ],
+          "selector": [
+            2405.855,
+            2609.42925
+          ],
+          "site_upload": [
+            204.6425,
+            213.22
+          ],
+          "upload": [
+            2167.4075,
+            2522.33
+          ],
+          "vit": [
+            10396.0325,
+            11027.1
+          ]
+        },
+        "mask__matched72": {
+          "argmax": [
+            1586.43,
+            1602.7025
+          ],
+          "embed": [
+            785.1775,
+            826.7625
+          ],
+          "guard": [
+            430.355,
+            479.2
+          ],
+          "interpolate": [
+            458.685,
+            482.0775
+          ],
+          "mask_total": [
+            3488.8975,
+            3656.17
+          ],
+          "neighbors": [
+            1249.87,
+            1358.6825
+          ],
+          "nms": [
+            190.0,
+            209.915
+          ],
+          "prepare": [
+            7874.9425,
+            9267.1625
+          ],
+          "projection_total": [
+            785.1775,
+            826.7625
+          ],
+          "readout": [
+            472.345,
+            521.665
+          ],
+          "resize": [
+            733.8775,
+            751.32475
+          ],
+          "return": [
+            722.8675,
+            848.8125
+          ],
+          "scores": [
+            268.2125,
+            304.025
+          ],
+          "selector": [
+            2364.965,
+            2625.66675
+          ],
+          "site_upload": [
+            206.49,
+            217.325
+          ],
+          "upload": [
+            2115.0525,
+            2434.46975
+          ],
+          "vit": [
+            10387.914,
+            11074.775
+          ]
+        },
+        "mask__soft_full64": {
+          "argmax": [
+            1583.1825,
+            1598.535
+          ],
+          "embed": [
+            803.3725,
+            846.2775
+          ],
+          "guard": [
+            425.375,
+            466.0925
+          ],
+          "interpolate": [
+            467.2575,
+            480.995
+          ],
+          "layout": [
+            664.755,
+            710.38225
+          ],
+          "mask_total": [
+            3495.28175,
+            3658.79225
+          ],
+          "neighbors": [
+            1278.4675,
+            1363.9375
+          ],
+          "nms": [
+            461.84,
+            485.555
+          ],
+          "prepare": [
+            7573.0925,
+            8741.94425
+          ],
+          "projection_total": [
+            803.3725,
+            846.2775
+          ],
+          "readout": [
+            473.2175,
+            514.585
+          ],
+          "resize": [
+            736.9925,
+            750.4325
+          ],
+          "return": [
+            712.5125,
+            854.7775
+          ],
+          "scores": [
+            297.0875,
+            360.29
+          ],
+          "selector": [
+            2743.60725,
+            2962.05225
+          ],
+          "site_upload": [
+            223.7325,
+            241.11
+          ],
+          "upload": [
+            2082.565,
+            2398.24425
+          ],
+          "vit": [
+            9869.86,
+            11057.5625
+          ]
+        },
+        "mask__soft_native72": {
+          "argmax": [
+            1581.74,
+            1596.0
+          ],
+          "embed": [
+            783.815,
+            821.92
+          ],
+          "guard": [
+            428.76,
+            467.4325
+          ],
+          "interpolate": [
+            463.22,
+            479.9375
+          ],
+          "mask_total": [
+            3468.47,
+            3592.7875
+          ],
+          "neighbors": [
+            1280.57,
+            1343.7725
+          ],
+          "nms": [
+            461.4425,
+            482.2025
+          ],
+          "prepare": [
+            7890.605,
+            8857.18925
+          ],
+          "projection_total": [
+            783.815,
+            821.92
+          ],
+          "readout": [
+            478.995,
+            512.865
+          ],
+          "resize": [
+            735.92,
+            751.385
+          ],
+          "return": [
+            702.0475,
+            787.5425
+          ],
+          "scores": [
+            305.8175,
+            395.9425
+          ],
+          "selector": [
+            2682.21675,
+            2941.305
+          ],
+          "site_upload": [
+            212.25,
+            222.0325
+          ],
+          "upload": [
+            2051.1875,
+            2450.63
+          ],
+          "vit": [
+            10261.2625,
+            11032.05
+          ]
+        },
+        "mask__soft_rank72": {
+          "argmax": [
+            1583.08725,
+            1593.595
+          ],
+          "embed": [
+            789.3475,
+            844.9175
+          ],
+          "guard": [
+            429.755,
+            477.26
+          ],
+          "interpolate": [
+            467.43475,
+            482.5775
+          ],
+          "layout": [
+            661.1025,
+            713.37075
+          ],
+          "mask_total": [
+            3487.2,
+            3662.30425
+          ],
+          "neighbors": [
+            1261.63725,
+            1364.0875
+          ],
+          "nms": [
+            459.8025,
+            483.8
+          ],
+          "prepare": [
+            7483.73,
+            8865.86725
+          ],
+          "projection_total": [
+            789.3475,
+            844.9175
+          ],
+          "readout": [
+            473.83075,
+            518.4525
+          ],
+          "resize": [
+            741.36,
+            749.68075
+          ],
+          "return": [
+            705.66,
+            820.435
+          ],
+          "scores": [
+            300.51,
+            372.9
+          ],
+          "selector": [
+            2684.46,
+            3006.2275
+          ],
+          "site_upload": [
+            225.655,
+            240.8275
+          ],
+          "upload": [
+            2029.29,
+            2502.205
+          ],
+          "vit": [
+            10459.7075,
+            10948.68425
+          ]
+        },
+        "mask__soft_skip64": {
+          "argmax": [
+            1583.52,
+            1592.4775
+          ],
+          "embed": [
+            787.77,
+            822.46225
+          ],
+          "guard": [
+            429.28,
+            471.6425
+          ],
+          "interpolate": [
+            467.665,
+            483.6925
+          ],
+          "layout": [
+            4.0425,
+            4.9525
+          ],
+          "mask_total": [
+            3474.6575,
+            3695.4475
+          ],
+          "neighbors": [
+            1242.6975,
+            1374.92
+          ],
+          "nms": [
+            457.0775,
+            478.77
+          ],
+          "prepare": [
+            7828.0225,
+            9281.2275
+          ],
+          "projection_total": [
+            787.77,
+            822.46225
+          ],
+          "readout": [
+            472.2525,
+            517.22925
+          ],
+          "resize": [
+            736.2675,
+            749.4425
+          ],
+          "return": [
+            736.5625,
+            828.78
+          ],
+          "scores": [
+            298.97,
+            369.59
+          ],
+          "selector": [
+            2670.3,
+            2918.3075
+          ],
+          "site_upload": [
+            212.43975,
+            225.6375
+          ],
+          "upload": [
+            1982.155,
+            2579.81575
+          ],
+          "vit": [
+            10181.515,
+            11016.3925
+          ]
+        },
+        "project__grid64": {
+          "argmax": [
+            1592.04175,
+            1606.0425
+          ],
+          "embed": [
+            455.9125,
+            483.385
+          ],
+          "gather": [
+            701.0875,
+            734.54
+          ],
+          "guard": [
+            1795.35,
+            1808.1925
+          ],
+          "interpolate": [
+            493.6375,
+            507.9775
+          ],
+          "mask_total": [
+            5240.4275,
+            5342.00725
+          ],
+          "pack": [
+            367.98,
+            390.83
+          ],
+          "prepare": [
+            8115.5625,
+            9144.005
+          ],
+          "projection_total": [
+            1538.88,
+            1597.51025
+          ],
+          "readout": [
+            266.99425,
+            277.6
+          ],
+          "resize": [
+            813.665,
+            834.59
+          ],
+          "return": [
+            1028.0425,
+            1110.07
+          ],
+          "selector": [
+            2294.6675,
+            2437.8925
+          ],
+          "upload": [
+            2041.37,
+            2383.76475
+          ],
+          "vit": [
+            10160.81175,
+            11058.9175
+          ]
+        },
+        "project__grid72": {
+          "argmax": [
+            1598.265,
+            1610.925
+          ],
+          "embed": [
+            455.5575,
+            486.405
+          ],
+          "gather": [
+            693.875,
+            738.655
+          ],
+          "guard": [
+            1800.8225,
+            1812.605
+          ],
+          "interpolate": [
+            492.995,
+            509.8275
+          ],
+          "mask_total": [
+            5237.29475,
+            5373.6725
+          ],
+          "pack": [
+            365.86,
+            386.1
+          ],
+          "prepare": [
+            7682.5875,
+            9561.65425
+          ],
+          "projection_total": [
+            1513.05,
+            1602.36325
+          ],
+          "readout": [
+            262.64,
+            283.025
+          ],
+          "resize": [
+            815.49,
+            827.09
+          ],
+          "return": [
+            1014.085,
+            1134.2025
+          ],
+          "selector": [
+            2296.35925,
+            2413.555
+          ],
+          "upload": [
+            2075.23,
+            2374.3625
+          ],
+          "vit": [
+            10030.58,
+            11225.74225
+          ]
+        },
+        "project__matched64": {
+          "argmax": [
+            1587.9775,
+            1603.04925
+          ],
+          "embed": [
+            451.6725,
+            488.41
+          ],
+          "gather": [
+            710.6025,
+            750.8075
+          ],
+          "guard": [
+            1793.6225,
+            1805.815
+          ],
+          "interpolate": [
+            465.995,
+            485.595
+          ],
+          "mask_total": [
+            5281.17975,
+            5400.4225
+          ],
+          "neighbors": [
+            1247.925,
+            1361.80025
+          ],
+          "nms": [
+            182.405,
+            201.04
+          ],
+          "pack": [
+            368.3325,
+            383.965
+          ],
+          "prepare": [
+            7840.47975,
+            9046.0225
+          ],
+          "projection_total": [
+            1537.71,
+            1627.3975
+          ],
+          "readout": [
+            484.1275,
+            519.195
+          ],
+          "resize": [
+            840.8275,
+            859.3925
+          ],
+          "return": [
+            993.13,
+            1123.7325
+          ],
+          "scores": [
+            267.2625,
+            303.6525
+          ],
+          "selector": [
+            2418.8125,
+            2613.145
+          ],
+          "site_upload": [
+            206.9475,
+            219.41
+          ],
+          "upload": [
+            2203.9225,
+            2566.4725
+          ],
+          "vit": [
+            10088.1,
+            11023.7175
+          ]
+        },
+        "project__matched72": {
+          "argmax": [
+            1594.6275,
+            1610.2825
+          ],
+          "embed": [
+            454.055,
+            489.92
+          ],
+          "gather": [
+            708.5325,
+            748.065
+          ],
+          "guard": [
+            1789.0575,
+            1805.29925
+          ],
+          "interpolate": [
+            463.1425,
+            482.0925
+          ],
+          "mask_total": [
+            5226.28725,
+            5363.425
+          ],
+          "neighbors": [
+            1266.6225,
+            1342.84
+          ],
+          "nms": [
+            188.8625,
+            207.1425
+          ],
+          "pack": [
+            365.11,
+            380.5275
+          ],
+          "prepare": [
+            7856.8875,
+            8970.05975
+          ],
+          "projection_total": [
+            1526.76275,
+            1606.49575
+          ],
+          "readout": [
+            464.9925,
+            511.075
+          ],
+          "resize": [
+            841.5075,
+            860.4
+          ],
+          "return": [
+            991.4975,
+            1098.3425
+          ],
+          "scores": [
+            265.4425,
+            297.4325
+          ],
+          "selector": [
+            2421.88175,
+            2584.48975
+          ],
+          "site_upload": [
+            203.52,
+            211.4375
+          ],
+          "upload": [
+            2093.605,
+            2505.845
+          ],
+          "vit": [
+            10367.71975,
+            11107.41925
+          ]
+        },
+        "project__soft_full64": {
+          "argmax": [
+            1593.9475,
+            1607.2975
+          ],
+          "embed": [
+            452.7625,
+            489.975
+          ],
+          "gather": [
+            729.075,
+            760.38
+          ],
+          "guard": [
+            1792.6975,
+            1807.5225
+          ],
+          "interpolate": [
+            464.4,
+            475.265
+          ],
+          "layout": [
+            675.415,
+            741.39
+          ],
+          "mask_total": [
+            5274.6925,
+            5390.83
+          ],
+          "neighbors": [
+            1267.415,
+            1347.065
+          ],
+          "nms": [
+            460.27675,
+            486.9525
+          ],
+          "pack": [
+            373.425,
+            385.23
+          ],
+          "prepare": [
+            7861.0225,
+            9340.47175
+          ],
+          "projection_total": [
+            1564.66,
+            1635.35025
+          ],
+          "readout": [
+            482.475,
+            509.9775
+          ],
+          "resize": [
+            844.7975,
+            862.705
+          ],
+          "return": [
+            1013.0725,
+            1125.5475
+          ],
+          "scores": [
+            305.1875,
+            380.74
+          ],
+          "selector": [
+            2688.39,
+            3027.14025
+          ],
+          "site_upload": [
+            220.6075,
+            240.0875
+          ],
+          "upload": [
+            2114.14,
+            2542.43925
+          ],
+          "vit": [
+            10196.685,
+            11032.0025
+          ]
+        },
+        "project__soft_native72": {
+          "argmax": [
+            1593.9,
+            1609.1175
+          ],
+          "embed": [
+            452.3275,
+            486.5875
+          ],
+          "gather": [
+            712.2875,
+            741.8325
+          ],
+          "guard": [
+            1792.55925,
+            1805.1275
+          ],
+          "interpolate": [
+            463.865,
+            482.78
+          ],
+          "mask_total": [
+            5257.8175,
+            5380.71
+          ],
+          "neighbors": [
+            1252.7025,
+            1371.3175
+          ],
+          "nms": [
+            463.505,
+            485.54
+          ],
+          "pack": [
+            365.3275,
+            386.0275
+          ],
+          "prepare": [
+            7744.72,
+            8927.38725
+          ],
+          "projection_total": [
+            1534.7525,
+            1607.27
+          ],
+          "readout": [
+            459.8925,
+            510.435
+          ],
+          "resize": [
+            841.23,
+            858.6925
+          ],
+          "return": [
+            1002.035,
+            1104.9825
+          ],
+          "scores": [
+            299.835,
+            378.8675
+          ],
+          "selector": [
+            2729.9875,
+            2908.215
+          ],
+          "site_upload": [
+            212.505,
+            224.5525
+          ],
+          "upload": [
+            2008.28,
+            2498.63225
+          ],
+          "vit": [
+            10235.42,
+            11139.8075
+          ]
+        },
+        "project__soft_rank72": {
+          "argmax": [
+            1593.06,
+            1608.6425
+          ],
+          "embed": [
+            454.9675,
+            480.1725
+          ],
+          "gather": [
+            705.5025,
+            752.43
+          ],
+          "guard": [
+            1792.595,
+            1802.2275
+          ],
+          "interpolate": [
+            460.72,
+            479.7375
+          ],
+          "layout": [
+            656.6225,
+            713.5475
+          ],
+          "mask_total": [
+            5210.815,
+            5366.96
+          ],
+          "neighbors": [
+            1215.94425,
+            1357.3725
+          ],
+          "nms": [
+            462.9275,
+            492.0525
+          ],
+          "pack": [
+            366.6425,
+            382.53
+          ],
+          "prepare": [
+            7860.7275,
+            9317.58225
+          ],
+          "projection_total": [
+            1526.4275,
+            1614.355
+          ],
+          "readout": [
+            481.2575,
+            512.31
+          ],
+          "resize": [
+            838.585,
+            861.9025
+          ],
+          "return": [
+            996.12,
+            1105.1675
+          ],
+          "scores": [
+            307.4675,
+            354.86
+          ],
+          "selector": [
+            2696.265,
+            2940.6075
+          ],
+          "site_upload": [
+            225.905,
+            241.39
+          ],
+          "upload": [
+            1992.83975,
+            2361.11
+          ],
+          "vit": [
+            9970.29675,
+            11150.4725
+          ]
+        },
+        "project__soft_skip64": {
+          "argmax": [
+            1589.3575,
+            1608.805
+          ],
+          "embed": [
+            453.795,
+            490.85
+          ],
+          "gather": [
+            713.5775,
+            754.8575
+          ],
+          "guard": [
+            1794.765,
+            1804.61325
+          ],
+          "interpolate": [
+            465.175,
+            482.87475
+          ],
+          "layout": [
+            3.85,
+            4.7225
+          ],
+          "mask_total": [
+            5227.9925,
+            5363.5275
+          ],
+          "neighbors": [
+            1253.6775,
+            1356.0675
+          ],
+          "nms": [
+            456.205,
+            482.0
+          ],
+          "pack": [
+            368.7025,
+            384.1975
+          ],
+          "prepare": [
+            7461.035,
+            9260.8215
+          ],
+          "projection_total": [
+            1544.9675,
+            1625.21
+          ],
+          "readout": [
+            478.9475,
+            512.745
+          ],
+          "resize": [
+            842.46,
+            865.5025
+          ],
+          "return": [
+            991.91,
+            1099.845
+          ],
+          "scores": [
+            313.41,
+            348.505
+          ],
+          "selector": [
+            2709.15,
+            2927.74
+          ],
+          "site_upload": [
+            211.24,
+            220.7625
+          ],
+          "upload": [
+            2015.7,
+            2556.22
+          ],
+          "vit": [
+            10586.23175,
+            11060.10425
+          ]
+        }
+      },
+      "receipt": "25b797aa6c5374b0a0c1af2d3170b4307bb38e58ffd3fe2d7f9c76319191a232",
+      "run": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/onmuhhfp",
+      "seed": 43,
+      "tag": "stage43b",
+      "wall": 109
+    }
+  ]
+}

@@ -32,6 +32,17 @@ def reductions(t, conv):
         padded = F.pad(t, (0, 0, 0, 0, 0, 0, 0, 74 - k))
         yield f"padded74_w{w}", rows(conv(canvas(padded, 74 // w, w)))[:k]
 
+    # Full-grid BF16 cancellation controls suggest fourteen ordered groups
+    # of 42 products (W,H,C). Test zero padding within a group. No extra sites.
+    def grouped(z, depth):
+        by_column = z.permute(0, 3, 2, 1).flatten(2)
+        return F.pad(by_column, (0, depth-42))
+
+    for depth in (64, 128, 192, 256, 512):
+        x, y = grouped(t, depth), grouped(conv.weight, depth)
+        yield f"column_{depth}", F.linear(x.flatten(1), y.flatten(1), conv.bias)
+        xn, yn = [p.transpose(1, 2).unsqueeze(2) for p in (x, y)]
+        yield f"tap_{depth}", rows(F.conv2d(xn, yn, conv.bias, stride=(1, 14)))
     axes = "chw"
     for p in permutations(range(1, 4)):
         name = "".join(axes[i-1] for i in p)

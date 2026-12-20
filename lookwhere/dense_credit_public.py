@@ -17,7 +17,8 @@ _COMMIT = "43f6baddc0320886433aa0f9ada10c8a696e19c3"
 LIVE_MEASURED = "c583ad3669ad604064f18c21d9131d4600e02cee"
 WEIGHT_MEASURED = "9712b2948645827f6688494cd4dac96ade2289b6"
 PINS = {"pr54": _COMMIT, "pr55": LIVE_MEASURED, "pr56": WEIGHT_MEASURED,
-        "pr57": "b33e9d521ded7521fde754315bff1251884293b4"}
+        "pr57": "b33e9d521ded7521fde754315bff1251884293b4",
+        "pr58": "669658d5ae1e3b0432f1f32894e94a830d10aff8"}
 _BASES = ("https://forge.coreweave.com/wandb/cataluna84/softwhere",
           "https://wandb.ai/cataluna84/softwhere")
 _CONFIG = dict(commit=_COMMIT, world_size=4, backend="tpu", batch=32, grid=37, resolution=518,
@@ -197,13 +198,20 @@ def _validate(done, audit, capture):
         pins.update(("evaluation_sha256", "final_sha256", "selector_sha256"))
     _keys(done, pins | {"config", "artifacts", "metrics", "run_id", "url"})
     _hashes(done, pins)
+    _metrics(done["metrics"], role)
+    verify_evidence(done, audit, capture, identity, study, 20 if role == "smoke" else 568)
+
+
+def verify_evidence(done, audit, capture, identity, study, steps):
+    """Verify the common external links and capture hashes after study-specific checks."""
+    cfg = done["config"]
+    seed, arm = identity["seed"], identity["arm"]
     run_id = done["run_id"]
     _require(type(run_id) is str and re.fullmatch("[a-z0-9]{8}", run_id), "Invalid run ID")
     _require(done["url"] in [base + "/runs/" + run_id for base in _BASES], "Invalid run URL")
     base = done["url"].rsplit("/runs/", 1)[0]
     names = [f"credit-{seed}-{arm}-{run_id}", f"xprof-{run_id}"]
     _fixed(done, {"artifacts": names})
-    _metrics(done["metrics"], role)
     profile_sha, planes = _capture(capture, identity)
     evidence = {"metrics.json": _sha(dict(config=cfg, metrics=done["metrics"])),
                 "config.json": _sha(cfg), "profiles.json": profile_sha,
@@ -211,7 +219,7 @@ def _validate(done, audit, capture):
     _fixed(done, dict(metrics_sha256=evidence["metrics.json"], profiles_sha256=profile_sha))
 
     expected = dict(identity, commit=cfg["commit"], run_id=run_id, url=done["url"],
-                    summary_metrics=len(done["metrics"]), history_rows=20 if role == "smoke" else 568,
+                    summary_metrics=len(done["metrics"]), history_rows=steps,
                     complete_sha256=_sha(done), metrics_sha256=done["metrics_sha256"],
                     profiles_sha256=profile_sha, history_sha256=done["history_sha256"])
     _keys(audit, set(expected) | {"artifacts", "media"})

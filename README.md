@@ -80,12 +80,20 @@ combines with any one hardware extra:
 
 ```bash
 uv sync --frozen --extra tpu --extra textaware   # or cuda / cpu
+make download-llava-pretrain
 uv run --no-sync python -m textaware.train --data-dir /mnt/data/llava-pretrain
 torchrun --nproc_per_node=4 -m textaware.train --data-dir /mnt/data/llava-pretrain
 uv run --no-sync python -m textaware.train --resampler perceiver ...   # Perceiver baseline
 ```
 
-`--data-dir` holds LLaVA-Pretrain (`blip_laion_cc_sbu_558k.json` plus images).
+`make download-llava-pretrain` downloads the conversation JSON and extracts
+the images into `/mnt/data/llava-pretrain`. Allow space for both the roughly
+13 GB archive and the extracted images. The script deletes the archive after
+extraction and skips the download if `images/` is already nonempty.
+
+To use a different directory, run
+`make download-llava-pretrain LLAVA_PRETRAIN_DIR=/data/llava-pretrain`
+and pass that same directory to the trainer with `--data-dir`.
 
 The default `--llm qwen3` loads `Qwen/Qwen3-1.7B` and its tokenizer and
 chat template at revision `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`.
@@ -1743,6 +1751,7 @@ Targets:
 | `make prepare-tpu` | `BACKEND=tpu ./experiment_env.sh prepare` | Sync `uv` env with `--extra tpu` and prepare checkpoint/data. |
 | `make prepare-cuda` | `BACKEND=cuda ./experiment_env.sh prepare` | Sync `uv` env with `--extra cuda` and prepare checkpoint/data. |
 | `make prepare-cpu` | `BACKEND=cpu ./experiment_env.sh prepare` | Sync `uv` env with `--extra cpu` and prepare checkpoint/data. |
+| `make download-llava-pretrain` | `tools/download_llava_pretrain.py --output-dir "$(LLAVA_PRETRAIN_DIR)"` | Download LLaVA-Pretrain for TextAware. Defaults to `/mnt/data/llava-pretrain`. |
 | `make verify-tpu` | `tpu/verify_tpu.py` | Run TorchTPU device, bf16 matmul, and TokenLearner-SR forward/backward smoke test. |
 | `make test` | `uv run --no-sync pytest` | Run unit and TorchTPU compatibility test suite. |
 | `make tpu-top` / `tpu-top-window` / `tpu-tmux` | `tpu/watch_tpu_top.sh`, `tpu/attach_tmux.sh` | Stream live `tpu-top` inline, in a dedicated local terminal window, or in split `tmux`. |

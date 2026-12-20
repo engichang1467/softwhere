@@ -258,7 +258,9 @@ def _canvas(report, subtitle, height):
 
     fig = Figure(figsize=(12, height), facecolor="white")
     FigureCanvasAgg(fig)
-    header = f"K72    /    {report['role'].upper()}    /    {report['arm'].upper()}    /    SEED {report['seed']}"
+    job = {"targets": "FROZEN LABELS", "smoke": "SMOKE TEST"}.get(
+        report["arm"], f"{report['role'].upper()}    /    {report['arm'].upper()}")
+    header = f"K72    /    {job}    /    SEED {report['seed']}"
     fig.text(.07, .95, header, fontsize=15, fontweight="bold", color="#132d42")
     fig.text(.07, .909, subtitle, fontsize=10, color="#455f72")
     return fig

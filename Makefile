@@ -1,6 +1,7 @@
 SHELL := /usr/bin/env bash
 
 PY ?= $(CURDIR)/.venv/bin/python
+LLAVA_PRETRAIN_DIR ?= /mnt/data/llava-pretrain
 ZONE ?= europe-west4-a
 
 .EXPORT_ALL_VARIABLES:
@@ -10,9 +11,9 @@ export PY
 # Resolve the recipe name at execution time, including for individual study targets.
 export SOFTWHERE_MAKE_TARGET = $@
 
-.PHONY: help prepare prepare-tpu prepare-cuda prepare-cpu verify-tpu \
+.PHONY: help prepare prepare-tpu prepare-cuda prepare-cpu download-llava-pretrain verify-tpu \
         tpu-top tpu-top-window tpu-tmux xprof xprof-remote wandb-login wandb-sync test \
-        benchmark all coverage e2e exp1 exp2 exp3 exp4 exp5 exp6 exp7
+        benchmark cuda-micro all coverage e2e exp1 exp2 exp3 exp4 exp5 exp6 exp7
 
 help:
 	@echo "  Controlled ADE replay and training-only checks are in docs/dense-replay.md"
@@ -25,6 +26,7 @@ help:
 	@echo "  make prepare-tpu      Sync uv env with --extra tpu & prepare data"
 	@echo "  make prepare-cuda     Sync uv env with --extra cuda & prepare data"
 	@echo "  make prepare-cpu      Sync uv env with --extra cpu & prepare data"
+	@echo "  make download-llava-pretrain   Download and extract LLaVA-Pretrain (override LLAVA_PRETRAIN_DIR)"
 	@echo "  make verify-tpu       Run TorchTPU device/bf16/TokenLearner smoke test"
 	@echo "  make test             Run pytest unit & TorchTPU compatibility tests"
 	@echo
@@ -38,6 +40,7 @@ help:
 	@echo "  make wandb-sync       Upload any offline W&B runs in personal/wandb"
 	@echo
 	@echo "Experiments:"
+	@echo "  make cuda-micro       Two-GPU coverage diagnostic (CUDA_MICRO_ARGS=--dry-run)"
 	@echo "  make benchmark        Phase 2 eager/compiled training and ADE20K comparisons"
 	@echo "  make exp1             Resolution-parity TokenLearner-SR"
 	@echo "  make exp2             Selection-policy ablation"
@@ -69,6 +72,9 @@ prepare-cuda:
 
 prepare-cpu:
 	BACKEND=cpu ./experiment_env.sh prepare
+
+download-llava-pretrain:
+	"$(PY)" tools/download_llava_pretrain.py --output-dir "$(LLAVA_PRETRAIN_DIR)"
 
 verify-tpu:
 	"$(PY)" tpu/verify_tpu.py
@@ -131,6 +137,9 @@ all: exp1 exp2 exp3 exp4 exp5 exp6 exp7
 coverage: exp1 exp2 exp3 exp4 exp5
 
 e2e: exp6 exp7
+
+cuda-micro:
+	"$(PY)" gpu/run_cuda_micro.py $(CUDA_MICRO_ARGS)
 
 benchmark:
 	uv run --no-sync lookwhere/benchmark.py $(BENCH_ARGS)

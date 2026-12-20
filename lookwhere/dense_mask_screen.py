@@ -104,7 +104,7 @@ def time_masks(inputs, compiled, rank):
     return records
 
 
-def investigate_projection(device):
+def investigate_projection(device, rank):
     """Diagnose shape-sensitive BF16 differences without using study inputs."""
     torch.manual_seed(52)
     conv = nn.Conv2d(3, 768, 14, stride=14).to(device)
@@ -134,7 +134,7 @@ def investigate_projection(device):
             for h in [1, 2, 4, 8, k // 4, k // 2, k]:
                 packed = patches.reshape(h, k // h, 3, 14, 14).permute(2, 0, 3, 1, 4)
                 packed = packed.reshape(1, 3, 14 * h, 14 * (k // h)).contiguous()
-                if h == 8 and not torch.equal(packed, compact_image(x, ids).cpu()):
+                if h == k // 4 and not torch.equal(packed, compact_image(x, ids).cpu()):
                     raise ValueError("Incorrect pixels")
                 compare(f"h{h}", conv(packed.to(device)).flatten(2).transpose(1, 2))
             batch = patches.contiguous().to(device)
@@ -148,6 +148,30 @@ def investigate_projection(device):
                     a, w = data.bfloat16(), weight.bfloat16()
                     compare(perm + "_bias", F.linear(a, w) + conv.bias.bfloat16())
                     compare(perm + "_fp", (F.linear(a.float(), w.float()) + conv.bias.bfloat16().float()).bfloat16())
+        # Stress the narrow candidates across independent images and sites.
+        torch.manual_seed(5200 + 100 * k + rank)
+        for n in range(48):
+            x = torch.randn(1, 3, 518, 518).to(device)
+            ix = torch.cat([torch.tensor([0, 36, 1332, 1368]), torch.randperm(1295)[:k-4] + 37])
+            ids = ix[torch.randperm(k)][None].to(device)
+            with amp_autocast(device):
+                full = conv(x).flatten(2).transpose(1, 2)
+                if full.dtype != torch.bfloat16:
+                    raise ValueError("BF16 autocast required")
+                expected = (full + pos)[0][ids].cpu().float()
+                base = full[0][ids].cpu().float()
+                packed = compact_image(x, ids)
+                for width in (1, 2, 4):
+                    q = packed.reshape(1, 3, k//4, 14, 4, 14).transpose(3, 4)
+                    q = q.reshape(1, 3, k//width, width, 14, 14).transpose(3, 4)
+                    z = conv(q.reshape(1, 3, -1, width * 14)).flatten(2).transpose(1, 2)
+                    name = f"w{width}_stress"
+                    last = observed.get(name)
+                    compare(name, z)
+                    if last:
+                        observed[name]["changed"] += last["changed"]
+                        for field in ("max_abs", "raw"):
+                            observed[name][field] = max(last[field], observed[name][field])
         result[str(k)] = observed
     return result
 
@@ -182,7 +206,7 @@ def execute(args, ctx):
     _open_output(root, config, False, ctx)
     with coordinated(ctx, "screen"):
         if args.projection:
-            projection = investigate_projection(ctx.device)
+            projection = investigate_projection(ctx.device, ctx.rank)
             masks = {}
         else:
             projection = check_projection(ctx.device)

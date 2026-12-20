@@ -26,8 +26,8 @@ def test_compact_projection_and_gradients(model, k, normalized):
     sites = torch.cat((corners, middle))[torch.randperm(k, generator=rng)][None]
     image = torch.randn(1, 3, 518, 518, dtype=torch.float64, generator=rng, requires_grad=True)
     packed = compact_image(image, sites)
-    cols = k // 8
-    assert packed.shape == (1, 3, 112, 14 * cols)
+    cols = 4
+    assert packed.shape == (1, 3, k // cols * 14, 14 * cols)
     for i, site in enumerate(sites[0].tolist()):
         y, x = divmod(site, 37)
         r, c = divmod(i, cols)
@@ -139,3 +139,11 @@ def test_mask_rejects_corrupt_labels(kind):
     impl.kernel = lambda _: torch.full((1, 3, 5), 150, dtype=torch.uint8)
     with pytest.raises(ValueError):
         impl(torch.ones(1, 150, 3, 5))
+
+
+def test_no_silent_replay(kind):
+    impl = MaskEndpoint("cpu", kind, size=(2, 2))
+    impl.kernel = lambda _: torch.tensor([[[255, 0], [0, 0]]], dtype=torch.uint8)
+    with pytest.raises(ValueError, match="Partial"):
+        impl(torch.ones(1, 150, 2, 2))
+    assert impl.replays == 0

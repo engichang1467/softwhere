@@ -17,12 +17,14 @@ def compact_image(image, sites):
     if sites.device.type == "cpu" and ((sites < 0).any() or (sites >= 37 * 37).any()):
         raise ValueError("Invalid patch index")
     # Flatten (image row, patch column). Select 14 runs per patch.
-    width = sites.size(1) // 8
-    cols = sites.reshape(8, 1, width)
+    # Tall four-column tiles preserve the v6e convolution reduction order
+    # in the screen. Wider short tiles changed BF16 activations.
+    width = 4
+    cols = sites.reshape(-1, 1, width)
     offset = torch.arange(14, device=image.device)[None, :, None]
     rows = ((cols // 37) * 14 + offset) * 37 + cols % 37
     runs = image.reshape(1, 3, 518 * 37, 14).index_select(2, rows.flatten())
-    return runs.reshape(1, 3, 112, width * 14)
+    return runs.reshape(1, 3, -1, width * 14)
 
 
 def compact_projection(model, image, sites):
@@ -78,6 +80,7 @@ class MaskEndpoint:
         if kind not in KERNELS:
             raise ValueError("Unknown mask implementation")
         self.size = size
+        self.replays = 0
         self.kernel = maybe_compile(partial(KERNELS[kind], size=size), device,
                                     enable=compile, fullgraph=True, dynamic=False)
 
@@ -92,6 +95,9 @@ class MaskEndpoint:
         mask = output.cpu()
         label = int(mask.numpy().max())
         if label == 255:
+            if not (mask.numpy() == 255).all():
+                raise ValueError("Partial nonfinite sentinel")
+            self.replays += 1
             # A large but finite tensor can still produce a valid result.
             # Replay the original scan for this rare case, including its error.
             return _argmax_from_grid(scores, self.size, 1).to(torch.uint8).cpu()

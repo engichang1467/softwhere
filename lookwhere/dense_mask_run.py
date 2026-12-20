@@ -100,7 +100,7 @@ def authenticate(args, ctx, train, evaluation, cfg, groups):
     truth = reference(args.archives, source, seed) if ctx.is_main else None
     if role in ROLES:
         from .dense_mask_raw import verify_operators
-        verify_operators()
+        info["operators"] = verify_operators()
         if _checksum(Path(__file__).with_name("dense_mask_pack.py")) != SOURCE:
             raise ValueError("Unexpected lookup implementation")
         info.update(projection="compiled_lookup", pack_sha256=SOURCE, profile_by_rank=lookup_profiles(seed, role))
@@ -108,7 +108,7 @@ def authenticate(args, ctx, train, evaluation, cfg, groups):
         # Post-study diagnostics can only attach to the pinned historical passes.
         from .dense_mask_raw import MEASURED, verify_operators
         from .dense_mask_report import verify
-        verify_operators()
+        info["operators"] = verify_operators()
         if len(args.passes) != 2 or cfg["commit"] == MEASURED:
             raise ValueError("Expected a separate diagnostic with both historical passes")
         completed, _ = verify(args.archives, args.passes, MEASURED)

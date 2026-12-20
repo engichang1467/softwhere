@@ -42,9 +42,9 @@ def _remember(seen, key, value):
     pool.add(value)
 
 
-def _prepare(checks, seed, arm, seen, *, live=False, weight=False):
+def _prepare(checks, seed, arm, seen, *, live=False, weight=False, retention=False):
     tag = f"{arm}{seed}"
-    series = protocol(live, weight).series
+    series = protocol(live, weight, retention).series
     root = Path("personal") / f"{series}-{tag}" / f"credit-{seed}"
     identity = dict(seed=seed, arm=arm, role=arm if arm in ("smoke", "targets") else "train")
     _require(root.with_suffix(".status").is_file() and (root.parent / "confirmed.sha256").is_file(),
@@ -119,14 +119,14 @@ def _verify(row, reference, index, report, plots, seen):
                 monitor_metrics_sha256=_digest(report["monitor"]), figures=figures)
 
 
-def audit(checks: Path, output: Path, *, live=False, weight=False):
+def audit(checks: Path, output: Path, *, live=False, weight=False, retention=False):
     """Seal a fresh directory only after every cell, metric and file matches."""
     checks, output = Path(checks), Path(output)
     _require(not output.exists() and not output.is_symlink(), "Choose a fresh audit directory")
     seen = {}
-    study = protocol(live, weight)
-    if live or weight:
-        jobs = [_prepare(checks, seed, arm, seen, live=live, weight=weight)
+    study = protocol(live, weight, retention)
+    if live or weight or retention:
+        jobs = [_prepare(checks, seed, arm, seen, live=live, weight=weight, retention=retention)
                 for seed in (42, 43) for arm in study.cells]
     else:
         jobs = [_prepare(checks, seed, arm, seen) for seed, arm in CELLS]
@@ -158,7 +158,8 @@ def main():
     select_study(parser)
     args = parser.parse_args()
     os.umask(0o077)
-    result = audit(args.checks, args.output, live=args.live_study, weight=args.weight_study)
+    result = audit(args.checks, args.output, live=args.live_study, weight=args.weight_study,
+                   retention=args.retention_study)
     jobs = len(result["runs"])
     print(f"Verified {jobs} jobs, {4 * jobs} rank captures and {result['plots']} profile plots.")
 

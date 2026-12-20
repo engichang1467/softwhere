@@ -92,6 +92,16 @@ def _components(path, keys, scene_ids, seed):
     return labels
 
 
+def component_grid(archives: Path, keys, scene_ids, seed):
+    """Authenticate the complete component grid in the seed-specific order."""
+    group = Path(archives) / f"pr53-score{seed}"
+    cache = Path(archives) / "pr50"
+    if not cache.exists() and group.is_symlink():
+        # The pilot worktree links individual score groups into personal/.
+        cache = group.resolve(strict=True).parent / "pr50"
+    return _components(cache / f"input-{seed}.npz", keys, scene_ids, seed)
+
+
 def references(archives: Path, keys: list[str], scene_ids: list[str], seed: int) -> dict:
     """Return aligned K72 controls in the seed's original calibration order.
 
@@ -104,11 +114,7 @@ def references(archives: Path, keys: list[str], scene_ids: list[str], seed: int)
         raise ValueError("Expected seed 42/43, 2019 calibration images and 2010 linked scenes")
     group = Path(archives) / f"pr53-score{seed}"
     sites, counts = _score(group / f"budget-{seed}", list(keys), seed)
-    cache = Path(archives) / "pr50"
-    if not cache.exists() and group.is_symlink():
-        # The pilot worktree links individual score groups into personal/.
-        cache = group.resolve(strict=True).parent / "pr50"
-    labels = _components(cache / f"input-{seed}.npz", keys, scene_ids, seed)
+    labels = component_grid(archives, keys, scene_ids, seed)
     targets, visits = component_hits(labels, sites, budgets=dict.fromkeys(_METHODS, 72))
     hits = np.count_nonzero(visits, axis=2)
     populations = ((3, 1356, 10615), (6, 810, 8489))

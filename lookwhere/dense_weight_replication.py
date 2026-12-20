@@ -9,7 +9,7 @@ import numpy as np
 from . import dense_live_replication as audit
 from .dense_audit import digest
 from .dense_credit import BATCH, STEPS, fingerprint
-from .dense_credit_protocol import FROZEN, WEIGHT
+from .dense_credit_protocol import FROZEN, RETENTION, WEIGHT
 from .dense_credit_readback import _weight_scope
 from .dense_engine import _checksum
 from .dense_live_replication import _Job, _require
@@ -55,20 +55,28 @@ def _job(base, study, seed, arm, commit):
     history = _read(root / "history.json")
     if study == WEIGHT:
         _weight_scope(cfg, done["metrics"], history)
+    if study == RETENTION:
+        from .dense_retention_audit import verify_scope
+
+        verify_scope(cfg, done["metrics"], history)
     _require(set(history) == {role} and [r["index"] for r in history[role]] == list(range(STEPS)),
              "Incomplete or reordered history")
     return _Job(root, sha, done, history[role])
 
 
 def _receipts(a, b):
-    return dict(pr54_sha256=a.sha, pr56_sha256=b.sha)
+    return {"pr54_sha256": a.sha, b.cfg["study"] + "_sha256": b.sha}
 
 
-def _reset(a, b, train, keys, source, path):
+def _reset(a, b, train, keys, source, path, study=WEIGHT):
     # Normalize only the prospective study, registration and measured revision.
     commit = b.cfg["commit"]
-    expected = dict(a.cfg, study="pr56", commit=commit, registration_sha256=b.cfg["registration_sha256"],
+    expected = dict(a.cfg, study=study.series, commit=commit, registration_sha256=b.cfg["registration_sha256"],
                     inputs_sha256=digest(dict(source["config"], commit=commit)))
+    if study == RETENTION:
+        from .dense_retention_audit import CONFIG
+
+        expected.update(CONFIG)
     _require(a.cfg["inputs_sha256"] == digest(dict(source["config"], commit=audit._COMMIT))
              and a.cfg["train_order"] == digest([r.id for r in train])
              and a.cfg["calibration_order"] == digest(keys) and a.cfg["readout_sha256"] == _checksum(path)
@@ -81,11 +89,13 @@ def _reset(a, b, train, keys, source, path):
                 receipts=_receipts(a, b), readout_tensor_sha256=fingerprint(reader["probe"]))
 
 
-def _cache(a, b):
+def _cache(a, b, study=WEIGHT):
     result = audit._cache(a, b)
-    result["accepted56"] = result.pop("accepted55")
+    suffix = study.series[2:]
+    result["accepted" + suffix] = result.pop("accepted55")
     x, y = (data["exchange"] * data["replay"] == -1 for data in (a, b))
-    result.update(flips54=int(x.sum()), flips56=int(y.sum()),
+    result["flips" + suffix] = int(y.sum())
+    result.update(flips54=int(x.sum()),
                   flip_membership_changed=int(np.count_nonzero(x != y)))
     return result
 
@@ -123,7 +133,8 @@ def _compare_fit(jobs, teachers, caches, keys, scenes, readout):
         _verify_fit(job, teacher, full)
     a, b = jobs
     history = audit._history(a.history, b.history)
-    history["active56"] = history.pop("active55")
+    name = b.cfg["study"]
+    history["active" + name[2:]] = history.pop("active55")
     del history["shadow_resets"]
     head = audit._head(audit._checkpoint(a), audit._checkpoint(b))
     x, old = audit._evaluation(a, keys, scenes, readout)
@@ -133,37 +144,43 @@ def _compare_fit(jobs, teachers, caches, keys, scenes, readout):
     evaluation = audit._identity(x, y)
     quality = audit._quality(x, y, scenes)
     for k, row in quality.items():
-        row["pr56"] = row.pop("pr55")
-        _require(all(math.isclose(row[name], job.done["metrics"][f"eval/{k}_pct"], rel_tol=1e-12)
-                     for name, job in (("pr54", a), ("pr56", b))), "Wrong evaluation summary")
-    frozen = {k: dict(pr54=a.done["metrics"][k], pr56=b.done["metrics"][k])
+        row[name] = row.pop("pr55")
+        _require(all(math.isclose(row[key], job.done["metrics"][f"eval/{k}_pct"], rel_tol=1e-12)
+                     for key, job in (("pr54", a), (name, b))), "Wrong evaluation summary")
+    frozen = {k: {"pr54": a.done["metrics"][k], name: b.done["metrics"][k]}
               for k in ("train/matched_slots", "eval/changed_sets", "eval/changed_orders", "eval/mean_changed_sites")}
     _require(all(type(v) in (int, float) and math.isfinite(v) for r in frozen.values() for v in r.values()),
              "Invalid frozen reference summary")
     if not evaluation["changed_images"]["sites"]:
-        _require(all(r["pr54"] == r["pr56"] for k, r in frozen.items() if k.startswith("eval/")),
+        _require(all(r["pr54"] == r[name] for k, r in frozen.items() if k.startswith("eval/")),
                  "Identical layouts with inconsistent frozen comparisons")
     exact = history["exact"] and head["exact"] and evaluation["exact"]
     return dict(exact=exact, receipts=_receipts(a, b), history=history, head=head,
                 evaluation=evaluation, quality=quality, frozen=frozen)
 
 
-def replication(base: Path, prior: Path, measured: str) -> dict:
-    """Compare PR #56 and #54 from their respective private personal/ roots.
+def replication(base: Path, prior: Path, measured: str, *, retention=False) -> dict:
+    """Compare common PR #56 or #57 controls with #54 from their respective private personal/ roots.
 
     A wrong identity or incomplete receipt fails closed. Numerical drift is
-    descriptive, with PR #56 minus #54 scene-paired 95% intervals in pp.
-    This optional check has no role in the weight-study decision.
+    descriptive, with new minus #54 scene-paired 95% intervals in pp.
+    This check is separate from the primary decision.
     """
     from .dense_credit_report import _common
 
+    study = RETENTION if retention else WEIGHT
+    shared = ("control",) if retention else _ARMS
+    if retention:
+        from .dense_credit_public import PINS
+
+        _require(measured == PINS[study.series], "Unregistered retention revision")
     _require(isinstance(measured, str) and re.fullmatch("[0-9a-f]{40}", measured)
-             and measured not in (audit._COMMIT, audit.LIVE_MEASURED), "Expected measured PR #56 SHA")
+             and measured not in (audit._COMMIT, audit.LIVE_MEASURED), "Expected measured study SHA")
     groups = load_overlap(base / "ade-neighbors", audit=base / "ade-audit")
     by_seed, seen = {}, set()
     for seed in (42, 43):
         def jobs(arm):
-            pair = (_job(prior, FROZEN, seed, arm, audit._COMMIT), _job(base, WEIGHT, seed, arm, measured))
+            pair = (_job(prior, FROZEN, seed, arm, audit._COMMIT), _job(base, study, seed, arm, measured))
             for job in pair:
                 run = job.done["run_id"]
                 _require(isinstance(run, str) and run and run not in seen, "Duplicate replication job")
@@ -173,12 +190,18 @@ def replication(base: Path, prior: Path, measured: str) -> dict:
         teachers = jobs("targets")
         train, keys, scenes, source = _common(base, groups, seed)
         path = base / f"pr44-rfast{seed}" / f"pilot-{seed}" / "readout.pt"
-        reset = _reset(*teachers, train, keys, source, path)
+        reset = _reset(*teachers, train, keys, source, path, study)
+        if retention:
+            from .dense_retention_cache import finalize
+
+            record = _read(teachers[1].root / "labels.json")
+            _require(finalize(teachers[1].root, train, record["common"]) == record["anchors"],
+                     "Inconsistent initial anchor receipts")
         caches = [audit._labels(t, train)["full"] for t in teachers]
-        full = _cache(*caches)
+        full = _cache(*caches, study)
         arms = {arm: _compare_fit(jobs(arm), teachers, caches, keys, scenes, reset["readout_tensor_sha256"])
-                for arm in _ARMS}
+                for arm in shared}
         exact = full["exact"] and all(r["exact"] for r in arms.values())
         by_seed[str(seed)] = dict(reset=reset, cache=dict(full=full), arms=arms, exact=exact)
-    return dict(pr54_commit=audit._COMMIT, pr56_commit=measured, by_seed=by_seed,
-                exact=all(r["exact"] for r in by_seed.values()))
+    return {"pr54_commit": audit._COMMIT, study.series + "_commit": measured,
+            "by_seed": by_seed, "exact": all(r["exact"] for r in by_seed.values())}

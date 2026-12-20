@@ -66,13 +66,13 @@ def _verify_monitor(root, *, smoke):
         require(len(unique) > 1, "Invariant four-chip monitor stream")
 
 
-def job(seed, arm, checks, *, live=False, weight=False):
+def job(seed, arm, checks, *, live=False, weight=False, retention=False):
     tag = f"{arm}{seed}"
-    study = protocol(live, weight)
+    study = protocol(live, weight, retention)
     series, commit = study.series, PINS[study.series]
     root = Path(f"personal/{series}-{tag}/credit-{seed}")
     cfg = _read(root / "run.json")
-    if weight:
+    if weight or retention:
         _verify_monitor(root, smoke=arm == "smoke")
     require(root.with_suffix(".status").read_text().strip() == "0"
             and (root.parent / "confirmed.sha256").is_file(), "Incomplete launcher")
@@ -129,6 +129,13 @@ def label_evidence(root, done, train, cfg):
     require(digest(record) == done["labels_sha256"] and all(cfg[k] == v for k, v in common.items()),
             "Different paired preparation")
     blocks = [cached(root, r, rank_order(train, r, STEPS), common)[0] for r in range(4)]
+    if common.get("study") == "pr57":
+        from .dense_retention_cache import finalize
+
+        require(record["anchors"] == finalize(root, train, common), "Different anchor support")
+        for block in blocks:
+            for name in ("anchor_sites", "anchor_logp", "anchor_mass", "shuffled_mass", "anchor_count"):
+                del block[name]
     history = _read(root / "history.json")["targets"]
     require(check_labels(train, blocks, history) == cfg["seed"], "Target decision seed mismatch")
     active, flips = {}, {}
@@ -153,13 +160,17 @@ def _optimizer(groups):
         maximize=False).items()), "Optimizer differs from registration")
 
 
-def _curves(history, *, weight=False):
+def _curves(history, *, weight=False, retention=False):
     fields = {"index", "active", "step_matches", "pixels", "seconds", "wait",
               "task_ce", "pair_loss", "grad_norm"}
     if weight:
         from .dense_weight_audit import WEIGHT_FIELDS
 
         fields.update(WEIGHT_FIELDS)
+    if retention:
+        from .dense_retention_audit import FIELDS
+
+        fields.update(FIELDS)
     result = {}
     for arm, rows in history.items():
         require(all(set(row) == fields | {"unix"} and all(
@@ -201,7 +212,13 @@ def verify_fit(root, done, record, keys, scenes, active):
             and proof == collect_evaluation(root, keys, scenes, seed)
             and all(metrics[k] == v for k, v in proof["metrics"].items()), "Wrong calibration evidence")
     curves = _read(root / "history.json")["train"]
-    if arm.startswith("live_"):
+    if cfg.get("study") == "pr57":
+        from .dense_retention_audit import PROTECT, check_rows
+
+        counts = record["anchors"]["counts"]
+        check_rows(arm, curves, counts)
+        expected = counts if arm in PROTECT else [0] * STEPS
+    elif arm.startswith("live_"):
         expected = [row["accepted"] if i % 8 == 0 else 0 for i, row in enumerate(curves)]
     else:
         expected = ([0] * STEPS if arm == "control" else active["primary" if arm in ("exchange", "replay") else "full"])
@@ -224,10 +241,10 @@ def _common(base, groups, seed):
     return train, keys, [source["scenes"][k] for k in keys], source
 
 
-def _check_history(history, receipts, *, live=False, weight=False):
+def _check_history(history, receipts, *, live=False, weight=False, retention=False):
     """Match the predeclared order and per-update valid pixel counts."""
     reference = history["control"]
-    for arm in protocol(live, weight).arms:
+    for arm in protocol(live, weight, retention).arms:
         curve = history[arm]
         require(len(curve) == STEPS and all(
             a["pixels"] == b["pixels"] for a, b in zip(curve, reference, strict=True)),
@@ -244,6 +261,13 @@ def _check_history(history, receipts, *, live=False, weight=False):
                      ("pair_loss", sum(x["pair_loss"] * x["active"] for x in curve) / max(1, active)),
                      ("matched_slots", sum(x["step_matches"] for x in curve) / (BATCH * STEPS))):
             require(math.isclose(v, metrics["train/" + k], rel_tol=1e-12), "Wrong history summary")
+    if retention:
+        for arm in ("combined", "shuffled"):
+            require(history[arm][0]["soft_loss"] == history["metric"][0]["soft_loss"],
+                    "Different starting soft IoU")
+        for arm in ("protect", "combined", "shuffled"):
+            require(history[arm][0]["anchor_cost"] == 0, "Anchor penalty at initialization")
+        return
     if weight:
         # Unweighted first-step equality is checked by the weight audit.
         return
@@ -264,8 +288,10 @@ def _scores(a):
     return result
 
 
-def _statistics(live, weight):
-    if weight:
+def _statistics(live, weight, retention=False):
+    if retention:
+        from . import dense_retention_stats as stats
+    elif weight:
         from . import dense_weight_stats as stats
     elif live:
         from . import dense_live_stats as stats
@@ -274,17 +300,17 @@ def _statistics(live, weight):
     return stats
 
 
-def assemble(seed, checks, *, live=False, weight=False):
-    study = protocol(live, weight)
-    stats = _statistics(live, weight)
+def assemble(seed, checks, *, live=False, weight=False, retention=False):
+    study = protocol(live, weight, retention)
+    stats = _statistics(live, weight, retention)
     treatments, commit = study.arms, PINS[study.series]
     base = Path("personal")
     groups = load_overlap(base / "ade-neighbors", audit=base / "ade-audit")
     train, keys, scenes, source = _common(base, groups, seed)
     arms = references(base, keys, scenes, seed)
     trials, history, bounds = {}, {}, {}
-    _, trials["smoke"] = job(seed, "smoke", checks, live=live, weight=weight)
-    root, trials["targets"] = job(seed, "targets", checks, live=live, weight=weight)
+    _, trials["smoke"] = job(seed, "smoke", checks, live=live, weight=weight, retention=retention)
+    root, trials["targets"] = job(seed, "targets", checks, live=live, weight=weight, retention=retention)
     done = trials["targets"]["done"]
     cfg = done["config"]
     require(cfg["train_order"] == digest([r.id for r in train])
@@ -299,26 +325,37 @@ def assemble(seed, checks, *, live=False, weight=False):
 
     order = treatments if seed == 42 else treatments[::-1]
     for arm in order:
-        root, trials[arm] = job(seed, arm, checks, live=live, weight=weight)
+        root, trials[arm] = job(seed, arm, checks, live=live, weight=weight, retention=retention)
         arms[arm], history[arm] = verify_fit(root, trials[arm]["done"], record, keys, scenes, active)
         curve = history[arm]
         bounds[arm] = [curve[0]["unix"] - curve[0]["seconds"], curve[-1]["unix"]]
         print(f"Verified {arm} {seed}", flush=True)
-    _check_history(history, trials, live=live, weight=weight)
+    _check_history(history, trials, live=live, weight=weight, retention=retention)
     scores = {k: _scores(v) for k, v in arms.items()}
     for arm in treatments:
         for key, value in scores[arm].items():
             require(math.isclose(value, trials[arm]["done"]["metrics"]["eval/" + key + "_pct"],
                                  rel_tol=1e-12), "Changed calibration metric")
-    contrasts = stats.compare(arms, scenes)
-    diagnostic = stats.mechanism if live or weight else mechanism
-    diag = diagnostic({k: arms[k] for k in treatments}, scenes, seed)
+    trained = {k: arms[k] for k in treatments}
+    extra = {}
+    if retention:
+        from .dense_credit_mechanism import observed_panel
+        from .dense_credit_reference import component_grid
+
+        labels = component_grid(base, keys, scenes, seed)
+        extra["anchors"] = record["anchors"]["summary"]
+        extra["transitions"] = stats.transitions(arms, labels)
+        contrasts = stats.compare(arms, scenes, labels)
+        diag = observed_panel(trained, seed, treatments)
+    else:
+        contrasts = stats.compare(arms, scenes)
+        diagnostic = stats.mechanism if live or weight else mechanism
+        diag = diagnostic(trained, scenes, seed)
     for arm in treatments:
         for key in ("signed_margin", "agreed", "margin_ties"):
             require(math.isclose(diag["arms"][arm][key], trials[arm]["done"]["metrics"]["eval/" + key],
                                  rel_tol=1e-7, abs_tol=1e-9), "Changed diagnostic")
     # Withhold timestamps and every observation that could identify an image.
-    extra = {}
     if live:
         from .dense_live_report import diagnostics
 
@@ -327,19 +364,19 @@ def assemble(seed, checks, *, live=False, weight=False):
         from .dense_weight_audit import diagnostics
 
         extra["weight"] = diagnostics(history, active["full"], flips["full"])
-    curves = _curves(history, weight=weight)
+    curves = _curves(history, weight=weight, retention=retention)
     return dict(jobs=trials, score=scores, contrasts=contrasts, diagnostics=diag, order=list(order),
                 labels={k: record[k] for k in ("primary", "full")},
                 active=active, flips=flips, history=curves, **extra), list(bounds.values())
 
 
-def analyze(checks, *, live=False, weight=False):
-    study = protocol(live, weight)
-    stats = _statistics(live, weight)
+def analyze(checks, *, live=False, weight=False, retention=False):
+    study = protocol(live, weight, retention)
+    stats = _statistics(live, weight, retention)
     count = len(SEEDS) * len(study.cells)
     results, limits, jobs = {}, [], []
     for seed in SEEDS:
-        panel, spans = assemble(seed, checks, live=live, weight=weight)
+        panel, spans = assemble(seed, checks, live=live, weight=weight, retention=retention)
         limits.extend(spans)
         results[seed] = panel
         jobs.extend(panel["jobs"].values())
@@ -359,7 +396,8 @@ def main():
     select_study(parser)
     args = parser.parse_args()
     require(not args.output.exists(), "Choose a new evidence path")
-    write_json(args.output, analyze(args.checks, live=args.live_study, weight=args.weight_study))
+    write_json(args.output, analyze(args.checks, live=args.live_study, weight=args.weight_study,
+                                retention=args.retention_study))
 
 
 if __name__ == "__main__":

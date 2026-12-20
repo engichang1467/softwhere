@@ -65,11 +65,11 @@ class Mechanism(TypedDict):
     contrasts: dict[str, Contrast]
 
 
-def _panel(arms, seed):
-    if not isinstance(arms, Mapping) or set(arms) != set(_ARMS):
+def _panel(arms, seed, names=_ARMS):
+    if not isinstance(arms, Mapping) or set(arms) != set(names):
         raise ValueError("Expected exactly the five trained credit arms")
     reference = None
-    for name in _ARMS:
+    for name in names:
         row = arms[name]
         if not isinstance(row, Mapping):
             raise ValueError("Expected a loaded evaluation per arm")
@@ -88,7 +88,7 @@ def _panel(arms, seed):
             raise ValueError("Invalid or off-panel margins")
         if not isinstance(sites, np.ndarray) or sites.shape != (_IMAGES, K):
             raise ValueError("Expected one ordered K72 layout per image")
-    for name in _ARMS:
+    for name in names:
         require_d2(arms[name]["sites"])
     return reference
 
@@ -129,6 +129,28 @@ def _intervals(scene, keep, values, draws):
     return np.quantile(estimates, [.025, .975], axis=0).T.tolist()
 
 
+def _summaries(arms, seed, names):
+    signs = _panel(arms, seed, names)
+    keep = signs != 0
+    confirmed = int(keep.sum())
+    summaries: dict[str, ArmSummary] = {}
+    values = {}
+    for name in names:
+        signed = signs * arms[name]["margins"].astype(np.float64)
+        chosen = signed[keep]
+        agreed = int((chosen > 0).sum())
+        summaries[name] = dict(agreed=agreed, margin_ties=int((chosen == 0).sum()),
+                               agreement_pct=100 * agreed / confirmed, signed_margin=float(chosen.mean()))
+        values[name] = np.column_stack((100.0 * (signed > 0), signed))
+    return keep, confirmed, summaries, values
+
+
+def observed_panel(arms, seed, names):
+    """Audit the PR53 diagnostic on a different arm set without reusing PR54 contrasts."""
+    keep, confirmed, summaries, _ = _summaries(arms, seed, names)
+    return dict(seed=seed, images=len(keep), confirmed=confirmed, arms=summaries)
+
+
 def mechanism(arms: Mapping[str, Mapping[str, np.ndarray]], scene_ids: Sequence[str],
               seed: int, *, draws: int = 20_000) -> Mechanism:
     """Summarize one seed's aligned load_evaluation outputs without pooling fits.
@@ -153,19 +175,7 @@ def mechanism(arms: Mapping[str, Mapping[str, np.ndarray]], scene_ids: Sequence[
     if len(unique) != _SCENES:
         raise ValueError("Expected 2,010 distinct scenes")
 
-    signs = _panel(arms, seed)
-    keep = signs != 0
-    confirmed = int(keep.sum())
-    summaries: dict[str, ArmSummary] = {}
-    values = {}
-    for name in _ARMS:
-        signed = signs * arms[name]["margins"].astype(np.float64)
-        chosen = signed[keep]
-        agreed = int((chosen > 0).sum())
-        summaries[name] = dict(agreed=agreed, margin_ties=int((chosen == 0).sum()),
-                               agreement_pct=100 * agreed / confirmed, signed_margin=float(chosen.mean()))
-        values[name] = np.column_stack((100.0 * (signed > 0), signed))
-
+    keep, confirmed, summaries, values = _summaries(arms, seed, _ARMS)
     bounds = _intervals(scene, keep, values, draws)
     contrasts: dict[str, Contrast] = {}
     for j, (a, b) in enumerate(_PAIRS):

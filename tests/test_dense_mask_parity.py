@@ -34,6 +34,7 @@ def test_even_void_pixels_and_feature_changes_invalidate_parity():
         ("compile", "screen"), ("projection", "projection"),
         ("order", "order"), ("signature", "signature"),
     ]],
+    ("pack", ["--seed", "42", "--compile"], "42 pack"),
     *[("run", ["--seed", "43", "--role", role], f"43 {role}")
       for role in ["smoke", "parity", "diagnose", "raw", "stages", "A", "B",
                    *(f"P{i}" for i in range(8))]],

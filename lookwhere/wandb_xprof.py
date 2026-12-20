@@ -227,6 +227,7 @@ def _launch_metadata() -> dict[str, str]:
                    if script.endswith(".py") and (_REPO_ROOT / folder / script).is_file()), None)
     screen = worker == "lookwhere/dense_mask_screen.py"
     mask = worker == "lookwhere/dense_mask_run.py"
+    packing = worker == "lookwhere/dense_mask_pack.py"
     physical = worker == "lookwhere/dense_physical_run.py"
     gap = worker == "lookwhere/dense_gap_run.py"
     hybrid = worker == "lookwhere/dense_hybrid_run.py"
@@ -242,6 +243,9 @@ def _launch_metadata() -> dict[str, str]:
         if token == "--":
             break
         key, equals, value = token.partition("=")
+        if packing and token == "--compile":
+            args.append(token)
+            continue
         if screen and token in {"--compile", "--projection", "--order", "--signature"}:
             args.append(token)
             continue
@@ -253,9 +257,9 @@ def _launch_metadata() -> dict[str, str]:
             continue
         if not equals and index + 1 < len(sys.argv):
             value = sys.argv[index + 1]
-        if mask or screen:
-            if mask and ((key == "--role" and re.fullmatch("smoke|parity|diagnose|raw|stages|A|B|P[0-7]", value))
-                         or (key == "--seed" and value in ("42", "43"))):
+        if mask or screen or packing:
+            if (mask and (key == "--role" and re.fullmatch("smoke|parity|diagnose|raw|stages|A|B|P[0-7]", value))
+                    or ((mask or packing) and key == "--seed" and value in ("42", "43"))):
                 if key not in args:
                     args.extend((key, value))
             continue
@@ -272,7 +276,9 @@ def _launch_metadata() -> dict[str, str]:
     meta = {}
     if worker:
         entry = ["-m", "lookwhere.dense_replay"] if dense else [worker]
-        if mask or screen:
+        if packing:
+            entry = ["-m", "lookwhere.dense_mask_pack"]
+        elif mask or screen:
             entry = ["-m", "lookwhere.dense_mask_screen" if screen else "lookwhere.dense_mask_run"]
         if gap or physical:
             entry = ["-m", "lookwhere.dense_physical_run" if physical else "lookwhere.dense_gap_run"]
@@ -291,6 +297,8 @@ def _launch_metadata() -> dict[str, str]:
     elif screen and launcher == "tpu/run_mask_projection.sh":
         mode = next((flag[2:] for flag in args if flag != "--compile"), "screen")
         meta["launch_command"] = f"./{launcher} {mode}"
+    elif packing and launcher == "tpu/run_mask_projection.sh" and "--seed" in args:
+        meta["launch_command"] = f"./{launcher} " + args[args.index("--seed")+1] + " pack"
     elif mask and launcher == "tpu/run_mask_projection.sh" and "--role" in args and "--seed" in args:
         meta["launch_command"] = f"./{launcher} " + args[args.index("--seed")+1] + " " + args[args.index("--role")+1]
     elif "--seed" in args and ((gap and launcher == "tpu/run_gap_feasibility.sh")

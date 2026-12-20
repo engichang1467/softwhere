@@ -264,3 +264,58 @@ absent instead of counting a zero-duration operation.
   requests, recipient IDs, per-class arrays, model weights, inputs, host
   bindings, private paths and environment files on the authorized host.
   Inspect the aggregate inventory and verify remote bytes against SHA-256.
+
+## Separate component test after the main publication
+
+The [packing test](https://github.com/engichang1467/softwhere/pull/52#issuecomment-7882898331)
+has its own decision rule. It cannot change the failed four-session outcome.
+Proceed only after a successful raw audit and all 32 required paired
+device markers. The observed outer ATen medians were 259.6 µs for 64 patches
+and 252.9 µs for 72 patches. Both widths added a median of 14 calls.
+
+Download the [published aggregates](https://github.com/engichang1467/softwhere/tree/53507e08940ed1f419f0150dada30ff4c04cf3a9/pr-52/mask-projection) to `personal/pr52/release` or use the authenticated host copy.
+Run both the table reconstruction and the separate raw and artifact checks.
+
+```bash
+(cd personal/pr52/release && sha256sum --check --quiet SHA256SUMS)
+uv run --no-sync python personal/pr52/release/check.py
+uv run --no-sync python -m lookwhere.dense_mask_pack_gate personal/pr52/release
+```
+
+The latter fails on a raw mismatch or duplicated XPlane and reconciles artifact
+sizes before permitting the additional component diagnostic.
+Use the same frozen inputs, software and VM. The model loads from the same
+archives as the original replay. New synthetic images and site orders are
+generated on the cloud host. The compiled function covers only the 1,369 × 14
+row lookup, gather, transpose and FP32 packing. Keep BF16 projection and
+positional addition eager. Every rank receives its own HLO directory on
+private scratch space. Use two fresh run groups.
+
+```bash
+export SOFTWHERE_SCRATCH="$HOME/softwhere-stage44/scratch"
+export SOFTWHERE_PACK_HLO=1 TORCH_LOGS=recompiles,graph_breaks
+for seed in 42 43; do
+    WANDB_GROUP=replication52-pack$seed ./tpu/run_mask_projection.sh "$seed" pack
+done
+```
+
+Compare 102 synthetic inputs for each rank, width and seed before any timing.
+Require bitwise agreement of FP32 columns, BF16 projections and positioned
+features. Confirm one static graph for each width per rank, with distinct
+site shapes and gathered FP32 results of shape [K, 3584] in the private
+compiler dumps. Check for graph breaks, CPU fallback and recompilation after
+specialization. A width change during initial specialization is expected.
+Use the same ordered physical chips and one boot, alternating width order
+across ranks and seeds.
+
+Each timed operation starts after device synchronization with the FP32 image
+and sites already on the chip. End after positional addition, site selection
+and synchronization, before prefix concatenation. Check the timed results
+outside the clock. Exclude six warmups per chip and width. Measure 16 blocks
+of six fresh inputs. Each block uses all six orders of dense, eager WHC256
+and compiled lookup. Require at least 5% lower pooled median on the 96 inputs
+and 13 strict wins in 16 block medians against each control for every width,
+chip and seed. A per-seed `screen/pass` checks timing and numerical conditions.
+For a positive overall decision require both confirmed receipts, all 32 paired
+comparisons and the separate compiler checks. Synthetic component time never
+substitutes for host-to-mask latency.

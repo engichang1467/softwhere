@@ -16,6 +16,10 @@ if [[ $# == 1 && $1 =~ ^(screen|projection|order|signature)$ ]]; then
   args=(-m lookwhere.dense_mask_screen)
   if [[ $1 == screen ]]; then args+=(--compile); else args+=("--$1"); fi
   marker=metrics
+elif [[ $# == 2 && $1 =~ ^4[23]$ && $2 == pack ]]; then
+  name="mask-$1"
+  args=(-m lookwhere.dense_mask_pack --seed "$1" --compile)
+  marker=complete
 else
   [[ $# == 2 && $1 =~ ^4[23]$ && $2 =~ ^(smoke|parity|diagnose|raw|stages|A|B|P[0-7])$ ]]
   name="mask-$1"

@@ -144,6 +144,10 @@ def load_dotenv_files(extra_paths: list[str | Path] | None = None) -> list[Path]
             if (os.getenv("SOFTWHERE_LAUNCHER") in {"tpu/run_gap_feasibility.sh", "tpu/run_physical_replay.sh"}
                     and key.upper() in {"WANDB_RUN_ID", "WANDB_RESUME", "WANDB_NAME"}):
                 continue
+            if (os.getenv("SOFTWHERE_LAUNCHER") == "tpu/run_mask_projection.sh"
+                    and key.upper() in {"WANDB_RUN_ID", "WANDB_RESUME", "WANDB_NAME", "WANDB_TAGS",
+                                        "WANDB_NOTES", "SOFTWHERE_MAKE_TARGET"}):
+                continue
             if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
                 val = val[1:-1]
             os.environ.setdefault(key, val)
@@ -222,6 +226,8 @@ def _launch_metadata() -> dict[str, str]:
     # Workers can run from an output directory or be invoked with an absolute path.
     worker = next((f"{folder}/{script}" for folder in ("lookwhere", "tools", "tpu")
                    if script.endswith(".py") and (_REPO_ROOT / folder / script).is_file()), None)
+    screen = worker == "lookwhere/dense_mask_screen.py"
+    mask = worker == "lookwhere/dense_mask_run.py"
     physical = worker == "lookwhere/dense_physical_run.py"
     gap = worker == "lookwhere/dense_gap_run.py"
     hybrid = worker == "lookwhere/dense_hybrid_run.py"
@@ -237,6 +243,9 @@ def _launch_metadata() -> dict[str, str]:
         if token == "--":
             break
         key, equals, value = token.partition("=")
+        if screen and token == "--compile":
+            args.append(token)
+            continue
         if physical and token == "--reference":
             args.append(token)
             continue
@@ -247,6 +256,7 @@ def _launch_metadata() -> dict[str, str]:
             value = sys.argv[index + 1]
         if ((dense and key == "--change" and dense_mode == "speed"
              and value in {"transport", "index", "memory", "combined", "trace-core", "trace-retained"})
+                or (mask and key == "--role" and re.fullmatch("smoke|parity|A|B|P[0-7]", value))
                 or (physical and key == "--audit" and value in {"C", "D"})
                 or (replay and key == "--study" and value in {"ownership", "border", "ranked"})
                 or (replay and key == "--role" and value in {"score", "single", "same", "rotate"})
@@ -258,6 +268,8 @@ def _launch_metadata() -> dict[str, str]:
     meta = {}
     if worker:
         entry = ["-m", "lookwhere.dense_replay"] if dense else [worker]
+        if mask or screen:
+            entry = ["-m", "lookwhere.dense_mask_screen" if screen else "lookwhere.dense_mask_run"]
         if gap or physical:
             entry = ["-m", "lookwhere.dense_physical_run" if physical else "lookwhere.dense_gap_run"]
         if hybrid or replay:
@@ -272,6 +284,10 @@ def _launch_metadata() -> dict[str, str]:
         r"|benchmark-imagenet(?:-smoke|-batch|-sync|-prefetch|-compile|-profile)?", target
     ):
         meta["launch_command"] = f"make {target}"
+    elif screen and launcher == "tpu/run_mask_projection.sh":
+        meta["launch_command"] = f"./{launcher} screen"
+    elif mask and launcher == "tpu/run_mask_projection.sh" and "--role" in args and "--seed" in args:
+        meta["launch_command"] = f"./{launcher} " + args[args.index("--seed")+1] + " " + args[args.index("--role")+1]
     elif "--seed" in args and ((gap and launcher == "tpu/run_gap_feasibility.sh")
                               or (physical and launcher == "tpu/run_physical_replay.sh")):
         seed = args[args.index("--seed") + 1]

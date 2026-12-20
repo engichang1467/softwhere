@@ -13,7 +13,7 @@ from pathlib import Path
 import re
 from tempfile import mkdtemp
 
-from .dense_credit_protocol import STUDIES, WEIGHT
+from .dense_credit_protocol import RETENTION, STUDIES, WEIGHT
 
 
 _EVIDENCE = ("metrics.json", "config.json", "profiles.json", "history.json")
@@ -107,6 +107,8 @@ def _local(root):
              and cfg["world_size"] == 4 and re.fullmatch("[0-9a-f]{40}", cfg["commit"]),
              "Invalid credit configuration")
     # A missing --weight-study otherwise selects PR54 for shared arm names.
+    if root.parent.name.startswith("pr57-"):
+        _require(study == RETENTION, "Wrong study for PR57 group")
     if root.parent.name.startswith("pr56-"):
         _require(study == WEIGHT, "Wrong study for PR56 group")
     match = _RUN.fullmatch(done["url"])
@@ -119,20 +121,27 @@ def _local(root):
     stored = _json(root, "metrics.json")
     _require(_digest(stored) in (_digest(metrics), _digest(dict(config=cfg, metrics=metrics))),
              "Local metrics mismatch")
-    if study == WEIGHT or "history_sha256" in done:
+    if study in (WEIGHT, RETENTION) or "history_sha256" in done:
         _require(done.get("history_sha256") == _sha(files["history.json"]), "Invalid history checksum")
     names = [f"credit-{seed}-{arm}-{match[2]}", f"xprof-{match[2]}"]
     _require(done.get("artifacts", names) == names, "Wrong recorded artifact names")
     # The shell finalizes its receipt only after both torchrun and Ray exit.
     status = root.with_suffix(".status")
     seal = root.parent / "confirmed.sha256"
-    if study == WEIGHT or status.exists() or seal.exists():
+    if study in (WEIGHT, RETENTION) or status.exists() or seal.exists():
         fields = _file(root.parent, seal).read_text().strip().split(maxsplit=1)
         _require(len(fields) == 2, "Malformed launcher confirmation")
         checksum, filename = fields
         _require(Path(filename).resolve() == (root / "complete.json").resolve()
                  and checksum == _sha(root / "complete.json")
                  and _file(root.parent, status).read_text().strip() == "0", "Unconfirmed launcher exit")
+    if study == RETENTION:
+        from .dense_retention_audit import verify_scope
+
+        verify_scope(cfg, metrics, _json(root, "history.json"))
+        _require(_sha(_file(root, root / "monitor.jsonl"))
+                 == _file(root.parent, root.parent / "monitor.sha256").read_text().strip(),
+                 "Changed local telemetry")
     if study == WEIGHT:
         _weight_scope(cfg, metrics, _json(root, "history.json"))
         _file(root, root / "monitor.jsonl")
@@ -203,11 +212,11 @@ def _history(run, root, cfg):
              and all(len(rows) == cfg["steps"] for rows in history.values()), "Invalid history lengths")
     counts = dict.fromkeys(expected, 0)
     for row in run.scan_history():
-        if cfg.get("study") == WEIGHT.series:
+        if cfg.get("study") in (WEIGHT.series, RETENTION.series):
             logged = [k for k, prefix in stages.items() if row.get(prefix + "/index") is not None]
             if logged:
                 pending = [k for k in stages if k in expected and counts[k] < cfg["steps"]]
-                _require(logged == pending[:1], "Unexpected PR56 history stage")
+                _require(logged == pending[:1], "Unexpected PR56/57 history stage")
         for key in expected:
             prefix = stages[key] + "/"
             if row.get(prefix + "index") is None:
@@ -271,7 +280,7 @@ def verify(root: Path, destination: Path) -> dict:
     try:
         done, entity, files = _local(root)
         cfg, run_id = done["config"], done["run_id"]
-        weight = cfg.get("study") == WEIGHT.series
+        weight = cfg.get("study") in (WEIGHT.series, RETENTION.series)
         if weight:
             from tpu.validate_credit_monitor import coverage
 

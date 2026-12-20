@@ -61,6 +61,10 @@ def finalize(root, train, common):
     primary = [subset(x, np.arange(len(x["status"])) // LOCAL % 8 == 0) for x in parts]
     full = join(parts)
     decision = dict(common=common, shards=pins, full=summarize(full), primary=summarize(join(primary)))
+    if common.get("study") == "pr57":
+        from .dense_retention_cache import finalize as finalize_anchors
+
+        decision["anchors"] = finalize_anchors(root, train, common)
     write_json(root / "labels.json", decision)
     return decision
 
@@ -82,4 +86,9 @@ def cached(root: Path, rank, keys, common):
     path = root / f"decisions-{rank}.npz"
     if _checksum(path) != decision["shards"][rank]:
         raise ValueError("Changed private decision cache")
-    return _load(path, rank, keys, common), decision
+    data = _load(path, rank, keys, common)
+    if common.get("study") == "pr57":
+        from .dense_retention_cache import load
+
+        data.update(load(root, rank, keys, common, decision))
+    return data, decision

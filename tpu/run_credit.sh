@@ -15,7 +15,14 @@ export WANDB_LOG_XPROF_ARTIFACT=true
 [[ ( $# == 2 || $# == 3 ) && $1 =~ ^4[23]$ ]]
 name="credit-$1"
 args=(-m lookwhere.dense_credit_run --seed "$1" --arm "$2")
-if [[ $# == 3 && $3 == --weight-study ]]; then
+case ${WANDB_GROUP:-} in
+  pr56-*) [[ ${3:-} == --weight-study ]] || exit 2 ;;
+  pr57-*) [[ ${3:-} == --retention-study ]] || exit 2 ;;
+esac
+if [[ $# == 3 && $3 == --retention-study ]]; then
+  [[ $2 =~ ^(smoke|targets|control|metric|protect|combined|shuffled)$ ]]
+  args+=(--retention-study)
+elif [[ $# == 3 && $3 == --weight-study ]]; then
   [[ $2 =~ ^(smoke|targets|control|exchange1|replay1|(uniform|flip)_(exchange|replay))$ ]]
   args+=(--weight-study)
 elif [[ $# == 3 ]]; then
@@ -65,7 +72,7 @@ stop_monitor() {
   wait "$observer" 2>/dev/null || true
 }
 trap 'stop_monitor; stop_head || true' EXIT
-if [[ ${3:-} == --weight-study ]]; then
+if [[ ${3:-} == --weight-study || ${3:-} == --retention-study ]]; then
   credit_monitor_gate ready "$out/monitor.jsonl" "${CREDIT_PANE:-softwhere:0.1}"
   kill -0 "$observer" 2>/dev/null || { echo "Monitor exited before measurement" >&2; exit 1; }
 fi
@@ -80,12 +87,15 @@ trap - EXIT
 stop_head || { echo "Ray supervisor failed. Check $out/ray.log" >&2; exit 1; }
 test ! -e "$address_file"
 test -s "$run/complete.json"
-if [[ ${3:-} == --weight-study ]]; then
+if [[ ${3:-} == --weight-study || ${3:-} == --retention-study ]]; then
   credit_monitor_gate coverage "$run" "$2"
 fi
 sha256sum --check --quiet "$out/lock.sha256"
 test -z "$(git status --porcelain)"
 test "$(git rev-parse HEAD)" = "$(<"$out/commit")"
+if [[ ${3:-} == --retention-study ]]; then
+  sha256sum "$run/monitor.jsonl" | cut -c1-64 > "$out/monitor.sha256"
+fi
 sha256sum "$run/complete.json" > "$out/.confirmed"
 mv "$out/.confirmed" "$out/confirmed.sha256"
 echo "Checked $run/complete.json"

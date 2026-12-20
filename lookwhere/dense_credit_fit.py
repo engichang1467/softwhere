@@ -65,6 +65,7 @@ def _log(ctx, run, history, loader, index, values, start, stage):
 def targets(ctx, root, common, model, readout, train, loader, run):
     keys = rank_order(train, ctx.rank, common["steps"])
     blocks, history = [], []
+    anchors = [] if common.get("study") == "pr57" else None
     _barrier(ctx)
     started = perf_counter()
     with closing(iter(loader)) as reader:
@@ -72,7 +73,8 @@ def targets(ctx, root, common, model, readout, train, loader, run):
             tic = perf_counter()
             batch = _fetch(reader, keys, i, ctx)
             with coordinated(ctx, "paired interventions"):
-                rows = target_step(ctx, model, readout, batch, common["seed"], i)
+                rows = target_step(ctx, model, readout, batch, common["seed"], i,
+                                   **({"anchor_blocks": anchors} if anchors is not None else {}))
                 blocks.append(rows)
                 ex, rp = rows["exchange"], rows["replay"]
                 _log(ctx, run, history, loader, i,
@@ -82,6 +84,10 @@ def targets(ctx, root, common, model, readout, train, loader, run):
     elapsed = perf_counter() - started
     with coordinated(ctx, "sealing training-only labels"):
         save_labels(root, ctx.rank, keys, common, blocks)
+        if anchors is not None:
+            from .dense_retention_cache import save
+
+            save(root, ctx.rank, keys, common, anchors)
     result, decision = {}, None
     with coordinated(ctx, "joining training labels"):
         if ctx.is_main:
@@ -94,6 +100,8 @@ def targets(ctx, root, common, model, readout, train, loader, run):
 
 def _fit_arm(info):
     if info["role"] == "smoke":
+        if info.get("study") == "pr57":
+            return "combined"
         if info.get("study") == "pr56":
             return "flip_replay"
         return "live_replay" if info.get("study") == "pr55" else "replay"
@@ -110,7 +118,12 @@ def _diagnostic(ctx, train, hashes, seed):
         return _fetch(reader, keys, 0, ctx)
 
 
-def _verify_counts(arm, history, decision, *, weight=False):
+def _verify_counts(arm, history, decision, *, weight=False, retention=False):
+    if retention:
+        from .dense_retention_audit import check_rows
+
+        check_rows(arm, history, decision["anchors"]["counts"])
+        return
     if weight:
         from .dense_credit_protocol import WEIGHT
 
@@ -138,7 +151,9 @@ def fit(ctx, root, info, model, head, readout, train, loader, data, decision, ru
     observe = live_study and (arm == "control" or info["role"] == "smoke")
     diagnostic = _diagnostic(ctx, train, hashes, seed) if observe else None
     update = step
-    if info.get("study") == "pr56":
+    if info.get("study") == "pr57":
+        from .dense_retention import step as update
+    elif info.get("study") == "pr56":
         from .dense_weight import step as update
     elif arm.startswith("live_"):
         from .dense_live import step as update
@@ -173,7 +188,8 @@ def fit(ctx, root, info, model, head, readout, train, loader, data, decision, ru
     with coordinated(ctx, "checking exact exposures"):
         if ctx.is_main:
             active = sum(x["active"] for x in history)
-            _verify_counts(arm, history, decision, weight=info.get("study") == "pr56")
+            _verify_counts(arm, history, decision, weight=info.get("study") == "pr56",
+                           retention=info.get("study") == "pr57")
             total = sum(x["pixels"] for x in history)
             metrics = dict(
                 updates=len(history), exposures=BATCH * len(history), active=active, pixels=total,
@@ -194,7 +210,9 @@ def profile(ctx, root, info, model, head, initial, readout, train, hashes, data)
     labels = [f"{arm}_r{r}" for r in range(4)]
     arm = _fit_arm(info)
     update = step
-    if info.get("study") == "pr56":
+    if info.get("study") == "pr57":
+        from .dense_retention import step as update
+    elif info.get("study") == "pr56":
         from .dense_weight import step as update
     elif arm.startswith("live_"):
         from functools import partial
@@ -203,7 +221,7 @@ def profile(ctx, root, info, model, head, initial, readout, train, hashes, data)
         # XProf measures the actual treatment without the survival-only teacher.
         update = partial(live_step, audit=False)
     loader = loader_for("ray-cached", train, hashes, seed, ctx, BATCH, 2)
-    if info.get("study") == "pr56":
+    if info.get("study") in ("pr56", "pr57"):
         from .dense_ray import bounded
 
         loader = bounded(loader, 9)
@@ -224,7 +242,8 @@ def profile(ctx, root, info, model, head, initial, readout, train, hashes, data)
                 batch = _fetch(reader, keys, i, ctx)
                 if data is None:
                     with coordinated(ctx, "profiling paired interventions"):
-                        target_step(ctx, model, readout, batch, seed, i)
+                        extra = {"anchor_blocks": []} if info.get("study") == "pr57" else {}
+                        target_step(ctx, model, readout, batch, seed, i, **extra)
                 else:
                     local = subset(data, slice(i * LOCAL, (i+1) * LOCAL))
                     update(ctx, model, head, readout, optimizer, batch, local, seed, arm, i)

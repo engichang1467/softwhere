@@ -125,10 +125,10 @@ def test_first_steps_cannot_mask_sparse_warm_coverage(root):
         gate.coverage(root, "control")
 
 
-def test_weight_gates_bracket_trial_before_confirmation():
+def test_weight_and_retention_gates_bracket_trial_before_confirmation():
     script = (Path(__file__).parents[1] / "tpu" / "run_credit.sh").read_text()
     assert script.count("tpu/observe41.py") == 1
-    guard = 'if [[ ${3:-} == --weight-study ]]; then\n  credit_monitor_gate '
+    guard = 'if [[ ${3:-} == --weight-study || ${3:-} == --retention-study ]]; then\n  credit_monitor_gate '
     ready, end = (script.index(guard + action) for action in ("ready", "coverage"))
     assert script.index("trap 'stop_monitor;") < ready < script.index('trial "$name"')
     assert script.index('test ! -e "$address_file"') < end < script.index('> "$out/.confirmed"')

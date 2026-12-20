@@ -42,7 +42,7 @@ def authenticate(args, ctx, model, train, evaluation, cfg, groups):
     head = model.transfer.heads[seed - 42]
     if any(p.requires_grad for net in (model, readout) for p in net.parameters()):
         raise ValueError("Expected entirely frozen initial models")
-    study = protocol(args.live_study, args.weight_study)
+    study = protocol(args.live_study, args.weight_study, getattr(args, "retention_study", False))
     common = dict(commit=cfg["commit"], seed=seed, world_size=ctx.world_size, steps=10 if smoke else STEPS,
                   backend="tpu", train_order=digest(order), calibration_order=digest(keys),
                   batch=BATCH, initial_sha256=fingerprint(head), readout_sha256=receipt["readout_sha256"],
@@ -54,6 +54,10 @@ def authenticate(args, ctx, model, train, evaluation, cfg, groups):
     if study != FROZEN:
         # Include study identity in the frozen decision cache and recovery digest.
         common["study"] = study.series
+    if study.series == "pr57":
+        from .dense_retention_audit import CONFIG
+
+        common.update(CONFIG)
     role = arm if arm in ("targets", "smoke") else "train"
     info = dict(common, role=role, arm=arm, optimizer="AdamW", learning_rate=LR, weight_decay=DECAY,
                 clip=CLIP, cadence=study.period(arm))
@@ -124,7 +128,7 @@ def execute(args, ctx):
         print(f"Verified {seed} {arm} on chip {ctx.rank}", flush=True)
         with ray_client("ray-cached"), _fp32_matmuls():
             loader = loader_for("ray-cached", train, hashes, seed, ctx, BATCH, 2)
-            if args.weight_study:
+            if args.weight_study or common.get("study") == "pr57":
                 loader = bounded(loader, common["steps"])
             if arm in ("targets", "smoke"):
                 history["targets"], metrics, decision = targets(
@@ -135,6 +139,11 @@ def execute(args, ctx):
                     if arm == "smoke":
                         data = _load(root / f"decisions-{ctx.rank}.npz", ctx.rank,
                                      rank_order(train, ctx.rank, common["steps"]), common)
+                        if common.get("study") == "pr57":
+                            from .dense_retention_cache import load
+
+                            train_keys = rank_order(train, ctx.rank, common["steps"])
+                            data.update(load(root, ctx.rank, train_keys, common, decision))
             if arm != "targets":
                 history["train"], fit_metrics = fit(
                     ctx, root, info, model, head, readout, train, loader, data, decision, run,
@@ -173,7 +182,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--targets", type=Path)
     args = parser.parse_args()
-    arms = protocol(args.live_study, args.weight_study).arms
+    arms = protocol(args.live_study, args.weight_study, getattr(args, "retention_study", False)).arms
     if args.arm not in ("smoke", "targets", *arms):
         parser.error("Arm incompatible with the selected protocol")
     if (args.arm in arms) != (args.targets is not None):

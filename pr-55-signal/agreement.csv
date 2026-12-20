@@ -1,0 +1,13 @@
+seed,cohort,comparison,aligned,flat,opposed,ties
+42,ok,EE,12,596,9,0
+42,ok,ER,13,585,19,0
+42,ok,RR,16,585,16,0
+42,robust,EE,3,63,0,0
+42,robust,ER,1,61,4,0
+42,robust,RR,4,61,1,0
+43,ok,EE,9,611,8,0
+43,ok,ER,15,600,13,0
+43,ok,RR,18,600,10,0
+43,robust,EE,0,55,1,0
+43,robust,ER,1,51,4,0
+43,robust,RR,4,51,1,0

@@ -1,0 +1,3 @@
+seed,attempts,accepted,excluded,no_neighbor,conflict,fallback,void,tie,legal,scored,changed,changed_order,exchange_only,replay_only,robust,reversed
+42,18176,13906,4270,182,4072,0,13,3,13922,13909,3772,3772,792,595,1356,1387
+43,18176,13986,4190,177,4003,0,10,0,13996,13986,3810,3810,782,649,1394,1431

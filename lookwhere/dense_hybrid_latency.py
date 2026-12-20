@@ -17,13 +17,14 @@ from .dense_data import DenseDataset
 from .dense_engine import _features, _fp32_matmuls
 from .dense_hybrid import METHODS, audit_panel, native, replace
 from .dense_parity import _read
+from .dense_rank_fill import ARMS as RANKED, fill
 from .dense_policies import _grid, _host_scores, _random_scores, _selector_precision
 from .dense_readout import _argmax_from_grid, _neighbor_plan, dense_argmax
 from .dense_stats import image_counts, miou
 from .device_utils import synchronize
 
 
-def schedule(keys, scenes, seed, *, preflight):
+def schedule(keys, scenes, seed, *, preflight, policies=METHODS):
     """Fixed hash order, one image per scene, Williams rows paired with reversals."""
     if len(keys) != len(set(keys)) or not all(scenes.get(k) for k in keys):
         raise ValueError("Bad calibration keys or scene labels")
@@ -38,49 +39,61 @@ def schedule(keys, scenes, seed, *, preflight):
     ordered = [reps[s] for s in sorted(reps, key=lambda s: hashed("scene", s))]
     if len(ordered) < n * size + warm:
         raise ValueError("Too few independent scenes for the latency schedule")
-    methods = sorted(METHODS, key=lambda m: hashed("method", m))
-    base = (0, 1, 11, 2, 10, 3, 9, 4, 8, 5, 7, 6)
+    if len(policies) not in (8, 12) or len(set(policies)) != len(policies):
+        raise ValueError("Expected eight or twelve distinct policies")
+    methods = sorted(policies, key=lambda m: hashed("method", m))
+    width = len(methods)
+    base = [0] + [i for j in range(1, width // 2) for i in (j, width-j)] + [width // 2]
     blocks = []
     for b in range(n):
         rank = b % 4
         rows = []
         for j in range(size // 2):
-            offset = ((b // 4) * (size // 2) + j + 2 * rank) % 6
-            row = [methods[(x + offset) % 12] for x in base]
+            offset = ((b // 4) * (size // 2) + j + 2 * rank) % (width // 2)
+            row = [methods[(x + offset) % width] for x in base]
             if int(hashed("reverse", [b, j])[0][-1], 16) % 2:
                 row.reverse()
             rows.extend([row, row[::-1]])
         blocks.append(dict(rank=rank, keys=ordered[b*size:(b+1)*size], orders=rows))
     plan = dict(seed=seed, blocks=blocks, warm=ordered[n*size:n*size+warm])
-    validate_schedule(plan, scenes, preflight)
+    validate_schedule(plan, scenes, preflight, policies)
     return plan
 
 
-def validate_schedule(plan, scenes, preflight):
+def validate_schedule(plan, scenes, preflight, policies=METHODS):
+    width = len(policies)
     n, size, warm = (4, 4, 8) if preflight else (32, 32, 28)
     if len(plan["blocks"]) != n or len(plan["warm"]) != warm:
         raise ValueError("Wrong number of blocks or warmups")
     seen = [scenes[k] for k in plan["warm"]]
-    positions = np.zeros((4, 12, 12), dtype=int)
+    positions = np.zeros((4, width, width), dtype=int)
     transitions = np.zeros_like(positions)
     for i, block in enumerate(plan["blocks"]):
         seen.extend(scenes[k] for k in block["keys"])
         orders = block["orders"]
         if (block["rank"] != i % 4 or len(block["keys"]) != size or len(orders) != size):
             raise ValueError("Bad timing block")
+        by_position = positions[i % 4].copy()
+        by_pair = transitions[i % 4].copy()
         for j, row in enumerate(orders):
-            if sorted(row) != sorted(METHODS) or (j % 2 and orders[j-1] != row[::-1]):
+            if sorted(row) != sorted(policies) or (j % 2 and orders[j-1] != row[::-1]):
                 raise ValueError("Bad policy order")
-            ids = [METHODS.index(m) for m in row]
-            positions[i % 4, np.arange(12), ids] += 1
+            ids = [policies.index(m) for m in row]
+            positions[i % 4, np.arange(width), ids] += 1
             transitions[i % 4, ids[:-1], ids[1:]] += 1
+        if not preflight:
+            off_diag = ~np.eye(width, dtype=bool)
+            for counts in (positions[i % 4] - by_position, (transitions[i % 4] - by_pair)[off_diag]):
+                if counts.min() < size // width or counts.max() > (size + width - 1) // width:
+                    raise ValueError("Unbalanced within-block policy order")
     if len(set(seen)) != len(seen):
         raise ValueError("Timing scenes overlap")
     if not preflight:
-        for counts in (positions, transitions[:, ~np.eye(12, dtype=bool)]):
-            if (counts.min() < 21 or counts.max() > 22 or counts.sum(0).min() < 85
-                    or counts.sum(0).max() > 86):
-                raise ValueError("Timing order is unbalanced")
+        per_rank = n * size // 4
+        for counts in (positions, transitions[:, ~np.eye(width, dtype=bool)]):
+            for x, total in ((counts, per_rank), (counts.sum(0), n * size)):
+                if x.min() < total // width or x.max() > (total + width - 1) // width:
+                    raise ValueError("Timing order is unbalanced")
 
 
 def static_grid(features, probe, plan):
@@ -135,7 +148,9 @@ class Request:
                 name = f"t2{self.seed}_d2" if source == "soft" else "lookwhere_nms"
                 prefix, maps = self.model._scores(images, name)
                 scores = _host_scores(maps)[0].numpy()
-                picked = replace(native(scores), len(scores), arm, key, self.seed)
+                original = native(scores)
+                picked = (fill(original, scores, arm, key, self.seed) if arm in RANKED
+                          else replace(original, len(scores), arm, key, self.seed))
                 sites = torch.from_numpy(picked[None]).to(self.device)
         features = _features(self.model, images, prefix, sites)
         mask = (static_grid(features, self.probe, self.plan) if method == "grid" else
@@ -189,7 +204,7 @@ def owner_turn(output: Path, number, rank, plan, *, timeout=600):
             raise RuntimeError(f"Wrong or failed owner receipt for block {number}")
         yield False
 
-def _execute_block(request, dataset, lookup, block, keys, out, number):
+def _execute_block(request, dataset, lookup, block, keys, out, number, policies, encode_sites=None):
     start = time.monotonic_ns()
     rows, sites, stamps, counts = [], [], [], []
     for key, order in zip(block["keys"], block["orders"], strict=True):
@@ -200,21 +215,24 @@ def _execute_block(request, dataset, lookup, block, keys, out, number):
         ref, target, _ = dataset[index]
         if not torch.equal(ref, request.prepare(rgb)[0]):
             raise ValueError("Standalone preprocessing differs from replay")
-        values = [observed[m] for m in METHODS]
+        values = [observed[m] for m in policies]
         rows.append([ns for ns, _, _ in values])
         sites.append([p for _, p, _ in values])
         stamps.append([hashlib.sha256(y.numpy()).hexdigest() for _, _, y in values])
         counts.append(image_counts(torch.cat([y for _, _, y in values]),
-                                   target.expand(len(METHODS), -1, -1), classes=150))
+                                   target.expand(len(policies), -1, -1), classes=150))
+    if encode_sites is not None:
+        # Mixed-width studies pack private receipts only after timing all requests.
+        sites = encode_sites(sites)
     with (out / f"block-{number}.npz").open("xb") as f:
-        np.savez(f, methods=METHODS, ids=keys, orders=block["orders"], rank=block["rank"],
+        np.savez(f, methods=policies, ids=keys, orders=block["orders"], rank=block["rank"],
                  elapsed_ns=rows, sites=sites, stamps=stamps, counts=counts,
                  begin_ns=start, end_ns=time.monotonic_ns())
 
 
 @torch.no_grad()
 @_fp32_matmuls()
-def benchmark(request, evaluation, plan, ctx, out):
+def benchmark(request, evaluation, plan, ctx, out, *, policies=METHODS, encode_sites=None):
     """No Ray producers, TPU peer collectives, W&B writes or tracing during timing."""
     from .dense_replay import _barrier
     from .dense_shift_run import coordinated
@@ -230,18 +248,18 @@ def benchmark(request, evaluation, plan, ctx, out):
         with owner_turn(out / "warmup", owner_id, ctx.rank, signature) as owner:
             if not owner:
                 continue
-            warm = {m: [] for m in METHODS}
+            warm = {m: [] for m in policies}
             for i, key in enumerate(plan["warm"]):
                 rgb = _rgb(evaluation[lookup[key]])
-                offset = (ctx.rank + i) % len(METHODS)
-                for m in METHODS[offset:] + METHODS[:offset]:
+                offset = (ctx.rank + i) % len(policies)
+                for m in policies[offset:] + policies[:offset]:
                     ns, _, pred = timed(request, rgb, key, m)
                     warm[m].append(ns)
                     if i == 0 and int(pred.max()) >= 150:
                         raise ValueError("Bad warmup prediction")
             # Fixed-shape guard. No changing aliases or memorized layouts in the timed path.
             a, b = plan["warm"][:2]
-            for method in METHODS:
+            for method in policies:
                 sentinels = []
                 for key in (a, b, a):
                     p, y = request(_rgb(evaluation[lookup[key]]), key, method)
@@ -255,12 +273,13 @@ def benchmark(request, evaluation, plan, ctx, out):
             if owner:
                 if block["rank"] != ctx.rank:
                     raise ValueError("Incorrect latency owner")
-                _execute_block(request, dataset, lookup, block, block["keys"], out, i)
+                _execute_block(request, dataset, lookup, block, block["keys"], out, i, policies, encode_sites)
                 print(f"Block {i+1}/{len(plan['blocks'])} rank {ctx.rank} complete", flush=True)
     _barrier(ctx)
 
 
-def read_blocks(root, plan, sites, masks, reference_counts, keys):
+def read_blocks(root, plan, sites, masks, reference_counts, keys, *,
+                policies=METHODS, audit=audit_panel):
     """Align real host masks to the exact replay rows. Never discard a slow request."""
     lookup = {k: i for i, k in enumerate(keys)}
     previous = 0
@@ -277,16 +296,16 @@ def read_blocks(root, plan, sites, masks, reference_counts, keys):
             elapsed, pred, positions = z["elapsed_ns"], z["counts"], z["sites"]
             n = len(indices)
             begin, end = int(z["begin_ns"]), int(z["end_ns"])
-            if (tuple(z["methods"]) != METHODS or z["ids"].tolist() != block["keys"]
+            if (tuple(z["methods"]) != policies or z["ids"].tolist() != block["keys"]
                     or z["orders"].tolist() != block["orders"] or int(z["rank"]) != i % 4
                     or begin < previous or elapsed.dtype.kind != "i" or elapsed.min() <= 0
-                    or elapsed.shape != (n, len(METHODS)) or elapsed.sum() > end - begin
-                    or positions.shape != (n, len(METHODS), 72) or positions.dtype.kind not in "iu"
-                    or z["stamps"].shape != elapsed.shape or pred.shape != (n, len(METHODS), 2, 150)
+                    or elapsed.shape != (n, len(policies)) or elapsed.sum() > end - begin
+                    or positions.shape != (n, len(policies), 72) or positions.dtype.kind not in "iu"
+                    or z["stamps"].shape != elapsed.shape or pred.shape != (n, len(policies), 2, 150)
                     or pred.dtype.kind != "i" or pred.min() < 0 or (pred[:, :, 0] > pred[:, :, 1]).any()
                     or not np.array_equal(pred.sum((2, 3)), reference_counts[indices].sum((2, 3)))):
                 raise ValueError("Invalid, overlapping or mismatched latency block")
-            audit_panel(positions, block["keys"], seed=plan["seed"])
+            audit(positions, block["keys"], seed=plan["seed"])
             previous = end
             times.append(elapsed)
             layout.append((positions != sites[indices]).any(axis=-1))
@@ -299,11 +318,11 @@ def read_blocks(root, plan, sites, masks, reference_counts, keys):
                 counts=np.vstack(counts), hashes=hashes, positions=recipient)
 
 
-def summarize_timing(blocks, replay, warm):
+def summarize_timing(blocks, replay, warm, *, policies=METHODS):
     ms = blocks["times_ns"] / 1e6
     idx = blocks["positions"]
     metrics = {}
-    for j, name in enumerate(METHODS):
+    for j, name in enumerate(policies):
         v = ms[:, :, j]
         actual = blocks["counts"][:, j]
         ref = replay[idx, j]

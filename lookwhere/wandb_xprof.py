@@ -139,6 +139,11 @@ def load_dotenv_files(extra_paths: list[str | Path] | None = None) -> list[Path]
             val = val.strip()
             if not key:
                 continue
+            # A cost trial is always a new run. Do not resurrect an old run
+            # identity from a credential file after the shell has cleared it.
+            if (os.getenv("SOFTWHERE_LAUNCHER") in {"tpu/run_gap_feasibility.sh", "tpu/run_physical_replay.sh"}
+                    and key.upper() in {"WANDB_RUN_ID", "WANDB_RESUME", "WANDB_NAME"}):
+                continue
             if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
                 val = val[1:-1]
             os.environ.setdefault(key, val)
@@ -217,7 +222,10 @@ def _launch_metadata() -> dict[str, str]:
     # Workers can run from an output directory or be invoked with an absolute path.
     worker = next((f"{folder}/{script}" for folder in ("lookwhere", "tools", "tpu")
                    if script.endswith(".py") and (_REPO_ROOT / folder / script).is_file()), None)
+    physical = worker == "lookwhere/dense_physical_run.py"
+    gap = worker == "lookwhere/dense_gap_run.py"
     hybrid = worker == "lookwhere/dense_hybrid_run.py"
+    replay = worker == "lookwhere/dense_ownership_run.py"
     dense = worker == "lookwhere/dense_replay.py"
     dense_mode = sys.argv[1] if dense and len(sys.argv) > 1 else None
     args = [dense_mode] if dense_mode in {"smoke", "pilot", "study-a", "speed"} else []
@@ -229,10 +237,19 @@ def _launch_metadata() -> dict[str, str]:
         if token == "--":
             break
         key, equals, value = token.partition("=")
+        if physical and token == "--reference":
+            args.append(token)
+            continue
+        if (gap or physical) and token in {"--rotate", "--preflight"}:
+            args.append(token)
+            continue
         if not equals and index + 1 < len(sys.argv):
             value = sys.argv[index + 1]
         if ((dense and key == "--change" and dense_mode == "speed"
              and value in {"transport", "index", "memory", "combined", "trace-core", "trace-retained"})
+                or (physical and key == "--audit" and value in {"C", "D"})
+                or (replay and key == "--study" and value in {"ownership", "border", "ranked"})
+                or (replay and key == "--role" and value in {"score", "single", "same", "rotate"})
                 or (key in numeric and re.fullmatch(r"-?\d+(?:\.\d+)?", value))
                 or (key == "--mode" and value in {"smoke", "profile", "train"})
                 or (key == "--recipe" and value in {"reference", "h5-b128"})):
@@ -241,8 +258,10 @@ def _launch_metadata() -> dict[str, str]:
     meta = {}
     if worker:
         entry = ["-m", "lookwhere.dense_replay"] if dense else [worker]
-        if hybrid:
-            entry = ["-m", "lookwhere.dense_hybrid_run"]
+        if gap or physical:
+            entry = ["-m", "lookwhere.dense_physical_run" if physical else "lookwhere.dense_gap_run"]
+        if hybrid or replay:
+            entry = ["-m", "lookwhere.dense_hybrid_run" if hybrid else "lookwhere.dense_ownership_run"]
             if "--preflight" in sys.argv:
                 args.append("--preflight")
         meta["script_command"] = shlex.join(["python", *entry, *args])
@@ -253,8 +272,17 @@ def _launch_metadata() -> dict[str, str]:
         r"|benchmark-imagenet(?:-smoke|-batch|-sync|-prefetch|-compile|-profile)?", target
     ):
         meta["launch_command"] = f"make {target}"
-    elif hybrid and launcher == "tpu/run_dense_replay.sh":
-        meta["launch_command"] = "./tpu/run_dense_replay.sh hybrid" + (
+    elif "--seed" in args and ((gap and launcher == "tpu/run_gap_feasibility.sh")
+                              or (physical and launcher == "tpu/run_physical_replay.sh")):
+        seed = args[args.index("--seed") + 1]
+        role = "reference" if "--reference" in args else ("B" if "--rotate" in args else "A")
+        if physical and "--audit" in args:
+            role = args[args.index("--audit") + 1]
+        meta["launch_command"] = f"./{launcher} {seed} {role}" + (
+            " --preflight" if "--preflight" in args else "")
+    elif (hybrid or (replay and "--study" in args)) and launcher == "tpu/run_dense_replay.sh":
+        study = "hybrid" if hybrid else args[args.index("--study")+1]
+        meta["launch_command"] = f"./tpu/run_dense_replay.sh {study}" + (
             " --preflight" if "--preflight" in args else "")
     elif dense and launcher == "tpu/run_dense_replay.sh" and dense_mode in {"pilot", "study-a", "speed"}:
         command = ["./" + launcher, args[0]]

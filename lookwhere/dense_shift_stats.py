@@ -136,10 +136,11 @@ def position(sites):
     return out
 
 
-def component_rates(sites, records, groups, *, summarize=paired):
+def component_rates(sites, records, groups, *, summarize=paired, track_cap=False, tracker=None):
     """Any-hit and at-least-two-hit coverage on the original patch-mode masks."""
     hits = np.zeros((len(records), sites.shape[1], 2), dtype=np.int64)
     totals = np.zeros(len(records), dtype=np.int64)
+    changes = np.zeros((len(records), 2, 2, 2), dtype=np.int64) if track_cap else None
     for i, record in enumerate(records):
         with Image.open(record.mask) as mask:
             comps = connected_components(_patch_modes(mask), 3, 25)
@@ -148,9 +149,22 @@ def component_rates(sites, records, groups, *, summarize=paired):
             labels = np.zeros(GRID**2, dtype=np.int32)
             for tag, comp in enumerate(comps, 1):
                 labels[list(comp)] = tag
+            coverage = []
             for j, chosen in enumerate(labels[sites[i]]):
                 n = np.bincount(chosen, minlength=len(comps)+1)[1:]
                 hits[i, j] = np.count_nonzero(n), np.count_nonzero(n >= 2)
+                if track_cap or tracker is not None:
+                    coverage.append(n)
+            if tracker is not None:
+                tracker.record(i, np.stack(coverage))
+            if track_cap:
+                # Columns 1/2 and 4/5 compare unrestricted to capped for the two selectors.
+                if len(coverage) != 8:
+                    raise ValueError("Expected the eight border policies")
+                for method, j in enumerate((1, 4)):
+                    for level in (1, 2):
+                        before, after = coverage[j] >= level, coverage[j+1] >= level
+                        changes[i, method, level-1] = (np.sum(~before & after), np.sum(before & ~after))
     result = {}
     for threshold, key, size in ((3, "eligible", (1356, 10615)), (6, "crowded", (810, 8489))):
         keep = totals >= threshold
@@ -162,6 +176,13 @@ def component_rates(sites, records, groups, *, summarize=paired):
             counts = np.stack((hits[:, :, level], den), axis=-1)
             counts[~keep] = 0
             output[field] = summarize(counts[..., None], groups)
+            if track_cap:
+                output[field]["turnover"] = {
+                    name: dict(gained=int(gain), lost=int(loss))
+                    for name, (gain, loss) in zip(("soft", "matched"), changes[keep, :, level].sum(0), strict=True)
+                }
+        if tracker is not None:
+            output['recovery'] = tracker.summarize(keep, groups)
         result[key] = output
     return result
 

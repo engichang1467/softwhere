@@ -618,13 +618,105 @@ class TestTrainLoop:
                 return {
                     "input_ids": ids,
                     "attention_mask": torch.ones_like(ids),
-                    "pixel_values": torch.randn(3, 64, 64),
+                    "pixel_values": torch.randn(3, 64, 64, generator=torch.Generator().manual_seed(i)),
                     "labels": torch.tensor([-100, -100, 7 + i, 8]),
                 }
 
         monkeypatch.setattr(textaware.model, "TextAwareForConditionalGeneration", lambda cfg: build_model())
         monkeypatch.setattr(textaware.data, "FlamingoProcessor", Processor)
         monkeypatch.setattr(textaware.data, "AlignmentDataset", Dataset)
+
+    def test_complete_resume_is_a_noop(self, monkeypatch, tmp_path):
+        from textaware.train import latest_checkpoint, main
+
+        self._patch(monkeypatch)
+        args = ["--data-dir", "unused", "--output-dir", str(tmp_path), "--device", "cpu",
+                "--batch-size", "2", "--grad-acc-steps", "1", "--num-workers", "0",
+                "--wandb-mode", "disabled", "--max-steps", "1", "--resume", "done"]
+        main(args)
+        path = latest_checkpoint(tmp_path / "done")
+        original = path.read_bytes()
+        main(args)
+        assert latest_checkpoint(tmp_path / "done") == path
+        assert path.read_bytes() == original
+
+    def test_checkpoint_only_at_complete_update(self, monkeypatch, tmp_path):
+        from textaware.train import latest_checkpoint, main
+
+        self._patch(monkeypatch)
+        args = ["--data-dir", "unused", "--output-dir", str(tmp_path), "--device", "cpu",
+                "--batch-size", "2", "--grad-acc-steps", "2", "--num-workers", "0",
+                "--wandb-mode", "disabled", "--resume", "odd"]
+        main(args)  # Three microbatches provide one full update.
+        assert latest_checkpoint(tmp_path / "odd").name == "checkpoint_2.pt"
+        path = tmp_path / "odd" / "checkpoint_3.pt"
+        state = torch.load(latest_checkpoint(path.parent), weights_only=True)
+        state["step"] = 3
+        torch.save(state, path)
+        with pytest.raises(ValueError, match="optimizer boundary"):
+            main([*args, "--epochs", "2"])  # Inside the schedule but off a boundary.
+
+    def test_accumulation_replays_from_complete_checkpoint(self, monkeypatch, tmp_path):
+        from shutil import copyfile
+
+        from textaware.train import main
+
+        self._patch(monkeypatch)
+        args = ["--data-dir", "unused", "--output-dir", str(tmp_path), "--device", "cpu",
+                "--batch-size", "2", "--grad-acc-steps", "2", "--num-workers", "0",
+                "--epochs", "2", "--wandb-mode", "disabled", "--save-steps", "1"]
+        main([*args, "--resume", "whole"])
+        # The second update crosses the epoch boundary. Restart before it.
+        (tmp_path / "restart").mkdir()
+        source = tmp_path / "whole" / "checkpoint_2.pt"
+        copyfile(source, tmp_path / "restart" / source.name)
+        with pytest.raises(ValueError, match="optimizer boundary"):
+            main([*args, "--resume", "restart", "--grad-acc-steps", "1"])
+        main([*args, "--resume", "restart"])
+        expected, resumed = [
+            torch.load(tmp_path / folder / "checkpoint_6.pt", weights_only=True)
+            for folder in ("whole", "restart")
+        ]
+        assert resumed["grad_acc_steps"] == 2
+        for key in ("resampler", "xattn_blocks", "media_marker_delta"):
+            torch.testing.assert_close(resumed[key], expected[key], rtol=0, atol=0)
+        torch.testing.assert_close(resumed["optimizer"]["state"], expected["optimizer"]["state"], rtol=0, atol=0)
+        assert resumed["optimizer"]["param_groups"] == expected["optimizer"]["param_groups"]
+        for key in ("step", "lr_scheduler", "scaler"):
+            assert resumed[key] == expected[key]
+
+    def test_fp16_trainable_parameters_support_scaling(self):
+        model = build_model().half()
+        params = model.configure_trainable_parameters()
+        assert model.get_input_embeddings().weight.dtype == torch.float16
+        optimizer = torch.optim.AdamW(params)
+        # GradScaler checks for incompatible gradient dtypes on CPU too.
+        scaler = torch.amp.GradScaler("cpu", init_scale=2.0)
+        loss = sum(p.flatten()[0].float() for p in params)
+        scaler.scale(loss).backward()
+        scaler.unscale_(optimizer)
+        assert all(p.grad.dtype == torch.float32 for p in params)
+        assert all(torch.isfinite(p.grad).all() for p in params)
+
+    def test_scaled_overflow_cannot_publish_a_skipped_update(self, monkeypatch, tmp_path):
+        import textaware.model
+        import textaware.train as train
+
+        self._patch(monkeypatch)
+
+        def overflowing_model(_):
+            model = build_model()
+            model.media_marker_delta.register_hook(lambda g: torch.full_like(g, float("inf")))
+            return model
+
+        monkeypatch.setattr(textaware.model, "TextAwareForConditionalGeneration", overflowing_model)
+        monkeypatch.setattr(train, "make_grad_scaler", lambda _: torch.amp.GradScaler("cpu", init_scale=2.0))
+        args = ["--data-dir", "unused", "--output-dir", str(tmp_path), "--device", "cpu",
+                "--batch-size", "2", "--grad-acc-steps", "1", "--num-workers", "0",
+                "--wandb-mode", "disabled", "--max-steps", "1", "--resume", "overflow"]
+        with pytest.raises(RuntimeError, match="non-finite"):
+            train.main(args)
+        assert train.latest_checkpoint(tmp_path / "overflow") is None
 
     def test_train_checkpoint_and_resume(self, monkeypatch, tmp_path):
         from textaware.train import latest_checkpoint, main

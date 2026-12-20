@@ -233,6 +233,13 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         LLM's own embedding matrix stays frozen, so the rest of the vocabulary
         -- and the tied ``lm_head`` -- cannot drift.
         """
+        # GradScaler unscales FP32 gradients. Keep the frozen encoders in
+        # their original dtype and let autocast handle the trainable layers.
+        for module in (self.resampler, self.xattn_blocks):
+            if any(p.dtype == torch.float16 for p in module.parameters()):
+                module.float()
+        if self.media_marker_delta is not None and self.media_marker_delta.dtype == torch.float16:
+            self.media_marker_delta = nn.Parameter(self.media_marker_delta.detach().float())
         self.requires_grad_(False)
         self.resampler.requires_grad_(True)
         self.xattn_blocks.requires_grad_(True)

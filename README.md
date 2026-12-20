@@ -158,8 +158,16 @@ with a matching TokenLearner convolutional SR head state dict to warm-start
 the student. Otherwise the student starts from random weights. The frozen
 teacher and extractor always load from the LookWhere checkpoint for training.
 
-Checkpoints contain only the trainable stack, saved on CPU under
-`--output-dir/<run id>/`. Pass `--resume <run id>` to continue.
+Checkpoints under `--output-dir/<run id>/` contain the trainable stack,
+optimizer, schedule and gradient scaler state on CPU. Use `--resume <run id>`
+with the same data order, batch size, rank count and gradient accumulation.
+The step in a filename counts completed microbatches. Accumulation can span
+epochs. A final incomplete accumulation window is skipped. A completed run
+resumes without another update. For a legacy checkpoint that ends mid-window,
+restore the last complete optimizer boundary in a separate run directory.
+FP16 training uses FP32 trainable parameters for gradient scaling. A nonfinite
+scaled update raises an error before the scheduler advances or a checkpoint
+records an update that the optimizer skipped.
 
 #### Controlled TextAware pilot
 

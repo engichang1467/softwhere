@@ -37,7 +37,7 @@ def test_even_void_pixels_and_feature_changes_invalidate_parity():
     ("pack", ["--seed", "42", "--compile"], "42 pack"),
     *[("run", ["--seed", "43", "--role", role], f"43 {role}")
       for role in ["smoke", "parity", "diagnose", "raw", "stages", "A", "B",
-                   *(f"P{i}" for i in range(8))]],
+                   *(f"P{i}" for i in range(8)), "LP", "LA", "LB", "L0", "L1", "L2", "L3"]],
 ])
 def test_mask_launch_labels(monkeypatch, tmp_path, worker, flags, label):
     launcher = "tpu/run_mask_projection.sh"

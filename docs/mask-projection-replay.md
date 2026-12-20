@@ -367,3 +367,54 @@ changes. Each policy must save at least 5% at pooled p50 and win at least
 20,000 times with NumPy seed 42. For sensitivity exclude both observations
 for each image where either member was first. Only 14 pairs per block remain.
 Repeated timings on development scenes provide no independent accuracy evidence.
+
+### Verify the follow-up from receipts
+
+The synthetic study ran at `f43cb756b51aed8b723f14cdea23294955e4074a`.
+It gathered predefined sites from resident pixels, without scoring or NMS.
+It cut projection-stage p50 by 25.9–29.4% against dense on synthetic inputs.
+The [component report](https://github.com/engichang1467/softwhere/pull/52#issuecomment-7884887969)
+explains the independent lowering check and incomplete timed HLO coverage.
+Both seeds matched the reference across 129,216 full-route parity checks.
+In a separate 16,384-request comparison, compiled packing changed p50 from
+1.05% slower to 0.85% faster than dense projection with the same bounded mask.
+No policy passed the per-session test. All 32 cells fell short of the 5% target.
+Keep the existing defaults. These additional measurements reuse calibration data.
+
+Use the original image-study revision `983adc14cb9dfa0db86df8d49fcca15e3ed84a7d`
+for measurements and this revision for post-run verification. Keep the
+measurement checkout clean. Run the verifier in a separate checkout with
+access to the same private archives via the `--archives` option.
+
+On a host with the private archives and the locked CPU environment, set
+`rev` to the full measurement SHA. With the example tags above, verify each
+stage before proceeding. For new runs, choose distinct group names and keep
+each stage in the order shown.
+
+```bash
+rev=983adc14cb9dfa0db86df8d49fcca15e3ed84a7d
+audit=(uv run --no-sync python -m lookwhere.dense_mask_report --lookup
+       --commit "$rev" --passes replication52-lp42 replication52-lp43)
+"${audit[@]}" --parity-only
+audit+=(--sessions replication52-l42A replication52-l42B replication52-l43B replication52-l43A)
+"${audit[@]}" --timing-only
+"${audit[@]}" --verify-all --profiles replication52-{42,43}L{0,1,2,3}
+```
+
+The first 43B launch failed during TPU initialization before any request.
+Its replay used a fresh group. Verify the successful launches with the following command.
+
+```bash
+uv run --no-sync python -B -m lookwhere.dense_mask_report \
+    --lookup \
+    --commit 983adc14cb9dfa0db86df8d49fcca15e3ed84a7d \
+    --passes pr52-lp42 pr52-lp43 \
+    --sessions pr52-l42a pr52-l42b pr52-l43br pr52-l43a \
+    --verify-all \
+    --profiles pr52-l42p0 pr52-l42p1 pr52-l42p2 pr52-l42p3 pr52-l43p0 pr52-l43p1 pr52-l43p2 pr52-l43p3
+```
+
+The verifier rebuilds the session order, timing plan and expected graph
+counts. It checks the pinned compiler logs for one K72 to K64 guard per rank,
+then verifies per-rank device assignments and profile pairs. It requires
+all 14 runs for the full check. Keep the original 22-run export separate.

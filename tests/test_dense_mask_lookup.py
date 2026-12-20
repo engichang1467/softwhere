@@ -1,11 +1,14 @@
 from collections import Counter
+from copy import deepcopy
 from itertools import pairwise, permutations
+import sys
 
 import numpy as np
 import pytest
 
 from lookwhere.dense_mask_latency import ARMS, labels, schedule
 from lookwhere.dense_mask_lookup import lookup_profiles, lookup_schedule, lookup_summary
+from lookwhere.dense_mask_report import LOOKUP, cohort, lookup_log, main, rotations, verify
 from lookwhere.dense_physical import METHODS
 
 
@@ -57,3 +60,84 @@ def test_lookup_summary_rejects_partial_passes_and_uses_strict_wins():
     first[0,1,1] = 3
     with pytest.raises(ValueError, match="Incomplete"):
         lookup_summary(ns, first)
+
+
+@pytest.fixture(scope="module")
+def lookup_jobs():
+    scenes = {str(i): f"scene-{i%2010}" for i in range(2019)}
+    rows = []
+    for index, (seed, role) in enumerate(LOOKUP):
+        chips = [dict(rank=r, vfio_groups=[r], pci=[str(r)]) for r in range(4)]
+        row = dict(config=dict(seed=seed, role=role, commit="c", probe_sha256=str(seed)),
+                   run=index, receipt=index, url=index, lock="same", packages="fixed", wall=2,
+                   report=dict(host="a"*64, span=[index*4+1, index*4+3], device={"chips": chips}))
+        if index >= 6:
+            row["profiles"] = [dict(method=m, rank=r) for r, m in enumerate(lookup_profiles(seed, role))]
+        else:
+            row["plan"] = lookup_schedule(list(scenes), scenes, seed, role)
+        rows.append(row)
+    return rows
+
+
+def test_lookup_verify_pass_and_fail_closed(lookup_jobs, tmp_path):
+    for size in (2, 6, 14):
+        cohort(lookup_jobs[:size], lookup=True)
+        if size > 2:
+            rotations(lookup_jobs[:size], lookup=True)
+        with pytest.raises(ValueError):
+            cohort(lookup_jobs[:size])
+    with pytest.raises(ValueError, match="Invalid series"):
+        verify(tmp_path, ["same"] * 14, "f"*40, lookup=True)
+    with pytest.raises(ValueError, match="Invalid series"):
+        verify(tmp_path, [str(i) for i in range(22)], "f"*40, lookup=True)
+
+
+@pytest.mark.parametrize("what", ["swap", "chip", "order", "time", "receiver", "rank", "partial", "boot"])
+def test_lookup_verification_rejects_drift(lookup_jobs, what):
+    rows = deepcopy(lookup_jobs)
+    if what == "swap":
+        rows[0], rows[1] = rows[1], rows[0]
+    elif what == "chip":
+        rows[3]["report"]["device"]["chips"][1]["pci"] = ["7"]
+    elif what == "order":
+        rows[3]["plan"]["blocks"][2]["orders"][0].reverse()
+    elif what == "time":
+        rows[-1]["report"]["span"][0] = rows[-2]["report"]["span"][1]
+    elif what == "receiver":
+        rows[2]["plan"]["blocks"][0]["keys"][4] = "other"
+    elif what == "rank":
+        rows[6]["profiles"][0]["rank"] = 3
+    elif what == "partial":
+        rows.pop()
+    else:
+        rows[5]["report"]["host"] = "f"*64
+    with pytest.raises(ValueError):
+        cohort(rows, lookup=True)
+        rotations(rows, lookup=True)
+
+
+@pytest.mark.parametrize("flags,reason", [
+    (["--output", "tables"], "Primary tables"),
+    (["--verify-all"], "Supply every profile group"),
+    (["--verify-all", "--profiles", "one"], "Supply every profile group"),
+])
+def test_lookup_rejects_mixed_or_incomplete_export(monkeypatch, capsys, flags, reason):
+    monkeypatch.setattr(sys, "argv", ["verify", "--lookup", "--commit", "a" * 40, *flags])
+    with pytest.raises(SystemExit) as stopped:
+        main()
+    assert stopped.value.code == 2
+    assert reason in capsys.readouterr().err
+
+
+def test_lookup_checks_the_guard_on_each_chip():
+    log = "\n".join(f"[rank{r}] [__recompiles] {msg}" for r in range(4) for msg in (
+        "Recompiling function pack in dense_mask_pack.py", "triggered by the following guard failure(s):",
+        "tensor 'sites' size mismatch at index 1. expected 72, actual 64",
+    ))
+    lookup_log(log)
+    invalid = [log.replace("64", "48", 1), log.replace("[rank0]", "[rank3]", 1),
+               log.replace("function pack", "function other", 1), log + "\n" + log]
+    invalid.extend(log + "\n" + x for x in ("[__graph_breaks]", "CPU fallback", "SLICE_FAILURE"))
+    for text in invalid:
+        with pytest.raises(ValueError):
+            lookup_log(text)

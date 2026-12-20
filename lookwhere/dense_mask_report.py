@@ -11,6 +11,7 @@ from .dense_audit import digest
 from .dense_engine import _checksum
 from .dense_gap_report import ORDER, require
 from .dense_mask_latency import collect, schedule
+from .dense_mask_lookup import ROLES, SOURCE, lookup_profiles, lookup_schedule, lookup_summary
 from .dense_mask_parity import PINS, reference, score_receipts
 from .dense_mask_request import LABELS
 from .dense_mask_run import confirmed
@@ -20,6 +21,7 @@ from .dense_overlap import load_overlap
 from .dense_ownership_run import device_ids, profile_receipt
 from .dense_ownership_stats import verify_rotation
 from .dense_parity import _read
+from .dense_physical import METHODS
 from .dense_physical_audit import profile_checks, valid_interval
 from .dense_shift_inputs import archived
 
@@ -28,6 +30,8 @@ SEEDS = (42, 43)
 CAPTURES = tuple((s, f"P{i}") for s in SEEDS for i in range(8))
 PASSES = tuple((s, "parity") for s in SEEDS)
 STUDY = PASSES + ORDER + CAPTURES
+LOOKUP = (tuple((s, "LP") for s in SEEDS) + tuple((s, "L"+r) for s, r in ORDER)
+          + tuple((s, f"L{i}") for s in SEEDS for i in range(4)))
 
 
 def turns(folder, n, signature):
@@ -39,11 +43,29 @@ def turns(folder, n, signature):
                 "Wrong owner, order or plan")
 
 
+def lookup_log(log):
+    """Allow just the initial width change."""
+    require(not re.search(r"SLICE_FAILURE|Traceback|SIGSEGV|core dumped|\[__graph_breaks\]|"
+                          r"CPU fallback|falls? back to CPU|falling back to CPU", log, re.I),
+            "Failure, graph break or fallback")
+    guards = [line for line in log.splitlines() if "[__recompiles]" in line]
+    reason = "'sites' size mismatch at index 1. expected 72, actual 64"
+    for rank in range(4):
+        lines = [line for line in guards if f"[rank{rank}]" in line]
+        require(sum("Recompiling function " in line for line in lines) == 1
+                and any("Recompiling function pack " in line for line in lines)
+                and sum(reason in line for line in lines) == 1,
+                f"Wrong packing guard on rank {rank}")
+    require(len(guards) == 12, "Extra graph guard")
+
+
 def check_job(root, source, seed, role, commit, parity):
     """Rebuild the expected launch independently of its on-disk configuration."""
     keys = source["ids"]
     require(len(keys) == 2019 and len({source["scenes"][k] for k in keys}) == 2010, "Split changed")
-    plan = schedule(keys, source["scenes"], seed, role)
+    lookup = role in ROLES
+    make_plan = lookup_schedule if lookup else schedule
+    plan = make_plan(keys, source["scenes"], seed, role)
     methods = targets(seed, role) if role.startswith("P") else []
     cfg = dict(mode="mask-projection", commit=commit, seed=seed, role=role, world_size=4,
                inference_batch=1, mask="eager_bounded", projection="WHC256", distance=2,
@@ -51,9 +73,12 @@ def check_job(root, source, seed, role, commit, parity):
                checkpoints=source["config"]["checkpoints"], updates=0,
                probe_sha256=source["provenance"]["shared"]["receipt"]["readout_sha256"],
                plan_sha256=digest(plan), profile_by_rank=methods)
+    if lookup:
+        methods = lookup_profiles(seed, role)
+        cfg.update(profile_by_rank=methods, projection="compiled_lookup", pack_sha256=SOURCE)
     args = ["./tpu/run_tpu_dist.sh", "-m", "lookwhere.dense_mask_run",
             "--seed", str(seed), "--role", role]
-    if role != "parity":
+    if role not in ("parity", "LP"):
         require(len(parity) == 2, "Require both independent passes")
         args.extend(["--passes", *(r["root"].parent.name for r in parity)])
         cfg["parity_sha256"] = [r["receipt"] for r in parity]
@@ -62,10 +87,13 @@ def check_job(root, source, seed, role, commit, parity):
             and actual[-1] == f"personal/{root.parent.name}/mask-{seed}",
             "Unexpected launch")
     info, report = confirmed(root)
+    if lookup:
+        lookup_log(root.with_suffix(".log").read_text(errors="replace"))
     require(info == cfg and _read(root / "schedule.json") == plan, "Changed inputs, code or schedule")
     complete = _read(root / "complete.json")
-    require(complete["profile"] == bool(methods) and report["graphs"] == [0] * 4, "Profile or graph mismatch")
-    require(all(_read(root / f"graphs-{i}.json") == {"unique": 0} for i in range(4)),
+    graphs = 2 if lookup else 0
+    require(complete["profile"] == bool(methods) and report["graphs"] == [graphs] * 4, "Profile or graph mismatch")
+    require(all(_read(root / f"graphs-{i}.json") == {"unique": graphs} for i in range(4)),
             "Missing or changed graph record")
     lock = _checksum(Path("uv.lock"))
     require((root.parent / "lock.sha256").read_text().split() == [lock, "uv.lock"], "Dependency drift")
@@ -88,16 +116,17 @@ def recheck(job, source, truth):
         expected.update(profiles_sha256=digest(profiles),
                         metrics={"audit/exact": 1, "audit/profile_requests": 32, "audit/active": 20})
         intervals = expected["capture_windows_ns"]
-    elif cfg["role"] == "parity":
+    elif cfg["role"] in ("parity", "LP"):
         expected = score_receipts(root, cfg, keys, list(range(len(keys))), truth)
         intervals = [_read(root / f"rows-{i}.json")["interval"] for i in range(4)]
     else:
         turns(root / "warmup", 4, digest(plan))
-        turns(root, 32, digest(plan))
-        ns, first, hashes = collect(root, plan, keys, truth)
-        expected = timing(ns, first)
+        lookup = cfg["role"] in ROLES
+        turns(root, 16 if lookup else 32, digest(plan))
+        ns, first, hashes = collect(root, plan, keys, truth, lookup=lookup)
+        expected = lookup_summary(ns, first) if lookup else timing(ns, first)
         expected.update(blocks=hashes)
-        expected["metrics"].update({"audit/exact": 1, "audit/timed": 49152})
+        expected["metrics"].update({"audit/exact": 1, "audit/timed": int(ns.size)})
         job.update(ns=ns, first=first)
         # Linux perf_counter_ns and monotonic_ns have the same origin on this host.
         intervals = timing_bounds(root, plan)
@@ -121,10 +150,11 @@ def timing_bounds(root, plan):
     return intervals
 
 
-def cohort(jobs):
+def cohort(jobs, *, lookup=False):
     """All launches are serialized on one boot. No run or completion may count twice."""
-    require(len(jobs) in (2, 6, len(STUDY)) and
-            tuple((j["config"]["seed"], j["config"]["role"]) for j in jobs) == STUDY[:len(jobs)],
+    study = LOOKUP if lookup else STUDY
+    require(len(jobs) in (2, 6, len(study)) and
+            tuple((j["config"]["seed"], j["config"]["role"]) for j in jobs) == study[:len(jobs)],
             "Expected paired passes, complete timing or the full series")
     for key in ("receipt", "run", "url"):
         require(len({j[key] for j in jobs}) == len(jobs), "Repeated completion or W&B identity")
@@ -145,11 +175,11 @@ def cohort(jobs):
     require(first["config"]["probe_sha256"] != jobs[1]["config"]["probe_sha256"], "Reused readout")
 
 
-def rotations(jobs):
+def rotations(jobs, *, lookup=False):
     a42, b42, b43, a43 = jobs[2:6]
     for x, y in ((a42, b42), (a43, b43)):
         runs = {"same": x["report"]["device"], "rotate": y["report"]["device"]}
-        require(verify_rotation([x["plan"], y["plan"]], runs) == 32, "Incomplete rotation")
+        require(verify_rotation([x["plan"], y["plan"]], runs) == (16 if lookup else 32), "Incomplete rotation")
     # The seed-43 panel assignments differ by construction. Recipients and Williams rows do not.
     for x, y in ((a42, a43), (b42, b43)):
         require(x["plan"]["warm"] == y["plan"]["warm"], "Warmup changed")
@@ -159,17 +189,23 @@ def rotations(jobs):
         return
     for seed in SEEDS:
         observed = [p["method"] for j in jobs[6:] if j["config"]["seed"] == seed for p in j["profiles"]]
-        require(sorted(observed) == sorted(LABELS), "Incomplete profile coverage")
+        expected = [v + "__" + m for v in ("mask", "both") for m in METHODS] if lookup else LABELS
+        require(sorted(observed) == sorted(expected), "Incomplete profile coverage")
+        if lookup:
+            ranks = {p["method"]: p["rank"] for j in jobs[6:] if j["config"]["seed"] == seed
+                     for p in j["profiles"]}
+            require(all(ranks["mask__"+m] == ranks["both__"+m] for m in METHODS), "Unpaired profiles")
 
 
-def verify(base, tags, commit):
+def verify(base, tags, commit, *, lookup=False):
+    study = LOOKUP if lookup else STUDY
     require(re.fullmatch("[a-f0-9]{40}", commit), "Supply full measurement commit")
-    require(len(set(tags)) == len(tags) and len(tags) in (2, 6, len(STUDY))
+    require(len(set(tags)) == len(tags) and len(tags) in (2, 6, len(study))
             and all(re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_-]*", t) for t in tags),
             "Invalid series, repeated group or unsafe path")
     groups = load_overlap(base / "ade-neighbors", audit=base / "ade-audit")
     jobs, data = [], {}
-    for tag, (seed, role) in zip(tags, STUDY[:len(tags)], strict=True):
+    for tag, (seed, role) in zip(tags, study[:len(tags)], strict=True):
         if seed not in data:
             roots = tuple(base / f"pr44-r{kind}{seed}" / f"pilot-{seed}" for kind in ("fast", "dense"))
             source = archived(roots, base / "readout44/release/quality.json", groups, seed, include_donors=True)
@@ -178,10 +214,10 @@ def verify(base, tags, commit):
         job = check_job(base / tag / f"mask-{seed}", source, seed, role, commit, jobs[:2])
         recheck(job, source, truth)
         jobs.append(job)
-    cohort(jobs)
+    cohort(jobs, lookup=lookup)
     require(set(data[42][0]["ids"]) == set(data[43][0]["ids"]), "Calibration membership changed")
     if len(jobs) >= 6:
-        rotations(jobs)
+        rotations(jobs, lookup=lookup)
     return jobs, data
 
 
@@ -207,19 +243,27 @@ def main():
     p.add_argument("--commit", required=True)
     p.add_argument("--passes", nargs=2, default=["pr52-pass42b", "pr52-pass43"])
     p.add_argument("--sessions", nargs=4, default=["pr52-a42", "pr52-b42", "pr52-b43", "pr52-a43"])
-    p.add_argument("--profiles", nargs=16, default=[f"pr52-{r.lower()}s{s}" for s, r in CAPTURES])
+    p.add_argument("--profiles", nargs="+", default=[f"pr52-{r.lower()}s{s}" for s, r in CAPTURES])
+    p.add_argument("--lookup", action="store_true", help="Verify the separate compiled packing follow-up")
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--parity-only", action="store_true")
     mode.add_argument("--timing-only", action="store_true")
     mode.add_argument("--output", type=Path)
+    mode.add_argument("--verify-all", action="store_true")
     args = p.parse_args()
+    if args.lookup and args.output:
+        p.error("Primary tables do not include the separate lookup follow-up. Use --verify-all.")
     os.umask(0o077)
     tags = list(args.passes)
     if not args.parity_only:
         tags += args.sessions
-    if args.output:
+    if args.output or args.verify_all:
+        if len(args.profiles) != (8 if args.lookup else 16):
+            p.error("Supply every profile group in launch order")
         tags += args.profiles
-    jobs, data = verify(args.archives, tags, args.commit)
+    jobs, data = verify(args.archives, tags, args.commit, lookup=args.lookup)
+    if args.verify_all:
+        print("Verified runs and isolated profiles", len(jobs), sum(len(j.get("profiles", [])) for j in jobs))
     for job in jobs[:2]:
         print("Checked", job["config"]["seed"], job["receipt"], job["report"]["metrics"])
     if args.timing_only:

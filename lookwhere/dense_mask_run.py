@@ -85,7 +85,19 @@ def authenticate(args, ctx, train, evaluation, cfg, groups):
                 probe_sha256=proof["readout_sha256"], plan_sha256=digest(plan), updates=0,
                 profile_by_rank=targets(seed, role) if role.startswith("P") else [])
     truth = reference(args.archives, source, seed) if ctx.is_main else None
-    if role not in ("smoke", "parity", "diagnose"):
+    if role == "stages":
+        # Post-study diagnostics can only attach to the pinned historical passes.
+        from .dense_mask_raw import MEASURED, verify_operators
+        from .dense_mask_report import verify
+        verify_operators()
+        if len(args.passes) != 2 or cfg["commit"] == MEASURED:
+            raise ValueError("Expected a separate diagnostic with both historical passes")
+        completed, _ = verify(args.archives, args.passes, MEASURED)
+        for field in ("probe_sha256", "checkpoints", "calibration_order", "mask", "projection"):
+            if completed[seed-42]["config"][field] != info[field]:
+                raise ValueError(f"Incompatible diagnostic {field}")
+        info.update(measured=MEASURED, parity_sha256=[p["receipt"] for p in completed])
+    elif role not in ("smoke", "parity", "diagnose"):
         if len(args.passes) != 2:
             raise ValueError("Need parity receipts")
         pins = [_checksum(args.archives / group / f"mask-{s}" / "complete.json")
@@ -147,6 +159,9 @@ def execute(args, ctx):
                         report = timing(ns, first)
                     report.update(blocks=hashes)
                     report["metrics"].update({"audit/exact": 1, "audit/timed": int(ns.size)})
+        if role == "stages":
+            from .dense_mask_stages import measure_stages
+            report = measure_stages(ctx, request, evaluation, plan, info, root, truth)
         if info["profile_by_rank"]:
             trace = isolated_profiles(ctx, root, run, request, evaluation, plan, info, defer_log=True)
             with coordinated(ctx, "independent profile checks"):
@@ -187,7 +202,7 @@ def execute(args, ctx):
 def main():
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     p.add_argument("--seed", type=int, choices=(42, 43), required=True)
-    p.add_argument("--role", choices=["smoke", "parity", "diagnose", "A", "B", *(f"P{i}" for i in range(8))],
+    p.add_argument("--role", choices=["smoke", "parity", "diagnose", "raw", "stages", "A", "B", *(f"P{i}" for i in range(8))],
                    required=True)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--archives", type=Path, default=Path("personal"))
@@ -199,7 +214,11 @@ def main():
     os.umask(0o077)
     ctx = init_distributed()
     try:
-        execute(args, ctx)
+        if args.role == "raw":
+            from .dense_mask_raw import raw_audit
+            raw_audit(args, ctx)
+        else:
+            execute(args, ctx)
     finally:
         cleanup_distributed()
 

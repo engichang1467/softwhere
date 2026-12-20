@@ -17,7 +17,7 @@ if [[ $# == 1 && $1 =~ ^(screen|projection|order|signature)$ ]]; then
   if [[ $1 == screen ]]; then args+=(--compile); else args+=("--$1"); fi
   marker=metrics
 else
-  [[ $# == 2 && $1 =~ ^4[23]$ && $2 =~ ^(smoke|parity|diagnose|A|B|P[0-7])$ ]]
+  [[ $# == 2 && $1 =~ ^4[23]$ && $2 =~ ^(smoke|parity|diagnose|raw|stages|A|B|P[0-7])$ ]]
   name="mask-$1"
   args=(-m lookwhere.dense_mask_run --seed "$1" --role "$2")
   if [[ $2 != smoke && $2 != parity && $2 != diagnose ]]; then

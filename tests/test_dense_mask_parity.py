@@ -35,7 +35,7 @@ def test_even_void_pixels_and_feature_changes_invalidate_parity():
         ("order", "order"), ("signature", "signature"),
     ]],
     *[("run", ["--seed", "43", "--role", role], f"43 {role}")
-      for role in ["smoke", "parity", "diagnose", "A", "B",
+      for role in ["smoke", "parity", "diagnose", "raw", "stages", "A", "B",
                    *(f"P{i}" for i in range(8))]],
 ])
 def test_mask_launch_labels(monkeypatch, tmp_path, worker, flags, label):
@@ -50,7 +50,7 @@ def test_mask_launch_labels(monkeypatch, tmp_path, worker, flags, label):
         "SOFTWHERE_DISTRIBUTED_LAUNCH": "1",
     })
     monkeypatch.setattr(sys, "argv", [
-        str(path), *flags, "--output", "/synthetic/result",
+        str(path), *flags, "--passes", "private-first", "private-second", "--output", "/synthetic/result",
         "--api-key=dummy", "--", "--seed", "999",
     ])
     assert wandb_xprof._launch_metadata() == {

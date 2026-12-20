@@ -1,0 +1,236 @@
+# Reproduce the dense mask and projection comparison
+
+The [design](mask-projection.md), [synthetic screen](https://github.com/engichang1467/softwhere/pull/52#issuecomment-7881394282)
+and [real-input amendment](https://github.com/engichang1467/softwhere/pull/52#issuecomment-7881475593)
+define this comparison. Only the eager bounded mask and WHC256 projection
+advance to the paired panels. All four paths are opt-in batch-one inference.
+Keep the training defaults and historical checkpoints unchanged.
+
+## Inputs and pinned software
+
+Use one four-chip TPU v6e host, a clean SoftWhere tree, private W&B credentials
+in the ignored `.env` and a writable scratch path. Supply the original
+[PR #51 inputs](physical-k64-replay.md) plus the complete
+`personal/pr51-b1-r{42,43}/physical-{42,43}` archives, pairing like seeds.
+The [frozen receipts](../lookwhere/dense_mask_parity.py) pin the independent
+measurements at `62f5fa9f869f77a504ebf3bd41beaf594d32bf92`. Paths are relative
+to the repository root. Do not fetch official validation masks or COCO-Stuff.
+
+The measured PR #52 revision was [215fe2b3](https://github.com/engichang1467/softwhere/commit/215fe2b3264f0a80b0f2140b8af7b47de0fe5f95).
+Use that measurement checkout plus the later analysis module for a historical
+audit, or run the primary series at one clean PR tip for a fresh replication. Record the
+actual SHA. The latency and parity results describe only the measurement revision. Keep the
+same lock and environment throughout. The code verifies physical chips via
+VFIO and PCI receipts on Linux and compares monotonic intervals on one boot.
+
+The commands below assume a fresh replication at the analysis tip, where
+both launcher and verification CLI are present. For a historical audit,
+keep the analysis checkout active and set `rev` to the full measured SHA,
+then run only the verification commands against the existing groups. The
+measurement checkout itself has no reporting CLI. For historical timing
+and profile groups set `prefix=pr52`, as shown.
+
+```bash
+set -euo pipefail
+uv sync --frozen --extra tpu
+export SOFTWHERE_SCRATCH="$HOME/softwhere-stage44/scratch"
+rev=$(git rev-parse HEAD)
+prefix=pr52
+export PASS42=$prefix-pass42 PASS43=$prefix-pass43
+for seed in 42 43; do
+    WANDB_GROUP=$prefix-pre${seed}b ./tpu/run_mask_projection.sh "$seed" smoke
+done
+for seed in 42 43; do
+    WANDB_GROUP=$prefix-pass$seed ./tpu/run_mask_projection.sh "$seed" parity
+done
+uv run --no-sync python -m lookwhere.dense_mask_report --commit "$rev" \
+    --passes "$PASS42" "$PASS43" --parity-only
+```
+
+For the archived study, use `PASS42=pr52-pass42b` and `PASS43=pr52-pass43`.
+The first seed-42 pass reported a driver error during teardown and stays
+excluded. The reporting CLI defaults to the accepted archives.
+On a used host, set a new prefix for the entire replication. The launcher
+uses a single study lock and refuses existing output directories. Verify exit
+status, four workers, package list, confirmation hashes and the remote W&B
+configuration, summary and history for each job. An indexing delay calls for
+a retry of the read operation on the same run. Record failed jobs separately.
+
+Do not proceed after any mismatch. Each smoke job checks 16 images × 32
+paths and 768 short-panel calls. Exclude all smoke timings. Each full pass
+checks all 2,019 calibration images × eight policies × four implementations.
+Source data, fitted readouts, training split, order and probes stay fixed.
+The program compares ordered sites, normalized FP32 feature bytes, the
+complete uint8 label image including ignored pixels, and intersection/union
+counts against the frozen references. At startup each rank additionally checks
+raw projected BF16 tokens, prefix and pre-block inputs on a warm image.
+Bitwise equality of all intermediate activations is outside this test.
+
+## Ordinary latency
+
+```bash
+sessions=()
+for tag in a42 b42 b43 a43; do
+    sessions+=("$prefix-$tag")
+    role=${tag:0:1}
+    WANDB_GROUP=$prefix-$tag ./tpu/run_mask_projection.sh "${tag:1}" "${role^^}"
+done
+audit=(uv run --no-sync python -m lookwhere.dense_mask_report
+       --commit "$rev" --passes "$PASS42" "$PASS43" --sessions "${sessions[@]}")
+"${audit[@]}" --timing-only
+```
+
+One rank at a time owns a full block. The other ranks wait on host receipts.
+For each of 32 blocks, each of the three panels contains both a live reference
+and its paired change on all eight policies. A 16-arm Williams order balances
+position and immediate predecessors within each 32-image block. The B session
+moves each intact block to slot `(i + 1) % 32`. The second seed changes panel
+order but retains the same recipients and within-panel orders. The four
+sessions reuse the same 1,024 scenes. Keep the 28 disjoint warmup images per
+chip and all profiler calls outside ordinary latency.
+
+Start the clock after the initial synchronization on decoded host RGB. Stop
+after the full host mask returns and device synchronization completes. Include
+preprocessing, selection, host/device transfers, projection, transformer,
+FP32 readout, interpolation, resize, argmax and validation. Decode and output
+hashes sit outside the clock. Count the additional packing and collection work
+in each optimized call. Use no competing input queue, Ray actor or parallel
+request in this batch-one comparison.
+
+## Isolated profiles
+
+```bash
+export WANDB_LOG_XPROF_ARTIFACT=true
+profiles=()
+for seed in 42 43; do
+    for i in {0..7}; do
+        group=$prefix-p${i}s$seed
+        profiles+=("$group")
+        WANDB_GROUP=$group ./tpu/run_mask_projection.sh "$seed" "P$i"
+    done
+done
+"${audit[@]}" --profiles "${profiles[@]}" --output personal/"$prefix"-tables
+```
+
+Each of 16 launches takes four serial XProf captures. All four variants of
+one policy use the same chip within a seed. Change the chip for the other
+seed. Use the first eight warmup inputs, three preparation steps and five
+active steps. Check all eight outputs against the reference, including the
+capture labels and monotonic boundaries. The export reads Chrome trace
+timestamps on one timeline. Each rank must
+have five ordered, non-overlapping host spans and at least one positive
+duration TPU event intersecting each span. Also require a matching
+downloaded XPlane for every rank.
+
+The extra columns in `captures.csv` describe host activity during profiling.
+For each of the five calls, take the outermost ATen operators on the
+annotated thread. Measure from the last convolution start or the reshape
+before patch address arithmetic to the shared prefix concatenation start.
+Report the median duration in µs and the median operator count. Packing
+runs from that reshape up to the linear call and is zero for dense paths.
+Sum only the outer ATen durations within packing. Count the `index_select`
+and `pad` calls across the whole step. The mask tail starts at the final
+bilinear resize or the bounded guard
+and ends at step completion. These descriptive windows include dispatch,
+overlapping accelerator work, possible waits and profiler overhead. They
+cannot establish isolated kernel costs or explain a latency change by
+themselves.
+
+W&B's automatic dashboard and roofline in each profile run refer to rank zero.
+The artifact contains all four labeled XPlanes. Parse each rank separately.
+Time under the profiler includes instrumentation. The allocator and packed
+weights can outlive one call, so a process peak cannot identify a single
+operator's HBM requirement. The display order in `tpu-top` alone cannot
+establish PCI identity. Collect its four rows from a separate pane with
+`tpu/observe41.py` when available. Align Unix samples to request clocks
+using `perf_counter_ns` between two wall-clock reads before and after the
+launch. Check the anchors span <1 ms each, monotonic and performance clocks
+agree within 1 ms and total offset drift is <250 ms. Sort samples, interpolate
+the offset, trim 0.75 s per window edge and require at least three samples.
+Report missing or misaligned windows and avoid filling them by inference.
+
+## Supplemental raw projection audit
+
+The two `raw` jobs were added after freezing the measurement code. They
+check an intermediate tensor separately and never provide values to the
+timing or XProf jobs. Run on the analysis revision with access to both
+accepted full passes from `215fe2b3264f0a80b0f2140b8af7b47de0fe5f95`
+on the same VM boot. The historical pins deliberately prevent reuse with
+a different measurement revision.
+
+```bash
+export PASS42=pr52-pass42b PASS43=pr52-pass43
+for seed in 42 43; do
+    WANDB_GROUP=$prefix-raw$seed ./tpu/run_mask_projection.sh "$seed" raw
+done
+```
+
+For each calibration image, apply the biased 14 × 14 convolution and
+select its output by the eight ordered layouts on the host. Compare the
+corresponding selected projections on the accelerator before normalization
+or positional addition. Check all BF16 bits, including the sign of zero,
+and count mismatches by image, patch and scalar. Do not count repeated
+sites across policies as independent observations. Retain the earlier
+output, timing and full-mask checks irrespective of these results.
+
+## Supplemental stage measurements
+
+On the same analysis revision, after both raw checks, run
+
+```bash
+for seed in 42 43; do
+    WANDB_GROUP=$prefix-stage$seed ./tpu/run_mask_projection.sh "$seed" stages
+done
+```
+
+These measurements isolate costs with additional barriers on the 28 warmup
+images. The inputs were previously used for warmup and diagnostics and are disjoint from
+the 1,024 ordinary timing recipients. Assign seven images to each chip and
+give one chip at a time all 32 combinations for its images. Exclude one extra
+32-call instrumented warmup per chip. Rotate the four
+variants through the four positions for each policy. Authenticate each
+ordered layout, feature hash, mask byte hash and per-class count against
+the original reference. Reject overlap, missing boundaries or drift.
+
+Each host clock interval ends after synchronizing the
+device, except for CPU work and an already blocking map transfer. Fences
+change execution. The medians cannot be added to estimate a live request.
+Split readout into FP32 projection, dynamic neighbor planning when needed,
+and interpolation with bias. Report per-request sums for embedding and
+mask generation before computing quartiles. The fixed order between policies
+can affect attribution. No inference uses these descriptive differences. For the original path, embedding includes the full
+convolution, positional addition, token gather and prefix concatenation.
+For WHC256, report RGB gather and FP32 packing separately before the BF16
+linear operation. Projection includes the exact positional lookup and
+prefix concatenation. The final stage includes the checked host return.
+A guard precedes resize only on the optimized mask. There is no host
+map copy, NMS or ID upload for the cached grids. Keep absent stages
+absent instead of counting a zero-duration operation.
+
+## Interpretation and privacy
+
+- `quality.csv` recomputes crowded recall and dense mIoU from authenticated
+  reference sites and counts. Full parity makes the values applicable to each
+  implementation. These training-calibration results do not confirm a new model.
+- `latency.csv` gives session p50/p90/p95. `blocks.csv` gives 32-request medians.
+  Within a block, pair only the same panel and session. `paired.csv` reports
+  96 direct comparisons and 192 equal-implementation SoftWhere versus grid
+  or matched LookWhere comparisons, plus first-position sensitivity with
+  28 remaining pairs per block. `carryover.csv` records 9,216 pairs of
+  restricted block medians. Ratios below one favor the candidate.
+- `screen.csv` applies both registered requirements in **every** session,
+  a pooled p50 ratio ≤0.95 and ≥25 strict block wins. `robustness.csv` gives
+  the margin 0.95 × baseline minus candidate block median in ms, counts at
+  this threshold and the median block ratios with each chip omitted.
+  These additional diagnostics cannot change the decision.
+- `interaction.csv` estimates combined savings beyond the sum of individual
+  savings. Compute each panel's median paired difference separately, then
+  combine the three medians within each shared bootstrap draw. Positive
+  values favor combining the changes. The 95% percentile
+  intervals use 20,000 matched draws of whole blocks with seed 42. They
+  describe medians of paired block effects and their interactions. They
+  do not quantify pooled p50 uncertainty or adjust for multiple comparisons.
+- `runs.csv` and `captures.csv` contain provenance and counts. Keep all raw
+  requests, recipient IDs, per-class arrays, model weights, inputs, host
+  bindings, private paths and environment files on the authorized host.
+  Inspect the aggregate inventory and verify remote bytes against SHA-256.

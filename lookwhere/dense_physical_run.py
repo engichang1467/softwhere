@@ -208,6 +208,21 @@ def execute(args, ctx):
             write_json(root / "complete.json", outcome)
 
 
+def set_inputs(args):
+    """Match PR44 materialization, input manifests and pixel preprocessing."""
+    base = args.archives
+    args.shared = base / f"pr44-rfast{args.seed}" / f"pilot-{args.seed}"
+    args.dense = base / f"pr44-rdense{args.seed}" / f"pilot-{args.seed}"
+    args.manifest = base / "readout44/release/quality.json"
+    args.root, args.audit = base / "dense-data", base / "ade-audit"
+    args.assets, args.groups = base / "dense-assets", base / "ade-neighbors"
+    # Reproduce PR44 manifest fields. No Ray producers execute during timing.
+    vars(args).update(mode="pilot", profile=True, loader="ray-cached", workers=2, chunk=1,
+                      retain_pixels=True, profile_fit=False, transfer_window=1, score_chunk=8,
+                      policy_batch=1, metric_workers=4, budgets=[16, 72, 128, 136, 219],
+                      common=True, limit_fit=None, limit_eval=None)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     p.add_argument("--seed", type=int, choices=(42, 43), required=True)
@@ -223,17 +238,7 @@ def main():
             or (args.source and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", args.source))
             or (args.rotate and not args.source) or (args.audit_role and (not args.source or args.rotate))):
         p.error("Use reference, preflight, or a source for timing or isolated audit")
-    base = args.archives
-    args.shared = base / f"pr44-rfast{args.seed}" / f"pilot-{args.seed}"
-    args.dense = base / f"pr44-rdense{args.seed}" / f"pilot-{args.seed}"
-    args.manifest = base / "readout44/release/quality.json"
-    args.root, args.audit = base / "dense-data", base / "ade-audit"
-    args.assets, args.groups = base / "dense-assets", base / "ade-neighbors"
-    # Reproduce PR44 manifest fields. No Ray producers execute during timing.
-    vars(args).update(mode="pilot", profile=True, loader="ray-cached", workers=2, chunk=1,
-                      retain_pixels=True, profile_fit=False, transfer_window=1, score_chunk=8,
-                      policy_batch=1, metric_workers=4, budgets=[16, 72, 128, 136, 219],
-                      common=True, limit_fit=None, limit_eval=None)
+    set_inputs(args)
     os.umask(0o077)
     ctx = init_distributed()
     try:

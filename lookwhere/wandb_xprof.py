@@ -145,8 +145,7 @@ def load_dotenv_files(extra_paths: list[str | Path] | None = None) -> list[Path]
                     and key.upper() in {"WANDB_RUN_ID", "WANDB_RESUME", "WANDB_NAME"}):
                 continue
             if (os.getenv("SOFTWHERE_LAUNCHER") == "tpu/run_mask_projection.sh"
-                    and key.upper() in {"WANDB_RUN_ID", "WANDB_RESUME", "WANDB_NAME", "WANDB_TAGS",
-                                        "WANDB_NOTES", "SOFTWHERE_MAKE_TARGET"}):
+                    and key.upper() not in {"WANDB_API_KEY", "WANDB_BASE_URL", "WANDB_ENTITY", "WANDB_PROJECT"}):
                 continue
             if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
                 val = val[1:-1]
@@ -254,9 +253,14 @@ def _launch_metadata() -> dict[str, str]:
             continue
         if not equals and index + 1 < len(sys.argv):
             value = sys.argv[index + 1]
+        if mask or screen:
+            if mask and ((key == "--role" and re.fullmatch("smoke|parity|A|B|P[0-7]", value))
+                         or (key == "--seed" and value in ("42", "43"))):
+                if key not in args:
+                    args.extend((key, value))
+            continue
         if ((dense and key == "--change" and dense_mode == "speed"
              and value in {"transport", "index", "memory", "combined", "trace-core", "trace-retained"})
-                or (mask and key == "--role" and re.fullmatch("smoke|parity|A|B|P[0-7]", value))
                 or (physical and key == "--audit" and value in {"C", "D"})
                 or (replay and key == "--study" and value in {"ownership", "border", "ranked"})
                 or (replay and key == "--role" and value in {"score", "single", "same", "rotate"})
@@ -285,7 +289,8 @@ def _launch_metadata() -> dict[str, str]:
     ):
         meta["launch_command"] = f"make {target}"
     elif screen and launcher == "tpu/run_mask_projection.sh":
-        meta["launch_command"] = f"./{launcher} " + next((flag[2:] for flag in args if flag in {"--order", "--projection", "--signature"}), "screen")
+        mode = next((flag[2:] for flag in args if flag != "--compile"), "screen")
+        meta["launch_command"] = f"./{launcher} {mode}"
     elif mask and launcher == "tpu/run_mask_projection.sh" and "--role" in args and "--seed" in args:
         meta["launch_command"] = f"./{launcher} " + args[args.index("--seed")+1] + " " + args[args.index("--role")+1]
     elif "--seed" in args and ((gap and launcher == "tpu/run_gap_feasibility.sh")

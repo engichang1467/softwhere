@@ -78,7 +78,9 @@ class ColumnProjection(nn.Module):
         if sites.device.type == "cpu" and ((sites < 0).any() or (sites >= 1369).any()):
             raise ValueError("Invalid compact projection site")
         patches = gather_rows(image, sites, self.offset).transpose(0, 1)
-        x = columns(patches.to(self.weight.dtype))
+        # Keep RGB in FP32 through the gather and padding. Let autocast
+        # convert the completed columns at linear, as in the exact control.
+        x = columns(patches)
         return F.linear(x, self.weight, self.bias).unsqueeze(0)
 
 

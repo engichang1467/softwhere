@@ -167,7 +167,9 @@ def investigate_projection(device, rank):
                     raise ValueError("BF16 autocast required")
                 expected = (full + pos)[0][ids].cpu().float()
                 base = full[0][ids].cpu().float()
-                actual = packed_op(x, ids)
+                # Reconstruct the rejected early BF16 packing explicitly.
+                early = gather_rows(x, ids, packed_op.offset).transpose(0, 1)
+                actual = F.linear(columns(early.bfloat16()), packed_op.weight, packed_op.bias).unsqueeze(0)
                 if actual.shape != base.shape or actual.dtype != torch.bfloat16:
                     raise ValueError("Incorrect packed output")
                 raw += int((actual.cpu().float() != base).sum())
@@ -191,7 +193,7 @@ def investigate_projection(device, rank):
                         variants[name] = variants.get(name, 0) + int((pred.cpu().float() != base[0]).sum())
                 for tag, pred in (
                         ("cached_fp", packed_fp(x, ids)),
-                        ("cast_input", F.linear(columns(tiles), packed_op.weight, packed_op.bias)),
+                        ("cast_input", packed_op(x, ids)),
                         ("repeat_dense", conv(x).flatten(2).transpose(1, 2)[0][ids])):
                     variants[tag] = variants.get(tag, 0) + int((pred.cpu().float().reshape_as(base) != base).sum())
                 packed = compact_image(x, ids)
@@ -207,7 +209,7 @@ def investigate_projection(device, rank):
                         for field in ("max_abs", "raw"):
                             observed[name][field] = max(last[field], observed[name][field])
         for tag, differences in dict(**variants, packed=raw, positioned=changed).items():
-            observed["raw_" + tag] = dict(max_abs=differences, images=48)
+            observed["raw_" + tag] = dict(changed=differences, images=48)
         result[str(k)] = observed
     return result
 
@@ -279,12 +281,12 @@ def execute(args, ctx):
                 elif args.projection:
                     for tag in data[0]["projection"][k]:
                         if tag.startswith("raw_"):
-                            summary[f"diff{k}/{tag}"] = sum(d["projection"][k][tag]["max_abs"] for d in data)
+                            summary[f"diff{k}/{tag}"] = sum(d["projection"][k][tag]["changed"] for d in data)
                         else:
                             summary[f"project{k}/{tag}"] = max(d["projection"][k][tag]["max_abs"] for d in data)
                 else:
                     summary[f"project{k}/max_abs"] = max(d["projection"][k] for d in data)
-            with init_wandb_run(name=("order-check" if args.order or args.signature else "project-check" if args.projection else "mask-synthetic"), job_type="dense-replay", device=ctx.device,
+            with init_wandb_run(name=("signature-check" if args.signature else "order-check" if args.order else "project-check" if args.projection else "mask-synthetic"), job_type="dense-replay", device=ctx.device,
                                 config=config, tags=["pr52", "synthetic"]) as run:
                 run.log(summary)
                 run.summary.update(summary)

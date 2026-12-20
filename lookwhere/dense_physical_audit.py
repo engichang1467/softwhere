@@ -112,17 +112,18 @@ def valid_interval(window):
             and all(type(n) is int for n in window) and 0 < window[0] < window[1])
 
 
-def profile_checks(root, plan, info, truth, keys, grid):
+def profile_checks(root, plan, info, truth, keys, grid=None, *, method_for=lambda target: target):
     """Verify what the profiler actually saw without hashing in the timed scopes."""
     positions = [keys.index(k) for k in plan["warm"][:8]]
     if len(set(positions)) != 8:
         raise ValueError("Incomplete profile population")
     windows, receipts = [], []
-    last = max(stop for _, stop in grid["grid_windows_ns"])
+    last = 0 if grid is None else max(stop for _, stop in grid["grid_windows_ns"])
     for rank, target in enumerate(info["profile_by_rank"]):
         proof = _read(root / f"capture-{rank}.json")
-        j = METHODS.index(target)
-        ids = truth["sites"][positions, j, :int(target[-2:])].tolist()
+        method = method_for(target)
+        j = METHODS.index(method)
+        ids = truth["sites"][positions, j, :int(method[-2:])].tolist()
         expected = list(zip(ids, truth["masks"][positions, j].tolist(), strict=True))
         when = proof.get("interval")
         if (not valid_interval(when) or last >= when[0]

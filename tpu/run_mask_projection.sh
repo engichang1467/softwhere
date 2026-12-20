@@ -6,6 +6,7 @@ source tpu/study.sh
 umask 077
 [[ -s .env && -z "$(git status --porcelain)" ]]
 export WANDB_MODE=online SOFTWHERE_AMP_DTYPE=bfloat16 PYTHONUNBUFFERED=1
+unset WANDB_CONFIG_PATHS WANDB_PROGRAM WANDB_ARGS
 unset WANDB_RUN_ID WANDB_RESUME WANDB_NAME WANDB_TAGS WANDB_NOTES SOFTWHERE_MAKE_TARGET
 export WANDB_CONSOLE=off WANDB_DISABLE_CODE=true WANDB_SAVE_CODE=false WANDB__SAVE_REQUIREMENTS=false
 export WANDB_DISABLE_GIT=true WANDB__DISABLE_META=true WANDB__DISABLE_MACHINE_INFO=true
@@ -19,6 +20,9 @@ else
   [[ $# == 2 && $1 =~ ^4[23]$ && $2 =~ ^(smoke|parity|A|B|P[0-7])$ ]]
   name="mask-$1"
   args=(-m lookwhere.dense_mask_run --seed "$1" --role "$2")
+  if [[ $2 != smoke && $2 != parity ]]; then
+    args+=(--passes "${PASS42:?Supply seed 42 parity}" "${PASS43:?Supply seed 43 parity}")
+  fi
   marker=complete
 fi
 start_study

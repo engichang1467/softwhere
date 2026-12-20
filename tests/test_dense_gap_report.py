@@ -1,5 +1,6 @@
 """Cross-session PR50 guards. No external data, W&B or hardware needed."""
 
+import os
 import sys
 from hashlib import sha256
 
@@ -104,3 +105,18 @@ def test_sanitized_gap_command(monkeypatch, flags, role):
         "launch_command": "./tpu/run_gap_feasibility.sh 43 " + role,
         "script_command": " ".join(["python -m lookwhere.dense_gap_run --seed 43", *flags]),
     }
+
+
+def test_gap_dotenv_cannot_restore_run_identity(monkeypatch, tmp_path):
+    monkeypatch.setenv("SOFTWHERE_LAUNCHER", "tpu/run_gap_feasibility.sh")
+    monkeypatch.setenv("WANDB_GROUP", "fresh-trial")
+    keys = ("WANDB_RUN_ID", "WANDB_RESUME", "WANDB_NAME")
+    for key in (*keys, "wandb_name"):
+        monkeypatch.delenv(key, raising=False)
+    path = tmp_path / ".env"
+    path.write_text("export WANDB_RUN_ID=old\nWANDB_RESUME=allow\nwandb_name=old\nWANDB_GROUP=old\n")
+    # Isolate the test from real host credentials.
+    monkeypatch.setattr(wandb_xprof.Path, "is_file", lambda file: file == path)
+    assert wandb_xprof.load_dotenv_files([path]) == [path]
+    assert all(key not in os.environ for key in (*keys, "wandb_name"))
+    assert os.environ["WANDB_GROUP"] == "fresh-trial"

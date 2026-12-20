@@ -139,6 +139,11 @@ def load_dotenv_files(extra_paths: list[str | Path] | None = None) -> list[Path]
             val = val.strip()
             if not key:
                 continue
+            # A cost trial is always a new run. Do not resurrect an old run
+            # identity from a credential file after the shell has cleared it.
+            if (os.getenv("SOFTWHERE_LAUNCHER") == "tpu/run_gap_feasibility.sh"
+                    and key.upper() in {"WANDB_RUN_ID", "WANDB_RESUME", "WANDB_NAME"}):
+                continue
             if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
                 val = val[1:-1]
             os.environ.setdefault(key, val)

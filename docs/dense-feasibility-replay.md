@@ -6,15 +6,15 @@ This study has two independent decisions. The labeled packing problem tests whet
 
 ## Evidence requirements
 
-Use a private clone on the original four-chip host or a machine with the same data layout. Use a clean git revision, the locked CPU analysis environment and the separate locked TPU environment. Supply the W&B configuration via an ignored `.env`. The study wrapper creates private outputs and refuses existing groups. The host must be idle before the first session.
+Use a private clone on the original four-chip host or a machine with the same data layout. Use a clean git revision, the locked CPU analysis environment and the separate locked TPU environment. Supply the W&B configuration via an ignored `.env`. The study wrapper creates private outputs and refuses existing groups. The wrapper ignores W&B run identity variables in the credential file so that a fresh trial cannot accidentally resume a previous one. Keep the raw W&B profile directories access-controlled. Publish only reviewed figures and traces. The host must be idle before the first session.
 
-The replay consumes PR #44's authenticated maps, pilot manifests and shared readouts plus PR #49's full B8 and B1 receipts. For seed 43 use the accepted `u43` B1 retry. The audit of the older sessions also uses the five pinned PR #49 release files and the archived traces. Missing source artifacts invalidate the corresponding check. Never substitute masks between batch sizes. Only the private replay can establish physical sample membership and pixel equivalence.
+PR #44 supplies the authenticated pilot manifests and frozen readouts. PR #49 supplies the B8 score maps, ordered layouts and full B8 and B1 receipts. For seed 43 use the accepted `u43` B1 retry. The audit of the older sessions also uses the five pinned PR #49 release files and the archived traces. Missing source artifacts invalidate the corresponding check. Never substitute masks between batch sizes. Only the private replay can establish physical sample membership and pixel equivalence.
 
 The recorded runtime was `2ce84bb82b82488c443e1dd128ebc68fb0f3d97a`. The later reporting changes add cross-session verification and correct the generated W&B command strings. The original W&B configuration contains the seed, role, preflight flag and measured revision. For those runs prefer the actual launcher commands below to the older automatically generated command text.
 
 ## Replay coverage on the host CPU
 
-Run these commands on the TPU VM. Set `CPU_ENV` to a separate environment synchronized with `uv sync --frozen --extra cpu` via `UV_PROJECT_ENVIRONMENT`. Keep the ordinary `.venv` configured with the TPU extra.
+Run these commands on the TPU VM. Set `CPU_ENV` to a separate environment synchronized with `uv sync --frozen --extra cpu` via `UV_PROJECT_ENVIRONMENT`. Keep the ordinary `.venv` configured with the TPU extra. Start with fresh output names. The optional private exports `input-42.npz` and `input-43.npz`, the directory `both/` and `latency.json` under `personal/pr50/` must be absent for this exact invocation. For a repeat, skip the two optional exports and choose a new directory and a new `latency-*.json` path. The curve solver reloads the authenticated inputs independently.
 
 ```bash
 (
@@ -69,6 +69,6 @@ Run from the reporting revision. Set `RUNTIME` to the exact commit that produced
 )
 ```
 
-The verifier checks termination, command, schedule, all block and trace hashes, exact B1 outputs, profile labels, PCI ownership, ordering and cross-session parity. It exports anonymous coordinates and integer nanoseconds. The public verifier bundled with the report independently recomputes ratios, wins, intervals and feasibility from those aggregates. Private labels, layouts and predictions stay outside the release.
+The verifier checks termination, command, schedule, all block and trace hashes, exact B1 outputs, profile labels, PCI ownership, ordering and cross-session parity. It exports anonymous coordinates and integer nanoseconds. In the CSV, `block` is the execution slot. For a B session, recover the corresponding A block with `(block - 1) % 32`, including the wrap from zero back to 31. The public verifier bundled with the report independently recomputes ratios, wins, intervals and feasibility from those aggregates. Private labels, layouts and predictions stay outside the release.
 
 The speed rule requires a pooled median at most 95% of grid and at least 25 strict block wins in **each** session. Paired block intervals use 20,000 draws with seed 42. The 128 executions represent 32 distinct recipient blocks. Do not pool them as independent draws. Retain stalls in the primary analysis and keep all stage timings out of the speed decision.

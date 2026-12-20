@@ -122,6 +122,9 @@ jobs to verify complete process teardown before reusing the host.
 
 ## Recompute and review
 
+After C/D, return to the **reporting revision** linked in the PR results
+before running the command below. Earlier measurement and audit revisions
+emitted individual requests and scene records. Keep those files private.
 Use the separate locked CPU extra on the cloud host for the statistics
 and artifact checks. This command rebuilds both sets of 20,000 scene
 resamples and all four sets of 20,000 block resamples from private inputs.
@@ -151,10 +154,15 @@ checker. Use the public tables to recompute pooled crowded recall, mIoU
 differences between reported estimates, paired intervals from 32-request
 block medians and both screening decisions. Rebuilding class totals,
 scene intervals, original request percentiles and within-block balance
-requires the private inputs.
+requires the private inputs. Within a session, pair policies by block slot.
+A slot `i` reappears in B at `(i + 1) % 32` on the next chip. The two
+rotations use the same images and are not independent samples.
 
-Only reviewed aggregate CSVs from the analysis directory are eligible
-for release. Keep all working JSON receipts, per-class arrays, individual
+Review only the six files in `recomputed/tables/` for release. The two
+coverage totals tables are `quality.csv` and `recall.csv`. `effects.csv`
+contains the 95% and 98.75% bounds, including the crowded-recall floor
+comparisons. `latency.csv`, `block-medians.csv` and `paired.csv` record
+session percentiles, paired timing units and contrasts, respectively. Keep all working JSON receipts, per-class arrays, individual
 hashes, scene records and request times private, even when anonymous.
 Never publish the contents of a working directory. Inspect the release
 inventory and verify a fresh download against the manifest.

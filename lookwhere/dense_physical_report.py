@@ -241,7 +241,46 @@ def _write(base, references, rows, output, extra):
         # Class totals support independent point estimates. Intervals need private scenes.
         record["intersection_union"] = ref["panel"]["counts"].sum(axis=0).tolist()
         write_json(output / f"coverage-{seed}.json", record)
+    _review_tables(output / "tables", references, rows, timing)
+
+
+def _review_tables(output, references, rows, timing):
+    """Stage six population-level tables separately from private working receipts."""
+    output.mkdir(mode=0o700)
     _aggregate_tables(output, references, rows, timing)
+    with ((output / "quality.csv").open("x", newline="") as scores,
+          (output / "effects.csv").open("x", newline="") as effects,
+          (output / "paired.csv").open("x", newline="") as pairs):
+        quality, impact, paired = (csv.writer(f, lineterminator="\n") for f in (scores, effects, pairs))
+        quality.writerow("seed method images miou_pct crowded_images crowded_components "
+                         "crowded_hits crowded_pct".split())
+        impact.writerow("seed endpoint candidate reference delta_pp lo95 hi95 "
+                        "lo9875 hi9875 gained lost".split())
+        paired.writerow("session candidate reference wins screen pooled_p50_ratio median_block_ratio "
+                        "ratio_lo95 ratio_hi95 median_delta_ms delta_lo95_ms delta_hi95_ms joint_required_ms".split())
+        for ref in references:
+            seed = ref["audit"]["seed"]
+            tables = ref["audit"]["quality"]["tables"]
+            crowded, dense = tables["crowded"], tables["miou"]
+            for i, method in enumerate(METHODS):
+                quality.writerow([seed, method, dense["images"], dense["percent"][i], crowded["images"],
+                                  crowded["targets"], crowded["hits"][i], crowded["percent"][i]])
+            for endpoint in ("crowded", "crowded_two", "eligible", "eligible_two", "miou"):
+                for key, c in sorted(tables[endpoint]["contrasts"].items()):
+                    left, right = key.split("_vs_")
+                    require(left in METHODS and right in METHODS, "Unknown quality contrast")
+                    counts = [c["gained"], c["lost"]] if endpoint != "miou" else ["", ""]
+                    impact.writerow([seed, endpoint, left, right, c["pp"], *c["ci95"], *c["ci9875"], *counts])
+        for label, session in zip(timing["order"], timing["sessions"], strict=True):
+            for key, c in sorted(session["comparisons"].items()):
+                left, right = key.split("_vs_")
+                require(left in METHODS and right in METHODS, "Unknown timing contrast")
+                paired.writerow([label, left, right, c["wins"], int(c["screen"]), c["pooled_median_ratio"],
+                                 c["median_block_ratio"], *c["block_ci"], c["paired_block_delta_median_ms"],
+                                 *c["difference_ci_ms"], c["joint_required_ms"]])
+    expected = {"recall.csv", "quality.csv", "effects.csv", "latency.csv", "paired.csv", "block-medians.csv"}
+    require({p.name for p in output.iterdir()} == expected
+            and all(p.is_file() and not p.is_symlink() for p in output.iterdir()), "Unexpected release entry")
 
 
 def _aggregate_tables(output, references, rows, timing):

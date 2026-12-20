@@ -187,3 +187,35 @@ def test_public_export_rejects_a_single_request_block(tmp_path):
     row = {"times_ns": np.ones((32, 1, 8), dtype=int)}
     with pytest.raises(ValueError, match="Incomplete timing"):
         report._aggregate_tables(tmp_path, [], [row], {"order": ["42A"]})
+
+
+def test_review_tables_separate_receipts_and_reject_old_exports(tmp_path):
+    # Private working files must never enter the review directory.
+    (tmp_path / "coverage-42.json").write_text("private")
+    (tmp_path / "ordinary.csv").write_text("private")
+    key = "soft_skip64_vs_soft_native72"
+    contrast = dict(pp=-1, ci95=[-2, 0], ci9875=[-3, 1], gained=1, lost=10, secret="private")
+    totals = dict(images=810, targets=8489, hits=list(range(8)), percent=[0.1] * 8,
+                  contrasts={key: contrast}, per_scene=["private"])
+    tables = dict.fromkeys(("crowded", "crowded_two", "eligible", "eligible_two", "miou"), totals)
+    audit = dict(seed=42, quality={"tables": tables}, inputs="private")
+    blocks = [dict(rank=i % 4, keys=["private"]) for i in range(32)]
+    row = dict(times_ns=np.ones((32, 32, 8), dtype=int), plan={"blocks": blocks})
+    c = dict(wins=0, screen=False, pooled_median_ratio=1, median_block_ratio=1,
+             block_ci=[1, 1], paired_block_delta_median_ms=0, difference_ci_ms=[0, 0],
+             joint_required_ms=2, per_request="private")
+    timing = dict(order=["42A"], sessions=[{"comparisons": {key: c}, "receipt": "private"}])
+    folder = tmp_path / "tables"
+    args = (folder, [{"audit": audit}], [row], timing)
+    report._review_tables(*args)
+    assert {p.name for p in folder.iterdir()} == {
+        "latency.csv", "block-medians.csv", "recall.csv", "effects.csv", "paired.csv", "quality.csv"}
+    assert all("private" not in p.read_text() for p in folder.iterdir())
+    rows = list(csv.DictReader((folder / "effects.csv").read_text().splitlines()))
+    assert len(rows) == 5 and rows[0]["lo95"] == "-2" and rows[-1]["lost"] == ""
+    (folder / "crowded-42.csv").write_text("private")
+    with pytest.raises(FileExistsError):
+        report._review_tables(*args)
+    timing["sessions"][0]["comparisons"] = {"private_vs_grid64": c}
+    with pytest.raises(ValueError, match="Unknown timing contrast"):
+        report._review_tables(tmp_path / "bad", *args[1:])

@@ -39,8 +39,8 @@ def schedule(keys, scenes, seed, *, preflight, policies=METHODS):
     ordered = [reps[s] for s in sorted(reps, key=lambda s: hashed("scene", s))]
     if len(ordered) < n * size + warm:
         raise ValueError("Too few independent scenes for the latency schedule")
-    if len(policies) not in (8, 12) or len(set(policies)) != len(policies):
-        raise ValueError("Expected eight or twelve distinct policies")
+    if len(policies) not in (8, 12, 16) or len(set(policies)) != len(policies):
+        raise ValueError("Expected eight, twelve or sixteen distinct policies")
     methods = sorted(policies, key=lambda m: hashed("method", m))
     width = len(methods)
     base = [0] + [i for j in range(1, width // 2) for i in (j, width-j)] + [width // 2]
@@ -96,16 +96,19 @@ def validate_schedule(plan, scenes, preflight, policies=METHODS):
                     raise ValueError("Timing order is unbalanced")
 
 
-def static_grid(features, probe, plan):
+def static_scores(features, probe, plan):
     """Reuse only grid geometry. Keep projection, accumulation, bias and resize identical."""
+    batch, order, weights = plan
+    values = F.linear(features.float(), probe.weight)
+    logits = (values[batch, order] * weights.unsqueeze(-1)).sum(2)
+    if probe.bias is not None:
+        logits = logits + probe.bias
+    return logits.transpose(1, 2).reshape(len(features), -1, 37, 37)
+
+
+def static_grid(features, probe, plan):
     with torch.autocast(features.device.type, enabled=False):
-        batch, order, weights = plan
-        values = F.linear(features.float(), probe.weight)
-        logits = (values[batch, order] * weights.unsqueeze(-1)).sum(2)
-        if probe.bias is not None:
-            logits = logits + probe.bias
-        scores = logits.transpose(1, 2).reshape(len(features), -1, 37, 37)
-        return _argmax_from_grid(scores, (518, 518), 1)
+        return _argmax_from_grid(static_scores(features, probe, plan), (518, 518), 1)
 
 
 class Request:

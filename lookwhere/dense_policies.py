@@ -272,7 +272,8 @@ class FrozenPolicies(nn.Module):
         return prefix, dict(zip(self.names, packed.unbind(), strict=True))
 
     @torch.no_grad()
-    def extract(self, images: torch.Tensor, prefix: torch.Tensor, indices: torch.Tensor) -> torch.Tensor:
+    def extract(self, images: torch.Tensor, prefix: torch.Tensor, indices: torch.Tensor, *,
+                projection=None) -> torch.Tensor:
         """Return final normalized [B,K,C] patch features under caller autocast."""
         if (indices.ndim != 2 or indices.dtype != torch.long or indices.shape[0] != len(images)
                 or prefix.ndim != 3 or len(prefix) != len(images)
@@ -282,6 +283,8 @@ class FrozenPolicies(nn.Module):
         # extraction free of value-dependent synchronization.
         if indices.device.type == "cpu" and ((indices < 0).any() or (indices >= _GRID**2).any()):
             raise ValueError("Patch IDs must lie on the 37x37 grid without padding")
+        if projection is not None:
+            return self.transfer.model.extractor(images, prefix, indices, return_sparse=True, projection=projection)
         return self.transfer.model.extractor(images, prefix, indices, return_sparse=True)
 
 

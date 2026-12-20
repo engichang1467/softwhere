@@ -60,10 +60,10 @@ def actual(row, target, *, features):
             for ids, y, count, stamp in zip(chosen, outputs, counts, stamps, strict=True)]
 
 
-def expected(truth, i, *, features):
+def expected(truth, i, *, features, budgets=BUDGETS):
     return [row_stamp(truth["sites"][i, j, :width], truth["masks"][i, j], truth["counts"][i, j],
                       truth["features"][i, j] if features else None)
-            for j, width in enumerate(BUDGETS.values())]
+            for j, width in enumerate(budgets.values())]
 
 
 def pixels(request, dataset, i, rgb):

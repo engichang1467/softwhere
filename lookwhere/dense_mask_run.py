@@ -27,7 +27,7 @@ from .dense_verify import _receipt
 from .device_utils import cleanup_distributed, init_distributed
 
 
-def confirmed(root):
+def confirmed(root, *, device_check=hardware):
     _receipt(root)
     info, report, result, meta = [_read(root / f"{x}.json") for x in ("run", "scoring", "complete", "metrics")]
     if ((root.parent / "commit").read_text().strip() != info["commit"]
@@ -36,7 +36,7 @@ def confirmed(root):
             or meta["result"] != result or meta["config"] != info or result["updates"] != 0
             or result["wandb_id"] != meta["wandb_id"] or result["wandb_url"] != meta["wandb_url"]
             or not meta["wandb_id"] or not meta["wandb_url"].endswith("/runs/" + meta["wandb_id"])
-            or report["device"] != hardware(root)):
+            or report["device"] != device_check(root)):
         raise ValueError("Invalid replay receipt")
     return info, report
 

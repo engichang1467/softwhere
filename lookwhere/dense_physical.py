@@ -39,11 +39,11 @@ def grid64():
     return (centers[:, None] * 37 + centers).flatten().numpy()
 
 
-def encode_sites(rows):
+def encode_sites(rows, *, budgets=BUDGETS):
     """Only on the host, after inference. Preserve the existing 72-wide receipt format."""
-    packed = np.full((len(rows), len(METHODS), 72), -1, dtype=np.int64)
+    packed = np.full((len(rows), len(budgets), 72), -1, dtype=np.int64)
     for i, row in enumerate(rows):
-        for j, (pick, width) in enumerate(zip(row, BUDGETS.values(), strict=True)):
+        for j, (pick, width) in enumerate(zip(row, budgets.values(), strict=True)):
             if pick.shape != (width,) or pick.dtype.kind not in "iu":
                 raise ValueError("Wrong number or type of actual patch IDs")
             packed[i, j, :width] = pick
@@ -117,7 +117,7 @@ def feature_hash(features):
 
 
 @torch.no_grad()
-def inspect_widths(request, rgb, key):
+def inspect_widths(request, rgb, key, *, budgets=BUDGETS):
     """Observe the real tensors at the ViT boundary once per chip, outside timing."""
     extractor = request.model.transfer.model.extractor
     before, inside, result = [], [], {}
@@ -132,7 +132,7 @@ def inspect_widths(request, rgb, key):
     handle = extractor.register_forward_pre_hook(capture_inputs)
     blocks = extractor.model.blocks.register_forward_pre_hook(capture_sequence)
     try:
-        for method, width in BUDGETS.items():
+        for method, width in budgets.items():
             before.clear()
             inside.clear()
             chosen, mask, features = request.predict(rgb, key, method)

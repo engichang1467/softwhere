@@ -32,15 +32,15 @@ def timing_stats(ns):
     return result
 
 
-def component_hits(labels, sites):
+def component_hits(labels, sites, *, budgets=BUDGETS):
     """Count sites per component. Multiple visits still count as one covered target."""
     n = len(labels)
     if (labels.shape != (n, 37**2) or labels.dtype.kind != "i" or labels.min() < -1
-            or labels.max() >= 37**2 or sites.shape != (n, len(METHODS), 72)):
+            or labels.max() >= 37**2 or sites.shape != (n, len(budgets), 72)):
         raise ValueError("Bad component table")
     sizes = labels.max(axis=1).astype(np.int64) + 1
-    hits = np.zeros((n, len(METHODS), sizes.max()), dtype=np.int16)
-    for j, k in enumerate(BUDGETS.values()):
+    hits = np.zeros((n, len(budgets), sizes.max()), dtype=np.int16)
+    for j, k in enumerate(budgets.values()):
         idx = sites[:, j, :k]
         if idx.min() < 0 or idx.max() >= 37**2 or (sites[:, j, k:] != -1).any():
             raise ValueError("Invalid real sites or host suffix")

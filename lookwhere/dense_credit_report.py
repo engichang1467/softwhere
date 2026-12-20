@@ -1,4 +1,4 @@
-"""Recompute PR #54 from the private, sealed four-rank study and W&B receipts.
+"""Recompute PR #54 or #55 from the private, sealed four-rank study and W&B receipts.
 
 Run at the repository root with personal/ pointing at the study groups. The
 output contains aggregate statistics, hashes and URLs only. No model or image
@@ -23,7 +23,7 @@ from .dense_credit_contrasts import compare, decision
 from .dense_credit_eval import collect_evaluation, load_evaluation
 from .dense_credit_labels import summarize
 from .dense_credit_mechanism import mechanism
-from .dense_credit_public import public_job
+from .dense_credit_public import LIVE_MEASURED, public_job
 from .dense_credit_readback import _local
 from .dense_credit_reference import references
 from .dense_credit_windows import windows
@@ -45,26 +45,32 @@ def require(ok, reason):
         raise ValueError(reason)
 
 
-def job(seed, arm, checks):
+def job(seed, arm, checks, *, live=False):
     tag = f"{arm}{seed}"
-    root = Path(f"personal/pr54-{tag}/credit-{seed}")
+    series = "pr55" if live else "pr54"
+    commit = LIVE_MEASURED if live else MEASURED
+    protocol = "live-replay" if live else "replay-credit"
+    root = Path(f"personal/{series}-{tag}/credit-{seed}")
     cfg = _read(root / "run.json")
     require(root.with_suffix(".status").read_text().strip() == "0"
             and (root.parent / "confirmed.sha256").is_file(), "Incomplete launcher")
     done, _, artifacts = _local(root)
     cmd = ["./tpu/run_tpu_dist.sh", "-m", "lookwhere.dense_credit_run",
            "--seed", str(seed), "--arm", arm]
-    if arm in ARMS:
-        cmd.extend(("--targets", f"personal/pr54-targets{seed}/credit-{seed}"))
+    if live:
+        cmd.append("--live-study")
+    fit = arm not in ("targets", "smoke")
+    if fit:
+        cmd.extend(("--targets", f"personal/{series}-targets{seed}/credit-{seed}"))
     cmd.extend(("--output", str(root)))
     require(shlex.split(root.with_suffix(".command").read_text()) == cmd, "Changed invocation")
-    require((root.parent / "commit").read_text().strip() == cfg["commit"] == MEASURED
+    require((root.parent / "commit").read_text().strip() == cfg["commit"] == commit
             and _checksum(Path("uv.lock")) == cfg["lock_sha256"]
-            and _checksum(Path("docs/replay-credit.md")) == cfg["registration_sha256"]
+            and _checksum(Path(f"docs/{protocol}.md")) == cfg["registration_sha256"]
             and digest(bindings(root)) == done["bindings_sha256"], "Wrong build or hardware")
     require(cfg == done["config"] and cfg["seed"] == seed and cfg["arm"] == arm
             and cfg["steps"] == (10 if arm == "smoke" else STEPS)
-            and cfg["cadence"] == (cadence(arm) if arm in ARMS else 0)
+            and cfg["cadence"] == (cadence(arm.removeprefix("live_")) if fit else 0)
             and cfg["patch_budget"] == 72 and cfg["batch"] == BATCH and cfg["distance"] == 2,
             "Inconsistent study cell")
     audit = _read(checks / tag / "readback.json")
@@ -84,6 +90,10 @@ def job(seed, arm, checks):
     for rank, receipt in zip(capture["ranks"], _read(root / "profiles.json"), strict=True):
         require(all(rank[k] == receipt[k] for k in ("rank", "xplane_sha256", "trace_sha256"))
                 and rank["active"] == receipt["active"] == 5, "Stale profile")
+    if live and arm == "smoke":
+        from .dense_live_report import verify_smoke
+
+        verify_smoke(_read(root / "history.json")["train"])
     observed = windows(root)
     if arm != "smoke":
         _check_clock(observed, done["metrics"])
@@ -165,7 +175,10 @@ def verify_fit(root, done, record, keys, scenes, active):
             and proof == collect_evaluation(root, keys, scenes, seed)
             and all(metrics[k] == v for k, v in proof["metrics"].items()), "Wrong calibration evidence")
     curves = _read(root / "history.json")["train"]
-    expected = ([0] * STEPS if arm == "control" else active["primary" if cadence(arm) == 8 else "full"])
+    if arm.startswith("live_"):
+        expected = [row["accepted"] if i % 8 == 0 else 0 for i, row in enumerate(curves)]
+    else:
+        expected = ([0] * STEPS if arm == "control" else active["primary" if cadence(arm) == 8 else "full"])
     require([row["index"] for row in curves] == list(range(STEPS))
             and [row["active"] for row in curves] == expected
             and sum(expected) == metrics["train/active"] and metrics["train/exposures"] == BATCH * STEPS
@@ -185,10 +198,10 @@ def _common(base, groups, seed):
     return train, keys, [source["scenes"][k] for k in keys], source
 
 
-def _check_history(history, receipts):
+def _check_history(history, receipts, *, live=False):
     """Match the predeclared order and per-update valid pixel counts."""
     reference = history["control"]
-    for arm in ARMS:
+    for arm in study_arms(live):
         curve = history[arm]
         require(len(curve) == STEPS and all(
             a["pixels"] == b["pixels"] for a, b in zip(curve, reference, strict=True)),
@@ -206,8 +219,9 @@ def _check_history(history, receipts):
                      ("matched_slots", sum(x["step_matches"] for x in curve) / (BATCH * STEPS))):
             require(math.isclose(v, metrics["train/" + k], rel_tol=1e-12), "Wrong history summary")
     for arm in ("exchange", "replay"):
-        require(history[arm][0]["pair_loss"] == history[arm+"1"][0]["pair_loss"],
-                "Different sparse and every-update starts")
+        other = "live_" + arm if live else arm + "1"
+        require(history[arm][0]["pair_loss"] == history[other][0]["pair_loss"],
+                "Different starting pair loss")
 
 
 def _scores(a):
@@ -221,19 +235,31 @@ def _scores(a):
     return result
 
 
-def assemble(seed, checks):
+def study_arms(live):
+    if live:
+        from .dense_live import ARMS as live_arms
+
+        return live_arms
+    return ARMS
+
+
+def assemble(seed, checks, *, live=False):
+    from .dense_live_stats import compare as live_compare, mechanism as live_mechanism
+
+    treatments = study_arms(live)
+    commit = LIVE_MEASURED if live else MEASURED
     base = Path("personal")
     groups = load_overlap(base / "ade-neighbors", audit=base / "ade-audit")
     train, keys, scenes, source = _common(base, groups, seed)
     arms = references(base, keys, scenes, seed)
     trials, history, bounds = {}, {}, {}
-    smoke, trials["smoke"] = job(seed, "smoke", checks)
-    root, trials["targets"] = job(seed, "targets", checks)
+    _, trials["smoke"] = job(seed, "smoke", checks, live=live)
+    root, trials["targets"] = job(seed, "targets", checks, live=live)
     done = trials["targets"]["done"]
     cfg = done["config"]
     require(cfg["train_order"] == digest([r.id for r in train])
             and cfg["calibration_order"] == digest(keys)
-            and cfg["inputs_sha256"] == digest(dict(source["config"], commit=MEASURED))
+            and cfg["inputs_sha256"] == digest(dict(source["config"], commit=commit))
             and cfg["readout_sha256"] == source["provenance"]["shared"]["receipt"]["readout_sha256"],
             "Wrong source identity")
     record, active, flips = label_evidence(root, done, train, cfg)
@@ -241,36 +267,42 @@ def assemble(seed, checks):
         for k, v in record[part].items():
             require(done["metrics"][f"{part}/{k}"] == v, "Wrong target summary")
 
-    order = ARMS if seed == 42 else ARMS[::-1]
+    order = treatments if seed == 42 else treatments[::-1]
     for arm in order:
-        root, trials[arm] = job(seed, arm, checks)
+        root, trials[arm] = job(seed, arm, checks, live=live)
         arms[arm], history[arm] = verify_fit(root, trials[arm]["done"], record, keys, scenes, active)
         curve = history[arm]
         bounds[arm] = [curve[0]["unix"] - curve[0]["seconds"], curve[-1]["unix"]]
         print(f"Verified {arm} {seed}", flush=True)
-    _check_history(history, trials)
+    _check_history(history, trials, live=live)
     scores = {k: _scores(v) for k, v in arms.items()}
-    for arm in ARMS:
+    for arm in treatments:
         for key, value in scores[arm].items():
             require(math.isclose(value, trials[arm]["done"]["metrics"]["eval/" + key + "_pct"],
                                  rel_tol=1e-12), "Changed calibration metric")
-    contrasts = compare(arms, scenes)
-    diag = mechanism({k: arms[k] for k in ARMS}, scenes, seed)
-    for arm in ARMS:
+    contrasts = (live_compare if live else compare)(arms, scenes)
+    diag = (live_mechanism if live else mechanism)({k: arms[k] for k in treatments}, scenes, seed)
+    for arm in treatments:
         for key in ("signed_margin", "agreed", "margin_ties"):
             require(math.isclose(diag["arms"][arm][key], trials[arm]["done"]["metrics"]["eval/" + key],
                                  rel_tol=1e-7, abs_tol=1e-9), "Changed diagnostic")
     # Withhold timestamps and every observation that could identify an image.
+    extra = {}
+    if live:
+        from .dense_live_report import diagnostics
+
+        history, extra = diagnostics(history, active["primary"])
     curves = _curves(history)
     return dict(jobs=trials, score=scores, contrasts=contrasts, diagnostics=diag, order=list(order),
                 labels={k: record[k] for k in ("primary", "full")},
-                active=active, flips=flips, history=curves), list(bounds.values())
+                active=active, flips=flips, history=curves, **extra), list(bounds.values())
 
 
-def analyze(checks):
+def analyze(checks, *, live=False):
+    from .dense_live_stats import decision as live_decision
     results, limits, jobs = {}, [], []
     for seed in SEEDS:
-        panel, spans = assemble(seed, checks)
+        panel, spans = assemble(seed, checks, live=live)
         limits.extend(spans)
         results[seed] = panel
         jobs.extend(panel["jobs"].values())
@@ -279,17 +311,18 @@ def analyze(checks):
     require(len({j["wandb"]["run_id"] for j in jobs}) == 14
             and len({r["xplane_sha256"] for j in jobs for r in j["xprof"]["ranks"]}) == 56
             and len({j["packages_sha256"] for j in jobs}) == 1, "Duplicate run or package drift")
-    return dict(commit=MEASURED, study=results, draws=20_000, bootstrap_seed=42,
-                gate=decision({s: r["contrasts"] for s, r in results.items()}))
+    return dict(commit=LIVE_MEASURED if live else MEASURED, study=results, draws=20_000, bootstrap_seed=42,
+                gate=(live_decision if live else decision)({s: r["contrasts"] for s, r in results.items()}))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checks", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--live-study", action="store_true")
     args = parser.parse_args()
     require(not args.output.exists(), "Choose a new evidence path")
-    write_json(args.output, analyze(args.checks))
+    write_json(args.output, analyze(args.checks, live=args.live_study))
 
 
 if __name__ == "__main__":

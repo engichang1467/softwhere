@@ -1,0 +1,7 @@
+seed,rule,total,ties,same_across_seeds,control,exchange,replay,live_exchange,live_replay,vs_initial_hits,above_grid,within_initial_recall_tolerance
+42,retain,2019,739,441,7,1275,119,466,152,-223,False,False
+42,medoid,2019,530,434,0,489,631,247,652,-249,False,False
+42,spread,2019,23,994,1033,194,189,285,318,-514,False,False
+43,retain,2019,937,441,15,324,523,529,628,-251,False,False
+43,medoid,2019,750,434,0,722,532,609,156,-293,False,False
+43,spread,2019,61,994,981,235,80,416,307,-561,False,False

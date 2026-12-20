@@ -111,7 +111,9 @@ def investigate_projection(device, rank):
     pos = torch.randn(1, 1369, 768).to(device)
     snapshot = SimpleNamespace(patch_embed=SimpleNamespace(proj=conv, norm=nn.Identity(), flatten=True),
                                pos_embed=pos)
+    from .dense_mask_ops import columns, gather_rows
     packed_op = ColumnProjection(snapshot, dtype=torch.bfloat16)
+    packed_fp = ColumnProjection(snapshot, dtype=torch.float32)
     result = {}
     for k in (64, 72):
         image = torch.randn(1, 3, 518, 518)
@@ -154,6 +156,7 @@ def investigate_projection(device, rank):
         # Stress the narrow candidates across independent images and sites.
         torch.manual_seed(5200 + 100 * k + rank)
         raw = changed = 0
+        variants = {}
         for n in range(48):
             x = torch.randn(1, 3, 518, 518).to(device)
             ix = torch.cat([torch.tensor([0, 36, 1332, 1368]), torch.randperm(1295)[:k-4] + 37])
@@ -169,6 +172,28 @@ def investigate_projection(device, rank):
                     raise ValueError("Incorrect packed output")
                 raw += int((actual.cpu().float() != base).sum())
                 changed += int(((actual + pos[0][ids]).cpu().float() != expected).sum())
+                # Hold the same input, site IDs, bias and reference convolution fixed
+                # while isolating cached weight dtype from activation layout.
+                tiles = gather_rows(x, ids, packed_op.offset).transpose(0, 1)
+                if not torch.equal(tiles.cpu(), x.cpu().reshape(3, 37, 14, 37, 14)
+                                   .permute(1, 3, 0, 2, 4).reshape(1369, 3, 14, 14)[ids.cpu()[0]]):
+                    raise ValueError("Packing changes RGB values")
+                for depth in (256, 512):
+                    def by_column(z):
+                        return F.pad(z.permute(0, 3, 2, 1).flatten(2), (0, depth - 42))
+                    a, w = by_column(tiles), by_column(conv.weight)
+                    for tag, pred in (
+                        ("linear", F.linear(a.flatten(1), w.flatten(1), conv.bias)),
+                        ("tap", F.conv2d(a.transpose(1, 2).unsqueeze(2), w.transpose(1, 2).unsqueeze(2),
+                                         conv.bias, stride=(1, 14)).reshape(k, -1)),
+                        ("fresh", F.linear(by_column(tiles.contiguous()).flatten(1), w.flatten(1), conv.bias))):
+                        name = f"{tag}_{depth}"
+                        variants[name] = variants.get(name, 0) + int((pred.cpu().float() != base[0]).sum())
+                for tag, pred in (
+                        ("cached_fp", packed_fp(x, ids)),
+                        ("cast_input", F.linear(columns(tiles), packed_op.weight, packed_op.bias)),
+                        ("repeat_dense", conv(x).flatten(2).transpose(1, 2)[0][ids])):
+                    variants[tag] = variants.get(tag, 0) + int((pred.cpu().float().reshape_as(base) != base).sum())
                 packed = compact_image(x, ids)
                 for width in (1, 2, 4):
                     q = packed.reshape(1, 3, k//4, 14, 4, 14).transpose(3, 4)
@@ -181,9 +206,8 @@ def investigate_projection(device, rank):
                         observed[name]["changed"] += last["changed"]
                         for field in ("max_abs", "raw"):
                             observed[name][field] = max(last[field], observed[name][field])
-        if raw or changed:
-            raise ValueError(f"Packed projection K{k} changed {raw} raw and {changed} positioned values")
-        observed["packed"] = dict(max_abs=0., changed=changed, raw_changed=raw, images=48)
+        for tag, differences in dict(**variants, packed=raw, positioned=changed).items():
+            observed["raw_" + tag] = dict(max_abs=differences, images=48)
         result[str(k)] = observed
     return result
 
@@ -254,7 +278,10 @@ def execute(args, ctx):
                         summary[f"raw{k}/{tag}"] = sum(d["projection"][k][tag] for d in data)
                 elif args.projection:
                     for tag in data[0]["projection"][k]:
-                        summary[f"project{k}/{tag}"] = max(d["projection"][k][tag]["max_abs"] for d in data)
+                        if tag.startswith("raw_"):
+                            summary[f"diff{k}/{tag}"] = sum(d["projection"][k][tag]["max_abs"] for d in data)
+                        else:
+                            summary[f"project{k}/{tag}"] = max(d["projection"][k][tag]["max_abs"] for d in data)
                 else:
                     summary[f"project{k}/max_abs"] = max(d["projection"][k] for d in data)
             with init_wandb_run(name=("order-check" if args.order or args.signature else "project-check" if args.projection else "mask-synthetic"), job_type="dense-replay", device=ctx.device,

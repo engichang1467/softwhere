@@ -16,6 +16,7 @@ export SOFTWHERE_MAKE_TARGET = $@
         benchmark all coverage e2e exp1 exp2 exp3 exp4 exp5 exp6 exp7
 
 help:
+	@echo "  Controlled ADE replay and training-only checks are in docs/dense-replay.md"
 	@echo "  ImageNet TPU pilots and W&B sweep commands are in docs/imagenet-throughput.md"
 	@echo "  ImageNet H5 training and recovery are in docs/imagenet-h5.md"
 	@echo "SoftWhere experiment & TPU runners"
@@ -76,6 +77,26 @@ download-llava-pretrain:
 
 verify-tpu:
 	"$(PY)" tpu/verify_tpu.py
+
+.PHONY: dense-audit dense-overlap dense-smoke dense-input-check dense-pilot dense-replay
+
+dense-audit:
+	uv run --no-sync python -m lookwhere.dense_audit --dataset ade --root personal/dense-data --assets personal/dense-assets --output personal/ade-audit
+
+dense-overlap:
+	uv run --no-sync python -m lookwhere.dense_overlap --dataset ade --root personal/dense-data --audit personal/ade-audit --output personal/ade-neighbors
+
+dense-smoke:
+	SOFTWHERE_BACKEND=cpu WANDB_MODE=disabled uv run --no-sync python -m lookwhere.dense_replay smoke --common --output "$(or $(DENSE_OUTPUT),personal/dense-smoke)"
+
+dense-input-check:
+	RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 RAY_USAGE_STATS_ENABLED=0 uv run --no-sync python -m lookwhere.dense_input_check --output "$(or $(DENSE_OUTPUT),personal/dense-input-check.json)"
+
+dense-pilot:
+	./tpu/run_dense_replay.sh pilot
+
+dense-replay:
+	./tpu/run_dense_replay.sh study-a
 
 tpu-top:
 	./tpu/watch_tpu_top.sh

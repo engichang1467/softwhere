@@ -25,6 +25,10 @@ from .wandb_xprof import finish_distributed_run, init_wandb_run
 
 MEASURED = "215fe2b3264f0a80b0f2140b8af7b47de0fe5f95"
 OPERATOR_DIGEST = "a557fd8ecacc2534695884c9c695383035d1410e1f6dec842ab9f4f045945342"
+# The TextAware loader adds guards for construction on the meta device.
+# Pin the entire nine-file variant separately. Never label it with the
+# digest of the original measurement.
+TEXTAWARE_OPERATOR_DIGEST = "ea5086627a864a39e86a50d2d9bf44e224857213d87f578fe9f7ef7e65c29479"
 SOURCES = ("dense_mask_ops dense_mask_request dense_physical dense_hybrid_latency "
            "dense_data dense_engine dense_replay device_utils modeling").split()
 
@@ -33,7 +37,10 @@ def verify_operators():
     """Bind the historical audit to the measured input, autocast and projection code."""
     root = Path(__file__).resolve().parent
     hashes = {k: hashlib.sha256((root / (k + ".py")).read_bytes()).hexdigest() for k in SOURCES}
-    require(digest(hashes) == OPERATOR_DIGEST, "Changed projection or preprocessing implementation")
+    actual = digest(hashes)
+    require(actual in (OPERATOR_DIGEST, TEXTAWARE_OPERATOR_DIGEST),
+            "Changed projection or preprocessing implementation")
+    return actual
 
 
 def ordered(layout, width):
@@ -127,7 +134,7 @@ def raw_audit(args, ctx):
     root, start = args.output, time.monotonic_ns()
     model, _, evaluation, _, _, cfg, _ = _prepare(args, ctx)
     with coordinated(ctx, "checking both historical full passes"):
-        verify_operators()
+        operators = verify_operators()
         require(len(args.passes) == 2, "Supply the accepted parity groups")
         passes, data = verify(args.archives, args.passes, MEASURED)
         require(cfg["commit"] != MEASURED, "Keep the supplemental audit separate")
@@ -138,7 +145,7 @@ def raw_audit(args, ctx):
         host = digest(Path("/proc/sys/kernel/random/boot_id").read_text().strip())
         require(host == passes[0]["report"]["host"], "Different host boot")
     info = dict(commit=cfg["commit"], role="raw", world_size=4, seed=args.seed, updates=0, inference_batch=1,
-                mode="projection-audit", measured=MEASURED, operators=OPERATOR_DIGEST,
+                mode="projection-audit", measured=MEASURED, operators=operators,
                 parity_sha256=[j["receipt"] for j in passes],
                 probe_sha256=passes[args.seed-42]["config"]["probe_sha256"],
                 checkpoints=cfg["checkpoints"], layouts=layout_hash(keys, sites), projection="WHC256")

@@ -81,6 +81,8 @@ def parse_args(argv=None):
     p.add_argument("--wandb-project", default="softwhere-textaware")
     p.add_argument("--wandb-mode", default=None)
     args = p.parse_args(argv)
+    if min(args.epochs, args.batch_size, args.grad_acc_steps, args.save_steps) < 1 or args.max_steps < 0:
+        p.error("Epochs, batch size, accumulation and save interval must be positive. The step cap cannot be negative.")
     if args.diversity_loss_weight is None:
         args.diversity_loss_weight = 0.0 if args.lookwhere_checkpoint else 0.1
     args.arm = None
@@ -127,14 +129,18 @@ def _unwrap(model):
     return model.module if isinstance(model, DDP) else model
 
 
-def save_trainable(path, model, optimizer, lr_scheduler, step: int) -> None:
+def save_trainable(path, model, optimizer, lr_scheduler, step: int, *, scaler=None, grad_acc_steps=None) -> None:
     """Publish a complete optimizer boundary without exposing partial files."""
+    if grad_acc_steps is not None and step % grad_acc_steps:
+        raise ValueError("Save only at a complete optimizer boundary")
     raw = _unwrap(model)
     path = Path(path)
     temp = path.with_suffix(".tmp")
     save_checkpoint_cpu(
         {
             "step": step,
+            "grad_acc_steps": grad_acc_steps,
+            "scaler": scaler.state_dict() if scaler is not None else None,
             "pilot": getattr(raw, "pilot", None),
             "llm_model_name": raw.config.llm_model_name,
             "llm_revision": raw.config.llm_revision,
@@ -273,6 +279,8 @@ def run_alignment(args, dist_ctx):
     elif args.max_steps:
         total_opt_steps = min(total_opt_steps, args.max_steps)
 
+    if total_opt_steps < 1:
+        raise ValueError("Need at least one full optimizer update. Reduce the batch size or accumulation.")
     optimizer = torch.optim.AdamW(trainable, lr=args.lr, weight_decay=args.weight_decay)
     lr_scheduler = build_lr_scheduler(optimizer, total_opt_steps, args.warmup_ratio, args.lr)
     scaler = make_grad_scaler(device)
@@ -281,18 +289,20 @@ def run_alignment(args, dist_ctx):
     ckpt_path = latest_checkpoint(run_dir) if args.resume else None
     if ckpt_path is not None:
         ckpt = load_state_dict_cpu(ckpt_path)
+        step = ckpt["step"]
+        if (ckpt.get("grad_acc_steps") not in (None, args.grad_acc_steps)
+                or step < 0 or step % args.grad_acc_steps or step > total_opt_steps * args.grad_acc_steps):
+            raise ValueError("Checkpoint must be on an optimizer boundary in the requested schedule")
         load_trainable(model, ckpt)
         optimizer.load_state_dict(ckpt["optimizer"])
         lr_scheduler.load_state_dict(ckpt["lr_scheduler"])
-        step = ckpt["step"]
+        if scaler.is_enabled() and ckpt.get("scaler"):
+            scaler.load_state_dict(ckpt["scaler"])
         if dist_ctx.is_main:
             print(f"resumed {ckpt_path} at micro-step {step}")
 
-    if args.arm:
-        if step % args.grad_acc_steps or step > total_opt_steps * args.grad_acc_steps:
-            raise ValueError("Checkpoint is outside the controlled update schedule")
-        if step == total_opt_steps * args.grad_acc_steps:
-            return
+    if step == total_opt_steps * args.grad_acc_steps:
+        return
     metrics_path = run_dir / "metrics.jsonl"
     if args.arm and dist_ctx.is_main:
         # A crash may leave metrics beyond the most recent optimizer checkpoint.
@@ -367,7 +377,11 @@ def run_alignment(args, dist_ctx):
                 if step % args.grad_acc_steps:
                     continue
                 scaler.unscale_(optimizer)
-                grad_norm = torch.nn.utils.clip_grad_norm_(trainable, args.max_grad_norm, error_if_nonfinite=bool(args.arm))
+                # A scaled overflow would silently skip optimizer.step() while
+                # advancing the schedule and saving a nonexistent update.
+                grad_norm = torch.nn.utils.clip_grad_norm_(
+                    trainable, args.max_grad_norm, error_if_nonfinite=bool(args.arm) or scaler.is_enabled()
+                )
                 scaler.step(optimizer)
                 scaler.update()
                 lr_scheduler.step()
@@ -402,11 +416,14 @@ def run_alignment(args, dist_ctx):
                         run.log(log)
                     print(f"epoch {epoch} step {opt_step} loss {log['train/loss']:.4f}", flush=True)
                     if opt_step % args.save_steps == 0 and opt_step != total_opt_steps:
-                        save_trainable(run_dir / f"checkpoint_{step}.pt", model, optimizer, lr_scheduler, step)
+                        save_trainable(run_dir / f"checkpoint_{step}.pt", model, optimizer, lr_scheduler, step,
+                                       scaler=scaler, grad_acc_steps=args.grad_acc_steps)
                 for v in acc.values():
                     v.zero_()
                 perf.start_step()
-                if args.max_steps and opt_step >= args.max_steps:
+                # The schedule counts complete updates, even when accumulation
+                # spans epochs. Do not consume an unsaved partial final window.
+                if opt_step >= total_opt_steps:
                     done = True
                     break
             if done:
@@ -414,7 +431,8 @@ def run_alignment(args, dist_ctx):
 
         perf.stop()
         if dist_ctx.is_main:
-            save_trainable(run_dir / f"checkpoint_{step}.pt", model, optimizer, lr_scheduler, step)
+            save_trainable(run_dir / f"checkpoint_{step}.pt", model, optimizer, lr_scheduler, step,
+                           scaler=scaler, grad_acc_steps=args.grad_acc_steps)
             print(f"saved {run_dir / f'checkpoint_{step}.pt'}")
 
 

@@ -53,45 +53,47 @@ def call(request, rgb, key, label):
     return (start, time.perf_counter_ns()), (ids, mask, None)
 
 
-def warmup(request, dataset, lookup, rank, plan, root):
+def warmup(request, dataset, lookup, rank, plan, root, names=LABELS):
     results, intervals = [], []
     for j, key in enumerate(plan["warm"]):
         i = lookup[key]
         rgb = _rgb(dataset.records[i])
-        pos = (rank + j) % len(LABELS)
-        live = {a: call(request, rgb, key, a) for a in LABELS[pos:] + LABELS[:pos]}
-        stamps = actual([live[a][1] for a in LABELS], pixels(request, dataset, i, rgb), features=False)
+        pos = (rank + j) % len(names)
+        live = {a: call(request, rgb, key, a) for a in names[pos:] + names[:pos]}
+        stamps = actual([live[a][1] for a in names], pixels(request, dataset, i, rgb), features=False)
         results.append((key, stamps))
         intervals.extend(t for t, _ in live.values())
     write_json(root / f"warm-{rank}.json", dict(rank=rank, observed=digest(results), intervals=intervals))
 
 
+def record_panel(request, dataset, lookup, block, path, arms, names):
+    times, orders, stamps = [], [], []
+    for key, order in zip(block["keys"], block["orders"], strict=True):
+        i = lookup[key]
+        rgb = _rgb(dataset.records[i])
+        live = {}
+        for arm in order:
+            name = names[arms.index(arm)]
+            live[name] = call(request, rgb, key, name)
+        # Record actual insertion order. Only hash and count after completing the row.
+        orders.append(list(live))
+        times.append([t for t, _ in live.values()])
+        results = [live[name][1] for name in names]
+        stamps.append((key, actual(results, pixels(request, dataset, i, rgb), features=False)))
+    with path.open("xb") as f:
+        np.savez(f, rank=block["rank"], ids=block["keys"], orders=orders,
+                 intervals=times, observed=digest(stamps))
+
+
 def measure(request, dataset, lookup, block, number, root):
     for panel in block["panels"]:
-        names = labels(panel)
-        times, orders, stamps = [], [], []
-        for key, order in zip(block["keys"], block["orders"], strict=True):
-            i = lookup[key]
-            rgb = _rgb(dataset.records[i])
-            live = {}
-            for arm in order:
-                name = names[ARMS.index(arm)]
-                live[name] = call(request, rgb, key, name)
-            # Record actual insertion order. Only hash and count after completing the row.
-            orders.append(list(live))
-            times.append([t for t, _ in live.values()])
-            results = [live[name][1] for name in names]
-            stamps.append((key, actual(results, pixels(request, dataset, i, rgb), features=False)))
-        path = root / f"block-{number}-{panel}.npz"
-        with path.open("xb") as f:
-            np.savez(f, rank=block["rank"], ids=block["keys"], orders=orders,
-                     intervals=times, observed=digest(stamps))
+        record_panel(request, dataset, lookup, block, root / f"block-{number}-{panel}.npz", ARMS, labels(panel))
     print(f"Block {number + 1} complete on rank {block['rank']}", flush=True)
 
 
 @torch.no_grad()
 @_fp32_matmuls()
-def benchmark(request, evaluation, plan, ctx, root, graphs):
+def benchmark(request, evaluation, plan, ctx, root, graphs, *, names=LABELS, measure_block=measure):
     dataset = DenseDataset(evaluation, "ade")
     lookup = {r.id: i for i, r in enumerate(evaluation)}
     signature = digest(plan)
@@ -102,13 +104,13 @@ def benchmark(request, evaluation, plan, ctx, root, graphs):
     for i in range(4):
         with owner_turn(root / "warmup", i, ctx.rank, signature) as active:
             if active:
-                warmup(request, dataset, lookup, ctx.rank, plan, root)
+                warmup(request, dataset, lookup, ctx.rank, plan, root, names)
                 check_graph(request, graphs)
     _barrier(ctx)
     for i, block in enumerate(plan["blocks"]):
         with owner_turn(root, i, ctx.rank, signature) as active:
             if active:
-                measure(request, dataset, lookup, block, i, root)
+                measure_block(request, dataset, lookup, block, i, root)
                 check_graph(request, graphs)
     _barrier(ctx)
 
@@ -123,13 +125,16 @@ def clock_checks(times, shape, last):
 
 
 def verify_panel(z, block, panel, observed, last):
-    names = labels(panel)
-    orders = [[names[ARMS.index(a)] for a in row] for row in block["orders"]]
+    return verify_intervals(z, block, observed, last, ARMS, labels(panel))
+
+
+def verify_intervals(z, block, observed, last, arms, names):
+    orders = [[names[arms.index(a)] for a in row] for row in block["orders"]]
     if (int(z["rank"]) != block["rank"] or z["ids"].tolist() != block["keys"]
             or z["orders"].tolist() != orders or str(z["observed"]) != observed):
         raise ValueError("Timed chip, order or prediction mismatch")
     t = z["intervals"]
-    stop = clock_checks(t, (len(orders), 16), last)
+    stop = clock_checks(t, (len(orders), len(arms)), last)
     positions = np.array([[names.index(a) for a in row] for row in orders])
     ns = np.take_along_axis(t[..., 1] - t[..., 0], positions.argsort(axis=1), axis=1)
     return ns, positions[:, 0], stop

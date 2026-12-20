@@ -27,7 +27,7 @@ from .dense_verify import _receipt
 from .device_utils import cleanup_distributed, init_distributed
 
 
-def confirmed(root):
+def confirmed(root, *, device_check=hardware):
     _receipt(root)
     info, report, result, meta = [_read(root / f"{x}.json") for x in ("run", "scoring", "complete", "metrics")]
     if ((root.parent / "commit").read_text().strip() != info["commit"]
@@ -36,7 +36,7 @@ def confirmed(root):
             or meta["result"] != result or meta["config"] != info or result["updates"] != 0
             or result["wandb_id"] != meta["wandb_id"] or result["wandb_url"] != meta["wandb_url"]
             or not meta["wandb_id"] or not meta["wandb_url"].endswith("/runs/" + meta["wandb_id"])
-            or report["device"] != hardware(root)):
+            or report["device"] != device_check(root)):
         raise ValueError("Invalid replay receipt")
     return info, report
 
@@ -100,7 +100,7 @@ def authenticate(args, ctx, train, evaluation, cfg, groups):
     truth = reference(args.archives, source, seed) if ctx.is_main else None
     if role in ROLES:
         from .dense_mask_raw import verify_operators
-        verify_operators()
+        info["operators"] = verify_operators()
         if _checksum(Path(__file__).with_name("dense_mask_pack.py")) != SOURCE:
             raise ValueError("Unexpected lookup implementation")
         info.update(projection="compiled_lookup", pack_sha256=SOURCE, profile_by_rank=lookup_profiles(seed, role))
@@ -108,7 +108,7 @@ def authenticate(args, ctx, train, evaluation, cfg, groups):
         # Post-study diagnostics can only attach to the pinned historical passes.
         from .dense_mask_raw import MEASURED, verify_operators
         from .dense_mask_report import verify
-        verify_operators()
+        info["operators"] = verify_operators()
         if len(args.passes) != 2 or cfg["commit"] == MEASURED:
             raise ValueError("Expected a separate diagnostic with both historical passes")
         completed, _ = verify(args.archives, args.passes, MEASURED)

@@ -98,7 +98,31 @@ def test_raw_input_transform_pin(tmp_path, monkeypatch):
     monkeypatch.setitem(g, "SOURCES", ["input"])
     monkeypatch.setitem(g, "OPERATOR_DIGEST", digest({"input": hashlib.sha256(b"old").hexdigest()}))
     (tmp_path / "input.py").write_bytes(b"old")
-    verify_operators()
+    assert verify_operators() == g["OPERATOR_DIGEST"]
     (tmp_path / "input.py").write_bytes(b"new")
     with pytest.raises(ValueError, match="implementation"):
         verify_operators()
+
+
+def test_textaware_loader_is_the_only_change_to_projection_sources(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from lookwhere import dense_mask_raw as audit
+
+    root = Path(audit.__file__).resolve().parent
+    for name in audit.SOURCES:
+        (tmp_path / f"{name}.py").write_bytes((root / f"{name}.py").read_bytes())
+    monkeypatch.setattr(audit, "__file__", str(tmp_path / "audit.py"))
+    hashes = {name: hashlib.sha256((tmp_path / f"{name}.py").read_bytes()).hexdigest()
+              for name in audit.SOURCES}
+    assert verify_operators() == digest(hashes) == audit.TEXTAWARE_OPERATOR_DIGEST
+    # Substitute only the measured modeling.py hash to check all eight other files.
+    hashes["modeling"] = "06e3120e20c317e28090ddaa6c39b7326b5b6bd0b3cd7f19e0988335bbc1630c"
+    assert digest(hashes) == audit.OPERATOR_DIGEST
+    for name in ("modeling", "dense_mask_ops"):
+        path = tmp_path / f"{name}.py"
+        original = path.read_bytes()
+        path.write_bytes(original + b"\n")
+        with pytest.raises(ValueError, match="implementation"):
+            verify_operators()
+        path.write_bytes(original)

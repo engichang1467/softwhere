@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Use a fresh study group for each run. Keep rank-specific data on the host.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source tpu/study.sh
+umask 077
+[[ -s .env && -z "$(git status --porcelain)" ]]
+export WANDB_MODE=online SOFTWHERE_AMP_DTYPE=bfloat16 PYTHONUNBUFFERED=1
+unset WANDB_CONFIG_PATHS WANDB_PROGRAM WANDB_ARGS
+unset WANDB_RUN_ID WANDB_RESUME WANDB_NAME WANDB_TAGS WANDB_NOTES SOFTWHERE_MAKE_TARGET
+export WANDB_CONSOLE=off WANDB_DISABLE_CODE=true WANDB_SAVE_CODE=false WANDB__SAVE_REQUIREMENTS=false
+export WANDB_DISABLE_GIT=true WANDB__DISABLE_META=true WANDB__DISABLE_MACHINE_INFO=true
+export WANDB__DISABLE_STATS=true
+[[ $# == 2 && $1 =~ ^4[23]$ && $2 =~ ^(smoke|score|probe|burst|drift|A|B|P[0-3])$ ]]
+name="budget-$1"
+args=(-m lookwhere.dense_budget_run --seed "$1" --role "$2")
+if [[ $2 != smoke && $2 != score ]]; then
+  args+=(--passes "${PASS42:?Supply seed 42 scores}" "${PASS43:?Supply seed 43 scores}")
+fi
+if [[ $2 == drift ]]; then
+  args+=(--burst-group "${BURST:?Supply original B8 group for this seed}")
+fi
+start_study
+trial "$name" "${args[@]}"
+file="$out/$name/complete.json"
+test -s "$file"
+sha256sum --check --quiet "$out/lock.sha256"
+test -z "$(git status --porcelain)"
+test "$(git rev-parse HEAD)" = "$(<"$out/commit")"
+sha256sum "$file" > "$out/.confirmed"
+mv "$out/.confirmed" "$out/confirmed.sha256"
+echo "Checked $file"

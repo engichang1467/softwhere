@@ -31,6 +31,11 @@ def native(scores, *, k=K):
         raise ValueError("Expected finite FP32 score maps")
     if type(k) is not int or (k != K and (k != 64 or len(scores) != 1)):
         raise ValueError("Only single-map D2 can stop early at the 64-site prefix")
+    return _ordered_d2(scores, k)
+
+
+def _ordered_d2(scores, k):
+    """Stable shared suppression with equal quotas, after caller validation."""
     blocked = set()
     result = []
     quota = k // len(scores)

@@ -144,7 +144,7 @@ def load_dotenv_files(extra_paths: list[str | Path] | None = None) -> list[Path]
             if (os.getenv("SOFTWHERE_LAUNCHER") in {"tpu/run_gap_feasibility.sh", "tpu/run_physical_replay.sh"}
                     and key.upper() in {"WANDB_RUN_ID", "WANDB_RESUME", "WANDB_NAME"}):
                 continue
-            if (os.getenv("SOFTWHERE_LAUNCHER") == "tpu/run_mask_projection.sh"
+            if (os.getenv("SOFTWHERE_LAUNCHER") in {"tpu/run_mask_projection.sh", "tpu/run_budget_replay.sh"}
                     and key.upper() not in {"WANDB_API_KEY", "WANDB_BASE_URL", "WANDB_ENTITY", "WANDB_PROJECT"}):
                 continue
             if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
@@ -227,6 +227,7 @@ def _launch_metadata() -> dict[str, str]:
                    if script.endswith(".py") and (_REPO_ROOT / folder / script).is_file()), None)
     screen = worker == "lookwhere/dense_mask_screen.py"
     mask = worker == "lookwhere/dense_mask_run.py"
+    budget = worker == "lookwhere/dense_budget_run.py"
     packing = worker == "lookwhere/dense_mask_pack.py"
     physical = worker == "lookwhere/dense_physical_run.py"
     gap = worker == "lookwhere/dense_gap_run.py"
@@ -257,6 +258,12 @@ def _launch_metadata() -> dict[str, str]:
             continue
         if not equals and index + 1 < len(sys.argv):
             value = sys.argv[index + 1]
+        if budget:
+            if ((key == "--role" and re.fullmatch("smoke|score|probe|burst|drift|A|B|P[0-3]", value))
+                    or (key == "--seed" and value in ("42", "43"))):
+                if key not in args:
+                    args.extend((key, value))
+            continue
         if mask or screen or packing:
             if (mask and (key == "--role" and re.fullmatch("smoke|parity|diagnose|raw|stages|A|B|P[0-7]|L[PAB0-3]", value))
                     or ((mask or packing) and key == "--seed" and value in ("42", "43"))):
@@ -276,7 +283,9 @@ def _launch_metadata() -> dict[str, str]:
     meta = {}
     if worker:
         entry = ["-m", "lookwhere.dense_replay"] if dense else [worker]
-        if packing:
+        if budget:
+            entry = ["-m", "lookwhere.dense_budget_run"]
+        elif packing:
             entry = ["-m", "lookwhere.dense_mask_pack"]
         elif mask or screen:
             entry = ["-m", "lookwhere.dense_mask_screen" if screen else "lookwhere.dense_mask_run"]
@@ -299,7 +308,8 @@ def _launch_metadata() -> dict[str, str]:
         meta["launch_command"] = f"./{launcher} {mode}"
     elif packing and launcher == "tpu/run_mask_projection.sh" and "--seed" in args:
         meta["launch_command"] = f"./{launcher} " + args[args.index("--seed")+1] + " pack"
-    elif mask and launcher == "tpu/run_mask_projection.sh" and "--role" in args and "--seed" in args:
+    elif ((mask and launcher == "tpu/run_mask_projection.sh" or budget and launcher == "tpu/run_budget_replay.sh")
+          and "--role" in args and "--seed" in args):
         meta["launch_command"] = f"./{launcher} " + args[args.index("--seed")+1] + " " + args[args.index("--role")+1]
     elif "--seed" in args and ((gap and launcher == "tpu/run_gap_feasibility.sh")
                               or (physical and launcher == "tpu/run_physical_replay.sh")):

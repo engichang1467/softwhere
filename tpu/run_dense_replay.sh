@@ -5,10 +5,10 @@ cd "$(dirname "$0")/.."
 source tpu/study.sh
 umask 077
 
-mode=${1:?Choose speed, pilot, study-a or disruption}
+mode=${1:?Choose speed, pilot, study-a, disruption or hybrid}
 case "$mode" in
-  speed|pilot|study-a|disruption) ;;
-  *) echo "Expected speed, pilot, study-a or disruption" >&2; exit 2 ;;
+  speed|pilot|study-a|disruption|hybrid) ;;
+  *) echo "Expected speed, pilot, study-a, disruption or hybrid" >&2; exit 2 ;;
 esac
 shift
 for option in "$@"; do
@@ -26,11 +26,11 @@ args=("$mode" --loader "$loader" --seed "$seed" --groups personal/ade-neighbors
 if [[ $mode == speed ]]; then
   [[ $loader == ray-core && $# == 2 && $1 == --change && -z ${DENSE_LIMIT_FIT:-}${DENSE_LIMIT_EVAL:-} ]] ||
     { echo "Set DENSE_LOADER=ray-core and pass speed --change NAME" >&2; exit 2; }
-elif [[ $mode == disruption ]]; then
+elif [[ $mode == disruption || $mode == hybrid ]]; then
   [[ $loader == ray-cached && ${DENSE_WORKERS:-2} == 2 && ${DENSE_CHUNK:-1} == 1 &&
      -z ${DENSE_LIMIT_FIT:-}${DENSE_LIMIT_EVAL:-} &&
      ( $# == 0 || ( $# == 1 && ${1:-} == --preflight ) ) ]] ||
-    { echo "Use DENSE_LOADER=ray-cached and disruption [--preflight] with no overrides" >&2; exit 2; }
+    { echo "Use DENSE_LOADER=ray-cached and $mode [--preflight] with no overrides" >&2; exit 2; }
 elif [[ $mode == study-a ]]; then
   args+=(--registration "${DENSE_REGISTRATION:?Provide the locked preregistration record}"
          --registration-sha256 "${DENSE_SHA256:?Provide the previously published digest}")
@@ -42,7 +42,7 @@ elif [[ -n ${DENSE_LIMIT_FIT:-}${DENSE_LIMIT_EVAL:-} ]]; then
   args+=(--limit-fit "${DENSE_LIMIT_FIT:?Missing pilot fitting count}"
          --limit-eval "${DENSE_LIMIT_EVAL:?Missing pilot evaluation count}")
 fi
-if [[ $mode == disruption ]]; then
+if [[ $mode == disruption || $mode == hybrid ]]; then
   args=(--seed "$seed" --shared "personal/pr44-rfast${seed}/pilot-${seed}"
         --dense "personal/pr44-rdense${seed}/pilot-${seed}"
         --manifest personal/readout44/release/quality.json "$@")
@@ -56,7 +56,7 @@ export WANDB_MODE="${WANDB_MODE:-online}" SOFTWHERE_AMP_DTYPE=bfloat16
 export TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1
 start_study
 export RAY_ENABLE_UV_RUN_RUNTIME_ENV=0 RAY_USAGE_STATS_ENABLED=0 RAY_DATA_DISABLE_PROGRESS_BARS=1
-if [[ $loader != native ]]; then
+if [[ $loader != native && ! ( $mode == hybrid && -n ${DENSE_LATENCY_SOURCE:-} && -z ${DENSE_SHAPE_SOURCE:-} ) ]]; then
   [[ $loader == ray-cached || $loader == ray-array || $loader == ray-core || $loader == ray-data ]] || { echo "Unknown loader" >&2; exit 2; }
   address_file="$out/ray.address"
   cpu_py=${DENSE_CPU_PY:-$PWD/personal/cpu/bin/python}
@@ -82,12 +82,24 @@ if [[ $loader != native ]]; then
   export DENSE_RAY_ADDRESS
 fi
 run="$out/$mode-$seed"
-if [[ $mode == disruption ]]; then
+if [[ $mode == hybrid ]]; then
+  if [[ -n ${DENSE_LATENCY_SOURCE:-} ]]; then
+    [[ $DENSE_LATENCY_SOURCE =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]] ||
+      { echo "Expected a previous hybrid scoring group" >&2; exit 2; }
+    args+=(--timing-from "personal/$DENSE_LATENCY_SOURCE/hybrid-$seed")
+  fi
+  if [[ -n ${DENSE_SHAPE_SOURCE:-} ]]; then
+    [[ -n ${DENSE_LATENCY_SOURCE:-} && $DENSE_SHAPE_SOURCE =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]] ||
+      { echo "Expected scoring and timing groups for a shape audit" >&2; exit 2; }
+    args+=(--shape-from "personal/$DENSE_SHAPE_SOURCE/hybrid-$seed")
+  fi
+  trial "$mode-$seed" -m lookwhere.dense_hybrid_run "${args[@]}"
+elif [[ $mode == disruption ]]; then
   trial "$mode-$seed" -m lookwhere.dense_shift_run "${args[@]}"
 else
   trial "$mode-$seed" -m lookwhere.dense_replay "${args[@]}"
 fi
-if [[ $loader != native ]]; then
+if [[ $loader != native && ! ( $mode == hybrid && -n ${DENSE_LATENCY_SOURCE:-} && -z ${DENSE_SHAPE_SOURCE:-} ) ]]; then
   trap - EXIT
   # The address is unlinked before ray.init's context manager exits.
   # Require a successful shutdown as well as removal of the file.

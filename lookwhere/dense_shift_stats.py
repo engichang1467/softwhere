@@ -136,7 +136,7 @@ def position(sites):
     return out
 
 
-def component_rates(sites, records, groups):
+def component_rates(sites, records, groups, *, summarize=paired):
     """Any-hit and at-least-two-hit coverage on the original patch-mode masks."""
     hits = np.zeros((len(records), sites.shape[1], 2), dtype=np.int64)
     totals = np.zeros(len(records), dtype=np.int64)
@@ -161,7 +161,7 @@ def component_rates(sites, records, groups):
             den = np.broadcast_to(totals[:, None], hits.shape[:2])
             counts = np.stack((hits[:, :, level], den), axis=-1)
             counts[~keep] = 0
-            output[field] = paired(counts[..., None], groups)
+            output[field] = summarize(counts[..., None], groups)
         result[key] = output
     return result
 

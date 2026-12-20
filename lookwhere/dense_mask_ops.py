@@ -17,8 +17,7 @@ def compact_image(image, sites):
     if sites.device.type == "cpu" and ((sites < 0).any() or (sites >= 37 * 37).any()):
         raise ValueError("Invalid patch index")
     # Flatten (image row, patch column). Select 14 runs per patch.
-    # Tall four-column tiles preserve the v6e convolution reduction order
-    # in the screen. Wider short tiles changed BF16 activations.
+    # Four-column diagnostic layout. Require independent BF16 checks.
     width = 4
     cols = sites.reshape(-1, 1, width)
     offset = torch.arange(14, device=image.device)[None, :, None]

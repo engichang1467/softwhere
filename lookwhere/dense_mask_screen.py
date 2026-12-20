@@ -200,12 +200,16 @@ def execute(args, ctx):
 
     if ctx.world_size != 4 or ctx.device.type != "tpu":
         raise ValueError("Four-chip TPU required")
-    config = dict(world_size=4, synthetic=True, projection_only=args.projection, seed=52, compile=args.compile, updates=0,
+    config = dict(world_size=4, synthetic=True, projection_only=args.projection, ordering=args.order, seed=52, compile=args.compile, updates=0,
                   commit=(args.output.parent / "commit").read_text().strip())
     root = args.output
     _open_output(root, config, False, ctx)
     with coordinated(ctx, "screen"):
-        if args.projection:
+        if args.order:
+            from .dense_mask_order import investigate
+            projection = investigate(ctx.device, ctx.rank)
+            masks = {}
+        elif args.projection:
             projection = investigate_projection(ctx.device, ctx.rank)
             masks = {}
         else:
@@ -225,12 +229,15 @@ def execute(args, ctx):
                 if ok:
                     summary[k + "/median_ms"] = float(np.median([v["p50_ms"] for v in values]))
             for k in ("64", "72"):
-                if args.projection:
+                if args.order:
+                    for tag in data[0]["projection"][k]:
+                        summary[f"raw{k}/{tag}"] = sum(d["projection"][k][tag] for d in data)
+                elif args.projection:
                     for tag in data[0]["projection"][k]:
                         summary[f"project{k}/{tag}"] = max(d["projection"][k][tag]["max_abs"] for d in data)
                 else:
                     summary[f"project{k}/max_abs"] = max(d["projection"][k] for d in data)
-            with init_wandb_run(name="project-check" if args.projection else "mask-synthetic", job_type="dense-replay", device=ctx.device,
+            with init_wandb_run(name=("order-check" if args.order else "project-check" if args.projection else "mask-synthetic"), job_type="dense-replay", device=ctx.device,
                                 config=config, tags=["pr52", "synthetic"]) as run:
                 run.log(summary)
                 run.summary.update(summary)
@@ -245,6 +252,7 @@ if __name__ == "__main__":
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--compile", action="store_true")
     mode.add_argument("--projection", action="store_true")
+    mode.add_argument("--order", action="store_true")
     p.add_argument("--output", type=Path, required=True)
     args = p.parse_args()
     context = init_distributed()

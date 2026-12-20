@@ -4,6 +4,7 @@ import argparse
 import os
 from pathlib import Path
 import re
+import time
 
 from .dense_audit import digest, write_json
 from .dense_engine import _checksum, _fp32_matmuls
@@ -13,7 +14,7 @@ from .dense_mask_parity import PINS, check_graph, hardware, reference, score, sc
 from .dense_mask_request import Replay, observe
 from .dense_mask_screen import graph_count
 from .dense_mask_stats import timing
-from .dense_mask_xprof import targets
+from .dense_mask_xprof import targets, xplanes
 from .dense_ownership_run import device_record, profile_receipt
 from .dense_parity import _read
 from .dense_physical_audit import isolated_profiles, profile_checks
@@ -32,6 +33,7 @@ def confirmed(root):
             or result["identity"] != digest(info) or result["scoring_sha256"] != digest(report)
             or digest(_read(root / "schedule.json")) != info["plan_sha256"]
             or meta["result"] != result or meta["config"] != info or result["updates"] != 0
+            or result["wandb_id"] != meta["wandb_id"] or result["wandb_url"] != meta["wandb_url"]
             or not meta["wandb_id"] or not meta["wandb_url"].endswith("/runs/" + meta["wandb_id"])
             or report["device"] != hardware(root)):
         raise ValueError("Invalid replay receipt")
@@ -50,6 +52,8 @@ def gate(archives, groups, info, keys, truth):
                 or cfg["reference_sha256"] != PINS[seed] or cfg["calibrated"] != 2019
                 or report["metrics"]["audit/verified"] != 2019 * 32 or report["metrics"]["audit/exact"] != 1):
             raise ValueError("Missing full parity on this revision")
+        if [digest(_read(root / f"rows-{r}.json")) for r in range(4)] != report["receipts"]:
+            raise ValueError("Missing or corrupt rank proof")
         if seed == info["seed"]:
             for field in ("probe_sha256", "checkpoints", "calibration_order", "mask", "projection"):
                 if cfg[field] != info[field]:
@@ -75,7 +79,7 @@ def authenticate(args, ctx, train, evaluation, cfg, groups):
     probe = _probe(args.shared, proof, seed, ctx.device)
     plan = schedule(keys, source["scenes"], seed, role)
     info = dict(mode="mask-projection", commit=cfg["commit"], seed=seed, role=role, world_size=4,
-                inference_batch=1, mask="screen" if role == "diagnose" else "compiled_tiled50", projection="WHC256",
+                inference_batch=1, mask="screen" if role == "diagnose" else "eager_bounded", projection="WHC256",
                 distance=2, calibrated=len(keys), reference_sha256=PINS[seed],
                 calibration_order=digest(keys), checkpoints=source["config"]["checkpoints"],
                 probe_sha256=proof["readout_sha256"], plan_sha256=digest(plan), updates=0,
@@ -96,6 +100,7 @@ def execute(args, ctx):
     from .wandb_xprof import finish_distributed_run, init_wandb_run
 
     seed, role, root = args.seed, args.role, args.output
+    start = time.monotonic_ns()
     model, train, evaluation, _, _, cfg, groups = _prepare(args, ctx)
     keys = [r.id for r in evaluation]
     with coordinated(ctx, "authenticating the batch-one references"):
@@ -113,8 +118,8 @@ def execute(args, ctx):
             before = graph_count()
             shapes = observe(request, _rgb(evaluation[keys.index(key)]), key)
             graphs = graph_count()
-            if graphs <= before:
-                raise ValueError("No compiled mask graph")
+            if graphs != before:
+                raise ValueError("Unexpected graph in eager replay")
             write_json(root / f"shape-{ctx.rank}.json", shapes)
             write_json(root / f"chip-{ctx.rank}.json", device_record(ctx.rank))
             write_json(root / f"graphs-{ctx.rank}.json", {"unique": graphs - before})
@@ -143,7 +148,7 @@ def execute(args, ctx):
                     report.update(blocks=hashes)
                     report["metrics"].update({"audit/exact": 1, "audit/timed": int(ns.size)})
         if info["profile_by_rank"]:
-            isolated_profiles(ctx, root, run, request, evaluation, plan, info)
+            trace = isolated_profiles(ctx, root, run, request, evaluation, plan, info, defer_log=True)
             with coordinated(ctx, "independent profile checks"):
                 if ctx.is_main:
                     report = profile_checks(root, plan, info, truth, keys,
@@ -159,10 +164,16 @@ def execute(args, ctx):
                 raise ValueError("TPU binding changed")
         with coordinated(ctx, "recording final metrics"):
             if ctx.is_main:
+                if info["profile_by_rank"]:
+                    title = f"Isolated B1 · {info['profile_by_rank'][0]} · balanced readout"
+                    trace.log_to_wandb(run, title=title, xplanes=xplanes(root, profiles))
+                report["span"] = [start, time.monotonic_ns()]
+                report["host"] = digest(Path("/proc/sys/kernel/random/boot_id").read_text().strip())
                 report.update(device=device, graphs=[_read(root / f"graphs-{i}.json")["unique"] for i in range(4)])
                 write_json(root / "scoring.json", report)
                 outcome = dict(identity=digest(info), scoring_sha256=digest(report),
-                               profile=bool(info["profile_by_rank"]), updates=0)
+                               profile=bool(info["profile_by_rank"]), updates=0,
+                               wandb_id=run.id, wandb_url=run.url)
                 run.log(report["metrics"])
                 run.summary.update({**report["metrics"], **outcome})
                 write_json(root / "metrics.json", dict(config=info, result=outcome,

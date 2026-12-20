@@ -22,7 +22,8 @@ class Replay(PhysicalRequest):
     def __init__(self, model, probe, seed, device):
         super().__init__(model, probe, seed, device)
         self.project = ColumnProjection(model.transfer.model.extractor.model, dtype=torch.bfloat16)
-        self.endpoint = MaskEndpoint(device, "tiled", compile=True)
+        # All three fullgraph implementations changed real warmup labels.
+        self.endpoint = MaskEndpoint(device, "bounded")
 
     @torch.no_grad()
     def predict(self, rgb, key, label):

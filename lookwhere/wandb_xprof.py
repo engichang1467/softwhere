@@ -1403,6 +1403,7 @@ class XProfCapture:
         perf_tracker: StepPerfTracker | None = None,
         title: str | None = None,
         extra_metrics: dict[str, float] | None = None,
+        *, xplanes: dict[str, Path] | None = None,
     ) -> dict[str, Any]:
         """Parse captured profile, render charts, save summary JSON, and log to W&B."""
         self._stop_profiler()
@@ -1584,7 +1585,16 @@ class XProfCapture:
                         if isinstance(v, (int, float, str, bool))
                     },
                 )
-                art.add_dir(str(self.profile_dir))
+                if xplanes is None:
+                    art.add_dir(str(self.profile_dir))
+                else:
+                    if not xplanes:
+                        raise ValueError("Expected at least one verified XPlane")
+                    for name, path in xplanes.items():
+                        if (path.is_symlink() or not path.name.endswith(".xplane.pb")
+                                or not re.fullmatch(r"[a-z0-9_]+/plugins/profile/[a-z0-9_-]+/rank-[0-3]\.xplane\.pb", name)):
+                            raise ValueError("Unexpected XProf artifact member")
+                        art.add_file(str(path), name=name)
                 run.log_artifact(art, aliases=["latest"])
 
         result_path = os.getenv("SOFTWHERE_BENCHMARK_RESULT")

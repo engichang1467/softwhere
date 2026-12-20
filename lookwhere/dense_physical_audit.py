@@ -137,7 +137,7 @@ def profile_checks(root, plan, info, truth, keys, grid=None, *, method_for=lambd
 
 
 @_fp32_matmuls()
-def isolated_profiles(ctx, root, run, request, evaluation, plan, info):
+def isolated_profiles(ctx, root, run, request, evaluation, plan, info, *, defer_log=False):
     """Prevent concurrent TPU work or a peer collective while collecting each trace."""
     from .wandb_xprof import XProfCapture
 
@@ -174,6 +174,9 @@ def isolated_profiles(ctx, root, run, request, evaluation, plan, info):
                            dict(method=target, rank=rank, identity=run_identity,
                                 precision=torch.get_float32_matmul_precision(),
                                 interval=[start, stop], observed=digest(observed)))
+    if defer_log:
+        _barrier(ctx)
+        return trace
     with coordinated(ctx, "logging isolated profile"):
         if ctx.is_main:
             trace.log_to_wandb(run, title=f"Isolated B1 · {target} · balanced readout")

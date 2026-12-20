@@ -128,3 +128,16 @@ def test_mask_schedule_counterbalance():
         assert sorted(counts.values()) == [5]*4 + [6]*2
 
     assert set(slots.values()) == set(permutations(slots[0]))
+
+
+def test_bootstrap_keeps_same_indices_across_panels(monkeypatch):
+    import lookwhere.dense_mask_stats as stats
+    monkeypatch.setattr(stats, "DRAWS", 128)
+    ns = np.full((3, 32, 32, 16), 100_000_000, dtype=np.int64)
+    for p in range(3):
+        saving = (p + 1) * np.arange(1, 33) + int(p == 2)
+        ns[p, ..., 8:] -= saving[:, None, None] * 1_000_000
+    first = np.tile(np.repeat(np.arange(16), 2), (3, 32, 1))
+    table = timing(ns, first)
+    for m in METHODS:
+        assert table["interactions"][m] == {"extra_savings_ms": 1., "ci_ms": [1., 1.]}

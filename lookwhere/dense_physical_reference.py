@@ -39,7 +39,7 @@ def archived_controls(archives, source, seed):
 
 @torch.no_grad()
 @_fp32_matmuls()
-def score_rank(request, evaluation, info, keys, rank, root, *, budgets=BUDGETS, check=None):
+def score_rank(request, evaluation, info, keys, rank, root, *, budgets=BUDGETS, check=None, encode=encode_sites):
     """Disjoint real rows on four ranks. Run the two equivalent paths independently."""
     index = {r.id: i for i, r in enumerate(evaluation)}
     data = DenseDataset(evaluation, "ade")
@@ -67,7 +67,7 @@ def score_rank(request, evaluation, info, keys, rank, root, *, budgets=BUDGETS, 
             print(f"Reference rank {rank} row {j+1}/{len(local)} complete", flush=True)
     with (root / f"panel-{rank}.npz").open("xb") as f:
         np.savez(f, rank=rank, identity=digest(info), ids=local, methods=tuple(budgets),
-                 sites=encode_sites(sites, budgets=budgets), masks=masks, counts=counts, features=features)
+                 sites=encode(sites), masks=masks, counts=counts, features=features)
 
 
 def check_counts(panel, keys, methods):

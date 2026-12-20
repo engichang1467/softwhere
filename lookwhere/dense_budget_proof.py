@@ -8,7 +8,7 @@ from .dense_budget_score import score_report
 from .dense_engine import _checksum
 from .dense_mask_parity import PINS
 from .dense_mask_run import confirmed
-from .dense_ownership_run import bindings
+from .dense_ownership_run import bindings, device_ids
 from .dense_parity import _read
 
 
@@ -73,3 +73,20 @@ def check_passes(roots, seed, source, commit, previous):
                     or [_checksum(root / f"panel-{i}.npz") for i in range(4)] != peer["panels"]):
                 raise ValueError("Invalid companion score receipt")
     return result
+
+
+def bind_passes(roots, root, device, boot, start, current_id):
+    """All jobs must use the same host, lock, packages and physical assignment."""
+    ids = {current_id}
+    last = 0
+    for path in roots:
+        report = _read(path / "scoring.json")
+        run = _read(path / "complete.json")["wandb_id"]
+        a, b = report["span"]
+        if (not 0 <= last < a < b < start or run in ids or report["host"] != boot
+                or device_ids(report["device"]["chips"]) != device_ids(device["chips"])
+                or any(_checksum(path.parent / k) != _checksum(root.parent / k)
+                       for k in ("lock.sha256", "packages.txt"))):
+            raise ValueError("Incompatible score environment, execution order or identity")
+        ids.add(run)
+        last = b

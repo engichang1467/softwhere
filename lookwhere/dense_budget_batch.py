@@ -79,6 +79,8 @@ def host_fence(folder, rank):
     (folder / str(rank)).touch(exist_ok=False)
     deadline = time.monotonic() + 120
     while not all((folder / str(i)).is_file() for i in range(4)):
+        if any(folder.glob("failed-*")):
+            raise RuntimeError("A peer failed before returning its masks")
         if time.monotonic() > deadline:
             raise TimeoutError("A throughput rank did not finish")
         time.sleep(.002)
@@ -109,11 +111,15 @@ def burst(ctx, request, evaluation, root, plan, *, smoke=False):
                 if ctx.is_main:
                     folder.mkdir()
             _barrier(ctx)
-            start = time.perf_counter_ns()
-            outputs = [predict(request, cache, batch, method) for batch in batches]
-            synchronize(ctx.device)
-            stop = time.perf_counter_ns()
-            host_fence(folder, rank)
+            try:
+                start = time.perf_counter_ns()
+                outputs = [predict(request, cache, batch, method) for batch in batches]
+                synchronize(ctx.device)
+                stop = time.perf_counter_ns()
+                host_fence(folder, rank)
+            except BaseException:
+                (folder / f"failed-{rank}").touch()
+                raise
             with coordinated(ctx, "checking B8 burst"):
                 hashes = [_compare(out, predict(request, cache, batch, method, verify=True), method)
                           for batch, out in zip(batches, outputs, strict=True)]
@@ -161,7 +167,10 @@ def collect_bursts(root, plan, keys_by_index, truth):
     metrics = {f"{m}/images_per_s": 1024e9/sum(x["span_ns"] for x in rows)
                for m, rows in measured.items()}
     metrics.update({"audit/verified": 16*1024, "audit/exact": 1})
+    metrics["audit/repeated_b8_exact"] = 1
     for method, counts in drift.items():
+        if method.startswith("grid") and counts["sites"]:
+            raise ValueError("Fixed grid IDs changed with batch size")
         for name, count in counts.items():
             metrics[f"{method}/b1_b8_changed_{name}"] = count
     return dict(metrics=metrics, bursts=measured, receipts=[_checksum(p) for p in paths])

@@ -7,11 +7,11 @@ import re
 import time
 
 from .dense_audit import digest, write_json
-from .dense_budget import BUDGETS, METHODS, BudgetRequest
+from .dense_budget import BUDGETS, METHODS, BudgetRequest, encode_panel, observe
 from .dense_budget_batch import burst, collect_bursts
 from .dense_budget_latency import collect, measure, timing
 from .dense_budget_probes import probe_rank, read_probes
-from .dense_budget_proof import ROLES, check_passes, design, hardware
+from .dense_budget_proof import ROLES, bind_passes, check_passes, design, hardware
 from .dense_budget_score import audit_prediction, score_report
 from .dense_engine import _checksum, _fp32_matmuls
 from .dense_hybrid_latency import _rgb
@@ -21,7 +21,6 @@ from .dense_mask_screen import graph_count
 from .dense_mask_xprof import xplanes
 from .dense_ownership_run import device_record, profile_receipt
 from .dense_parity import _read
-from .dense_physical import inspect_widths
 from .dense_physical_audit import isolated_profiles, profile_checks
 from .dense_physical_reference import score_rank
 from .dense_physical_run import set_inputs
@@ -49,7 +48,7 @@ def authenticate(args, ctx, train, evaluation, cfg, groups):
     truth = reference(args.archives, source, seed) if ctx.is_main else None
     if ctx.is_main and roots:
         truth = check_passes(roots, seed, source, cfg["commit"], truth)
-    return probe, plan, info, truth
+    return probe, plan, info, truth, roots
 
 
 def execute(args, ctx):
@@ -60,7 +59,7 @@ def execute(args, ctx):
     model, train, evaluation, _, _, cfg, groups = _prepare(args, ctx)
     keys = [r.id for r in evaluation]
     with coordinated(ctx, "authenticating the batch-one references"):
-        probe, plan, info, truth = authenticate(args, ctx, train, evaluation, cfg, groups)
+        probe, plan, info, truth, roots = authenticate(args, ctx, train, evaluation, cfg, groups)
     _open_output(root, info, False, ctx)
     smoke = role == "smoke"
     if smoke:
@@ -76,7 +75,7 @@ def execute(args, ctx):
             key = plan["warm"][0]
             graphs = graph_count()
             rec = next(r for r in evaluation if r.id == key)
-            shapes = inspect_widths(request, _rgb(rec), key, budgets=BUDGETS)
+            shapes = observe(request, _rgb(rec), key)
             check_graph(request, graphs)
             write_json(root / f"shape-{ctx.rank}.json", shapes)
             write_json(root / f"chip-{ctx.rank}.json", device_record(ctx.rank))
@@ -86,11 +85,14 @@ def execute(args, ctx):
         report = {}
         with coordinated(ctx, "checking four physical bindings"):
             device = hardware(root)
+            boot = digest(Path("/proc/sys/kernel/random/boot_id").read_text().strip())
+            if ctx.is_main:
+                bind_passes(roots, root, device, boot, start, run.id)
 
         if smoke or role == "score":
             with coordinated(ctx, "checking the full mask and ranking"):
                 score_rank(request, evaluation, info, keys, ctx.rank, root,
-                           budgets=BUDGETS, check=audit_prediction)
+                           budgets=BUDGETS, check=audit_prediction, encode=encode_panel)
             with coordinated(ctx, "joining score shards"):
                 if ctx.is_main:
                     truth, report = score_report(root, info, keys, truth)
@@ -141,7 +143,7 @@ def execute(args, ctx):
                     title = f"Isolated B1 · {info['profile_by_rank'][0]} · balanced readout"
                     trace.log_to_wandb(run, title=title, xplanes=xplanes(root, profiles))
                 report["span"] = [start, time.monotonic_ns()]
-                report["host"] = digest(Path("/proc/sys/kernel/random/boot_id").read_text().strip())
+                report["host"] = boot
                 report.update(device=device)
                 write_json(root / "scoring.json", report)
                 outcome = dict(identity=digest(info), scoring_sha256=digest(report),

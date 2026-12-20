@@ -104,3 +104,37 @@ class BudgetRequest(PhysicalRequest):
             raise ValueError("Unexpected B1 layout")
         features, logits = self.extract(images, prefix, sites, plan)
         return picked, self.endpoint(logits), features
+
+
+def encode_panel(rows):
+    """Use -1 only for unconsumed columns of host-side receipts."""
+    return np.stack([[np.pad(ids, (0, 72-k), constant_values=-1)
+                      for ids, k in zip(row, BUDGETS.values(), strict=True)] for row in rows])
+
+
+@torch.no_grad()
+def observe(request, rgb, key):
+    """Record actual sparse transformer inputs without changing the #52 pinned operators."""
+    extractor = request.model.transfer.model.extractor
+    sites, sequence, shapes = [], [], {}
+
+    def capture(module, args):
+        sites.append((args[1].shape[1], args[2].detach().cpu().numpy()))
+
+    def tokens(module, args):
+        sequence.append(list(args[0].shape))
+
+    with (extractor.register_forward_pre_hook(capture),
+          extractor.model.blocks.register_forward_pre_hook(tokens)):
+        for m in METHODS:
+            chosen, mask, features = request.predict(rgb, key, m)
+            (n, ids), = sites
+            width, = sequence
+            if not np.array_equal(ids, chosen[None]) or mask.shape != (1, 518, 518):
+                raise ValueError("Extractor received unexpected sites")
+            shapes[m] = dict(prefix=n, sequence=width, sparse=list(features.shape))
+            sites.clear()
+            sequence.clear()
+    if shapes != expected_shapes():
+        raise ValueError("Incorrect transformer boundary")
+    return shapes

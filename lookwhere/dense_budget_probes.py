@@ -42,7 +42,7 @@ def decision(scores, name, seed, key):
         alt = p.exchange[t]
         if (p.exchange != (*p.original[:t], alt, *p.original[t+1:])
                 or p.replay[:t+1] != p.exchange[:t+1] or alt not in forced[t].eligible
-                or picked in p.replay or (t == k-1 and p.exchange != p.replay)):
+                or (not p.skip and picked in p.replay) or (t == k-1 and p.exchange != p.replay)):
             raise ValueError("Unmatched exchange and replay")
         row.update(exchange=p.exchange, replay=p.replay, alternative_score=float(scores[p.owner, alt]))
     if not p.skip:
@@ -79,7 +79,7 @@ def classify(row):
 
 def confirmed(row, tol=ROBUST):
     """A robust change must survive the FP64 check with the same orientation."""
-    if not row.get("changed") or not row["valid"] or not reverse(row["loss"], tol):
+    if row["skip"] or not row.get("changed") or not row["valid"] or not reverse(row["loss"], tol):
         return False
     a, b, _ = row["loss"]
     x, y, _ = row["fp64"]
@@ -164,6 +164,31 @@ def probe_rank(request, evaluation, keys, info, rank, root):
                 print(f"Probe rank {rank} row {j+1}/{len(me)} complete", flush=True)
 
 
+def verify_pair(row, name, valid):
+    """Rebuild the contrast from its layouts, including the K219 sensitivity."""
+    k = PROBES[name]
+    t = row["step"]
+    fields = {"loss", "masks", "features", "fp64"}
+    if row["valid"] != valid or len(row["original"]) != k:
+        raise ValueError("Changed pixel count or width")
+    if (not valid or row["skip"]) and fields.intersection(row):
+        raise ValueError("Evidence on an excluded probe")
+    if row["skip"]:
+        if ({"slots", "changed", "later_map"}.intersection(row)
+                or (k <= 72 and "fallback" in row["skip"])):
+            raise ValueError("Unexpected evidence on a rejected layout")
+        return
+    x, y, z = (row[f] for f in ("original", "exchange", "replay"))
+    for sites in (x, y, z):
+        require_layout(np.asarray(sites), k)
+    cut = (row["owner"]+1) * (k if name == "matched72" else (k+3)//4)
+    a, b = divmod(x[t], 37), divmod(y[t], 37)
+    if (max(abs(a[0]-b[0]), abs(a[1]-b[1])) != 1 or x[:t]+x[t+1:] != y[:t]+y[t+1:]
+            or y[:t+1] != z[:t+1] or row["slots"] != sum(i != j for i, j in zip(y, z, strict=True))
+            or row["changed"] != len(set(z)-set(y)) or row["later_map"] != (y[cut:] != z[cut:])):
+        raise ValueError("Invalid forced site, prefix or downstream change count")
+
+
 def check_rows(rows, truth, i):
     if set(rows) != set(PROBES) or len({rows[f"soft{k}"]["score_sha256"] for k in (*WIDTHS, 219)}) != 1:
         raise ValueError("Unmatched probe maps")
@@ -173,6 +198,7 @@ def check_rows(rows, truth, i):
                 or row["owner"] != row["step"] // (k if name == "matched72" else (k+3)//4)
                 or row["skip"] and row["skip"] not in SKIPS):
             raise ValueError("Bad probe receipt")
+        verify_pair(row, name, int(truth["counts"][i, 0].sum() // 2))
         if name in METHODS:
             j = METHODS.index(name)
             if (not np.array_equal(truth["sites"][i, j, :k], row["original"])

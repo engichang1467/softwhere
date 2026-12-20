@@ -203,6 +203,11 @@ def load_inputs(root: Path, seed: int):
     labels = np.stack([_mask_labels(r.mask, mask_sha[r.id]) for r in records])
     scene = _scenes(units)
     hits = _endpoints(labels, layouts, seed)
+    order = np.argsort(ids)
+    canonical = hashlib.sha256()
+    for i in order:
+        canonical.update(digest([ids[i], units[i]]).encode())
+        canonical.update(labels[i].astype("<i2").tobytes())
     provenance = dict(
         seed=seed, images=2019, scenes=2010,
         eligible_images=1356, eligible_components=10615,
@@ -219,6 +224,10 @@ def load_inputs(root: Path, seed: int):
         layout_shards=report["panels"]["shared"]["shard_sha256"],
         map_shards=report["selection"]["map_shards"],
         labels_sha256=hashlib.sha256(labels.astype("<i2").tobytes()).hexdigest(),
+        canonical_labels_sha256=canonical.hexdigest(),
+        matched_layouts_sha256=hashlib.sha256(
+            np.stack([layouts["matched"][arm][order] for arm in POLICIES]).astype("<i8").tobytes()
+        ).hexdigest(),
         scene_sha256=hashlib.sha256(scene.astype("<i8").tobytes()).hexdigest(),
         hits_eligible_crowded=hits,
     )

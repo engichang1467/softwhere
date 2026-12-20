@@ -66,3 +66,31 @@ def test_shared_scene_draws_repool_ratios():
     np.testing.assert_allclose(samples(x[::-1], sizes[::-1], scene[::-1], 300), expected)
     with pytest.raises(ValueError, match="canonical"):
         samples(x, sizes, scene+1, 300)
+
+
+def test_native_only_does_not_reward_substitutions():
+    from lookwhere.dense_gap_curve import native_only
+    labels, layouts = fixture()
+    original = layouts["native"]
+    restricted = native_only(labels, original)
+    np.testing.assert_array_equal(restricted[original], labels[original])
+    assert np.all(restricted[labels >= 72] == -1)
+    rows = replay(restricted, layouts, 4)
+    assert not rows["novel"].any()
+    assert rows["realized"][0, -1] == 66
+
+
+def test_coverage_gate_is_conjunctive_and_source_bound():
+    from lookwhere.dense_gap_curve import decision
+    data = {s: dict(inputs=dict(seed=s, canonical_labels_sha256="same", scene_order_sha256="same",
+                                 matched_layouts_sha256="same"),
+                    matched=dict(crowded={}),
+                    soft=dict(crowded=dict(cap8=[dict(ceiling_pp=[1, -.5, 2])]))) for s in (42, 43)}
+    assert decision(data)
+    data[43]["soft"]["crowded"]["cap8"][0]["ceiling_pp"][1] = -.500001
+    assert not decision(data)
+    data[42]["inputs"]["canonical_labels_sha256"] = "changed"
+    with pytest.raises(ValueError, match="calibration"):
+        decision(data)
+    with pytest.raises(ValueError, match="both"):
+        decision({42: data[42]})

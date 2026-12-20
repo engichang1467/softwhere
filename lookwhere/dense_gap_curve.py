@@ -66,7 +66,8 @@ def certify(labels, original, fixed, tail, budget):
     res = milp(-np.ones(len(ids)), integrality=1, bounds=Bounds(0, 1),
                constraints=LinearConstraint(constraints, -np.inf, bounds),
                options={"mip_rel_gap": 0.0, "time_limit": 10})
-    if not res.success or abs(res.fun + gained) > 1e-7 or abs(res.mip_dual_bound + gained) > 1e-7:
+    if (not res.success or not np.isfinite([res.fun, res.mip_dual_bound]).all()
+            or abs(res.fun + gained) > 1e-7 or abs(res.mip_dual_bound + gained) > 1e-7):
         raise ValueError("Witness lacks a matching independent upper bound")
     return 1
 
@@ -176,8 +177,33 @@ def summarize(rows, sizes, scene, threshold):
                 ceiling_pp=[100*(maximum-native)/total, *ci[j, step, 1].tolist()]))
         result[name] = path
     result["passes_ceiling"] = bool(round(result["cap8"][0]["ceiling_pp"][1], 12) >= -.5)
-    result["no_loss_possible_images"] = int((best[keep, 0, 0] >= by_image[keep]).sum())
+    margin = best[keep, 0, 0] - by_image[keep]
+    result["native_hit_count_attainable_images"] = int((margin >= 0).sum())
+    result["shortfall"] = int(-margin[margin < 0].sum())
+    result["surplus"] = int(margin[margin > 0].sum())
     return result
+
+
+def native_only(labels, native):
+    """Secondary analysis: permit only original hits to count as recovered."""
+    return np.where(np.isin(labels, labels[native]), labels, -1)
+
+
+def decision(data):
+    """Keep each seed and each source separate. Only crowded SoftWhere is primary."""
+    if set(data) != {42, 43}:
+        raise ValueError("Require both frozen seeds")
+    if any(data[s]["inputs"]["seed"] != s for s in data):
+        raise ValueError("Wrong registered seed")
+    for name in ("scene_order_sha256", "canonical_labels_sha256", "matched_layouts_sha256"):
+        if data[42]["inputs"][name] != data[43]["inputs"][name]:
+            raise ValueError("Different calibration data or matched controls")
+    if data[42]["matched"]["crowded"] != data[43]["matched"]["crowded"]:
+        raise ValueError("Matched results changed after ordering by seed")
+    lower = [data[s]["soft"]["crowded"]["cap8"][0]["ceiling_pp"][1] for s in (42, 43)]
+    if not np.isfinite(lower).all():
+        raise ValueError("Nonfinite lower bound")
+    return all(round(v, 12) >= -.5 for v in lower)
 
 
 def run_seed(root, output, seed):
@@ -185,17 +211,29 @@ def run_seed(root, output, seed):
     sizes = labels.max(1).astype(np.int64) + 1
     result = dict(inputs=provenance, draws=20_000, bootstrap_seed=42)
     for source in SOURCES:
-        cases = []
+        cases, restricted = [], []
         for i, row in enumerate(labels):
             choices = {k: layouts[source][k][i] for k in POLICIES}
-            cases.append(replay(row, choices, 4 if source == "soft" else 1))
+            maps = 4 if source == "soft" else 1
+            cases.append(replay(row, choices, maps))
+            restricted.append(replay(native_only(row, choices["native"]), choices, maps))
         arrays = {k: np.stack([case[k] for case in cases]) for k in cases[0]}
         stats = {key: summarize(arrays, sizes, scene, value) for key, value in GROUPS.items()}
+        # Same pooled denominator for both questions. Removing new target labels
+        # changes the objective, not the definition of an eligible scene.
+        constrained = {k: np.stack([case[k] for case in restricted]) for k in restricted[0]}
+        if (not np.array_equal(constrained["identity"], arrays["identity"])
+                or not np.array_equal(constrained["restored"], arrays["restored"])
+                or constrained["novel"].any() or np.any(constrained["optimal"] > arrays["optimal"])):
+            raise ValueError("Restoration ceiling disagrees with unrestricted solution")
+        stats["native_only"] = {k: summarize(constrained, sizes, scene, v) for k, v in GROUPS.items()}
         private = output / f"witness-{seed}-{source}.npz"
         with private.open("xb") as stream:
-            np.savez_compressed(stream, **arrays, scene=scene, sizes=sizes)
+            np.savez_compressed(stream, **arrays, scene=scene, sizes=sizes,
+                                **{f"native_{k}": v for k, v in constrained.items()})
         result[source] = dict(**stats, certifications=int(arrays["optimal"].size),
                               integer_checks=int(arrays["fallback"].sum()),
+                              native_integer_checks=int(constrained["fallback"].sum()),
                               witness_sha256=hashlib.sha256(private.read_bytes()).hexdigest())
         print(seed, source, "crowded", stats["crowded"]["cap8"][0]["ceiling_pp"], flush=True)
     with (output / f"coverage-{seed}.json").open("x") as f:
@@ -207,11 +245,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--output", type=Path, required=True, help="Fresh private directory")
-    parser.add_argument("--seed", type=int, choices=(42, 43), required=True)
+    parser.add_argument("--seed", type=int, choices=(42, 43), help="Omit to run and check both seeds")
     args = parser.parse_args()
     os.umask(0o077)
     args.output.mkdir(parents=True, exist_ok=False)
-    run_seed(args.root, args.output, args.seed)
+    if args.seed is not None:
+        run_seed(args.root, args.output, args.seed)
+        return
+    data = {}
+    for seed in (42, 43):
+        run_seed(args.root, args.output, seed)
+        data[seed] = json.loads((args.output / f"coverage-{seed}.json").read_bytes())
+    with (args.output / "decision.json").open("x") as f:
+        json.dump(dict(coverage_feasible=decision(data)), f)
 
 
 if __name__ == "__main__":

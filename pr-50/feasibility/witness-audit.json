@@ -1,0 +1,182 @@
+{
+  "checked_witnesses": 290736,
+  "checks": {
+    "matched_42_crowded": {
+      "at_least_one_restored": 50,
+      "initially_lost_images": 256,
+      "max_deficits": [
+        807,
+        3
+      ],
+      "max_shortfall": 3,
+      "minimum_novel_at_max": 2357,
+      "rank8_deficits": [
+        643,
+        149,
+        16,
+        2
+      ],
+      "rank8_shortfall": 187,
+      "restore_deficits": [
+        797,
+        13
+      ],
+      "restore_shortfall": 13
+    },
+    "matched_42_eligible": {
+      "at_least_one_restored": 64,
+      "initially_lost_images": 314,
+      "max_deficits": [
+        1351,
+        5
+      ],
+      "max_shortfall": 5,
+      "minimum_novel_at_max": 2809,
+      "rank8_deficits": [
+        1147,
+        190,
+        17,
+        2
+      ],
+      "rank8_shortfall": 230,
+      "restore_deficits": [
+        1340,
+        16
+      ],
+      "restore_shortfall": 16
+    },
+    "matched_43_crowded": {
+      "at_least_one_restored": 50,
+      "initially_lost_images": 256,
+      "max_deficits": [
+        807,
+        3
+      ],
+      "max_shortfall": 3,
+      "minimum_novel_at_max": 2357,
+      "rank8_deficits": [
+        643,
+        149,
+        16,
+        2
+      ],
+      "rank8_shortfall": 187,
+      "restore_deficits": [
+        797,
+        13
+      ],
+      "restore_shortfall": 13
+    },
+    "matched_43_eligible": {
+      "at_least_one_restored": 64,
+      "initially_lost_images": 314,
+      "max_deficits": [
+        1351,
+        5
+      ],
+      "max_shortfall": 5,
+      "minimum_novel_at_max": 2809,
+      "rank8_deficits": [
+        1147,
+        190,
+        17,
+        2
+      ],
+      "rank8_shortfall": 230,
+      "restore_deficits": [
+        1340,
+        16
+      ],
+      "restore_shortfall": 16
+    },
+    "soft_42_crowded": {
+      "at_least_one_restored": 26,
+      "initially_lost_images": 274,
+      "max_deficits": [
+        807,
+        3
+      ],
+      "max_shortfall": 3,
+      "minimum_novel_at_max": 2541,
+      "rank8_deficits": [
+        605,
+        176,
+        27,
+        2
+      ],
+      "rank8_shortfall": 236,
+      "restore_deficits": [
+        794,
+        16
+      ],
+      "restore_shortfall": 16
+    },
+    "soft_42_eligible": {
+      "at_least_one_restored": 37,
+      "initially_lost_images": 349,
+      "max_deficits": [
+        1350,
+        6
+      ],
+      "max_shortfall": 6,
+      "minimum_novel_at_max": 3117,
+      "rank8_deficits": [
+        1090,
+        234,
+        30,
+        2
+      ],
+      "rank8_shortfall": 300,
+      "restore_deficits": [
+        1331,
+        25
+      ],
+      "restore_shortfall": 25
+    },
+    "soft_43_crowded": {
+      "at_least_one_restored": 19,
+      "initially_lost_images": 275,
+      "max_deficits": [
+        805,
+        5
+      ],
+      "max_shortfall": 5,
+      "minimum_novel_at_max": 2550,
+      "rank8_deficits": [
+        603,
+        176,
+        27,
+        4
+      ],
+      "rank8_shortfall": 242,
+      "restore_deficits": [
+        799,
+        11
+      ],
+      "restore_shortfall": 11
+    },
+    "soft_43_eligible": {
+      "at_least_one_restored": 24,
+      "initially_lost_images": 345,
+      "max_deficits": [
+        1348,
+        8
+      ],
+      "max_shortfall": 8,
+      "minimum_novel_at_max": 3123,
+      "rank8_deficits": [
+        1089,
+        236,
+        27,
+        4
+      ],
+      "rank8_shortfall": 302,
+      "restore_deficits": [
+        1338,
+        18
+      ],
+      "restore_shortfall": 18
+    }
+  },
+  "draws": 20000
+}

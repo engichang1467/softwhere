@@ -13,10 +13,10 @@ from pathlib import Path
 import re
 from tempfile import mkdtemp
 
+from .dense_credit_protocol import STUDIES, WEIGHT
+
 
 _EVIDENCE = ("metrics.json", "config.json", "profiles.json", "history.json")
-_ARMS = ("control", "exchange", "replay", "exchange1", "replay1", "targets", "smoke",
-         "live_exchange", "live_replay")
 _RUN = re.compile(r"https://(?:wandb\.ai|forge\.coreweave\.com/wandb)/"
                   r"([A-Za-z0-9_-]+)/softwhere/runs/([a-zA-Z0-9_-]+)")
 
@@ -51,14 +51,64 @@ def _json(root, name):
     return json.loads(_file(root, root / name).read_bytes())
 
 
+def _weight_scope(cfg, metrics, history):
+    role, arm = cfg["role"], cfg["arm"]
+    steps = 10 if role == "smoke" else 568
+    scope = dict(world_size=4, steps=steps, cadence=WEIGHT.period(arm), batch=32,
+                 backend="tpu", loader="ray-cached", patch_budget=72, maps=4, distance=2,
+                 grid=37, resolution=518, inference_batch=1)
+    _require(all(type(cfg.get(k)) is type(v) and cfg[k] == v for k, v in scope.items()),
+             "Invalid PR56 scope")
+    stages = {"targets", "train"} if role == "smoke" else {role}
+    _require(isinstance(history, dict) and set(history) == stages, "Wrong PR56 history stages")
+    fields = {
+        "targets": {"local_active", "local_flips"},
+        "train": {"task_ce", "pair_loss", "active", "pixels", "step_matches", "grad_norm",
+                  "weight_accepted", "weight_flips", "weight_mass", "weight_raw", "weight_displacement"},
+    }
+    for stage, rows in history.items():
+        keys = fields[stage] | {"index", "unix", "seconds", "wait"}
+        _require(isinstance(rows, list) and len(rows) == steps and all(
+            isinstance(row, dict) and set(row) == keys and type(row["index"]) is int and row["index"] == i
+            and all(type(v) in (int, float) and math.isfinite(v) for v in row.values())
+            for i, row in enumerate(rows)), "Invalid PR56 history")
+    counts = {}
+    if "targets" in stages:
+        counts.update({"full/attempts": 32 * steps, "primary/attempts": 32 * ((steps + 7) // 8)})
+        _require(all(type(r["local_flips"]) is type(r["local_active"]) is int
+                     and 0 <= r["local_flips"] <= r["local_active"] <= 8 for r in history["targets"]),
+                 "Invalid PR56 local target counts")
+    if "train" in stages:
+        for row in history["train"]:
+            n, d = row["weight_accepted"], row["weight_flips"]
+            active = 0 if arm == "control" else n
+            # Smoke fits flip_replay while retaining role=smoke and cadence=0.
+            mass = active if arm in ("control", "exchange1", "replay1") else d
+            _require(type(n) is type(d) is type(row["active"]) is int and 0 <= d <= n <= 32
+                     and row["active"] == active and row["weight_mass"] == mass
+                     and (mass > 0 or row["pair_loss"] == 0), "Invalid PR56 weight cohort")
+        counts.update({"train/updates": steps, "train/exposures": 32 * steps,
+                       "train/active": sum(r["active"] for r in history["train"]),
+                       "eval/images": 8 if role == "smoke" else 2019})
+    if role == "train":
+        counts.update({"eval/scenes": 2010, "eval/crowded_images": 810, "eval/crowded_targets": 8489,
+                       "eval/small_images": 1356, "eval/small_targets": 10615})
+    _require(all(type(metrics.get(k)) is int and metrics[k] == v for k, v in counts.items()),
+             "Wrong PR56 exposure")
+
+
 def _local(root):
     done = _json(root, "complete.json")
     cfg, metrics = done["config"], done["metrics"]
     seed, arm, role = cfg["seed"], cfg["arm"], cfg["role"]
-    _require(type(seed) is int and seed in (42, 43) and arm in _ARMS
+    study = next((p for p in STUDIES if p.series == cfg.get("study", "pr54")), None)
+    _require(type(seed) is int and seed in (42, 43) and study is not None and arm in study.cells
              and role == (arm if arm in ("targets", "smoke") else "train")
              and cfg["world_size"] == 4 and re.fullmatch("[0-9a-f]{40}", cfg["commit"]),
              "Invalid credit configuration")
+    # A missing --weight-study otherwise selects PR54 for shared arm names.
+    if root.parent.name.startswith("pr56-"):
+        _require(study == WEIGHT, "Wrong study for PR56 group")
     match = _RUN.fullmatch(done["url"])
     _require(match and match[2] == done["run_id"], "Invalid W&B identity")
     _require(isinstance(metrics, dict) and metrics and all(
@@ -69,18 +119,23 @@ def _local(root):
     stored = _json(root, "metrics.json")
     _require(_digest(stored) in (_digest(metrics), _digest(dict(config=cfg, metrics=metrics))),
              "Local metrics mismatch")
-    if "history_sha256" in done:
-        _require(done["history_sha256"] == _sha(files["history.json"]), "Invalid history checksum")
+    if study == WEIGHT or "history_sha256" in done:
+        _require(done.get("history_sha256") == _sha(files["history.json"]), "Invalid history checksum")
     names = [f"credit-{seed}-{arm}-{match[2]}", f"xprof-{match[2]}"]
     _require(done.get("artifacts", names) == names, "Wrong recorded artifact names")
     # The shell finalizes its receipt only after both torchrun and Ray exit.
     status = root.with_suffix(".status")
     seal = root.parent / "confirmed.sha256"
-    if status.exists() or seal.exists():
-        checksum, filename = _file(root.parent, seal).read_text().strip().split(maxsplit=1)
+    if study == WEIGHT or status.exists() or seal.exists():
+        fields = _file(root.parent, seal).read_text().strip().split(maxsplit=1)
+        _require(len(fields) == 2, "Malformed launcher confirmation")
+        checksum, filename = fields
         _require(Path(filename).resolve() == (root / "complete.json").resolve()
                  and checksum == _sha(root / "complete.json")
                  and _file(root.parent, status).read_text().strip() == "0", "Unconfirmed launcher exit")
+    if study == WEIGHT:
+        _weight_scope(cfg, metrics, _json(root, "history.json"))
+        _file(root, root / "monitor.jsonl")
     proof = _json(root, "profiles.json")
     _require(isinstance(proof, list) and len(proof) == 4, "Expected four profile receipts")
     for name, data in (("metrics", metrics), ("profiles", proof)):
@@ -98,8 +153,7 @@ def _local(root):
                      "Missing, duplicate or corrupt profile capture")
             if suffix == "xplane.pb":
                 planes[f"{label}/plugins/profile/capture/rank-{rank}.xplane.pb"] = matches[0]
-    kind = "pr55-evidence" if cfg.get("study") == "pr55" else "pr54-evidence"
-    _require(not arm.startswith("live_") or kind == "pr55-evidence", "Wrong study for live fit")
+    kind = f"{study.series}-evidence"
     return done, match[1], {kind: files, "xprof-profile": planes}
 
 
@@ -149,6 +203,11 @@ def _history(run, root, cfg):
              and all(len(rows) == cfg["steps"] for rows in history.values()), "Invalid history lengths")
     counts = dict.fromkeys(expected, 0)
     for row in run.scan_history():
+        if cfg.get("study") == WEIGHT.series:
+            logged = [k for k, prefix in stages.items() if row.get(prefix + "/index") is not None]
+            if logged:
+                pending = [k for k in stages if k in expected and counts[k] < cfg["steps"]]
+                _require(logged == pending[:1], "Unexpected PR56 history stage")
         for key in expected:
             prefix = stages[key] + "/"
             if row.get(prefix + "index") is None:
@@ -212,11 +271,20 @@ def verify(root: Path, destination: Path) -> dict:
     try:
         done, entity, files = _local(root)
         cfg, run_id = done["config"], done["run_id"]
+        weight = cfg.get("study") == WEIGHT.series
+        if weight:
+            from tpu.validate_credit_monitor import coverage
+
+            # The launcher moves the monitor after complete.json is written.
+            # Bind its local bytes across readback without changing the public schema.
+            monitor = _file(root, root / "monitor.jsonl")
+            monitor_hash = _sha(monitor)
+            coverage(root, cfg["arm"])
         stage = "W&B run"
         run = _run(entity, run_id)
         _require(run.state == "finished" and run.id == run_id and run.url == done["url"],
                  "Wrong or unfinished W&B run")
-        if root.with_suffix(".status").exists():
+        if weight or root.with_suffix(".status").exists():
             _require(run.group == root.parent.name, "Wrong study group")
         _check_values(cfg, run.config, "W&B configuration mismatch")
         summary = dict(run.summary)
@@ -227,7 +295,7 @@ def verify(root: Path, destination: Path) -> dict:
         _require(not any(f.name.endswith((".pt", ".pth", ".safetensors", ".npz", ".npy"))
                          for f in run.files()), "Unexpected private run file")
         stage = "W&B artifacts"
-        kind = "pr55-evidence" if cfg.get("study") == "pr55" else "pr54-evidence"
+        kind = f"{cfg.get('study', 'pr54')}-evidence"
         names = {kind: f"credit-{cfg['seed']}-{cfg['arm']}-{run_id}",
                  "xprof-profile": f"xprof-{run_id}"}
         found = {}
@@ -244,6 +312,8 @@ def verify(root: Path, destination: Path) -> dict:
         artifacts = {k: _artifact(found[k], name, base, files[k], out / k) for k, name in names.items()}
         stage = "W&B profile media"
         media = _media(run, summary, root, out / "media")
+        if weight:
+            _require(_sha(_file(root, monitor)) == monitor_hash, "PR56 monitor changed during readback")
         return dict(run_id=run_id, url=done["url"], seed=cfg["seed"], role=cfg["role"],
                     arm=cfg["arm"], commit=cfg["commit"], summary_metrics=len(done["metrics"]),
                     history_rows=history_rows, history_sha256=artifacts[kind]["sha256"]["history.json"],

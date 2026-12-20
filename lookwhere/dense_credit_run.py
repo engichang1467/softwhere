@@ -8,13 +8,14 @@ from time import perf_counter
 import torch
 
 from .dense_audit import digest, write_json
-from .dense_credit import ARMS, BATCH, CLIP, DECAY, LR, STEPS, cadence, fingerprint
+from .dense_credit import BATCH, CLIP, DECAY, LR, STEPS, fingerprint
 from .dense_credit_cache import _load, cached, rank_order
 from .dense_credit_eval import collect_evaluation, evaluation_rank
 from .dense_credit_fit import fit, profile, targets
 from .dense_engine import _checksum, _fp32_matmuls
 from .dense_loader import loader_for, ray_client
-from .dense_live import ARMS as LIVE_ARMS
+from .dense_credit_protocol import ALL_CELLS, FROZEN, protocol, select_study
+from .dense_ray import bounded
 from .dense_mask_xprof import xplanes
 from .dense_ownership_run import bindings, device_record, profile_receipt
 from .dense_physical_run import set_inputs
@@ -41,21 +42,21 @@ def authenticate(args, ctx, model, train, evaluation, cfg, groups):
     head = model.transfer.heads[seed - 42]
     if any(p.requires_grad for net in (model, readout) for p in net.parameters()):
         raise ValueError("Expected entirely frozen initial models")
-    protocol = "live-replay" if args.live_study else "replay-credit"
+    study = protocol(args.live_study, args.weight_study)
     common = dict(commit=cfg["commit"], seed=seed, world_size=ctx.world_size, steps=10 if smoke else STEPS,
                   backend="tpu", train_order=digest(order), calibration_order=digest(keys),
                   batch=BATCH, initial_sha256=fingerprint(head), readout_sha256=receipt["readout_sha256"],
                   inputs_sha256=digest(cfg), lock_sha256=_checksum(Path("uv.lock")),
-                  registration_sha256=_checksum(Path(f"docs/{protocol}.md")),
+                  registration_sha256=_checksum(Path(f"docs/{study.document}.md")),
                   grid=37, resolution=518, maps=4, distance=2, patch_budget=72,
                   loader="ray-cached", input_dtype="float32", extractor_amp="bfloat16",
                   task="valid_pixel_ce", deadband=1e-6, gate_temperature=0.25, inference_batch=1)
-    if args.live_study:
+    if study != FROZEN:
         # Include study identity in the frozen decision cache and recovery digest.
-        common["study"] = "pr55"
+        common["study"] = study.series
     role = arm if arm in ("targets", "smoke") else "train"
     info = dict(common, role=role, arm=arm, optimizer="AdamW", learning_rate=LR, weight_decay=DECAY,
-                clip=CLIP, cadence=cadence(arm.removeprefix("live_")) if role == "train" else 0)
+                clip=CLIP, cadence=study.period(arm))
     decision = data = None
     if role == "train":
         keys_train = rank_order(train, ctx.rank, STEPS)
@@ -123,6 +124,8 @@ def execute(args, ctx):
         print(f"Verified {seed} {arm} on chip {ctx.rank}", flush=True)
         with ray_client("ray-cached"), _fp32_matmuls():
             loader = loader_for("ray-cached", train, hashes, seed, ctx, BATCH, 2)
+            if args.weight_study:
+                loader = bounded(loader, common["steps"])
             if arm in ("targets", "smoke"):
                 history["targets"], metrics, decision = targets(
                     ctx, root, common, model, readout, train, loader, run)
@@ -165,17 +168,16 @@ def execute(args, ctx):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--seed", type=int, choices=(42, 43), required=True)
-    parser.add_argument("--arm", choices=sorted({"smoke", "targets", *ARMS, *LIVE_ARMS}), required=True)
-    parser.add_argument("--live-study", action="store_true",
-                        help="Use PR55 pre-update decisions and matched diagnostics.")
+    parser.add_argument("--arm", choices=ALL_CELLS, required=True)
+    select_study(parser)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--targets", type=Path)
     args = parser.parse_args()
-    arms = LIVE_ARMS if args.live_study else ARMS
+    arms = protocol(args.live_study, args.weight_study).arms
     if args.arm not in ("smoke", "targets", *arms):
         parser.error("Arm incompatible with the selected protocol")
     if (args.arm in arms) != (args.targets is not None):
-        parser.error("Supply --targets only to the five training arms")
+        parser.error("Supply --targets only to training arms")
     args.archives = Path("personal")
     set_inputs(args)
     os.umask(0o077)

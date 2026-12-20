@@ -94,6 +94,8 @@ def targets(ctx, root, common, model, readout, train, loader, run):
 
 def _fit_arm(info):
     if info["role"] == "smoke":
+        if info.get("study") == "pr56":
+            return "flip_replay"
         return "live_replay" if info.get("study") == "pr55" else "replay"
     return info["arm"]
 
@@ -108,7 +110,17 @@ def _diagnostic(ctx, train, hashes, seed):
         return _fetch(reader, keys, 0, ctx)
 
 
-def _verify_counts(arm, history, decision):
+def _verify_counts(arm, history, decision, *, weight=False):
+    if weight:
+        from .dense_credit_protocol import WEIGHT
+
+        expected = decision["full"]["accepted"] if WEIGHT.period(arm) else 0
+        for key, field in (("weight_accepted", "accepted"), ("weight_flips", "reversed")):
+            if sum(row[key] for row in history) != decision["full"][field]:
+                raise ValueError("Weighting changed the paired cohort")
+        if sum(row["active"] for row in history) != expected:
+            raise ValueError("Weighting changed the denominator")
+        return
     if arm.startswith("live_"):
         for i, row in enumerate(history):
             if (not 0 <= row["active"] <= BATCH or (i % 8 and row["active"])):
@@ -126,7 +138,9 @@ def fit(ctx, root, info, model, head, readout, train, loader, data, decision, ru
     observe = live_study and (arm == "control" or info["role"] == "smoke")
     diagnostic = _diagnostic(ctx, train, hashes, seed) if observe else None
     update = step
-    if arm.startswith("live_"):
+    if info.get("study") == "pr56":
+        from .dense_weight import step as update
+    elif arm.startswith("live_"):
         from .dense_live import step as update
     keys = rank_order(train, ctx.rank, info["steps"])
     head.requires_grad_(True)
@@ -159,7 +173,7 @@ def fit(ctx, root, info, model, head, readout, train, loader, data, decision, ru
     with coordinated(ctx, "checking exact exposures"):
         if ctx.is_main:
             active = sum(x["active"] for x in history)
-            _verify_counts(arm, history, decision)
+            _verify_counts(arm, history, decision, weight=info.get("study") == "pr56")
             total = sum(x["pixels"] for x in history)
             metrics = dict(
                 updates=len(history), exposures=BATCH * len(history), active=active, pixels=total,
@@ -180,13 +194,19 @@ def profile(ctx, root, info, model, head, initial, readout, train, hashes, data)
     labels = [f"{arm}_r{r}" for r in range(4)]
     arm = _fit_arm(info)
     update = step
-    if arm.startswith("live_"):
+    if info.get("study") == "pr56":
+        from .dense_weight import step as update
+    elif arm.startswith("live_"):
         from functools import partial
         from .dense_live import step as live_step
 
         # XProf measures the actual treatment without the survival-only teacher.
         update = partial(live_step, audit=False)
     loader = loader_for("ray-cached", train, hashes, seed, ctx, BATCH, 2)
+    if info.get("study") == "pr56":
+        from .dense_ray import bounded
+
+        loader = bounded(loader, 9)
     folder = root / "xprof" / f"rank-{ctx.rank}"
     final = fingerprint(head)
     if data is not None:

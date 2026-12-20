@@ -40,6 +40,7 @@ softwhere/
   tpu/                            # GCP TPU v6e (europe-west4-a) provisioning, tpu-top, and tpu_dist scripts
   lookwhere/                      # LookWhere fork + SoftWhere experiment code (TorchTPU + CUDA + CPU)
   Open-TokenLearner/              # TokenLearner fork (TorchTPU + CUDA + CPU)
+  textaware/                      # TextAware Flamingo VLM: SoftWhere resampler + gated cross-attention
   tests/                          # unit and TorchTPU compatibility tests
   AGENTS.md                       # operational guide for coding agents (Droid)
   personal/results/               # curated experiment notes and interpretations
@@ -77,6 +78,208 @@ For the cloud study, run CPU tests in an isolated cloud environment.
 uv sync --frozen --extra cpu
 make test
 ```
+
+### TextAware Flamingo VLM (`textaware/`)
+
+Ported from expedition-tayavision (`trishanu/flamingo-softwhere`, 7e088f1).
+By default a frozen SigLIP2 tower feeds a SoftWhere resampler (8 TokenLearner foveae + 32
+NMS-selected patches = 40 media tokens per image). Gated cross-attention
+blocks feed those tokens into frozen Qwen3-1.7B. A straight-through
+keep-gate on the cross-attention logits lets the language-modelling loss train
+which patches the selector keeps. The tanh gates start at zero, so step 0 is
+exactly the frozen text-only LLM.
+
+`textaware/resampler.py` and `textaware/flamingo.py` need only torch. The model,
+data and trainer need the optional `textaware` extra (`transformers`), which
+combines with any one hardware extra:
+
+```bash
+uv sync --frozen --extra tpu --extra textaware   # or cuda / cpu
+make download-llava-pretrain
+uv run --no-sync python -m textaware.train --data-dir /mnt/data/llava-pretrain
+torchrun --nproc_per_node=4 -m textaware.train --data-dir /mnt/data/llava-pretrain
+uv run --no-sync python -m textaware.train --resampler perceiver ...   # Perceiver baseline
+```
+
+`make download-llava-pretrain` downloads the conversation JSON and extracts
+the images into `/mnt/data/llava-pretrain`. Allow space for both the roughly
+13 GB archive and the extracted images. The script deletes the archive after
+extraction and skips the download if `images/` is already nonempty.
+
+To use a different directory, run
+`make download-llava-pretrain LLAVA_PRETRAIN_DIR=/data/llava-pretrain`
+and pass that same directory to the trainer with `--data-dir`.
+
+The default `--llm qwen3` loads `Qwen/Qwen3-1.7B` and its tokenizer and
+chat template at revision `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`.
+The alignment loader uses `enable_thinking=False` and masks the entire
+generation prompt. For inference with the same template, pass
+`**processor.chat_options` to `tokenizer.apply_chat_template` with
+`add_generation_prompt=True`. Generation defaults to greedy decoding
+with the pinned Qwen stop IDs. Use `--cache-dir` for a local Hugging Face
+cache. For existing Tiny Aya runs, specify the original `--llm global` or
+`--llm base` when resuming.
+
+Pass `--selection-mode question_aware` with the SoftWhere resampler to condition
+patch scores on the user question. The default `image_only` preserves existing
+checkpoints. The alignment loader uses tokenizer offsets to isolate user content.
+For direct forward or generation calls, pass a boolean `question_mask` shaped
+like `input_ids`, true only for question tokens. Each image in a sample uses the
+same question. Inspect `output.patch_indices` for the selected sites per image.
+
+The selector adds a learned projection of normalized, mean-pooled frozen token
+embeddings before scoring. LLaVA caption prompts can exercise this path, but
+measuring localized selection requires paired questions about distinct regions.
+
+#### Sparse LookWhere DINOv2 vision
+
+Pass the [LookWhere DINOv2 checkpoint](lookwhere/README.md) to switch from
+dense SigLIP2 features to sparse extraction. For example, with the TextAware
+extra installed and the data and weights available, run
+
+```bash
+uv run --no-sync python -m textaware.train \
+    --data-dir /mnt/data/llava-pretrain \
+    --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt \
+    --selection-mode question_aware --topk-patches 72
+```
+
+The frozen teacher derives its 154-pixel view from the normalized 518-pixel
+crop. The trainable head scores 121 low-resolution tokens and produces four
+37×37 maps. D2 NMS selects 18 sites per map by default. The DINOv2 transformer
+blocks process only the five teacher prefix tokens and selected sites, preserving
+their original positions. Only the selected sites reach Flamingo. Use
+`--topk-patches` for other budgets such as 16, 128 or 136.
+
+The sparse trainer adds FP32 teacher spatial KL at weight 1 to caption loss
+and defaults the diversity weight to zero. The model exposes these terms
+separately as `loss`, `spatial_kl` and `diversity_loss`. Pass `--selector-head`
+with a matching TokenLearner convolutional SR head state dict to warm-start
+the student. Otherwise the student starts from random weights. The frozen
+teacher and extractor always load from the LookWhere checkpoint for training.
+
+Checkpoints contain only the trainable stack, saved on CPU under
+`--output-dir/<run id>/`. Pass `--resume <run id>` to continue.
+
+#### Controlled TextAware pilot
+
+Use one output directory for the study. Run the MLP pair first, then the gated
+pair with the same settings. Both commands reuse the seed's distilled selector.
+
+```bash
+pilot=(--data-dir /mnt/data/llava-pretrain
+       --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt
+       --output-dir personal/textaware/pilot --seed 42)
+uv run --no-sync python -m textaware.train "${pilot[@]}" --arms A C
+uv run --no-sync python -m textaware.train "${pilot[@]}" --arms B D
+```
+
+| Arm | Selection | Connector |
+| --- | --- | --- |
+| A | Image only | LLaVA two-layer MLP |
+| C | Question aware | LLaVA two-layer MLP |
+| B | Image only | Gated cross-attention |
+| D | Question aware | Gated cross-attention |
+
+Use `--distill-only` to prepare the head separately or `--arms A C B D` to
+run sequentially. Set the seed to 43 for confirmation with a new shared head.
+For a short smoke test, use a separate output directory and pass
+`--distill-steps 2 --max-steps 2 --batch-size 2 --grad-acc-steps 1`.
+
+1. Stage 1 uses the manifest images and frozen LookWhere selector for 600
+   optimizer updates of image-only spatial KL. It saves the head under
+   `seed-42/selector.pt` and optimizer state under `seed-42/distill.pt`.
+2. Each arm starts from the shared head with a fresh optimizer and trains
+   for 2,000 updates of answer cross-entropy plus spatial KL at weight 1.
+   All arms use the same shuffled full batches, repeating epochs when needed.
+   The default effective batch is 256. The MLP replaces the single image
+   marker with K visual embeddings and masks those positions from loss.
+   MLP generation replays the expanded prompt with caching disabled.
+3. After the first update the trainer checks the selector gradient from
+   answer loss alone. It checks attention gates in B/D, question gradients
+   in C/D and unchanged patch IDs under question changes in A/B.
+   Each arm writes checkpoints and `metrics.jsonl` under its seed directory.
+
+Repeat the same command to resume from complete optimizer updates. The
+trainer checks the manifest and teacher hashes, training settings and shared
+head before reuse. Keep image files fixed in place. The manifest hash covers
+the JSON, not the image bytes. Each rank must see the same output directory.
+This pilot uses caption alignment data. Localized answer comparisons still
+require a separate paired evaluation set.
+
+#### Localized questions and paired acceptance tests
+
+Generate candidate pairs from ADE20K semantic masks with the TextAware extra
+installed. The root should contain `objectInfo150.txt`, `images/validation`
+and `annotations/validation`.
+
+```bash
+ade=/mnt/data/ADEChallengeData2016
+uv run --no-sync python -m textaware.localized --root "$ade" --output drafts.jsonl
+```
+
+Each JSONL row has an image path relative to the root, image ID, pixel
+fingerprint, review flags and two questions. Each question has a `question`,
+a single reference `answer` and a `target` list of zero-based row-major sites
+in the 37×37 center crop. The generator matches the 518-pixel crop, takes
+the majority label per patch and proposes two distinct classes with single
+connected components of 3–25 patches. Coordinates are percentages of that crop.
+
+Have an independent reviewer check the crop, both targets, questions and
+answers. Exclude ambiguous objects and answer cues. Verify image permissions
+and exclude any images used in training, tuning or prior evaluation.
+Set `reviewed` and `fresh` to true only after those checks. These fields are
+human attestations. The evaluator checks pixel fingerprints for changes,
+duplicates and overlap between development and confirmation. It cannot detect
+all near-duplicates or establish the training history of an image.
+
+Freeze separate `dev.jsonl` and `confirm.jsonl` files. Choose the primary
+connector and the smallest meaningful absolute gain before opening the
+confirmation set. The example uses the MLP and five percentage points.
+Use separate, new output directories for each run.
+
+```bash
+evaluation=(--root "$ade" --pilot personal/textaware/pilot
+            --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt
+            --cache-dir personal/hf --primary mlp --both)
+uv run --no-sync python -m textaware.evaluate "${evaluation[@]}" \
+    --manifest dev.jsonl --minimum-gain 0.05 --output eval-dev
+uv run --no-sync python -m textaware.evaluate "${evaluation[@]}" \
+    --manifest confirm.jsonl --development eval-dev/report.json --output eval-confirm
+```
+
+Omit `--both` to run only the primary pair. Use `--primary gated` for B/D.
+For a small exploratory run add `--seeds 42 --budgets 72`. The default runs
+both seeds and 16, 72, 128 and 136 sites. Each arm also gets a question-only
+control. Add `--dense` when all 1,369 sites fit in memory.
+
+- `registration.json` records the primary connector, checkpoint hashes and
+  protocol before the evaluator reads the question manifest.
+- Per-seed, per-arm JSONL files preserve each question, reference answer,
+  ordered sites, prediction, target hit, exact match and reference log
+  probability in natural log units. A target hit needs at least one selected
+  site in the target. Greedy decoding uses up to 16 new tokens without a
+  cache. Exact match normalizes Unicode, case, punctuation and whitespace.
+  Empty and incorrect answers stay in the denominator.
+- `report.json` gives fractions, paired differences and intervals. For each
+  question, the matched and swapped runs use the same decoder prompt, image
+  and prefix. Only the ordered sites change. The extractor recomputes
+  features at those sites. The report also compares C with A and D with B
+  and gives the secondary interaction (D − B) − (C − A) when both pairs run.
+
+The primary family at 72 sites contains eight tests across two contrasts
+(aware versus image-only and matched versus swapped), two metrics and both
+seeds. The bootstrap uses 20,000 draws with seed 42. Each draw resamples
+images with both questions, all arms and all budgets together. Nominal
+two-sided 95% intervals accompany the Bonferroni intervals for the primary
+family. A pass requires every adjusted lower bound to exceed zero.
+
+The planning estimate targets 80% power per contrast using a normal
+approximation and an upper Wilson estimate of development discordance,
+counting images as independent units. Use the largest estimate across the
+family with a floor of 200 confirmation images. Development results, short
+training schedules, incomplete evidence, unreviewed data and underpowered
+confirmation runs remain exploratory.
 
 [SoftWhere CI](.github/workflows/ci.yml) runs on pull requests and pushes to
 `main`. It checks the lockfile, resolves each hardware extra separately, checks
@@ -1599,6 +1802,7 @@ Targets:
 | `make prepare-tpu` | `BACKEND=tpu ./experiment_env.sh prepare` | Sync `uv` env with `--extra tpu` and prepare checkpoint/data. |
 | `make prepare-cuda` | `BACKEND=cuda ./experiment_env.sh prepare` | Sync `uv` env with `--extra cuda` and prepare checkpoint/data. |
 | `make prepare-cpu` | `BACKEND=cpu ./experiment_env.sh prepare` | Sync `uv` env with `--extra cpu` and prepare checkpoint/data. |
+| `make download-llava-pretrain` | `tools/download_llava_pretrain.py --output-dir "$(LLAVA_PRETRAIN_DIR)"` | Download LLaVA-Pretrain for TextAware. Defaults to `/mnt/data/llava-pretrain`. |
 | `make verify-tpu` | `tpu/verify_tpu.py` | Run TorchTPU device, bf16 matmul, and TokenLearner-SR forward/backward smoke test. |
 | `make test` | `uv run --no-sync pytest` | Run unit and TorchTPU compatibility test suite. |
 | `make tpu-top` / `tpu-top-window` / `tpu-tmux` | `tpu/watch_tpu_top.sh`, `tpu/attach_tmux.sh` | Stream live `tpu-top` inline, in a dedicated local terminal window, or in split `tmux`. |

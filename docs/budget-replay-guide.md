@@ -156,8 +156,12 @@ across scored images. Lower loss is better. Positive `exchange_minus_replay`
 favors replay. A reversal means opposite signs after the two-sided tie
 exclusion (either absolute change ≤0.000001). `robust` requires different downstream sets and both magnitudes
 above 0.0001. `confirmed` also requires the same direction and margins in
-the FP64 host readout. The latter reuses extracted features. Reverse-order
-TPU reruns check repeatability separately. Both primary rates use **all**
+the FP64 host readout. This check interpolates the same sparse features
+before projection, reversing the order in the TPU readout. Reverse-order
+TPU reruns check repeatability separately. The owner mismatch counts in
+`owners.csv` compare the original quota owner with the highest-scoring map,
+including rejected alternatives. A tie favors the first map. A disagreement
+can occur under a valid quota allocation. Both primary rates use **all**
 2,019 attempts per seed, including ineligible cases as zero events.
 Percentage entries in `effects.csv` scale numerators by 100. The raw event
 counts are in `decisions.csv`. For every scored unchanged suffix the verifier
@@ -213,13 +217,27 @@ and complete masks. B1 features and per-image pixel counts must also match.
 A repeat mismatch invalidates attribution. The `audit/exact` field refers
 to these within-shape checks. The `drift` table reports between-shape
 comparisons under `all`, `same_sites` and, where applicable,
-`different_sites`. The latter two compare **ordered** site lists.
+`different_sites`. The latter two compare **ordered** site lists. A reordering alone qualifies
+as a difference. Identical IDs do not establish feature equality across
+batch shapes.
 
 Use all 1,024 images per seed and method for the all-pixel rate. Exclude
 target 255 for the non-void rate, pixel accuracy and mIoU. The p50, p95 and
 maximum are changed pixels per image before void exclusion. Differences
 in accuracy and mIoU use B8 minus B1 in percentage points. These descriptive
-results do not enter the speed or quality decision.
+results do not enter the speed or quality decision. The published follow-up
+ran on [6b25fe4d](https://github.com/engichang1467/softwhere/commit/6b25fe4d1c7cdc289010025742520616c6e3db51).
+Its groups used the original prefix `pr53` and followed both P3 jobs.
+To recheck an existing study, preserve its groups and give any new replay
+a different `WANDB_GROUP` suffix. Match each burst receipt to the exported
+`runs.csv` before interpreting changes.
+
+In the public
+`batch-drift.csv`, `image_valid_*` describes changes within each non-void
+image as a percentage of its valid pixels. The `above_*` columns count
+images strictly above the indicated percentage. The pooled `valid_pct`
+weights by valid-pixel count. Images with no valid pixels still count in
+the full-mask summaries.
 
 ## What the pilot established
 
@@ -227,10 +245,12 @@ results do not enter the speed or quality decision.
   [latency](https://github.com/engichang1467/softwhere/pull/53#issuecomment-7887683087) failed the joint requirement.
   Even the change from 77 to 21 actual input tokens did not reliably
   lower batch-one request time.
-* [Replay](https://github.com/engichang1467/softwhere/pull/53#issuecomment-7888063533) changed which site was preferred on
-  147 and 157 of 2,019 attempts at K72 across seeds 42 and 43. Both lower
-  confidence bounds exceeded 1%. Mean CE included scored ties. Neither
-  SoftWhere mean exchange-minus-replay interval excluded zero.
+* [Replay](https://github.com/engichang1467/softwhere/pull/53#issuecomment-7888063533) reversed the preferred site on
+  150 and 163 of 2,019 attempts at K72 in seeds 42 and 43. Of these,
+  **147 and 157 passed the robust margins and FP64 confirmation**.
+  The lower 95% endpoints were 6.18% and 6.64%, above the 1% threshold.
+  Mean CE included scored ties. Both SoftWhere mean exchange-minus-replay
+  intervals included zero.
 * Keep defaults unchanged. A learned replay objective would require a
   separate controlled training study and an independently credible speed
   path. The calibration data cannot establish a held-out improvement.

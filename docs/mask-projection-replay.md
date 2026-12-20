@@ -6,6 +6,27 @@ define this comparison. Only the eager bounded mask and WHC256 projection
 advance to the paired panels. All four paths are opt-in batch-one inference.
 Keep the training defaults and historical checkpoints unchanged.
 
+## Result and replay boundary
+
+Keep the reference implementation. Every full route passed the output checks.
+The bounded mask reached both latency thresholds in 8 of 32 policy–session comparisons,
+the selected projection in 0 of 32 and the combination in 1 of 32.
+None of the 24 policy and implementation pairs passed all four sessions.
+These are development measurements. They do not test accuracy on held-out images.
+
+To regenerate the ten aggregate tables from the original 22 confirmed job
+directories in `personal/`, use the reporting revision and an empty destination.
+
+```bash
+uv run --no-sync python -m lookwhere.dense_mask_report \
+    --commit 215fe2b3264f0a80b0f2140b8af7b47de0fe5f95 \
+    --output personal/pr52-fresh-audit
+```
+
+With `--archives /path/to/archive`, supply the directory containing the study
+groups and the historical calibration receipts. Quality and timing must use
+the same archive. The exporter hashes the bytes it parses for every trace.
+
 ## Inputs and pinned software
 
 Use one four-chip TPU v6e host, a clean SoftWhere tree, private W&B credentials
@@ -182,6 +203,15 @@ for seed in 42 43; do
     WANDB_GROUP=$prefix-stage$seed ./tpu/run_mask_projection.sh "$seed" stages
 done
 ```
+
+The separate raw and stage jobs used [820ac90c](https://github.com/engichang1467/softwhere/commit/820ac90c441bfea43c6c987dc16dfbc224d01521).
+Require zero `raw/changed_images` and 843,522,048 scalar comparisons per seed.
+Check `audit/exact = 1` and `audit/staged = 896` per seed. Bind all receipts to the
+same boot and ordered PCI devices, require increasing non-overlapping spans and
+check the confirmed job status before using any of those fields. A W&B upload
+alone cannot establish successful teardown. Keep unconfirmed jobs separate.
+For the historical stage replay use `pr52-stage42` and `pr52-stage43b`.
+The first seed-43 stage run exited with a driver error after uploading.
 
 These measurements isolate costs with additional barriers on the 28 warmup
 images. The inputs were previously used for warmup and diagnostics and are disjoint from

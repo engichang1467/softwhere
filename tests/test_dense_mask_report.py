@@ -277,3 +277,48 @@ def test_host_profile_rejects_ambiguous_concatenations():
     ops = [(2*i, 2*i+1, op) for i, op in enumerate(names)]
     with pytest.raises(ValueError, match="Ambiguous"):
         host_regions(ops, 1000, "both")
+
+
+def test_trace_verification_binds_consumed_bytes(tmp_path):
+    from hashlib import sha256
+    from lookwhere.dense_mask_tables import capture_events
+
+    trace = tmp_path / "sample.trace.json"
+    events = [{"ts": 3.0, "dur": 2.5}]
+    trace.write_text(json.dumps({"traceEvents": events}))
+    expected_hash = sha256(trace.read_bytes()).hexdigest()
+    assert capture_events(trace, expected_hash) == events
+    trace.write_text(json.dumps({"traceEvents": []}))
+    with pytest.raises(ValueError, match="Trace changed"):
+        capture_events(trace, expected_hash)
+
+
+def test_named_archive_is_authoritative(tmp_path, monkeypatch):
+    from lookwhere import dense_gap_inputs as inputs, dense_mask_tables as tables
+
+    paths = []
+
+    def record(path):
+        paths.append(path)
+        return "unexpected"
+
+    monkeypatch.setattr(inputs, "_checksum", record)
+    named = tmp_path / "named-archive"
+    suffix = "pr49-k72-s42/ranked-42/complete.json"
+    with pytest.raises(ValueError, match="Wrong PR49"):
+        inputs.load_inputs(tmp_path, 42)
+    with pytest.raises(ValueError, match="Wrong PR49"):
+        tables.mask_quality(named, tmp_path, {42: ({}, {})})
+    assert paths == [tmp_path / "personal" / suffix, named / suffix]
+
+
+def test_stage_worker_requires_historical_boot_chip_and_order(plans):
+    from lookwhere.dense_mask_run import check_stage_worker
+
+    job = jobs(plans)[1]["report"]
+    host, chips, end = job["host"], job["device"]["chips"], job["span"][1]
+    check_stage_worker(job, 1, chips[1], host, end + 1)
+    for chip, boot, now in [(chips[0], host, end + 1), (chips[1], "f"*64, end + 1),
+                            (chips[1], host, end)]:
+        with pytest.raises(ValueError, match="rank binding"):
+            check_stage_worker(job, 1, chip, boot, now)

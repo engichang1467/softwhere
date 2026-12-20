@@ -65,6 +65,13 @@ def gate(archives, groups, info, keys, truth):
     return pins
 
 
+def check_stage_worker(previous, rank, chip, host, now):
+    """Bind each fenced diagnostic worker to the last authenticated parity job."""
+    if (previous["host"] != host or previous["device"]["chips"][rank] != chip
+            or now <= previous["span"][1]):
+        raise ValueError("Changed host, rank binding or chronology for stage replay")
+
+
 def authenticate(args, ctx, train, evaluation, cfg, groups):
     seed, role = args.seed, args.role
     source = archived((args.shared, args.dense), args.manifest, groups, seed, include_donors=True)
@@ -93,6 +100,8 @@ def authenticate(args, ctx, train, evaluation, cfg, groups):
         if len(args.passes) != 2 or cfg["commit"] == MEASURED:
             raise ValueError("Expected a separate diagnostic with both historical passes")
         completed, _ = verify(args.archives, args.passes, MEASURED)
+        boot = digest(Path("/proc/sys/kernel/random/boot_id").read_text().strip())
+        check_stage_worker(completed[-1]["report"], ctx.rank, device_record(ctx.rank), boot, time.monotonic_ns())
         for field in ("probe_sha256", "checkpoints", "calibration_order", "mask", "projection"):
             if completed[seed-42]["config"][field] != info[field]:
                 raise ValueError(f"Incompatible diagnostic {field}")

@@ -1,16 +1,17 @@
 """Allowlisted, aggregate exports for the batch-one mask study. No private paths or rows."""
 
 import csv
+import hashlib
+import json
 import math
 from collections import Counter
 
 import numpy as np
 
 from .dense_audit import digest
-from .dense_gap_inputs import load_inputs
+from .dense_gap_inputs import load_archive_inputs
 from .dense_gap_report import require
 from .dense_mask_request import CHANGES
-from .dense_parity import _read
 from .dense_physical import METHODS
 from .dense_physical_stats import DRAWS, component_hits
 from .dense_stats import miou
@@ -33,7 +34,7 @@ def mask_quality(base, folder, data):
     """Recompute point estimates on the authenticated masks, without supplying any to the model."""
     rows = []
     for seed, (source, truth) in data.items():
-        labels, scene, _, pins = load_inputs(base.parent, seed)
+        labels, scene, _, pins = load_archive_inputs(base, seed)
         require(digest(source["ids"]) == pins["calibration_order_sha256"]
                 and len(np.unique(scene)) == 2010, "Mismatched labels")
         sizes, hits = component_hits(labels, truth["sites"])
@@ -217,6 +218,13 @@ def host_profile(events, name):
     return np.median(results, axis=0).tolist()
 
 
+def capture_events(trace, sha256):
+    """The digest must describe the exact bytes used for event attribution."""
+    payload = trace.read_bytes()
+    require(hashlib.sha256(payload).hexdigest() == sha256, "Trace changed after verification")
+    return json.loads(payload)["traceEvents"]
+
+
 def tables(base, folder, jobs, data):
     timing_tables(folder, jobs[2:6])
     mask_quality(base, folder, data)
@@ -230,7 +238,7 @@ def tables(base, folder, jobs, data):
         for proof in job.get("profiles", []):
             rank, label = proof["rank"], proof["method"]
             trace, = (job["root"] / "xprof" / f"rank-{rank}").rglob("*.trace.json")
-            events = _read(trace)["traceEvents"]
+            events = capture_events(trace, proof["trace_sha256"])
             activity = trace_activity(events, label) + host_profile(events, label)
             traces.append([seed, role, rank, *label.split("__"), proof["active"], *activity,
                            proof["xplane_sha256"], proof["trace_sha256"]])

@@ -64,13 +64,16 @@ class Extractor(nn.Module):
         self.to(device)
 
     def forward(self, x, selector_prefix_tokens, keep_patch_indices, return_only_cls=False,
-                keep_gate=None, *, return_sparse=False, return_cls_and_sparse=False):
-        x = self.model.patch_embed(x)  # (bs, num_patches, dim)
-        x = x + self.model.pos_embed  # (bs, num_patches, dim)
-
-        # keep_patch_indices: (bs, k)
-        batch_range = torch.arange(x.shape[0], device = x.device)[:, None]
-        x = x[batch_range, keep_patch_indices] # (bs, k, dim)
+                keep_gate=None, *, return_sparse=False, return_cls_and_sparse=False, projection=None):
+        if projection is not None:
+            # A frozen sparse operator returns raw, ordered projected patches.
+            x = self.model.patch_embed.norm(projection(x, keep_patch_indices))
+            x = x + self.model.pos_embed[0][keep_patch_indices]
+        else:
+            x = self.model.patch_embed(x)  # (bs, num_patches, dim)
+            x = x + self.model.pos_embed
+            batch_range = torch.arange(x.shape[0], device=x.device)[:, None]
+            x = x[batch_range, keep_patch_indices]
 
         # SoftWhere (P3): optional straight-through gate on the kept patch
         # embeddings, so gradients flow from the extractor loss back to the

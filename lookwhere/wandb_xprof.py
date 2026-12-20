@@ -144,6 +144,9 @@ def load_dotenv_files(extra_paths: list[str | Path] | None = None) -> list[Path]
             if (os.getenv("SOFTWHERE_LAUNCHER") in {"tpu/run_gap_feasibility.sh", "tpu/run_physical_replay.sh"}
                     and key.upper() in {"WANDB_RUN_ID", "WANDB_RESUME", "WANDB_NAME"}):
                 continue
+            if (os.getenv("SOFTWHERE_LAUNCHER") == "tpu/run_mask_projection.sh"
+                    and key.upper() not in {"WANDB_API_KEY", "WANDB_BASE_URL", "WANDB_ENTITY", "WANDB_PROJECT"}):
+                continue
             if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
                 val = val[1:-1]
             os.environ.setdefault(key, val)
@@ -222,6 +225,9 @@ def _launch_metadata() -> dict[str, str]:
     # Workers can run from an output directory or be invoked with an absolute path.
     worker = next((f"{folder}/{script}" for folder in ("lookwhere", "tools", "tpu")
                    if script.endswith(".py") and (_REPO_ROOT / folder / script).is_file()), None)
+    screen = worker == "lookwhere/dense_mask_screen.py"
+    mask = worker == "lookwhere/dense_mask_run.py"
+    packing = worker == "lookwhere/dense_mask_pack.py"
     physical = worker == "lookwhere/dense_physical_run.py"
     gap = worker == "lookwhere/dense_gap_run.py"
     hybrid = worker == "lookwhere/dense_hybrid_run.py"
@@ -237,6 +243,12 @@ def _launch_metadata() -> dict[str, str]:
         if token == "--":
             break
         key, equals, value = token.partition("=")
+        if packing and token == "--compile":
+            args.append(token)
+            continue
+        if screen and token in {"--compile", "--projection", "--order", "--signature"}:
+            args.append(token)
+            continue
         if physical and token == "--reference":
             args.append(token)
             continue
@@ -245,6 +257,12 @@ def _launch_metadata() -> dict[str, str]:
             continue
         if not equals and index + 1 < len(sys.argv):
             value = sys.argv[index + 1]
+        if mask or screen or packing:
+            if (mask and (key == "--role" and re.fullmatch("smoke|parity|diagnose|raw|stages|A|B|P[0-7]|L[PAB0-3]", value))
+                    or ((mask or packing) and key == "--seed" and value in ("42", "43"))):
+                if key not in args:
+                    args.extend((key, value))
+            continue
         if ((dense and key == "--change" and dense_mode == "speed"
              and value in {"transport", "index", "memory", "combined", "trace-core", "trace-retained"})
                 or (physical and key == "--audit" and value in {"C", "D"})
@@ -258,6 +276,10 @@ def _launch_metadata() -> dict[str, str]:
     meta = {}
     if worker:
         entry = ["-m", "lookwhere.dense_replay"] if dense else [worker]
+        if packing:
+            entry = ["-m", "lookwhere.dense_mask_pack"]
+        elif mask or screen:
+            entry = ["-m", "lookwhere.dense_mask_screen" if screen else "lookwhere.dense_mask_run"]
         if gap or physical:
             entry = ["-m", "lookwhere.dense_physical_run" if physical else "lookwhere.dense_gap_run"]
         if hybrid or replay:
@@ -272,6 +294,13 @@ def _launch_metadata() -> dict[str, str]:
         r"|benchmark-imagenet(?:-smoke|-batch|-sync|-prefetch|-compile|-profile)?", target
     ):
         meta["launch_command"] = f"make {target}"
+    elif screen and launcher == "tpu/run_mask_projection.sh":
+        mode = next((flag[2:] for flag in args if flag != "--compile"), "screen")
+        meta["launch_command"] = f"./{launcher} {mode}"
+    elif packing and launcher == "tpu/run_mask_projection.sh" and "--seed" in args:
+        meta["launch_command"] = f"./{launcher} " + args[args.index("--seed")+1] + " pack"
+    elif mask and launcher == "tpu/run_mask_projection.sh" and "--role" in args and "--seed" in args:
+        meta["launch_command"] = f"./{launcher} " + args[args.index("--seed")+1] + " " + args[args.index("--role")+1]
     elif "--seed" in args and ((gap and launcher == "tpu/run_gap_feasibility.sh")
                               or (physical and launcher == "tpu/run_physical_replay.sh")):
         seed = args[args.index("--seed") + 1]
@@ -1382,6 +1411,7 @@ class XProfCapture:
         perf_tracker: StepPerfTracker | None = None,
         title: str | None = None,
         extra_metrics: dict[str, float] | None = None,
+        *, xplanes: dict[str, Path] | None = None,
     ) -> dict[str, Any]:
         """Parse captured profile, render charts, save summary JSON, and log to W&B."""
         self._stop_profiler()
@@ -1563,7 +1593,16 @@ class XProfCapture:
                         if isinstance(v, (int, float, str, bool))
                     },
                 )
-                art.add_dir(str(self.profile_dir))
+                if xplanes is None:
+                    art.add_dir(str(self.profile_dir))
+                else:
+                    if not xplanes:
+                        raise ValueError("Expected at least one verified XPlane")
+                    for name, path in xplanes.items():
+                        if (path.is_symlink() or not path.name.endswith(".xplane.pb")
+                                or not re.fullmatch(r"[a-z0-9_]+/plugins/profile/[a-z0-9_-]+/rank-[0-3]\.xplane\.pb", name)):
+                            raise ValueError("Unexpected XProf artifact member")
+                        art.add_file(str(path), name=name)
                 run.log_artifact(art, aliases=["latest"])
 
         result_path = os.getenv("SOFTWHERE_BENCHMARK_RESULT")

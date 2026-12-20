@@ -164,9 +164,14 @@ def _endpoints(labels, layouts, seed):
 
 def load_inputs(root: Path, seed: int):
     """Return labels, canonical scene numbers, ordered layouts and public metadata."""
+    return load_archive_inputs(Path(root) / "personal", seed)
+
+
+def load_archive_inputs(personal: Path, seed: int):
+    """Read a supplied archive directly, including one outside the original repository."""
     if type(seed) is not int or seed not in RECEIPTS:
         raise ValueError("Expected frozen seed 42 or 43")
-    personal = Path(root) / "personal"
+    personal = Path(personal)
     run = personal / f"pr49-k72-s{seed}" / f"ranked-{seed}"
     if _checksum(run / "complete.json") != RECEIPTS[seed]:
         raise ValueError("Wrong PR49 B8 completion receipt")

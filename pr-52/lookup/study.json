@@ -1,0 +1,146 @@
+{
+  "commit": "983adc14cb9dfa0db86df8d49fcca15e3ed84a7d",
+  "component": "https://github.com/engichang1467/softwhere/pull/52#issuecomment-7884887969",
+  "component_manifest": "d9bba7290d531ae22584563bae873213e4d3b9f2465b08759f68425a7f000a56",
+  "component_revision": "f43cb756b51aed8b723f14cdea23294955e4074a",
+  "counts": {
+    "active_profile_steps": 160,
+    "isolated_captures": 32,
+    "measurements": 14,
+    "outputs": 129216,
+    "policy_seed_pairs": 16,
+    "profiles_with_one_million_or_more_events": 0,
+    "scored_per_seed": 2019,
+    "timed_requests": 16384,
+    "warm_requests": 4096
+  },
+  "excluded": [
+    {
+      "duration_s": 18,
+      "reason": "PjRt gRPC startup failed on rank 3 before W&B or any request. Repeated under a fresh group.",
+      "session": "43B",
+      "stage": "TPU initialization",
+      "timed_requests": 0,
+      "wandb_run": null
+    }
+  ],
+  "images": {
+    "l42p0-dashboard.png": "0889c4e61e22d46fab3edfc9fe0bdd974ab89aa447f3eb14a443e136f55db864",
+    "l42p0-roofline.png": "9d7cb7d9e9f3982f9db8b8ea5df84dbcacb132ea3c5bb191d23b8c30e1b810c9",
+    "l42p1-dashboard.png": "f84fd4bb616c74e48417be1fd2eefc3e7cfe1bd938728ba965ae393f80d8ad22",
+    "l42p1-roofline.png": "6789f51b02059cd343f8fabe14b4779ccf9a310eeb618ddcbaab9cd2a259e3a8",
+    "l42p2-dashboard.png": "466dbd887f9419f99586fc849aae1644304225d356558bc82d39322131cf0769",
+    "l42p2-roofline.png": "d223de340fd433e728c45a21befb9f88e7a10bcad9a6dc474060079f2e58de3c",
+    "l42p3-dashboard.png": "bacc95493470734eef7620f382f81bbd51940afc84524f1f8ee47a8ae7b80230",
+    "l42p3-roofline.png": "6f48158de2804aa78b19b821407d40081a0312fa65d40dbe09f829ab74333314",
+    "l43p0-dashboard.png": "832a832c7998703b6224d9b81be866214ae1a3193379df9779712a8e2adfb8d9",
+    "l43p0-roofline.png": "92b4570f7305c7108dbc7c2e5583c7504de9e849b60c239dd8911b2c7add4c8a",
+    "l43p1-dashboard.png": "8b9a900729b9f4b7aa9e1b6baef385d1eeb9a4b9b2cb832bda8b2211e43b3e00",
+    "l43p1-roofline.png": "cb722ac49fb8ec78290beddf2da5ee909739a739825381f9c443dbec573d0be4",
+    "l43p2-dashboard.png": "79b935fd92a685a476e87de083a466b5ebd3d11d910e61825538b84f905761ac",
+    "l43p2-roofline.png": "edae9f4b38b9579728a2864842783b6c2197e270dfce769541a6de444573ac50",
+    "l43p3-dashboard.png": "9b41c8f2b67b7578799ec164eb35ecb55671d83b624e5af29769d0d41bb8064f",
+    "l43p3-roofline.png": "1b8d3c1b445bf95da232214d0662871ff153e45b6883058c27af65d1f5a20652"
+  },
+  "passed_sessions": {
+    "grid64": 0,
+    "grid72": 0,
+    "matched64": 0,
+    "matched72": 0,
+    "soft_full64": 0,
+    "soft_native72": 0,
+    "soft_rank72": 0,
+    "soft_skip64": 0
+  },
+  "primary": "215fe2b3264f0a80b0f2140b8af7b47de0fe5f95",
+  "primary_manifest": "8c720327ea3e83adb063d73f12ae9a388683bd1499b09cf2d5f75ab030e887b2",
+  "primary_results": "https://github.com/engichang1467/softwhere/pull/52#issuecomment-7884505267",
+  "registration": "https://github.com/engichang1467/softwhere/pull/52#issuecomment-7884810595",
+  "scope": "Exploratory frozen inference on ADE20K training calibration only. No updates.",
+  "settings": {
+    "active_timing_owners": 1,
+    "batch": 1,
+    "bf16_projection": true,
+    "blocks": 16,
+    "bootstrap_seed": 42,
+    "distance": 2,
+    "extractor": "DINOv2 ViT-B/14 with registers",
+    "fp32_inputs": true,
+    "fp32_readout": true,
+    "graph_count_per_worker": 2,
+    "grid": 37,
+    "hardware": "one TPU v6e-4",
+    "images_per_block": 16,
+    "maps": 4,
+    "mask": "eager bounded",
+    "min_saving_pct": 5,
+    "min_strict_block_wins": 13,
+    "order": [
+      "42A",
+      "42B",
+      "43B",
+      "43A"
+    ],
+    "paired_block_draws": 20000,
+    "prefix_tokens": 5,
+    "resolution": 518,
+    "scene_exclusions": [
+      1024,
+      28
+    ],
+    "seeds": [
+      42,
+      43
+    ],
+    "selector": 154,
+    "timed_scenes": 256,
+    "trials": [
+      "dense projection",
+      "compiled FP32 lookup and pack with eager BF16 linear"
+    ],
+    "untimed_warmup_images": 8,
+    "widths": [
+      64,
+      72
+    ]
+  },
+  "sources": {
+    "uv_lock_sha256": "a4057452922caddb91577bad248a0a334e6cbc6ed9942005c1001df35498b7af",
+    "versions": {
+      "libtpu": "0.0.54",
+      "numpy": "2.5.5",
+      "timm": "1.0.32",
+      "torch": "2.15.0+cpu",
+      "torch-tpu": "0.3.0",
+      "torchvision": "0.29.2+cpu",
+      "wandb": "0.31.3",
+      "xprof": "2.24.3"
+    },
+    "weights": {
+      "lookthere90.pt": {
+        "bytes": 448780906,
+        "sha256": "588fd2cdc4d21450ab7f9e08ba17b350e8e8286e5d4ebcfcade0e36b5610a75b"
+      },
+      "lookwhere_dinov2.pt": {
+        "bytes": 443319506,
+        "sha256": "14c6bc607aca099e54ae717c4707f76b89b5552259e2bb586c87c53f0442aea1"
+      },
+      "t242.metrics.json": {
+        "bytes": 86219,
+        "sha256": "e1c562f646d086ced949a8d1891f631fc3bb89785648042403304ba8351ee537"
+      },
+      "t242.weights.pt": {
+        "bytes": 346546571,
+        "sha256": "59c4ef1a837bec62160d51e59448a2c74e59ada262c785622caeeb3f08c8b75a"
+      },
+      "t243.metrics.json": {
+        "bytes": 86228,
+        "sha256": "f652641ddfb821e072bb38f45ca57c51c0b3f361bd1d45d50aa9735f0ff4377b"
+      },
+      "t243.weights.pt": {
+        "bytes": 346546571,
+        "sha256": "1806aa950cb16f48814bbb57dda862a82935d9fec020daeb0f1798ca088e415b"
+      }
+    }
+  }
+}

@@ -13,7 +13,7 @@ export SOFTWHERE_MAKE_TARGET = $@
 
 .PHONY: help prepare prepare-tpu prepare-cuda prepare-cpu download-llava-pretrain verify-tpu \
         tpu-top tpu-top-window tpu-tmux xprof xprof-remote wandb-login wandb-sync test \
-        benchmark all coverage e2e exp1 exp2 exp3 exp4 exp5 exp6 exp7
+        benchmark cuda-micro all coverage e2e exp1 exp2 exp3 exp4 exp5 exp6 exp7
 
 help:
 	@echo "  Controlled ADE replay and training-only checks are in docs/dense-replay.md"
@@ -40,6 +40,7 @@ help:
 	@echo "  make wandb-sync       Upload any offline W&B runs in personal/wandb"
 	@echo
 	@echo "Experiments:"
+	@echo "  make cuda-micro       Two-GPU coverage diagnostic (CUDA_MICRO_ARGS=--dry-run)"
 	@echo "  make benchmark        Phase 2 eager/compiled training and ADE20K comparisons"
 	@echo "  make exp1             Resolution-parity TokenLearner-SR"
 	@echo "  make exp2             Selection-policy ablation"
@@ -136,6 +137,9 @@ all: exp1 exp2 exp3 exp4 exp5 exp6 exp7
 coverage: exp1 exp2 exp3 exp4 exp5
 
 e2e: exp6 exp7
+
+cuda-micro:
+	"$(PY)" gpu/run_cuda_micro.py $(CUDA_MICRO_ARGS)
 
 benchmark:
 	uv run --no-sync lookwhere/benchmark.py $(BENCH_ARGS)

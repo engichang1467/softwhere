@@ -136,7 +136,7 @@ def position(sites):
     return out
 
 
-def component_rates(sites, records, groups, *, summarize=paired, track_cap=False):
+def component_rates(sites, records, groups, *, summarize=paired, track_cap=False, tracker=None):
     """Any-hit and at-least-two-hit coverage on the original patch-mode masks."""
     hits = np.zeros((len(records), sites.shape[1], 2), dtype=np.int64)
     totals = np.zeros(len(records), dtype=np.int64)
@@ -153,8 +153,10 @@ def component_rates(sites, records, groups, *, summarize=paired, track_cap=False
             for j, chosen in enumerate(labels[sites[i]]):
                 n = np.bincount(chosen, minlength=len(comps)+1)[1:]
                 hits[i, j] = np.count_nonzero(n), np.count_nonzero(n >= 2)
-                if track_cap:
+                if track_cap or tracker is not None:
                     coverage.append(n)
+            if tracker is not None:
+                tracker.record(i, np.stack(coverage))
             if track_cap:
                 # Columns 1/2 and 4/5 compare unrestricted to capped for the two selectors.
                 if len(coverage) != 8:
@@ -179,6 +181,8 @@ def component_rates(sites, records, groups, *, summarize=paired, track_cap=False
                     name: dict(gained=int(gain), lost=int(loss))
                     for name, (gain, loss) in zip(("soft", "matched"), changes[keep, :, level].sum(0), strict=True)
                 }
+        if tracker is not None:
+            output['recovery'] = tracker.summarize(keep, groups)
         result[key] = output
     return result
 

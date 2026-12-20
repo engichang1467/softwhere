@@ -17,6 +17,7 @@ from .dense_data import DenseDataset
 from .dense_engine import _features, _fp32_matmuls
 from .dense_hybrid import METHODS, audit_panel, native, replace
 from .dense_parity import _read
+from .dense_rank_fill import ARMS as RANKED, fill
 from .dense_policies import _grid, _host_scores, _random_scores, _selector_precision
 from .dense_readout import _argmax_from_grid, _neighbor_plan, dense_argmax
 from .dense_stats import image_counts, miou
@@ -72,12 +73,19 @@ def validate_schedule(plan, scenes, preflight, policies=METHODS):
         orders = block["orders"]
         if (block["rank"] != i % 4 or len(block["keys"]) != size or len(orders) != size):
             raise ValueError("Bad timing block")
+        by_position = positions[i % 4].copy()
+        by_pair = transitions[i % 4].copy()
         for j, row in enumerate(orders):
             if sorted(row) != sorted(policies) or (j % 2 and orders[j-1] != row[::-1]):
                 raise ValueError("Bad policy order")
             ids = [policies.index(m) for m in row]
             positions[i % 4, np.arange(width), ids] += 1
             transitions[i % 4, ids[:-1], ids[1:]] += 1
+        if not preflight:
+            off_diag = ~np.eye(width, dtype=bool)
+            for counts in (positions[i % 4] - by_position, (transitions[i % 4] - by_pair)[off_diag]):
+                if counts.min() < size // width or counts.max() > (size + width - 1) // width:
+                    raise ValueError("Unbalanced within-block policy order")
     if len(set(seen)) != len(seen):
         raise ValueError("Timing scenes overlap")
     if not preflight:
@@ -140,7 +148,9 @@ class Request:
                 name = f"t2{self.seed}_d2" if source == "soft" else "lookwhere_nms"
                 prefix, maps = self.model._scores(images, name)
                 scores = _host_scores(maps)[0].numpy()
-                picked = replace(native(scores), len(scores), arm, key, self.seed)
+                original = native(scores)
+                picked = (fill(original, scores, arm, key, self.seed) if arm in RANKED
+                          else replace(original, len(scores), arm, key, self.seed))
                 sites = torch.from_numpy(picked[None]).to(self.device)
         features = _features(self.model, images, prefix, sites)
         mask = (static_grid(features, self.probe, self.plan) if method == "grid" else

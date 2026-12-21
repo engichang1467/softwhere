@@ -1,0 +1,30 @@
+{
+  "actors": 4,
+  "batches": 256,
+  "compare_s": 0.1862133349998203,
+  "epoch": 0,
+  "examples": 256,
+  "fields": [
+    "input_ids",
+    "labels",
+    "attention_mask",
+    "question_mask",
+    "pixel_values",
+    "selector_view"
+  ],
+  "fixed_padding": true,
+  "global_microsteps": 64,
+  "manifest_sha256": "8b078512ab93192e52aca5e4863eca569b4791fb8ee505e607d97c778a0a4790",
+  "max_length": 128,
+  "native_s": 2.628507599000386,
+  "order_sha256": "0ec8adcbffef2c255b7e28582998f4bc2733335a3c179797b186be58a3d760ba",
+  "parity": true,
+  "per_rank_batch": 1,
+  "ranks": 4,
+  "ray_s": 1.00325828799987,
+  "ray_shutdown_s": 1.3606636360000266,
+  "ray_startup_s": 7.795612364000135,
+  "seed": 42,
+  "setup_s": 14.119785073000003,
+  "tokenizer_revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
+}

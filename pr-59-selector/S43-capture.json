@@ -1,0 +1,40 @@
+{
+  "active": 5,
+  "arm": "S",
+  "batch_size": 4,
+  "checkpoint_sha256": "7ab7dc66dfb58eb062d4680a87b282b5a392a2673dd3bbd4d78351c9600da354",
+  "distill_sha256": "7ab7dc66dfb58eb062d4680a87b282b5a392a2673dd3bbd4d78351c9600da354",
+  "dtype": "torch.float32",
+  "grad_acc_steps": 64,
+  "microbatches_at_restore": 38400,
+  "optimizer_updates": 0,
+  "protocol_sha256": "0eda2b07914c171cc8ce0379988da31700010f4610add4f96755c7f4c992f48d",
+  "ranks": [
+    {
+      "rank": 0,
+      "trace_sha256": "e96cde740f69f16c8addeaa1f75af0ad87e6abe5ad38d61bc764d40ef4fe7c97",
+      "xplane_sha256": "02dd9dea9899de56dea63be43c5faefda7215779170619feb6485095848f3e4c"
+    },
+    {
+      "rank": 1,
+      "trace_sha256": "626d4de376754f70791f32637e1d5b2fb287b4b082ecba380ba90f01e68923b7",
+      "xplane_sha256": "2824e249b3221a33912e2bffaffe598250e2320fdac2a9fc6a7e69fe12f1fcbf"
+    },
+    {
+      "rank": 2,
+      "trace_sha256": "e170c6f95b7bd9b474c8ff5e03654e5296e7b1f88339145059d63a453f01e726",
+      "xplane_sha256": "052a7ee7651f182cb43da7d9f31aba95ae6a9b5bb579fbd27fbb676d67589687"
+    },
+    {
+      "rank": 3,
+      "trace_sha256": "f712c31bf5972e28f419428e5d0df82c8c036bc8b637116baccf55e38bb1c50b",
+      "xplane_sha256": "d0b959b040ae9be6c7ab3b54955e2be2123b72158918f5f610e947e3a753a482"
+    }
+  ],
+  "schedule_updates": 600,
+  "seed": 43,
+  "selector_sha256": "735a22d3be32b256af6e85dbb66ecdb60a7aa81d4bcf5f57bf7f1677824f3c58",
+  "updates_at_restore": 600,
+  "warmup": 3,
+  "world_size": 4
+}

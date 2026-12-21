@@ -1,0 +1,46 @@
+{
+  "artifacts": {
+    "pr58-evidence": {
+      "bytes": 4241,
+      "files": 4,
+      "name": "credit-43-grid-ne33y54t:v0",
+      "sha256": {
+        "config.json": "bd3c66c0d337f4dccfe529d0b0fb3572042c6038c8ace2ccfdfc0158322f1cbc",
+        "history.json": "ba2b47a2efbdb425e340df4d07cab2b3515382e0314f3807f6993d18a356c72c",
+        "metrics.json": "3ab8dd7bc16f0cac47298feb3e595677276f7fd4e4a9a9d836a500b5dcd0b502",
+        "profiles.json": "4032188e18473cfa96d01ed4147ad4d3edc72a4c1520cb8dc5698e011da4143b"
+      },
+      "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/pr58-evidence/credit-43-grid-ne33y54t/v0"
+    },
+    "xprof-profile": {
+      "bytes": 35119897,
+      "files": 4,
+      "name": "xprof-ne33y54t:v0",
+      "sha256": {
+        "grid_r0/plugins/profile/capture/rank-0.xplane.pb": "5bf63a80badf4befc3572e5d5c54286e3bf0d3b41d0ec8e6f111a8be885f9949",
+        "grid_r1/plugins/profile/capture/rank-1.xplane.pb": "086b123a7dd81e5600012867ec1f2c32686410c1a1255a3e7e42b30c7555c8b1",
+        "grid_r2/plugins/profile/capture/rank-2.xplane.pb": "31c7770de2d263848f9c670b8f7529fc13037ba49c451301e36018bd6d3cfe5c",
+        "grid_r3/plugins/profile/capture/rank-3.xplane.pb": "9b23887dd5f6e1c47057aeee334d719c01a17c86e8a9a240b4a32a295115e19d"
+      },
+      "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-ne33y54t/v0"
+    }
+  },
+  "comparison_only": {
+    "accepted": "5lb9n0wk",
+    "discarded": "ne33y54t"
+  },
+  "complete_sha256": "912d407fd32d9045660fba945235b6c3e895b16ec820111af5da861b4a2828c8",
+  "excluded": true,
+  "media": {
+    "dashboard": "a2f0bb94d475883457ac3bc4232cc30d36d96a72636d9c172cd0d888e964baec",
+    "roofline": "e3638dce4bd65908c01ab885bc8b7392e14c7188d2cd71a587e9347ac5291aaa"
+  },
+  "reason": "Controller failure during teardown after scoring, missing acceptance receipt",
+  "rows": 1,
+  "run_id": "ne33y54t",
+  "shard_arrays_verified": 68,
+  "status": 1,
+  "summary_metrics": 9,
+  "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/ne33y54t",
+  "wandb_state": "finished"
+}

@@ -1,0 +1,252 @@
+"""Read back one finished PR54 W&B run. No publishing or accelerator imports.
+
+Call verify(root, destination) in a fresh reporting process. Downloads go in a
+new private directory per attempt. Only whitelisted public receipt fields leave
+this module. Step metrics are checked against unsampled history when steps are recorded.
+"""
+
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+from tempfile import mkdtemp
+
+
+_EVIDENCE = ("metrics.json", "config.json", "profiles.json", "history.json")
+_ARMS = ("control", "exchange", "replay", "exchange1", "replay1", "targets", "smoke")
+_RUN = re.compile(r"https://(?:wandb\.ai|forge\.coreweave\.com/wandb)/"
+                  r"([A-Za-z0-9_-]+)/softwhere/runs/([a-zA-Z0-9_-]+)")
+
+
+class ReadbackError(ValueError):
+    """A missing or mismatched receipt. Messages never contain remote payloads."""
+
+
+def _require(ok, message):
+    if not ok:
+        raise ReadbackError(message)
+
+
+def _sha(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _digest(value):
+    # Same encoding as dense_audit.digest, without pulling in dense_data/torch.
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
+                                     allow_nan=False).encode()).hexdigest()
+
+
+def _file(root, path):
+    _require(path.is_file() and not path.is_symlink() and path.stat().st_size > 0
+             and path.resolve().is_relative_to(root.resolve()), "Invalid or missing receipt file")
+    return path
+
+
+def _json(root, name):
+    return json.loads(_file(root, root / name).read_bytes())
+
+
+def _local(root):
+    done = _json(root, "complete.json")
+    cfg, metrics = done["config"], done["metrics"]
+    seed, arm, role = cfg["seed"], cfg["arm"], cfg["role"]
+    _require(type(seed) is int and seed in (42, 43) and arm in _ARMS
+             and role == (arm if arm in ("targets", "smoke") else "train")
+             and cfg["world_size"] == 4 and re.fullmatch("[0-9a-f]{40}", cfg["commit"]),
+             "Invalid PR54 configuration")
+    match = _RUN.fullmatch(done["url"])
+    _require(match and match[2] == done["run_id"], "Invalid W&B identity")
+    _require(isinstance(metrics, dict) and metrics and all(
+        k and (type(v) in (bool, int, str) or type(v) is float and math.isfinite(v))
+        for k, v in metrics.items()), "Invalid summary metrics")
+    files = {name: _file(root, root / name) for name in _EVIDENCE}
+    _require(_digest(_json(root, "config.json")) == _digest(cfg), "Local config mismatch")
+    stored = _json(root, "metrics.json")
+    _require(_digest(stored) in (_digest(metrics), _digest(dict(config=cfg, metrics=metrics))),
+             "Local metrics mismatch")
+    if "history_sha256" in done:
+        _require(done["history_sha256"] == _sha(files["history.json"]), "Invalid history checksum")
+    names = [f"credit-{seed}-{arm}-{match[2]}", f"xprof-{match[2]}"]
+    _require(done.get("artifacts", names) == names, "Wrong recorded artifact names")
+    # The shell finalizes its receipt only after both torchrun and Ray exit.
+    status = root.with_suffix(".status")
+    seal = root.parent / "confirmed.sha256"
+    if status.exists() or seal.exists():
+        checksum, filename = _file(root.parent, seal).read_text().strip().split(maxsplit=1)
+        _require(Path(filename).resolve() == (root / "complete.json").resolve()
+                 and checksum == _sha(root / "complete.json")
+                 and _file(root.parent, status).read_text().strip() == "0", "Unconfirmed launcher exit")
+    proof = _json(root, "profiles.json")
+    _require(isinstance(proof, list) and len(proof) == 4, "Expected four profile receipts")
+    for name, data in (("metrics", metrics), ("profiles", proof)):
+        _require(done[name + "_sha256"] in (_digest(data), _sha(files[name + ".json"])),
+                 "Invalid " + name + " checksum")
+    planes = {}
+    for rank, item in enumerate(proof):
+        label = f"{arm}_r{rank}"
+        _require(item["rank"] == rank and item["method"] == label and item["active"] == 5,
+                 "Wrong profile rank, label or active count")
+        folder = root / "xprof" / f"rank-{rank}"
+        for suffix, key in (("trace.json", "trace_sha256"), ("xplane.pb", "xplane_sha256")):
+            matches = list(folder.rglob("*." + suffix))
+            _require(len(matches) == 1 and _sha(_file(root, matches[0])) == item[key],
+                     "Missing, duplicate or corrupt profile capture")
+            if suffix == "xplane.pb":
+                planes[f"{label}/plugins/profile/capture/rank-{rank}.xplane.pb"] = matches[0]
+    return done, match[1], {"pr54-evidence": files, "xprof-profile": planes}
+
+
+def _run(entity, run_id):
+    # Mirror the protected launcher's dotenv handling, importing only W&B settings.
+    for path in (Path(__file__).resolve().parents[1] / ".env", Path("/mnt/data/softwhere/.env"),
+                 Path("/mnt/data/.env")):
+        if not path.is_file():
+            continue
+        for raw in path.read_text(encoding="utf-8").splitlines():
+            key, sep, value = raw.strip().removeprefix("export ").partition("=")
+            key, value = key.strip().upper(), value.strip()
+            if sep and key in {"WANDB_API_KEY", "WANDB_BASE_URL", "WANDB_ENTITY", "WANDB_PROJECT"}:
+                if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+                    value = value[1:-1]
+                os.environ.setdefault(key, value)
+    import wandb
+
+    return wandb.Api(timeout=180).run(f"{entity}/softwhere/{run_id}")
+
+
+def _same(expected, actual):
+    if type(expected) in (int, float):
+        if type(actual) not in (int, float) or not math.isfinite(actual):
+            return False
+        return (actual == expected if type(expected) is int else
+                math.isclose(expected, actual, abs_tol=1e-8, rel_tol=1e-6))
+    if isinstance(expected, dict):
+        return (isinstance(actual, dict) and expected.keys() == actual.keys()
+                and all(_same(v, actual[k]) for k, v in expected.items()))
+    if isinstance(expected, list):
+        return (isinstance(actual, list) and len(expected) == len(actual)
+                and all(_same(a, b) for a, b in zip(expected, actual)))
+    return type(expected) is type(actual) and expected == actual
+
+
+def _check_values(expected, actual, message):
+    _require(all(k in actual and _same(v, actual[k]) for k, v in expected.items()), message)
+
+
+def _history(run, root, cfg):
+    """Compare every rank-zero logged step, ignoring unrelated profiler rows."""
+    history = _json(root, "history.json")
+    stages = {"targets": "target_rank0", "train": "fit"}
+    expected = set(stages) if cfg["role"] == "smoke" else {cfg["role"]}
+    _require(set(history) == expected and type(cfg["steps"]) is int and cfg["steps"] > 0
+             and all(len(rows) == cfg["steps"] for rows in history.values()), "Invalid history lengths")
+    counts = dict.fromkeys(expected, 0)
+    for row in run.scan_history():
+        for key in expected:
+            prefix = stages[key] + "/"
+            if row.get(prefix + "index") is None:
+                continue
+            index = counts[key]
+            _require(index < cfg["steps"] and history[key][index]["index"] == index,
+                     "Unexpected history step")
+            _check_values({prefix + k: v for k, v in history[key][index].items()}, row,
+                          "W&B step history mismatch")
+            counts[key] += 1
+    _require(all(n == cfg["steps"] for n in counts.values()), "Incomplete W&B history")
+    return sum(counts.values())
+
+
+def _artifact(artifact, name, base, expected, target):
+    kind = artifact.type
+    collection, sep, version = artifact.name.partition(":")
+    _require(collection == name and sep and re.fullmatch("v[0-9]+", version)
+             and artifact.url == f"{base}/artifacts/{kind}/{name}/{version}",
+             "Wrong artifact identity or version")
+    entries = artifact.manifest.entries
+    _require(set(entries) == set(expected) and not any(getattr(e, "ref", None) for e in entries.values()),
+             "Unexpected artifact manifest")
+    hashes = {key: _sha(path) for key, path in expected.items()}
+    downloaded = Path(artifact.download(root=str(target), skip_cache=True))
+    _require(downloaded.resolve() == target.resolve() and not target.is_symlink(),
+             "Unexpected artifact download directory")
+    for key, value in hashes.items():
+        _require(_sha(_file(target, target / key)) == value, "Downloaded artifact hash mismatch")
+    return dict(name=artifact.name, url=artifact.url, files=len(expected), sha256=hashes,
+                bytes=sum(p.stat().st_size for p in expected.values()))
+
+
+def _media(run, summary, root, target):
+    folder = root / "xprof" / "rank-0"
+    stats = _json(folder, "xprof_summary.json")["summary"]
+    _require(stats and all(k.startswith("xprof/") for k in stats), "Invalid XProf summary")
+    _check_values(stats, summary, "XProf summary mismatch")
+    hashes = {}
+    for kind in ("dashboard", "roofline"):
+        info = summary["xprof/" + kind]
+        name = info["path"]
+        _require(re.fullmatch(r"media/images/[A-Za-z0-9_./-]+\.png", name)
+                 and ".." not in Path(name).parts and str(Path(name)) == name, "Unsafe media path")
+        expected = _sha(_file(root, folder / f"xprof_{kind}.png"))
+        _require(info["sha256"] == expected, "XProf media summary mismatch")
+        remote = run.file(name)
+        _require(remote.name == name, "Wrong W&B image")
+        (target / name).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with remote.download(root=str(target), replace=False) as stream:
+            path = Path(stream.name)
+        _require(path.resolve() == (target / name).resolve() and _sha(_file(target, path)) == expected,
+                 "Downloaded image hash mismatch")
+        hashes[kind] = expected
+    return hashes
+
+
+def verify(root: Path, destination: Path) -> dict:
+    """Verify a completed run and return a JSON-safe, aggregate-only public receipt."""
+    stage = "local receipts"
+    try:
+        done, entity, files = _local(root)
+        cfg, run_id = done["config"], done["run_id"]
+        stage = "W&B run"
+        run = _run(entity, run_id)
+        _require(run.state == "finished" and run.id == run_id and run.url == done["url"],
+                 "Wrong or unfinished W&B run")
+        if root.with_suffix(".status").exists():
+            _require(run.group == root.parent.name, "Wrong study group")
+        _check_values(cfg, run.config, "W&B configuration mismatch")
+        summary = dict(run.summary)
+        _check_values(done["metrics"], summary, "W&B summary mismatch")
+        history_rows = _history(run, root, cfg) if "steps" in cfg else 0
+        _require(not any((run.metadata or {}).get(k) for k in ("host", "email", "args", "git")),
+                 "Private run metadata exposed")
+        _require(not any(f.name.endswith((".pt", ".pth", ".safetensors", ".npz", ".npy"))
+                         for f in run.files()), "Unexpected private run file")
+        stage = "W&B artifacts"
+        names = {"pr54-evidence": f"credit-{cfg['seed']}-{cfg['arm']}-{run_id}",
+                 "xprof-profile": f"xprof-{run_id}"}
+        found = {}
+        for art in run.logged_artifacts():
+            if art.type == "run_table":  # Automatic XProf charts.
+                continue
+            _require(art.type in names and art.type not in found, "Unexpected or duplicate artifact")
+            found[art.type] = art
+        _require(found.keys() == names.keys(), "Missing W&B artifact")
+        destination.mkdir(mode=0o700, parents=True, exist_ok=True)
+        _require(not destination.is_symlink(), "Unsafe download directory")
+        out = Path(mkdtemp(prefix=run_id + "-", dir=destination))
+        base = run.url.rsplit("/runs/", 1)[0]
+        artifacts = {k: _artifact(found[k], name, base, files[k], out / k) for k, name in names.items()}
+        stage = "W&B profile media"
+        media = _media(run, summary, root, out / "media")
+        return dict(run_id=run_id, url=done["url"], seed=cfg["seed"], role=cfg["role"],
+                    arm=cfg["arm"], commit=cfg["commit"], summary_metrics=len(done["metrics"]),
+                    history_rows=history_rows, history_sha256=artifacts["pr54-evidence"]["sha256"]["history.json"],
+                    metrics_sha256=done["metrics_sha256"], profiles_sha256=done["profiles_sha256"],
+                    complete_sha256=_sha(root / "complete.json"), artifacts=artifacts, media=media)
+    except ReadbackError:
+        raise
+    except Exception:
+        # SDK exceptions may contain signed URLs, paths or authorization headers.
+        raise ReadbackError("Could not verify " + stage) from None

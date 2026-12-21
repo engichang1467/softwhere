@@ -1,0 +1,180 @@
+"""Paired decisions, synchronized selector updates and disjoint XProf replay."""
+
+from contextlib import closing
+from time import perf_counter, time
+
+import numpy as np
+
+from .dense_audit import digest
+from .dense_credit import BATCH, LOCAL, cadence, fingerprint, optimizer_for, step, target_step
+from .dense_credit_cache import finalize, rank_order, save_labels, subset
+from .dense_engine import _checksum, restore_progress, save_progress
+from .dense_loader import loader_for
+from .dense_replay import _barrier
+from .dense_shift_run import coordinated
+from .device_utils import synchronize
+
+
+def _fetch(reader, keys, index, ctx):
+    with coordinated(ctx, "ordered Ray decode"):
+        batch = next(reader)
+        if list(batch[2]) != keys[index * LOCAL:(index+1) * LOCAL]:
+            raise ValueError("Rank received the wrong training images")
+    return batch
+
+
+def recovery(root, info, ctx, head, optimizer, cursor):
+    """Round-trip every rank against one atomic, CPU-portable checkpoint."""
+    filename = "selector.pt" if cursor == info["steps"] else "recovery.pt"
+    path = root / filename
+    with coordinated(ctx, "writing training progress"):
+        before = fingerprint(head)
+        if ctx.is_main:
+            save_progress(path, digest(info), head, optimizer, cursor)
+    with coordinated(ctx, "verifying selector and AdamW state"):
+        optim = optimizer_for(head)
+        loaded = restore_progress(path, digest(info), head, optim, info["steps"])
+        if (loaded != cursor or before != fingerprint(head)
+                or len(optim.state) != len(list(head.parameters()))
+                or any(int(s["step"].item()) != cursor for s in optim.state.values())):
+            raise ValueError("Divergent rank or optimizer state")
+        if cursor == info["steps"] and before == info["initial_sha256"]:
+            raise ValueError("Selector did not move")
+    return optim
+
+
+def _times(history, elapsed):
+    seconds = [row["seconds"] for row in history]
+    warm = seconds[min(8, len(seconds) // 2):]
+    return dict(wall_s=elapsed, images_s=len(seconds) * BATCH / elapsed,
+                first_s=seconds[0], warm_s=float(sum(warm) / len(warm)),
+                warm_images_s=len(warm) * BATCH / sum(warm),
+                ray_wait_s=sum(row["wait"] for row in history))
+
+
+def _log(ctx, run, history, loader, index, values, start, stage):
+    synchronize(ctx.device)
+    if ctx.is_main:
+        row = dict(index=index, unix=time(), seconds=perf_counter() - start, wait=loader.wait[-1], **values)
+        history.append(row)
+        run.log({f"{stage}/{k}": v for k, v in row.items()})
+        if index % 25 == 0 or (index + 1) % 568 == 0:
+            print(f"{stage} step {index+1} {row}", flush=True)
+
+
+def targets(ctx, root, common, model, readout, train, loader, run):
+    keys = rank_order(train, ctx.rank, common["steps"])
+    blocks, history = [], []
+    _barrier(ctx)
+    started = perf_counter()
+    with closing(iter(loader)) as reader:
+        for i in range(common["steps"]):
+            tic = perf_counter()
+            batch = _fetch(reader, keys, i, ctx)
+            with coordinated(ctx, "paired interventions"):
+                rows = target_step(ctx, model, readout, batch, common["seed"], i)
+                blocks.append(rows)
+                ex, rp = rows["exchange"], rows["replay"]
+                _log(ctx, run, history, loader, i,
+                     dict(local_active=int((ex != 0).sum()), local_flips=int((ex * rp == -1).sum())),
+                     tic, "target_rank0")
+    _barrier(ctx)
+    elapsed = perf_counter() - started
+    with coordinated(ctx, "sealing training-only labels"):
+        save_labels(root, ctx.rank, keys, common, blocks)
+    result, decision = {}, None
+    with coordinated(ctx, "joining training labels"):
+        if ctx.is_main:
+            decision = finalize(root, train, common)
+            result.update({f"{part}/{k}": v for part in ("full", "primary")
+                           for k, v in decision[part].items()})
+            result.update({f"prep/{k}": v for k, v in _times(history, elapsed).items()})
+    return history, result, decision
+
+
+def fit(ctx, root, info, model, head, readout, train, loader, data, decision, run):
+    seed = info["seed"]
+    arm = "replay" if info["role"] == "smoke" else info["arm"]
+    keys = rank_order(train, ctx.rank, info["steps"])
+    head.requires_grad_(True)
+    optimizer = optimizer_for(head)
+    history, metrics = [], {}
+    _barrier(ctx)
+    started = perf_counter()
+    with closing(iter(loader)) as reader:
+        for i in range(info["steps"]):
+            tic = perf_counter()
+            batch = _fetch(reader, keys, i, ctx)
+            local = subset(data, slice(i * LOCAL, (i+1) * LOCAL))
+            values = step(ctx, model, head, readout, optimizer, batch, local, seed, arm, i)
+            _log(ctx, run, history, loader, i, values, tic, "fit")
+            if (i+1) % 142 == 0 or i+1 == info["steps"] or (info["role"] == "smoke" and i == 1):
+                optimizer = recovery(root, info, ctx, head, optimizer, i + 1)
+    _barrier(ctx)
+    elapsed = perf_counter() - started
+    head.requires_grad_(False)
+    with coordinated(ctx, "checking exact exposures"):
+        if ctx.is_main:
+            active = sum(x["active"] for x in history)
+            expected = decision["primary" if cadence(arm) == 8 else "full"]["accepted"]
+            if active != (expected if cadence(arm) else 0):
+                raise ValueError("Training used the wrong auxiliary cohort")
+            total = sum(x["pixels"] for x in history)
+            metrics = dict(
+                updates=len(history), exposures=BATCH * len(history), active=active, pixels=total,
+                task_ce=sum(x["pixels"] * x["task_ce"] for x in history) / total,
+                pair_loss=sum(x["active"] * x["pair_loss"] for x in history) / max(active, 1),
+                matched_slots=sum(x["step_matches"] for x in history) / (len(history) * BATCH),
+                grad_mean=float(np.mean([x["grad_norm"] for x in history])),
+                grad_max=max(x["grad_norm"] for x in history), **_times(history, elapsed))
+    return history, {f"train/{k}": v for k, v in metrics.items()}
+
+
+def profile(ctx, root, info, model, head, initial, readout, train, hashes, data):
+    """Only after evaluation. Rerun from step zero, include update index 8 in capture."""
+    from .wandb_xprof import XProfCapture
+
+    seed, arm = info["seed"], info["arm"]
+    keys = rank_order(train, ctx.rank, info["steps"])
+    labels = [f"{arm}_r{r}" for r in range(4)]
+    if arm == "smoke":
+        arm = "replay"
+    loader = loader_for("ray-cached", train, hashes, seed, ctx, BATCH, 2)
+    folder = root / "xprof" / f"rank-{ctx.rank}"
+    final = fingerprint(head)
+    if data is not None:
+        head.load_state_dict(initial)
+        head.requires_grad_(True)
+        optimizer = optimizer_for(head)
+        checksum = _checksum(root / "selector.pt")
+    _barrier(ctx)
+    with (closing(iter(loader)) as reader,
+          XProfCapture(ctx.device, root.name, 8, enabled=True, start_step=3,
+                       active_steps=5, profile_dir=folder) as trace):
+        for i in range(9):
+            # One untimed primer makes step 8 the final profiled step.
+            def replay():
+                batch = _fetch(reader, keys, i, ctx)
+                if data is None:
+                    with coordinated(ctx, "profiling paired interventions"):
+                        target_step(ctx, model, readout, batch, seed, i)
+                else:
+                    local = subset(data, slice(i * LOCAL, (i+1) * LOCAL))
+                    step(ctx, model, head, readout, optimizer, batch, local, seed, arm, i)
+                synchronize(ctx.device)
+
+            if i == 0:
+                replay()
+            else:
+                with trace.step_context(i-1, label=labels[ctx.rank]):
+                    replay()
+    _barrier(ctx)
+    with coordinated(ctx, "restoring measured state"):
+        if data is not None:
+            head.requires_grad_(False)
+            if _checksum(root / "selector.pt") != checksum:
+                raise ValueError("Profiling mutated the saved selector")
+            restore_progress(root / "selector.pt", digest(info), head, optimizer_for(head), info["steps"])
+        if fingerprint(head) != final:
+            raise ValueError("Selector state changed after profiling")
+    return trace, labels

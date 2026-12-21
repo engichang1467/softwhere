@@ -3,6 +3,7 @@
 Use the original rank directories. XProf resolves embedded host references by
 the original XPlane basename. A sibling Kineto trace supplies synchronized
 step durations. Bare XPlanes support allocator and program metrics only.
+When present, capture.json must match the requested replay and source files.
 """
 
 import argparse
@@ -41,25 +42,37 @@ def _memory(payload):
     """Use integer picoseconds until differencing. Equal times retain source order."""
     alloc = payload["memoryProfilePerAllocator"]["0"]
     summary = alloc["profileSummary"]
-    capacity = _integer(summary["memoryCapacity"])
-    peak = _integer(summary["peakStats"]["peakBytesInUse"])
-    lifetime = summary.get("peakBytesUsageLifetime")
+    capacity = _integer(summary.get("memoryCapacity"))
+    stats = summary["peakStats"]
+    peak = _integer(stats.get("peakBytesInUse"))
     _check(0 < peak <= capacity, "Invalid capture peak or capacity")
+    if "heapAllocatedBytes" in stats or "stackReservedBytes" in stats:
+        total = _integer(stats.get("heapAllocatedBytes")) + _integer(stats.get("stackReservedBytes"))
+        _check(total == peak, "Inconsistent capture peak breakdown")
+
+    # XProf can report a separate lifetime counter below the observed window.
+    # Retain that value verbatim without interpreting it as a lifetime maximum.
+    lifetime = summary.get("peakBytesUsageLifetime")
+    reason = "not_reported"
     if lifetime is not None:
         lifetime = _integer(lifetime)
-        _check(peak <= lifetime <= capacity, "Invalid lifetime peak")
+        _check(lifetime <= capacity, "Lifetime counter exceeds capacity")
+        reason = "counter_below_capture_peak" if lifetime < peak else None
     points = []
     for snap in alloc["memoryProfileSnapshots"]:
         stats = snap["aggregationStats"]
-        used = _integer(stats["heapAllocatedBytes"]) + _integer(stats["stackReservedBytes"])
+        used = _integer(stats.get("heapAllocatedBytes")) + _integer(stats.get("stackReservedBytes"))
+        if "peakBytesInUse" in stats:
+            _check(_integer(stats["peakBytesInUse"]) <= capacity, "Snapshot counter exceeds capacity")
         _check(used <= peak, "Sample exceeds capture peak")
-        points.append((_integer(snap["timeOffsetPs"]), used))
+        points.append((_integer(snap.get("timeOffsetPs")), used))
     _check(points, "Missing HBM timeline")
     points.sort(key=lambda p: p[0])
     times = [(t - points[0][0]) / 1e9 for t, _ in points]
     totals = [v / GIB for _, v in points]
     return dict(capacity_gib=capacity / GIB, peak_hbm_gib=peak / GIB,
-                lifetime_peak_gib=None if lifetime is None else lifetime / GIB,
+                lifetime_counter_bytes=lifetime, lifetime_peak_unavailable_reason=reason,
+                lifetime_peak_gib=lifetime / GIB if reason is None else None,
                 sampled_peak_gib=max(totals), samples=len(totals), span_ms=times[-1]), (times, totals)
 
 
@@ -195,6 +208,23 @@ def _rank(root, rank, scratch):
     return record, series, signature, durations
 
 
+def _check_capture(root, arm, seed, signature, ranks):
+    """Match PR59's private replay receipt without propagating any of its extra fields."""
+    arm = "S" if arm == "stage1" else arm
+    label = f"textaware_{arm}"
+    if signature and signature[0].startswith("textaware_"):
+        _check(signature[0] == label, "Replay marker disagrees with requested arm")
+    path = root / "capture.json"
+    if not path.exists() and not path.is_symlink():
+        return  # Standalone XProfCapture and earlier capacity probes have no receipt.
+    _check(path.is_file() and not path.is_symlink(), "Unsafe capture receipt")
+    receipt = json.loads(path.read_bytes())
+    _check((receipt.get("arm"), receipt.get("seed")) == (arm, seed), "Wrong capture arm or seed")
+    _check(signature == (label, receipt.get("warmup"), receipt.get("active")), "Wrong replay window")
+    fields = ("rank", "xplane_sha256", "trace_sha256")
+    _check(receipt.get("ranks") == [{k: r[k] for k in fields} for r in ranks], "Changed replay capture")
+
+
 def _page(summary, title, subtitle, note):
     fig = Figure(figsize=(12, 7), facecolor="white")
     FigureCanvasAgg(fig)
@@ -216,19 +246,26 @@ def _axes(fig, rect):
 
 
 def _allocator(summary, timeline):
-    fig = _page(summary, "Allocator HBM across the capture",
-                "Heap allocated plus stack reserved, in GiB. The dashed rule marks each capture peak.",
-                "Time starts at each rank’s first device sample. The sample span may cover only part of a step.\n"
-                "The lifetime peak can precede this window. Capacity and peaks refer to allocator 0.")
     ranks = summary["ranks"]
+    below = [str(i) for i, r in enumerate(ranks)
+             if r["lifetime_peak_unavailable_reason"] == "counter_below_capture_peak"]
+    note = "Allocator 0. Each timeline starts at its first device sample and may span only part of a step."
+    if below:
+        where = "all ranks" if len(below) == len(ranks) else ("rank " if len(below) == 1 else "ranks ") + ", ".join(below)
+        note += f"\nLifetime peak unavailable for {where} because the reported lifetime counter falls below the capture peak."
+    else:
+        note += "\nThe dashed line uses the window peak even when sampling misses the exact maximum."
+    fig = _page(summary, "Allocator HBM across the capture",
+                "Heap allocated plus stack reserved, in GiB. Dashed lines mark capture peaks on a shared zero-based scale.",
+                note)
     xmax = max(r["span_ms"] for r in ranks)
-    ymax = max(r["capacity_gib"] for r in ranks)
+    ymax = max(r["peak_hbm_gib"] for r in ranks)
     for i, (r, (times, used)) in enumerate(zip(ranks, timeline, strict=True)):
         ax = _axes(fig, [.09 + (i % 2)*.47, .53 - (i // 2)*.32, .388, .185])
-        ax.set_title(f"Rank {i}    ·    {r['peak_hbm_gib']:.2f} GiB peak    /    {r['capacity_gib']:.2f} GiB capacity",
+        ax.set_title(f"Rank {i}    ·    {r['peak_hbm_gib']:.3f} GiB peak    /    {r['capacity_gib']:.2f} GiB capacity",
                      loc="left", fontsize=11, color=INK, pad=10)
-        ax.set_ylim(0, ymax*1.03)
-        ax.axhline(r["peak_hbm_gib"], color=INK, ls="--", lw=1)
+        ax.set_ylim(0, ymax*1.10)
+        ax.axhline(r["peak_hbm_gib"], color=INK, ls="--", lw=1, zorder=3)
         ax.fill_between(times, used, step="post", alpha=.13, color=COLORS[i])
         ax.step(times, used, where="post", color=COLORS[i], lw=1.4, marker=".", ms=3)
         if xmax:
@@ -311,6 +348,7 @@ def render(root: Path, output: Path, *, arm: str, seed: int) -> dict:
                 rows.append(_rank(root, i, Path(scratch)))
         ranks, series, signatures, times = zip(*rows, strict=True)
         _check(len(set(signatures)) == 1, "Different step coverage across ranks")
+        _check_capture(root, arm, seed, signatures[0], ranks)
         active = ranks[0]["active_steps"]
         for field in (("xplane_sha256", "trace_sha256") if active else ("xplane_sha256",)):
             _check(len({r[field] for r in ranks}) == 4, "Duplicate capture")

@@ -1,4 +1,5 @@
 """Only fabricated captures. No device, network, training, or archived inputs."""
+import hashlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -151,32 +152,167 @@ def test_fail_closed(temp, fault, monkeypatch):
         fig.render(root, out, arm="private" if fault == "title" else "C", seed=42)
     assert not out.exists()
 
-def test_chart_extents_and_public_text():
+
+def _check_text(plot):
     from itertools import combinations
     from unittest.mock import patch
 
+    renderer = plot.canvas.get_renderer()
+    with patch.object(renderer, "draw_text", wraps=renderer.draw_text) as draw:
+        plot.canvas.draw()
+    boxes = []
+    for call in draw.call_args_list:
+        t = call.kwargs.get("mtext")
+        if t is None:
+            continue
+        if not t.get_visible() or not t.get_text().strip():
+            continue
+        assert "secret-op" not in t.get_text()
+        b = t.get_window_extent(plot.canvas.get_renderer())
+        if b.width and b.height:
+            assert b.x0 >= 0 and b.x1 <= plot.bbox.width and b.y0 >= 0 and b.y1 <= plot.bbox.height
+            boxes.append((t.get_text(), b))
+    assert len(boxes) > 10
+    for (s, a), (t, b) in combinations(boxes, 2):
+        assert not a.overlaps(b), (s, t)
+    plot.clear()
+
+
+def test_chart_extents_and_public_text():
     r, series = fig._memory(memory())
     data = dict(arm="stage1", seed=43, active_steps=1, ranks=[
         dict(r, peak_hbm_gib=17.43, capacity_gib=31.24, roofline=fig._roofline(roof()),
              duty_cycle_pct=99.99) for _ in range(4)])
     for plot in (fig._allocator(data, [series]*4), fig._latency(data, [[555.127]]*4), fig._roof(data)):
-        renderer = plot.canvas.get_renderer()
-        with patch.object(renderer, "draw_text", wraps=renderer.draw_text) as draw:
-            plot.canvas.draw()
-        boxes = []
-        for call in draw.call_args_list:
-            t = call.kwargs.get("mtext")
-            if t is None:
-                continue
-            if not t.get_visible() or not t.get_text().strip():
-                continue
-            assert "secret-op" not in t.get_text()
-            b = t.get_window_extent(plot.canvas.get_renderer())
-            if b.width and b.height:
-                assert b.x0 >= 0 and b.x1 <= plot.bbox.width and b.y0 >= 0 and b.y1 <= plot.bbox.height
-                boxes.append((t.get_text(), b))
-        assert len(boxes) > 10
-        for (s, a), (t, b) in combinations(boxes, 2):
-            assert not a.overlaps(b), (s, t)
-        plot.clear()
+        _check_text(plot)
+
+
+# S42 aggregate counters from the pilot. All sample times and component splits
+# below are synthetic. Exercise both exact and undersampled maxima on every rank.
+PEAKS = (277934592, 271350784, 274400768, 270940672)
+LIFETIME = 229472768
+CAPACITY = 33546043392
+
+
+def small_window(rank, gap):
+    peak = PEAKS[rank]
+    stack = 32 * 2**20
+
+    def stats(used, counter):
+        return dict(heapAllocatedBytes=str(used - stack), stackReservedBytes=str(stack),
+                    peakBytesInUse=str(counter))
+
+    summary = dict(memoryCapacity=str(CAPACITY), peakBytesUsageLifetime=str(LIFETIME),
+                   peakStats=stats(peak, peak))
+    points = [dict(timeOffsetPs=str(t), aggregationStats=stats(used, LIFETIME))
+              for t, used in [(10**9, peak-gap), (0, peak//2)]]
+    return {"memoryProfilePerAllocator": {"0": dict(profileSummary=summary, memoryProfileSnapshots=points)}}
+
+
+@pytest.mark.parametrize("gap", [0, 512])
+def test_small_lifetime_does_not_replace_window_peak(temp, monkeypatch, gap):
+    root = archive(temp)
+    out = temp / "out"
+    monkeypatch.setattr(fig, "_decode", lambda blob, *_: (small_window(blob[0], gap), None, None))
+    report = fig.render(root, out, arm="S", seed=42)
+    assert report == json.loads((out / "summary.json").read_bytes())
+    assert report["max_peak_hbm_gib"] == max(PEAKS)/fig.GIB
+    for peak, row in zip(PEAKS, report["ranks"], strict=True):
+        assert row["lifetime_peak_gib"] is None
+        assert row["lifetime_counter_bytes"] == LIFETIME
+        assert row["lifetime_peak_unavailable_reason"] == "counter_below_capture_peak"
+        assert row["capacity_gib"] == CAPACITY/fig.GIB
+        assert row["peak_hbm_gib"] == peak/fig.GIB
+        assert row["sampled_peak_gib"] == (peak-gap)/fig.GIB
+    plot = fig._allocator(report, [fig._memory(small_window(i, gap))[1] for i in range(4)])
+    assert any("Lifetime peak unavailable for all ranks" in t.get_text() for t in plot.texts)
+    for peak, ax in zip(PEAKS, plot.axes, strict=True):
+        assert ax.get_ylim() == (0, 1.1 * max(PEAKS)/fig.GIB)
+        assert list(ax.lines[0].get_ydata()) == [peak/fig.GIB]*2
+    _check_text(plot)
+
+
+@pytest.mark.parametrize("value", [0, "11", 12, "19", 24, None])
+def test_lifetime_counter_status_and_absence(value):
+    payload = memory()
+    summary = payload["memoryProfilePerAllocator"]["0"]["profileSummary"]
+    if value is None:
+        del summary["peakBytesUsageLifetime"]
+    else:
+        summary["peakBytesUsageLifetime"] = value
+    r, _ = fig._memory(payload)
+    if value is None:
+        assert r["lifetime_counter_bytes"] is r["lifetime_peak_gib"] is None
+        assert r["lifetime_peak_unavailable_reason"] == "not_reported"
+    else:
+        assert type(r["lifetime_counter_bytes"]) is int and r["lifetime_counter_bytes"] == int(value)
+        if int(value) >= 12:
+            assert r["lifetime_peak_gib"] == int(value)/fig.GIB
+            assert r["lifetime_peak_unavailable_reason"] is None
+        else:
+            assert r["lifetime_peak_gib"] is None
+            assert r["lifetime_peak_unavailable_reason"] == "counter_below_capture_peak"
+
+
+@pytest.mark.parametrize("scope,field,bad", [
+    ("summary", "memoryCapacity", 0),
+    ("summary", "memoryCapacity", PEAKS[0]-1),
+    ("summary", "memoryCapacity", str(CAPACITY)+".0"),
+    ("summary", "peakBytesUsageLifetime", True),
+    ("summary", "peakBytesUsageLifetime", -1),
+    ("summary", "peakBytesUsageLifetime", "x"),
+    ("summary", "peakBytesUsageLifetime", float(LIFETIME)),
+    ("summary", "peakBytesUsageLifetime", CAPACITY+1),
+    ("peak", "peakBytesInUse", CAPACITY+1),
+    ("peak", "peakBytesInUse", 0),
+    ("peak", "peakBytesInUse", PEAKS[0]+1),
+    ("peak", "heapAllocatedBytes", -1),
+    ("sample", "stackReservedBytes", "bad"),
+    ("sample", "heapAllocatedBytes", PEAKS[0]-32*2**20+1),
+    ("sample", "peakBytesInUse", CAPACITY+1),
+    ("snapshot", "timeOffsetPs", -1),
+])
+def test_smaller_lifetime_never_relaxes_allocator_checks(scope, field, bad):
+    payload = small_window(0, 512)
+    alloc = payload["memoryProfilePerAllocator"]["0"]
+    summary, snapshot = alloc["profileSummary"], alloc["memoryProfileSnapshots"][0]
+    sections = dict(summary=summary, peak=summary["peakStats"], snapshot=snapshot,
+                    sample=snapshot["aggregationStats"])
+    sections[scope][field] = bad
+    with pytest.raises(ValueError):
+        fig._memory(payload)
+
+
+@pytest.mark.parametrize("fault", [None, "arm", "seed", "active", "warmup", "rank", "trace", "plane", "label"])
+def test_receipt_and_title_agree(temp, monkeypatch, fault):
+    root = archive(temp)
+    records = []
+    for i in range(4):
+        folder = root / f"rank-{i}" / "plugins" / "profile"
+        t = folder / "private.pt.trace.json"
+        label = "textaware_D" if fault == "label" else "textaware_S"
+        t.write_text(t.read_text().replace("private_r", label+"_r"))
+        records.append(dict(rank=i, trace_sha256=hashlib.sha256(t.read_bytes()).hexdigest(),
+                            xplane_sha256=hashlib.sha256(bytes([i])).hexdigest()))
+    receipt = dict(arm="S", seed=42, warmup=4, active=2, ranks=records, internal="private")
+    if fault == "rank":
+        records.reverse()
+    elif fault in {"trace", "plane"}:
+        records[0]["trace_sha256" if fault == "trace" else "xplane_sha256"] = "0"*64
+    elif fault == "arm":
+        receipt["arm"] = "D"
+    elif fault in {"seed", "active", "warmup"}:
+        receipt[fault] += 1
+    if fault != "label":
+        (root / "capture.json").write_text(json.dumps(receipt))
+    monkeypatch.setattr(fig, "_decode", lambda blob, *_: (small_window(blob[0], 512), None, None))
+    out = temp / "result"
+    if fault:
+        with pytest.raises(ValueError, match="replay|capture|marker"):
+            fig.render(root, out, arm="S", seed=42)
+        assert not out.exists()
+    else:
+        report = fig.render(root, out, arm="S", seed=42)
+        assert report["active_steps"] == 2
+        assert "private" not in (out / "summary.json").read_text()
 

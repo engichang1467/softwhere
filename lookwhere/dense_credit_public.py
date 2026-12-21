@@ -10,15 +10,15 @@ import math
 import re
 from statistics import median
 
+from .dense_credit_protocol import FROZEN, STUDIES
+
 
 _COMMIT = "43f6baddc0320886433aa0f9ada10c8a696e19c3"
 LIVE_MEASURED = "c583ad3669ad604064f18c21d9131d4600e02cee"
+WEIGHT_MEASURED = "9712b2948645827f6688494cd4dac96ade2289b6"
+PINS = {"pr54": _COMMIT, "pr55": LIVE_MEASURED, "pr56": WEIGHT_MEASURED}
 _BASES = ("https://forge.coreweave.com/wandb/cataluna84/softwhere",
           "https://wandb.ai/cataluna84/softwhere")
-_CADENCE = {"smoke": 0, "targets": 0, "control": 0, "exchange": 8, "replay": 8,
-            "exchange1": 1, "replay1": 1}
-_LIVE_CADENCE = dict(smoke=0, targets=0, control=0, exchange=8, replay=8,
-                     live_exchange=8, live_replay=8)
 _CONFIG = dict(commit=_COMMIT, world_size=4, backend="tpu", batch=32, grid=37, resolution=518,
                maps=4, distance=2, patch_budget=72, loader="ray-cached", input_dtype="float32",
                extractor_amp="bfloat16", task="valid_pixel_ce", deadband=1e-6, gate_temperature=0.25,
@@ -173,14 +173,13 @@ def _artifact(row, base, kind, name, files):
 def _validate(done, audit, capture):
     cfg = done["config"]
     seed, arm, role = cfg["seed"], cfg["arm"], cfg["role"]
-    live = cfg.get("study") == "pr55"
-    cadence = _LIVE_CADENCE if live else _CADENCE
-    _require(type(seed) is int and seed in (42, 43) and arm in cadence, "Invalid job identity")
+    study = next((p for p in STUDIES if p.series == cfg.get("study", "pr54")), None)
+    _require(type(seed) is int and seed in (42, 43) and study and arm in study.cells, "Invalid job identity")
     _require(role == (arm if arm in ("smoke", "targets") else "train"), "Invalid role")
     identity = dict(seed=seed, arm=arm, role=role)
-    fixed = dict(_CONFIG, **identity, steps=10 if role == "smoke" else 568, cadence=cadence[arm])
-    if live:
-        fixed.update(study="pr55", commit=LIVE_MEASURED)
+    fixed = dict(_CONFIG, **identity, steps=10 if role == "smoke" else 568, cadence=study.period(arm))
+    if study != FROZEN:
+        fixed.update(study=study.series, commit=PINS[study.series])
     hashes = _CONFIG_HASHES | ({"labels_sha256"} if role == "train" else set())
     _keys(cfg, set(fixed) | hashes)
     _fixed(cfg, fixed)
@@ -214,7 +213,7 @@ def _validate(done, audit, capture):
     _fixed(audit, expected)
     _keys(audit["media"], ("dashboard", "roofline"))
     _hashes(audit["media"], audit["media"])
-    kinds = ("pr55-evidence" if live else "pr54-evidence", "xprof-profile")
+    kinds = (f"{study.series}-evidence", "xprof-profile")
     _keys(audit["artifacts"], kinds)
     for kind, name, files in zip(kinds, names, (evidence, planes), strict=True):
         _artifact(audit["artifacts"][kind], base, kind, name, files)

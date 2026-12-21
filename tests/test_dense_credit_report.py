@@ -96,3 +96,41 @@ def test_clock_recomputed_from_warm_durations():
     for key in metrics:
         with pytest.raises(ValueError, match="timing"):
             report._check_clock(phase, {**metrics, key: metrics[key]+1})
+
+
+def test_weight_curves_keep_exact_dose_fields_without_leaking_timestamps():
+    from lookwhere.dense_weight_audit import WEIGHT_FIELDS
+
+    row = dict(index=0, step_matches=32, pair_loss=0., task_ce=1., active=0,
+               pixels=50, seconds=.1, wait=.02, grad_norm=1., unix=1797000301.)
+    full = {**row, **dict.fromkeys(WEIGHT_FIELDS, 0.)}
+    curves = report._curves({"flip_replay": [full]}, weight=True)
+    assert set(curves["flip_replay"][0]) == set(full) - {"unix"}
+    for partial in (row, dict(full, image=1), dict(full, **{next(iter(WEIGHT_FIELDS)): float("inf")})):
+        with pytest.raises(ValueError, match="history field"):
+            report._curves({"flip_replay": [partial]}, weight=True)
+    with pytest.raises(ValueError, match="history field"):
+        report._curves({"flip_replay": [full]})
+
+
+def test_monitor_check_rejects_frozen_display_and_changed_data(tmp_path, monkeypatch):
+    from lookwhere import dense_credit_windows as clocks
+
+    root = tmp_path / "job"
+    root.mkdir()
+    path = root / "monitor.jsonl"
+    path.write_bytes(b"test")
+    (tmp_path / "monitor.sha256").write_text(report._checksum(path))
+    monkeypatch.setattr(clocks, "_history", lambda _: {"train": [(0., 1., 1.)] * clocks.SKIP + [(1., 2., 1.)]})
+    def row(k):
+        return dict(duty_pct=[k]*4, tensorcore_pct=[19]*4, hbm_pct=[10]*4)
+    samples = [row(2), row(3), row(3), row(4)]
+    monkeypatch.setattr(clocks, "_monitor", lambda _: ([1., 1.5, 2., 2.1], samples))
+    with pytest.raises(ValueError, match="Invariant"):
+        report._verify_monitor(root, smoke=False)
+    report._verify_monitor(root, smoke=True)
+    samples[2] = row(5)
+    report._verify_monitor(root, smoke=False)
+    path.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="checksum"):
+        report._verify_monitor(root, smoke=True)

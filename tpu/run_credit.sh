@@ -15,7 +15,10 @@ export WANDB_LOG_XPROF_ARTIFACT=true
 [[ ( $# == 2 || $# == 3 ) && $1 =~ ^4[23]$ ]]
 name="credit-$1"
 args=(-m lookwhere.dense_credit_run --seed "$1" --arm "$2")
-if [[ $# == 3 ]]; then
+if [[ $# == 3 && $3 == --weight-study ]]; then
+  [[ $2 =~ ^(smoke|targets|control|exchange1|replay1|(uniform|flip)_(exchange|replay))$ ]]
+  args+=(--weight-study)
+elif [[ $# == 3 ]]; then
   [[ $3 == --live-study && $2 =~ ^(smoke|targets|control|(live_)?(exchange|replay))$ ]]
   args+=(--live-study)
 else
@@ -50,6 +53,10 @@ done
 DENSE_RAY_ADDRESS=$(<"$address_file")
 export DENSE_RAY_ADDRESS
 run="$out/$name"
+credit_monitor_gate() {
+  TPU_VISIBLE_CHIPS="" TORCH_DEVICE_BACKEND_AUTOLOAD=0 SOFTWHERE_BACKEND=cpu \
+    WANDB_MODE=disabled PYTHONPATH="$PWD" "$cpu_py" -B tpu/validate_credit_monitor.py "$@"
+}
 # Read the existing monitor pane, never start a second accelerator client.
 "$cpu_py" tpu/observe41.py "$out/monitor.jsonl" --pane "${CREDIT_PANE:-softwhere:0.1}" &
 observer=$!
@@ -58,6 +65,10 @@ stop_monitor() {
   wait "$observer" 2>/dev/null || true
 }
 trap 'stop_monitor; stop_head || true' EXIT
+if [[ ${3:-} == --weight-study ]]; then
+  credit_monitor_gate ready "$out/monitor.jsonl" "${CREDIT_PANE:-softwhere:0.1}"
+  kill -0 "$observer" 2>/dev/null || { echo "Monitor exited before measurement" >&2; exit 1; }
+fi
 trial "$name" "${args[@]}"
 stop_monitor
 if [[ -s $out/monitor.jsonl ]]; then
@@ -69,6 +80,9 @@ trap - EXIT
 stop_head || { echo "Ray supervisor failed. Check $out/ray.log" >&2; exit 1; }
 test ! -e "$address_file"
 test -s "$run/complete.json"
+if [[ ${3:-} == --weight-study ]]; then
+  credit_monitor_gate coverage "$run" "$2"
+fi
 sha256sum --check --quiet "$out/lock.sha256"
 test -z "$(git status --porcelain)"
 test "$(git rev-parse HEAD)" = "$(<"$out/commit")"

@@ -15,9 +15,9 @@ from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
 
+from .dense_credit_protocol import ALL_CELLS as ARMS
+
 GIB = 1 << 30
-ARMS = ("control", "exchange", "replay", "exchange1", "replay1", "targets", "smoke",
-        "live_exchange", "live_replay")
 COLORS = ("#006598", "#c24b18", "#008367", "#7941a0")
 COUNTERS = ("hbm_pct", "tensorcore_pct", "duty_pct")
 

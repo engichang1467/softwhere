@@ -1,0 +1,12 @@
+{
+  "42": {
+    "contrasts": 125,
+    "largest_abs_difference_pp": 2.842170943040401e-14,
+    "protected_steps": 2840
+  },
+  "43": {
+    "contrasts": 125,
+    "largest_abs_difference_pp": 2.842170943040401e-14,
+    "protected_steps": 2840
+  }
+}

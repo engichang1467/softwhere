@@ -1,0 +1,16 @@
+{
+  "42": {
+    "changed_bands": 45204,
+    "components_crossing_owner": 16271,
+    "images": 18176,
+    "nonconstant": 51012,
+    "total": 46927
+  },
+  "43": {
+    "changed_bands": 45074,
+    "components_crossing_owner": 16301,
+    "images": 18176,
+    "nonconstant": 51079,
+    "total": 46974
+  }
+}

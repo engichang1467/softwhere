@@ -1,0 +1,311 @@
+{
+  "by_seed": {
+    "42": {
+      "arms": {
+        "control": {
+          "evaluation": {
+            "changed_images": {
+              "correct": 0,
+              "features": 0,
+              "hits": 0,
+              "intersection": 0,
+              "mask_counts": 0,
+              "masks": 0,
+              "masks_with_same_counts": 0,
+              "pixels": 0,
+              "scores": 0,
+              "sets": 0,
+              "sites": 0,
+              "targets": 0,
+              "union": 0
+            },
+            "exact": true,
+            "images": 2019
+          },
+          "exact": true,
+          "frozen": {
+            "eval/changed_orders": {
+              "pr54": 2019,
+              "pr57": 2019
+            },
+            "eval/changed_sets": {
+              "pr54": 2019,
+              "pr57": 2019
+            },
+            "eval/mean_changed_sites": {
+              "pr54": 44.274393263992074,
+              "pr57": 44.274393263992074
+            },
+            "train/matched_slots": {
+              "pr54": 0.0917143485915493,
+              "pr57": 0.0917143485915493
+            }
+          },
+          "head": {
+            "changed_scalars": 0,
+            "changed_tensors": 0,
+            "exact": true,
+            "l2": 0.0,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "scalars": 32880,
+            "tensors": 9
+          },
+          "history": {
+            "active54": 0,
+            "active57": 0,
+            "changed_steps": {
+              "active": 0,
+              "grad_norm": 0,
+              "pair_loss": 0,
+              "pixels": 0,
+              "step_matches": 0,
+              "task_ce": 0
+            },
+            "exact": true,
+            "exposures": 18176,
+            "first_changed_step": null,
+            "initial_pair_loss_equal": true,
+            "initial_task_ce_equal": true,
+            "pixels": 4427411180,
+            "updates": 568
+          },
+          "quality": {
+            "crowded_recall": {
+              "delta": 0.0,
+              "high": 0.0,
+              "low": 0.0,
+              "pr54": 52.31476027800683,
+              "pr57": 52.31476027800683
+            },
+            "miou": {
+              "delta": 0.0,
+              "high": 0.0,
+              "low": 0.0,
+              "pr54": 29.79585666884973,
+              "pr57": 29.79585666884973
+            },
+            "pixel_accuracy": {
+              "delta": 0.0,
+              "high": 0.0,
+              "low": 0.0,
+              "pr54": 69.8352886031217,
+              "pr57": 69.8352886031217
+            },
+            "small_recall": {
+              "delta": 0.0,
+              "high": 0.0,
+              "low": 0.0,
+              "pr54": 53.000471031559115,
+              "pr57": 53.000471031559115
+            }
+          },
+          "receipts": {
+            "pr54_sha256": "5bd1026ba87a30bf143822bcca44bdde1aabaeca9d3d8183dc28e7ec4f045280",
+            "pr57_sha256": "43e95a5f4211bff027ad37d700476e5d947b5660333ad5e2ad83d258cf8a2d8c"
+          }
+        }
+      },
+      "cache": {
+        "full": {
+          "acceptance_changed": 0,
+          "accepted54": 13906,
+          "accepted57": 13906,
+          "attempts": 18176,
+          "changed": {
+            "alternative": 0,
+            "changed": 0,
+            "delta_ex": 0,
+            "delta_rp": 0,
+            "exchange": 0,
+            "original": 0,
+            "owner": 0,
+            "replay": 0,
+            "robust": 0,
+            "slots": 0,
+            "status": 0,
+            "step": 0
+          },
+          "exact": true,
+          "flip_membership_changed": 0,
+          "flips54": 1387,
+          "flips57": 1387,
+          "max_abs": {
+            "delta_ex": 0.0,
+            "delta_rp": 0.0
+          }
+        }
+      },
+      "exact": true,
+      "reset": {
+        "calibration_images": 2019,
+        "calibration_order_equal": true,
+        "fit_images": 18176,
+        "initial_equal": true,
+        "inputs_equal": true,
+        "readout_equal": true,
+        "readout_tensor_sha256": "0eb4c332b7f97a4813635152f35091d5de85cfe142ff2534c3aa333958926232",
+        "receipts": {
+          "pr54_sha256": "027d2ec7f6cc808654c4594a50aabe3dd7f024e37f26c170085a403cbd0eb7f3",
+          "pr57_sha256": "ba4ee660989c6d70a1c40587fd71d184aa98765626f65e7d17254e9f81784fb7"
+        },
+        "train_order_equal": true
+      }
+    },
+    "43": {
+      "arms": {
+        "control": {
+          "evaluation": {
+            "changed_images": {
+              "correct": 0,
+              "features": 0,
+              "hits": 0,
+              "intersection": 0,
+              "mask_counts": 0,
+              "masks": 0,
+              "masks_with_same_counts": 0,
+              "pixels": 0,
+              "scores": 0,
+              "sets": 0,
+              "sites": 0,
+              "targets": 0,
+              "union": 0
+            },
+            "exact": true,
+            "images": 2019
+          },
+          "exact": true,
+          "frozen": {
+            "eval/changed_orders": {
+              "pr54": 2019,
+              "pr57": 2019
+            },
+            "eval/changed_sets": {
+              "pr54": 2019,
+              "pr57": 2019
+            },
+            "eval/mean_changed_sites": {
+              "pr54": 44.483902922238734,
+              "pr57": 44.483902922238734
+            },
+            "train/matched_slots": {
+              "pr54": 0.10387323943661972,
+              "pr57": 0.10387323943661972
+            }
+          },
+          "head": {
+            "changed_scalars": 0,
+            "changed_tensors": 0,
+            "exact": true,
+            "l2": 0.0,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "scalars": 32880,
+            "tensors": 9
+          },
+          "history": {
+            "active54": 0,
+            "active57": 0,
+            "changed_steps": {
+              "active": 0,
+              "grad_norm": 0,
+              "pair_loss": 0,
+              "pixels": 0,
+              "step_matches": 0,
+              "task_ce": 0
+            },
+            "exact": true,
+            "exposures": 18176,
+            "first_changed_step": null,
+            "initial_pair_loss_equal": true,
+            "initial_task_ce_equal": true,
+            "pixels": 4427411180,
+            "updates": 568
+          },
+          "quality": {
+            "crowded_recall": {
+              "delta": 0.0,
+              "high": 0.0,
+              "low": 0.0,
+              "pr54": 51.38414418659442,
+              "pr57": 51.38414418659442
+            },
+            "miou": {
+              "delta": 0.0,
+              "high": 0.0,
+              "low": 0.0,
+              "pr54": 30.115285076376725,
+              "pr57": 30.115285076376725
+            },
+            "pixel_accuracy": {
+              "delta": 0.0,
+              "high": 0.0,
+              "low": 0.0,
+              "pr54": 69.79932129736395,
+              "pr57": 69.79932129736395
+            },
+            "small_recall": {
+              "delta": 0.0,
+              "high": 0.0,
+              "low": 0.0,
+              "pr54": 52.14319359397079,
+              "pr57": 52.14319359397079
+            }
+          },
+          "receipts": {
+            "pr54_sha256": "3c4dc3cb2b5720048799c3e3efa3b83b4554e5e82559acf01f3902458866f562",
+            "pr57_sha256": "2c5ca70c457f2c236ae9d3ad1eaffa8bc10491ad1bf9947c481fd51b301d7942"
+          }
+        }
+      },
+      "cache": {
+        "full": {
+          "acceptance_changed": 0,
+          "accepted54": 13986,
+          "accepted57": 13986,
+          "attempts": 18176,
+          "changed": {
+            "alternative": 0,
+            "changed": 0,
+            "delta_ex": 0,
+            "delta_rp": 0,
+            "exchange": 0,
+            "original": 0,
+            "owner": 0,
+            "replay": 0,
+            "robust": 0,
+            "slots": 0,
+            "status": 0,
+            "step": 0
+          },
+          "exact": true,
+          "flip_membership_changed": 0,
+          "flips54": 1431,
+          "flips57": 1431,
+          "max_abs": {
+            "delta_ex": 0.0,
+            "delta_rp": 0.0
+          }
+        }
+      },
+      "exact": true,
+      "reset": {
+        "calibration_images": 2019,
+        "calibration_order_equal": true,
+        "fit_images": 18176,
+        "initial_equal": true,
+        "inputs_equal": true,
+        "readout_equal": true,
+        "readout_tensor_sha256": "85ffaf59ac03d2e8bfb6e6be4a9340dce8b973e2127fc4aac3bb08b519b2ef8c",
+        "receipts": {
+          "pr54_sha256": "4bd98be808b0aa4db8b3fe520bec6160822632d8667f987b1a6ce9b7aa932614",
+          "pr57_sha256": "39c05d967d21c32a7c65cb290d19191df06bca76cde795609ed4e72c56feee28"
+        },
+        "train_order_equal": true
+      }
+    }
+  },
+  "exact": true,
+  "pr54_commit": "43f6baddc0320886433aa0f9ada10c8a696e19c3",
+  "pr57_commit": "b33e9d521ded7521fde754315bff1251884293b4"
+}

@@ -1,0 +1,51 @@
+{
+  "artifacts": {
+    "pr57-evidence": {
+      "bytes": 272474,
+      "files": 4,
+      "name": "credit-43-combined-uid0phq4:v0",
+      "sha256": {
+        "config.json": "ecaf54081dab5087baaa09feef1fac47522a604148406217dd288ff717585d39",
+        "history.json": "007af76756f403b10b71fa4ceac7b97cb3ab6a45d053798f1074c30e42a067f2",
+        "metrics.json": "180e19631c3640768c86db1da573f99f55d594ef0a88b5608298e8720560de2c",
+        "profiles.json": "b2bce20203d00bf9fad1143e7627b30444e99ec5461ac75130960dc80f16fec0"
+      },
+      "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/pr57-evidence/credit-43-combined-uid0phq4/v0"
+    },
+    "xprof-profile": {
+      "bytes": 78008911,
+      "files": 4,
+      "name": "xprof-uid0phq4:v0",
+      "sha256": {
+        "combined_r0/plugins/profile/capture/rank-0.xplane.pb": "516a3a42f72a03dc4b961f0b9e725d364f23970ec5c25d9dc78b1db8ed4a01b9",
+        "combined_r1/plugins/profile/capture/rank-1.xplane.pb": "b5a1968300e151790f8023951977684627d40e4c3f2d0481e20738172d42b65a",
+        "combined_r2/plugins/profile/capture/rank-2.xplane.pb": "694d4339be58e7fb862bbc4aa70aeb29796325a0921ab8f5aaeaab606fa0124b",
+        "combined_r3/plugins/profile/capture/rank-3.xplane.pb": "634b9ec2b992dd5e3e04cf2dcd9b6bd8368d03c97add68a9b9a396233d00c476"
+      },
+      "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/artifacts/xprof-profile/xprof-uid0phq4/v0"
+    }
+  },
+  "comparison_only": {
+    "accepted": "5nheis0d",
+    "discarded": "uid0phq4",
+    "eval/crowded_recall_pct_abs_diff": 0.0,
+    "eval/miou_pct_abs_diff": 0.0,
+    "evaluation_sha256_matches": true,
+    "final_sha256_matches": true,
+    "labels_sha256_matches": true,
+    "selector_sha256_matches": true
+  },
+  "complete_sha256": "b5d49a02f7af04cffa1b6284b3974d94ab80e2d8bbdebd5a9d6e8ac73259fc41",
+  "excluded": true,
+  "media": {
+    "dashboard": "b105d23ab462e885dbc618ebaf5468165371c85fb434456ea52030a801704743",
+    "roofline": "328aea8c84f6c9f4a28cda1f283a493c7a96259daae290f7fc719da85c89c85b"
+  },
+  "reason": "SLICE_FAILURE_CHIP_DRIVER_ERROR during teardown",
+  "rows": 568,
+  "run_id": "uid0phq4",
+  "status": 15,
+  "summary_metrics": 37,
+  "url": "https://forge.coreweave.com/wandb/cataluna84/softwhere/runs/uid0phq4",
+  "wandb_state": "finished"
+}

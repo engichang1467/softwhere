@@ -1,0 +1,11 @@
+seed,check,contrast,metric,statistic,value,comparison,threshold,passed
+42,miou_gain,combined-frozen,miou,delta,0.20076007337383572,≥,0.5,False
+42,miou_adj_low,combined-frozen,miou,adj_low,-0.3477204292348164,>,0,False
+42,retention_adj_low,combined-shuffled,retention,adj_low,0.13526553715027817,>,0,True
+42,miou_vs_protect,combined-protect,miou,delta,0.03488699571112619,>,0,True
+42,crowded_vs_frozen,combined-frozen,crowded_recall,low,-0.5447665673636616,≥,-0.5,False
+43,miou_gain,combined-frozen,miou,delta,0.4216834756731842,≥,0.5,False
+43,miou_adj_low,combined-frozen,miou,adj_low,-0.1408689273292627,>,0,False
+43,retention_adj_low,combined-shuffled,retention,adj_low,0.41013977518612094,>,0,True
+43,miou_vs_protect,combined-protect,miou,delta,-0.044395225162219276,>,0,False
+43,crowded_vs_frozen,combined-frozen,crowded_recall,low,-0.4471653542500114,≥,-0.5,True

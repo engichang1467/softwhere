@@ -14,6 +14,7 @@ from .dense_credit_eval import collect_evaluation, evaluation_rank
 from .dense_credit_fit import fit, profile, targets
 from .dense_engine import _checksum, _fp32_matmuls
 from .dense_loader import loader_for, ray_client
+from .dense_live import ARMS as LIVE_ARMS
 from .dense_mask_xprof import xplanes
 from .dense_ownership_run import bindings, device_record, profile_receipt
 from .dense_physical_run import set_inputs
@@ -40,17 +41,21 @@ def authenticate(args, ctx, model, train, evaluation, cfg, groups):
     head = model.transfer.heads[seed - 42]
     if any(p.requires_grad for net in (model, readout) for p in net.parameters()):
         raise ValueError("Expected entirely frozen initial models")
+    protocol = "live-replay" if args.live_study else "replay-credit"
     common = dict(commit=cfg["commit"], seed=seed, world_size=ctx.world_size, steps=10 if smoke else STEPS,
                   backend="tpu", train_order=digest(order), calibration_order=digest(keys),
                   batch=BATCH, initial_sha256=fingerprint(head), readout_sha256=receipt["readout_sha256"],
                   inputs_sha256=digest(cfg), lock_sha256=_checksum(Path("uv.lock")),
-                  registration_sha256=_checksum(Path("docs/replay-credit.md")),
+                  registration_sha256=_checksum(Path(f"docs/{protocol}.md")),
                   grid=37, resolution=518, maps=4, distance=2, patch_budget=72,
                   loader="ray-cached", input_dtype="float32", extractor_amp="bfloat16",
                   task="valid_pixel_ce", deadband=1e-6, gate_temperature=0.25, inference_batch=1)
+    if args.live_study:
+        # Include study identity in the frozen decision cache and recovery digest.
+        common["study"] = "pr55"
     role = arm if arm in ("targets", "smoke") else "train"
     info = dict(common, role=role, arm=arm, optimizer="AdamW", learning_rate=LR, weight_decay=DECAY,
-                clip=CLIP, cadence=cadence(arm) if role == "train" else 0)
+                clip=CLIP, cadence=cadence(arm.removeprefix("live_")) if role == "train" else 0)
     decision = data = None
     if role == "train":
         keys_train = rank_order(train, ctx.rank, STEPS)
@@ -84,7 +89,7 @@ def publish(run, root, info, metrics, result, history):
     import wandb
 
     name = f"credit-{info['seed']}-{info['arm']}-{run.id}"
-    artifact = wandb.Artifact(name, type="pr54-evidence")
+    artifact = wandb.Artifact(name, type=f"{info.get('study', 'pr54')}-evidence")
     for stem, payload in (("metrics", dict(config=info, metrics=metrics)), ("config", info),
                           ("history", history)):
         write_json(root / f"{stem}.json", payload)
@@ -110,7 +115,7 @@ def execute(args, ctx):
     _open_output(root, info, False, ctx)
     result, history, metrics = {}, {}, {}
     with init_wandb_run(name=f"credit-{seed}-{arm}", job_type="dense-replay", device=ctx.device,
-                        config=info, enabled=ctx.is_main, tags=["ade150", "pr54", arm]) as run:
+                        config=info, enabled=ctx.is_main, tags=["ade150", info.get("study", "pr54"), arm]) as run:
         with coordinated(ctx, "binding the slice"):
             write_json(root / f"chip-{ctx.rank}.json", device_record(ctx.rank))
         with coordinated(ctx, "checking four physical ranks"):
@@ -129,7 +134,8 @@ def execute(args, ctx):
                                      rank_order(train, ctx.rank, common["steps"]), common)
             if arm != "targets":
                 history["train"], fit_metrics = fit(
-                    ctx, root, info, model, head, readout, train, loader, data, decision, run)
+                    ctx, root, info, model, head, readout, train, loader, data, decision, run,
+                    hashes=hashes)
                 metrics.update(fit_metrics)
                 result["final_sha256"] = fingerprint(head)
                 _score(ctx, args, model, readout, evaluation, keys, scenes, metrics, result)
@@ -159,11 +165,16 @@ def execute(args, ctx):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--seed", type=int, choices=(42, 43), required=True)
-    parser.add_argument("--arm", choices=("smoke", "targets", *ARMS), required=True)
+    parser.add_argument("--arm", choices=sorted({"smoke", "targets", *ARMS, *LIVE_ARMS}), required=True)
+    parser.add_argument("--live-study", action="store_true",
+                        help="Use PR55 pre-update decisions and matched diagnostics.")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--targets", type=Path)
     args = parser.parse_args()
-    if (args.arm in ARMS) != (args.targets is not None):
+    arms = LIVE_ARMS if args.live_study else ARMS
+    if args.arm not in ("smoke", "targets", *arms):
+        parser.error("Arm incompatible with the selected protocol")
+    if (args.arm in arms) != (args.targets is not None):
         parser.error("Supply --targets only to the five training arms")
     args.archives = Path("personal")
     set_inputs(args)

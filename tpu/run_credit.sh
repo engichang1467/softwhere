@@ -12,9 +12,15 @@ export WANDB_CONSOLE=off WANDB_DISABLE_CODE=true WANDB_SAVE_CODE=false WANDB__SA
 export WANDB_DISABLE_GIT=true WANDB__DISABLE_META=true WANDB__DISABLE_MACHINE_INFO=true
 export WANDB__DISABLE_STATS=true
 export WANDB_LOG_XPROF_ARTIFACT=true
-[[ $# == 2 && $1 =~ ^4[23]$ && $2 =~ ^(smoke|targets|control|exchange1?|replay1?)$ ]]
+[[ ( $# == 2 || $# == 3 ) && $1 =~ ^4[23]$ ]]
 name="credit-$1"
 args=(-m lookwhere.dense_credit_run --seed "$1" --arm "$2")
+if [[ $# == 3 ]]; then
+  [[ $3 == --live-study && $2 =~ ^(smoke|targets|control|(live_)?(exchange|replay))$ ]]
+  args+=(--live-study)
+else
+  [[ $2 =~ ^(smoke|targets|control|exchange1?|replay1?)$ ]]
+fi
 if [[ $2 != smoke && $2 != targets ]]; then
   [[ ${TARGETS:?Supply the target study group} =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]] || exit 2
   args+=(--targets "personal/$TARGETS/$name")

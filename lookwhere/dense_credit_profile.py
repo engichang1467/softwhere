@@ -1,4 +1,4 @@
-"""Offline PR #54 XProf figures for disposable K72 captures, never latency inputs.
+"""Offline K72 XProf figures for disposable K72 captures, never latency inputs.
 
 Use the credit-{seed} directory as root, including for optional smoke jobs
 with arm=role="smoke". Each root holds profiles.json from
@@ -16,7 +16,8 @@ from statistics import median
 from tempfile import TemporaryDirectory
 
 GIB = 1 << 30
-ARMS = ("control", "exchange", "replay", "exchange1", "replay1", "targets", "smoke")
+ARMS = ("control", "exchange", "replay", "exchange1", "replay1", "targets", "smoke",
+        "live_exchange", "live_replay")
 COLORS = ("#006598", "#c24b18", "#008367", "#7941a0")
 COUNTERS = ("hbm_pct", "tensorcore_pct", "duty_pct")
 

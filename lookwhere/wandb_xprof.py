@@ -261,7 +261,11 @@ def _launch_metadata() -> dict[str, str]:
         if not equals and index + 1 < len(sys.argv):
             value = sys.argv[index + 1]
         if credit:
-            if ((key == "--arm" and re.fullmatch("smoke|targets|control|exchange1?|replay1?", value))
+            if token == "--live-study":
+                args.append(token)
+                continue
+            if ((key == "--arm" and re.fullmatch(
+                    "smoke|targets|control|exchange1?|replay1?|live_exchange|live_replay", value))
                     or (key == "--seed" and value in ("42", "43"))):
                 if key not in args:
                     args.extend((key, value))
@@ -315,7 +319,8 @@ def _launch_metadata() -> dict[str, str]:
         meta["launch_command"] = f"make {target}"
     elif credit and launcher == "tpu/run_credit.sh" and "--seed" in args and "--arm" in args:
         seed, arm = args[args.index("--seed") + 1], args[args.index("--arm") + 1]
-        meta["launch_command"] = f"./{launcher} {seed} {arm}"
+        mode = " --live-study" if "--live-study" in args else ""
+        meta["launch_command"] = f"./{launcher} {seed} {arm}{mode}"
         if arm not in ("smoke", "targets"):
             meta["target_source"] = "TARGETS (verified seed-specific group)"
     elif screen and launcher == "tpu/run_mask_projection.sh":

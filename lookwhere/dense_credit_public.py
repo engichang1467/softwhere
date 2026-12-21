@@ -16,7 +16,8 @@ from .dense_credit_protocol import FROZEN, STUDIES
 _COMMIT = "43f6baddc0320886433aa0f9ada10c8a696e19c3"
 LIVE_MEASURED = "c583ad3669ad604064f18c21d9131d4600e02cee"
 WEIGHT_MEASURED = "9712b2948645827f6688494cd4dac96ade2289b6"
-PINS = {"pr54": _COMMIT, "pr55": LIVE_MEASURED, "pr56": WEIGHT_MEASURED}
+PINS = {"pr54": _COMMIT, "pr55": LIVE_MEASURED, "pr56": WEIGHT_MEASURED,
+        "pr57": "b33e9d521ded7521fde754315bff1251884293b4"}
 _BASES = ("https://forge.coreweave.com/wandb/cataluna84/softwhere",
           "https://wandb.ai/cataluna84/softwhere")
 _CONFIG = dict(commit=_COMMIT, world_size=4, backend="tpu", batch=32, grid=37, resolution=518,
@@ -180,6 +181,10 @@ def _validate(done, audit, capture):
     fixed = dict(_CONFIG, **identity, steps=10 if role == "smoke" else 568, cadence=study.period(arm))
     if study != FROZEN:
         fixed.update(study=study.series, commit=PINS[study.series])
+    if study.series == "pr57":
+        from .dense_retention_audit import CONFIG
+
+        fixed.update(CONFIG)
     hashes = _CONFIG_HASHES | ({"labels_sha256"} if role == "train" else set())
     _keys(cfg, set(fixed) | hashes)
     _fixed(cfg, fixed)

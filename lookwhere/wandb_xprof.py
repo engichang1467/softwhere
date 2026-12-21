@@ -261,11 +261,12 @@ def _launch_metadata() -> dict[str, str]:
         if not equals and index + 1 < len(sys.argv):
             value = sys.argv[index + 1]
         if credit:
-            if token in {"--live-study", "--weight-study"}:
+            if token in {"--live-study", "--weight-study", "--retention-study"}:
                 args.append(token)
                 continue
             if ((key == "--arm" and re.fullmatch(
-                    "smoke|targets|control|exchange1?|replay1?|(?:live|uniform|flip)_(?:exchange|replay)", value))
+                    "smoke|targets|control|exchange1?|replay1?|metric|protect|combined|shuffled|"
+                    "(?:live|uniform|flip)_(?:exchange|replay)", value))
                     or (key == "--seed" and value in ("42", "43"))):
                 if key not in args:
                     args.extend((key, value))
@@ -319,7 +320,7 @@ def _launch_metadata() -> dict[str, str]:
         meta["launch_command"] = f"make {target}"
     elif credit and launcher == "tpu/run_credit.sh" and "--seed" in args and "--arm" in args:
         seed, arm = args[args.index("--seed") + 1], args[args.index("--arm") + 1]
-        mode = next((f" {flag}" for flag in ("--live-study", "--weight-study") if flag in args), "")
+        mode = next((f" {flag}" for flag in ("--live-study", "--weight-study", "--retention-study") if flag in args), "")
         meta["launch_command"] = f"./{launcher} {seed} {arm}{mode}"
         if arm not in ("smoke", "targets"):
             meta["target_source"] = "TARGETS (verified seed-specific group)"

@@ -82,12 +82,18 @@ def per_image(features, sites, readout, labels):
 
 
 @torch.no_grad()
-def target_step(ctx, model, readout, batch, seed, update):
+def target_step(ctx, model, readout, batch, seed, update, *, anchor_blocks=None):
     images, prefix, maps, labels, counts = inputs(ctx, model, readout, batch, seed)
     scores = maps.cpu().numpy()
     probes = interventions(scores, batch[2], seed, update // 8)
     if any(tuple(native(s)) != p.original for s, p in zip(scores, probes, strict=True)):
         raise ValueError("Counterfactual prefix disagrees with native D2")
+    if anchor_blocks is not None:
+        from .dense_retention_anchors import anchors
+
+        selected = np.asarray([p.original for p in probes], dtype=np.int64)
+        require_d2(selected)
+        anchor_blocks.append(anchors(maps, selected, batch[1], batch[2], seed))
     losses = []
     for field in ("original", "exchange", "replay"):
         picks = [p.original if p.skip else getattr(p, field) for p in probes]

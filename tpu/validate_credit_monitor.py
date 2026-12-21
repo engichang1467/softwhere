@@ -46,9 +46,9 @@ def coverage(root: Path, arm: str) -> None:
         raise ValueError("Missing completion receipt")
     cfg = json.loads(receipt.read_bytes())["config"]
     role = arm if arm in ("smoke", "targets") else "train"
-    if (cfg.get("study") != "pr56" or cfg.get("arm") != arm or cfg.get("role") != role
+    if (cfg.get("study") not in ("pr56", "pr57") or cfg.get("arm") != arm or cfg.get("role") != role
             or cfg.get("world_size") != 4):
-        raise ValueError("Unexpected weight-study receipt")
+        raise ValueError("Unexpected study receipt")
 
     # windows authenticates history, checks stage lengths and rejects partial,
     # out-of-range or nonmonotonic samples. One poll per measured second is
@@ -79,7 +79,7 @@ def main() -> None:
             coverage(args.root, args.arm)
     except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError) as exc:
         reason = str(exc) if type(exc) is ValueError else "Missing or invalid telemetry evidence"
-        parser.exit(1, f"Weight-study monitor gate failed. {reason}\n")
+        parser.exit(1, f"Training monitor gate failed. {reason}\n")
 
 
 if __name__ == "__main__":

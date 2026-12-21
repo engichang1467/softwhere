@@ -12,6 +12,8 @@ import time
 
 import pytest
 
+from tpu.observe41 import sample
+
 
 # Check the project lock both ways. Helpers cannot inherit it, and a second
 # open must still conflict even in the shutdown subprocess.
@@ -36,15 +38,25 @@ def arg(option):
     return sys.argv[sys.argv.index(option) + 1]
 """
 
-_OBSERVER = _CHILD + """
+_OBSERVER = _CHILD + r"""
 assert arg("--pane") == "mock:0.3"
 assert "PARENT_MARKER" not in os.environ
 if Path("bad-pane").exists():
     sys.exit(9)
 with Path(sys.argv[1]).open("x") as output:
-    if not Path("no-samples").exists():
-        print(json.dumps({"unix": time.time(), "hbm_pct": [0]*4,
-                          "tensorcore_pct": [1]*4, "duty_pct": [2]*4}), file=output, flush=True)
+    values = json.loads(Path("sample.json").read_text())
+    row = {"unix": time.time(), **values}
+    if Path("partial").exists():
+        line = json.dumps(row)
+        print(line[:20], end="", file=output, flush=True)
+        time.sleep(0.85)
+        print(line[20:], end="", file=output, flush=True)
+        time.sleep(0.35)
+        print("\n" + line[:8], end="", file=output, flush=True)
+    elif Path("duplicate").exists():
+        print('{"unix":1,' + json.dumps(row)[1:], file=output, flush=True)
+    elif not Path("no-samples").exists():
+        print(json.dumps(row), file=output, flush=True)
     while True:
         time.sleep(0.02)
 """
@@ -113,6 +125,11 @@ def rig():
         shutil.copyfile(source, root / "tpu/run_textaware_steps.sh")
         (root / "tools/__init__.py").touch()
         (root / "tools/textaware_ray_stream.py").write_text(_SERVICE)
+        # Exercise observe41's actual parser on a synthetic pane, without tmux.
+        pane = "\n".join(f"| TPU {i} {i}.5% 0% 100% TC0 20%" for i in (3, 0, 2, 1))
+        values = sample(pane)
+        assert values == dict(hbm_pct=[.5, 1.5, 2.5, 3.5], tensorcore_pct=[0]*4, duty_pct=[100]*4)
+        (root / "sample.json").write_text(json.dumps(values))
         (root / "tpu/observe41.py").write_text(_OBSERVER)
         (root / "stub.py").write_text(_DRIVER)
         driver = root / "tpu/run_tpu_dist.sh"
@@ -236,9 +253,51 @@ def test_lost_service_aborts_only_this_driver(rig):
     assert timing["driver_start_epoch_s"] <= timing["driver_end_epoch_s"]
 
 
-def test_no_samples_is_explicit(rig):
+def _expect_monitor_failure(rig):
     root, _ = rig
-    (root / "no-samples").touch()
-    assert _invoke(rig, "42", "screen", "A42") == 0
-    assert not _receipt(root, 0)["sensor_nonempty"]
-    assert (root / "attempts/A42/sensor.jsonl").read_bytes() == b""
+    assert _invoke(rig, "42", "screen", "A42") == 1
+    timing = _receipt(root, 1)
+    assert not timing["ready"] and timing["driver_exit"] is None
+    assert timing["shutdown_ack"] and timing["service_exit"] == 0
+    assert timing["monitor_exit"] == -signal.SIGTERM
+    assert "driver_start_epoch_s" not in timing
+    assert not (root / "attempts/A42/invocation.json").exists()
+    return timing
+
+
+def test_no_samples_times_out_before_driver(rig):
+    (rig[0] / "no-samples").touch()
+    timing = _expect_monitor_failure(rig)
+    assert timing["error"] == "monitor:TimeoutError" and not timing["sensor_nonempty"]
+    assert 8 <= timing["startup_s"] < 12
+
+
+def test_readiness_waits_for_newline_and_ignores_partial_tail(rig):
+    root, _ = rig
+    (root / "partial").touch()
+    assert _invoke(rig, "43", "pairs", "A42") == 0
+    timing = _receipt(root, 0)
+    data = (root / "attempts/A42/sensor.jsonl").read_bytes()
+    line, partial = data.split(b"\n")
+    assert partial == line[:8] and timing["ready"]
+    assert timing["driver_start_epoch_s"] >= json.loads(line)["unix"] + 1.15
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("hbm_pct", [1, 2, 3]), ("duty_pct", [10]*5), ("tensorcore_pct", None),
+    ("hbm_pct", [0, 1, False, 3]), ("duty_pct", [1, 2, 3, 100.1]),
+    ("tensorcore_pct", [0, -1, 0, 100]), ("duty_pct", [0, float("nan"), 0, 100]),
+    ("unix", 1), ("unix", float("inf")), ("unexpected", []),
+])
+def test_invalid_complete_sample_blocks_driver(rig, key, value):
+    path = rig[0] / "sample.json"
+    values = json.loads(path.read_text())
+    values[key] = value
+    path.write_text(json.dumps(values))
+    timing = _expect_monitor_failure(rig)
+    assert timing["error"] == "monitor:ValueError" and timing["sensor_nonempty"]
+
+
+def test_duplicate_field_blocks_driver(rig):
+    (rig[0] / "duplicate").touch()
+    assert _expect_monitor_failure(rig)["error"] == "monitor:ValueError"

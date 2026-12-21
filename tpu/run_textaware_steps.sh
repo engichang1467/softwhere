@@ -109,6 +109,39 @@ def check():
         raise RuntimeError("Attempt interrupted or helper exited")
 
 
+def unique_fields(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Duplicate monitor field")
+    return obj
+
+
+def monitor_ready(since):
+    # observe41.py appends a JSON object and newline, then flushes. A read
+    # may race either write. Only consume the prefix ending in a newline.
+    if sensor.is_symlink():
+        raise ValueError("Unexpected monitor link")
+    if not sensor.is_file():
+        return False
+    with sensor.open("rb") as stream:
+        data = stream.read(1 << 20)  # At most ~710 normal polls during startup.
+    if len(data) == 1 << 20:
+        raise ValueError("Unexpected monitor volume")
+    now = time.time()
+    fields = ("hbm_pct", "tensorcore_pct", "duty_pct")
+    latest = None
+    for line in data.split(b"\n")[:-1]:
+        row = json.loads(line, object_pairs_hook=unique_fields)
+        if not (type(row) is dict and row.keys() == {"unix", *fields}
+                and type(row["unix"]) in (int, float) and since <= row["unix"] <= now
+                and all(type(row[k]) is list and len(row[k]) == 4
+                        and all(type(v) in (int, float) and 0 <= v <= 100 for v in row[k])
+                        for k in fields)):
+            raise ValueError("Invalid four-slot monitor sample")
+        latest = row["unix"]
+    return latest is not None and now - latest <= 8
+
+
 def stop(child):
     # Every child leads its own session. While the leader is unreaped its
     # process group ID cannot be reused. Never target a name or a shared PGID.
@@ -142,6 +175,7 @@ phase = "startup"
 try:
     sock = Path(tempfile.mkdtemp(prefix="sw62-", dir="/dev/shm"))
     monitor_env = {k: env[k] for k in ("PATH", "TMUX", "TMUX_TMPDIR", "LANG", "LC_ALL") if k in env}
+    monitor_started = time.time()
     monitor = launch("monitor.log", [cpu, "-ISB", "tpu/observe41.py", sensor,
                                      "--pane", env["MONITOR_PANE"]], monitor_env)
     begin = start("startup")
@@ -153,11 +187,22 @@ try:
             check()
             if time.monotonic() >= deadline:
                 raise TimeoutError("Readiness timeout")
-            if sensor.is_file() and control("ready"):
+            if control("ready"):
+                break
+            time.sleep(0.5)
+        # Keep the existing startup clock and deadline. Give a slow pane
+        # at most eight additional seconds after the four actors are ready.
+        phase = "monitor"
+        deadline = min(deadline, time.monotonic() + 8)
+        while True:
+            check()
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Missing recent four-slot monitor sample")
+            if monitor_ready(monitor_started):
                 check()
                 timing["ready"] = True
                 break
-            time.sleep(0.5)
+            time.sleep(0.1)
     finally:
         finish("startup", begin)
 
@@ -198,7 +243,7 @@ finally:
             stop(monitor)
             if monitor.returncode not in (0, -signal.SIGTERM):
                 status = status or 1
-        # Missing samples are a coverage diagnostic, never evidence of idle hardware.
+        # The reporter separately checks coverage inside each measured window.
         timing["sensor_nonempty"] = sensor.is_file() and sensor.stat().st_size > 0
     except Exception as exc:
         timing["monitor_error"] = type(exc).__name__

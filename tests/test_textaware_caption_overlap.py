@@ -128,4 +128,3 @@ def test_ade_pin_and_empty_match():
         co._train(b'{"train":[]}')
     rows = [row(1, "a")]
     assert co._summary(rows, set(), set())["excluded_groups"] == []
-

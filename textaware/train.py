@@ -362,7 +362,7 @@ def main(argv=None):
         cleanup_distributed()
 
 
-def run_alignment(args, dist_ctx):
+def run_alignment(args, dist_ctx, *, regions=None):
     from textaware.data import AlignmentDataset, FlamingoProcessor, collate_fn
     from textaware.model import TextAwareForConditionalGeneration
 
@@ -386,7 +386,11 @@ def run_alignment(args, dist_ctx):
         run_config = {"args": vars(args), "model_config": model_config.to_dict()}
         print(f"run {run_id} on {device} x{dist_ctx.world_size}, per-rank batch {per_rank_bs}")
 
-    model = TextAwareForConditionalGeneration(model_config)
+    if regions is None:
+        model = TextAwareForConditionalGeneration(model_config)
+    else:
+        from textaware.region_model import RegionModel
+        model = RegionModel(model_config)
     if args.arm:
         model.pilot = {"arm": args.arm, "selector_sha256": args.head_digest, "seed": args.seed}
     processor = FlamingoProcessor(model_config)
@@ -417,6 +421,12 @@ def run_alignment(args, dist_ctx):
 
     # The dataset truncates at its limit. One extra token makes overflow observable.
     dataset = AlignmentDataset(processor, args.data_dir, args.max_seq_len + int(args.fixed_padding))
+    if regions is not None:
+        dataset = regions.mix(dataset, dist_ctx)
+        # Bind a localized restart to the exact initialization and order before taking a step.
+        raw.pilot.update(regions.identity(raw, dist_ctx))
+        if dist_ctx.is_main:
+            run_config["pilot"] = raw.pilot
     steps_per_epoch = math.ceil(math.ceil(len(dataset) / dist_ctx.world_size) / per_rank_bs)
     total_opt_steps = args.epochs * steps_per_epoch // args.grad_acc_steps
     if args.arm:
@@ -483,11 +493,16 @@ def run_alignment(args, dist_ctx):
     collate = partial(collate_fn, pad_token_id=processor.tokenizer.pad_token_id)
     if args.fixed_padding:
         collate = partial(_fixed_collate, pad_token_id=processor.tokenizer.pad_token_id, length=args.max_seq_len)
+    if regions is not None:
+        from textaware.mixed_regions import collate_mixed
+        collate = partial(collate_mixed, pad_token_id=processor.tokenizer.pad_token_id, length=args.max_seq_len)
     model.train()
     acc = {k: torch.zeros((), device=device) for k in (
         "loss", "ce_loss", "diversity_loss", "spatial_kl", "text_length", "decoder_length"
     )}
 
+    if regions is not None:
+        acc.update(regions.counters(device))
     # Keep local paths and CLI arguments out of pilot telemetry.
     telemetry = {**raw.pilot, **schedule} if args.arm else {**vars(args), **model_config.to_dict()}
     with (private_wandb_session() if args.arm else nullcontext()), init_wandb_run(
@@ -508,7 +523,8 @@ def run_alignment(args, dist_ctx):
         perf.start_step()
         first_update = 1 if args.check_answer_every else step // args.grad_acc_steps + 1
         for epoch in range(step // steps_per_epoch, args.epochs):
-            indices = epoch_indices(len(dataset), epoch, dist_ctx.rank, dist_ctx.world_size, args.seed)
+            indices = (dataset.indices(epoch) if regions is not None else
+                       epoch_indices(len(dataset), epoch, dist_ctx.rank, dist_ctx.world_size, args.seed))
             if args.arm:
                 indices = indices[:steps_per_epoch * per_rank_bs]
             skip = step - epoch * steps_per_epoch
@@ -522,6 +538,8 @@ def run_alignment(args, dist_ctx):
                 persistent_workers=args.num_workers > 0,
             )
             for batch in loader:
+                if regions is not None:
+                    regions.prepare(batch, indices[step])
                 batch = {k: v.to(device, non_blocking=True) if v is not None else None for k, v in batch.items()}
                 if args.arm:
                     valid = (batch["question_mask"].any(dim=1)
@@ -535,6 +553,8 @@ def run_alignment(args, dist_ctx):
                     div = out.diversity_loss.float() / args.grad_acc_steps
                 kl = out.spatial_kl / args.grad_acc_steps if out.spatial_kl is not None else ce.new_zeros(())
                 loss = ce + kl + args.diversity_loss_weight * div
+                if regions is not None:
+                    regions.count(acc, batch, indices[step], ce.detach(), kl.detach())
                 scaler.scale(loss).backward()
                 for k, v in (("loss", loss), ("ce_loss", ce), ("diversity_loss", div), ("spatial_kl", kl)):
                     acc[k] += v.detach()
@@ -600,10 +620,16 @@ def run_alignment(args, dist_ctx):
                 break
 
         perf.stop()
-        if dist_ctx.is_main:
+        def final_save():
             save_trainable(run_dir / f"checkpoint_{step}.pt", model, optimizer, lr_scheduler, step,
                            scaler=scaler, grad_acc_steps=args.grad_acc_steps, schedule=pinned_schedule)
             print(f"saved {run_dir / f'checkpoint_{step}.pt'}")
+
+        if regions is not None:
+            from textaware.region_protocol import coordinate_save
+            coordinate_save(final_save, dist_ctx)
+        elif dist_ctx.is_main:
+            final_save()
 
 
 if __name__ == "__main__":

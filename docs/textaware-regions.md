@@ -42,3 +42,28 @@ Use 20,000 paired whole-image bootstrap draws with seed 42 shared across all arm
 
 If both LA and LC improve while swaps leave exact answers unchanged, report improved answering without demonstrated routing. If swaps change answers without a consistent advantage, distinguish sensitivity from utility. If layouts barely change, investigate whether the conditioning signal reaches the selected support before adding more caption steps. Do not scale the gated arms, the schedule, vLLM serving or reinforcement learning merely because caption loss falls.
 
+## Reproduce on one four-chip TPU host
+
+Use the same offline teacher cache, original pilot, LLaVA directory, locked manifests and monitored tmux pane as [the offline replay](textaware-offline.md). Set `PILOT`, `CACHE`, `TEACHER`, `DATA`, `CPU`, `OFFLINE`, `TRIALS_ROOT`, `STUDY_LOCK` and `MONITOR_PANE`. Keep the data and receipt directories private. Run the CPU preflight first. Every training and replay command must finish and pass its receipt check before continuing.
+
+```bash
+set -euo pipefail
+umask 077
+export PYTHONPATH="$PWD:$PWD/lookwhere" HF_HUB_OFFLINE=1
+cpu=(env SOFTWHERE_BACKEND=cpu TORCH_DEVICE_BACKEND_AUTOLOAD=0 TPU_VISIBLE_CHIPS="" OMP_NUM_THREADS=1 "$CPU")
+"${cpu[@]}" -m tools.check_textaware_region_input \
+    --pilot "$PILOT" --panels "$OFFLINE/private/locked" --root "$OFFLINE/private/ade" \
+    --captions "$DATA" --cache-dir "$CACHE" --lookwhere-checkpoint "$TEACHER" \
+    --output "$TRIALS_ROOT/fits" --preflight "$TRIALS_ROOT/preflight"
+tags=(LA42 LC42 LX42 LX43 LC43 LA43)
+for tag in "${tags[@]}"; do
+    bash tpu/run_textaware_regions.sh "$tag" fit 1
+    bash tpu/run_textaware_regions.sh "$tag" smoke 1
+    bash tpu/run_textaware_regions.sh "$tag" fit 128
+done
+for mode in color relation profile; do
+    for tag in "${tags[@]}"; do
+        bash tpu/run_textaware_regions.sh "$tag" "$mode" 128
+    done
+done
+```

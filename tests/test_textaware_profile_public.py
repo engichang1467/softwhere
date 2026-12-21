@@ -110,7 +110,9 @@ def test_cli_private_to_public_byte_match(tmp_path, monkeypatch, arm, seed, size
     names = ["hbm.png", "latency.png"] + (["roofline.png"] if roof else [])
     assert {p.name for p in output.iterdir()} == {*names, "summary.json", "chart.json"}
     legacy = tmp_path/"legacy"
-    fig.main([*args, "--output", str(legacy)])
+    # The legacy renderer inherits process styles. Compare against its standalone defaults.
+    with mpl.rc_context({k: v for k, v in mpl.rcParamsDefault.items() if k != "backend"}):
+        fig.main([*args, "--output", str(legacy)])
     assert {p.name for p in legacy.iterdir()} == {*names, "summary.json"}
     assert (legacy/"summary.json").read_bytes() == (output/"summary.json").read_bytes()
     for name in names:

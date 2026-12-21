@@ -1,0 +1,261 @@
+"""Synthetic saved-state replay only. No distributed launch or pretrained models."""
+from contextlib import contextmanager, nullcontext
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+
+import pytest
+import torch
+from torch import nn
+
+pytest.importorskip("datasets")
+pytest.importorskip("transformers")
+
+from textaware import data, model, pilot, train
+from textaware.config import QWEN3_REVISION
+from tools import profile_textaware as capture
+import wandb_xprof
+
+
+@pytest.fixture
+def work():
+    with TemporaryDirectory(dir=".") as folder:
+        yield Path(folder)
+
+
+def saved_optimizer(update):
+    state = {"step": torch.tensor(float(update)), "exp_avg": torch.zeros(1), "exp_avg_sq": torch.zeros(1)}
+    return {"param_groups": [{"lr": 0., "params": [0]}], "state": {0: state}}
+
+
+def bundle(work, arm, seed=42):
+    args = capture.parse_args(["--pilot-dir", str(work), "--output", str(work / "profiles"),
+                               "--data-dir", str(work), "--lookwhere-checkpoint",
+                               str(work / "lookwhere_dinov2.pt"), "--arm", arm, "--seed", str(seed)])
+    manifest = work / "blip_laion_cc_sbu_558k.json"
+    manifest.write_text("synthetic")
+    args.lookwhere_checkpoint.write_bytes(b"teacher")
+    ctx = SimpleNamespace(device=torch.device("cpu"), rank=0, world_size=4, enabled=False)
+    p = dict(seed=seed, device_type="cpu", world_size=4, manifest=capture._sha(manifest),
+             teacher=capture._sha(args.lookwhere_checkpoint), llm_revision=QWEN3_REVISION,
+             examples=35, batch_size=4, grad_acc_steps=8, effective_batch=32, distill_steps=3,
+             max_steps=5, max_seq_len=8, sites=72, maps=4, distance=2, variant="v10", aggregation="max",
+             lr=1e-4, weight_decay=0., warmup_ratio=.03, max_grad_norm=1.,
+             xattn_heads=8, xattn_head_dim=64, cross_attn_every_n_layers=4)
+    base = work / f"seed-{seed}"
+    base.mkdir()
+    (base / "protocol.json").write_text(json.dumps(dict(p, study_id="test")))
+    head = dict(weight=torch.ones(1, 1))
+    torch.save(dict(head=head, protocol=p, step=3, scheduler=dict(last_epoch=3, _last_lr=[0.]),
+                    optimizer=saved_optimizer(3)), base / "distill.pt")
+    torch.save(head, base / "selector.pt")
+    if arm == "S":
+        return args, ctx, base / "distill.pt"
+    run = base / f"seed-{seed}-{arm}"
+    run.mkdir()
+    mode, connector = pilot.ARMS[arm]
+    selector = capture._sha(base / "selector.pt")
+    a = train.parse_args(["--data-dir", "fake", "--arms", arm, "--lookwhere-checkpoint", "fake"])
+    settings = dict(vars(a), **p, fixed_padding=True, wandb_id=f"test-{arm}", head_digest=selector,
+                    arm=arm, selection_mode=mode, connector_type=connector)
+    (run / "config.json").write_text(json.dumps(dict(args=settings)))
+    schedule = {k: p[k] for k in ("seed", "world_size", "max_seq_len", "batch_size", "grad_acc_steps",
+                                  "lr", "weight_decay", "warmup_ratio", "max_grad_norm")}
+    schedule.update(updates=5, fixed_padding=True, dtype=str(train.get_amp_dtype(ctx.device)),
+                    diversity_loss_weight=0.)
+    path = run / "checkpoint_40.pt"
+    torch.save(dict(step=40, grad_acc_steps=8, schedule=schedule, lr_scheduler=dict(last_epoch=5, _last_lr=[0.]),
+                    optimizer=saved_optimizer(5),
+                    pilot=dict(arm=arm, seed=seed, selector_sha256=selector), llm_revision=QWEN3_REVISION,
+                    llm_model_name="Qwen/Qwen3-1.7B", resampler=dict(weight=torch.full((1, 1), 2.0)),
+                    xattn_blocks={}, media_marker_delta=torch.ones(1) if arm in "BD" else None), path)
+    return args, ctx, path
+
+
+class Student(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        self.head = nn.Linear(1, 1, bias=False)
+        self.teacher = nn.Identity().eval()
+
+    def forward(self, x):
+        assert self.training and not self.teacher.training
+        return self.head(x).mean()
+
+
+class Alignment(nn.Module):
+    image_token_id = 11
+
+    def __init__(self, config):
+        super().__init__()
+        self.config = config
+        self.language_model = nn.Identity()
+        self.language_model.gradient_checkpointing_enable = self.set_gc
+        self.xattn_blocks = nn.ModuleList()
+        self.resampler = nn.Linear(1, 1, bias=False)
+        self.media_marker_delta = nn.Parameter(torch.zeros(1)) if config.connector_type == "gated" else None
+
+    def setup_tokenizer(self, tokenizer):
+        assert tokenizer.pad_token_id == 0
+
+    def set_gc(self, gradient_checkpointing_kwargs):
+        assert gradient_checkpointing_kwargs == {"use_reentrant": False}
+        self.checkpointing = True
+
+    def configure_trainable_parameters(self):
+        return list(self.parameters())
+
+    def forward(self, pixel_values, input_ids, use_cache, **kwargs):
+        assert self.training and self.checkpointing and not use_cache
+        assert input_ids.shape == (1, 8)
+        ce = self.resampler(pixel_values).mean()
+        if self.media_marker_delta is not None:
+            ce = ce + self.media_marker_delta.sum()
+        return SimpleNamespace(loss=ce, spatial_kl=ce * 2, diversity_loss=ce * 9)
+
+
+def example(i):
+    return dict(pixel_values=torch.tensor([i + 1.]), input_ids=torch.tensor([11, 9, 1]),
+                labels=torch.tensor([-100, -100, 1]), question_mask=torch.tensor([False, True, False]),
+                attention_mask=torch.ones(3, dtype=torch.long))
+
+
+@pytest.mark.parametrize("arm", list("SABCD"))
+def test_replay_with_no_update(arm, work, monkeypatch):
+    args, ctx, path = bundle(work, arm, seed=43)
+    digest = capture._sha(path)
+    monkeypatch.setattr(pilot, "Images", lambda _: [example(i)["pixel_values"] for i in range(35)])
+    monkeypatch.setattr(pilot, "SpatialDistiller", Student)
+    monkeypatch.setattr(model, "TextAwareForConditionalGeneration", Alignment)
+    monkeypatch.setattr(data, "FlamingoProcessor",
+                        lambda _: SimpleNamespace(tokenizer=SimpleNamespace(pad_token_id=0)))
+
+    def dataset(processor, root, length):
+        assert processor.question_aware and length == 9
+        return [example(i) for i in range(35)]
+
+    monkeypatch.setattr(data, "AlignmentDataset", dataset)
+    seen = []
+    grads = []
+
+    class Capture(nullcontext):
+        def __init__(self, device, label, n, **kwargs):
+            super().__init__(self)
+            assert n == 8 and kwargs["start_step"] == 3 and kwargs["active_steps"] == 5
+            assert kwargs["profile_dir"] == args.output / "rank-0"
+
+        @contextmanager
+        def step_context(self, i, label):
+            assert label == f"textaware_{arm}_r0"
+            seen.append(i)
+            yield
+
+    monkeypatch.setattr(wandb_xprof, "XProfCapture", Capture)
+    monkeypatch.setattr(torch.optim, "AdamW", lambda *a, **kw: pytest.fail("Unexpected optimizer"))
+    raw, batches, info = capture._prepare(args, ctx)
+    p = raw.head.weight if arm == "S" else raw.resampler.weight
+    assert p.item() == (1 if arm == "S" else 2)
+    p.register_hook(lambda grad: grads.append(grad.item()))
+    before = [t.detach().clone() for t in raw.parameters()]
+    capture._capture(raw, batches, info, args.output, ctx)
+    assert seen == [3, 4, 5, 6, 7]
+    order = train.epoch_indices(35, 0, 0, 4, 43)[:8]
+    assert grads == [(i + 1)*(1 if arm == "S" else 3)/8 for i in order]
+    assert all(t.grad is None and torch.equal(t, old) for t, old in zip(raw.parameters(), before, strict=True))
+    assert capture._sha(path) == digest == info["checkpoint_sha256"] and not args.output.exists()
+
+
+@pytest.mark.parametrize("fault", [
+    "absent", "distill", "selector", "manifest", "teacher", "seed", "arm", "identity",
+    "revision", "step", "scheduler", "precision", "padding", "pin", "nan", "moments",
+])
+def test_fail_closed(work, fault):
+    args, ctx, path = bundle(work, "D")
+    base = work / "seed-42"
+    if fault == "absent":
+        path.unlink()
+    elif fault == "pin":
+        args.checkpoint_sha256 = "f"*64
+    elif fault == "distill":
+        state, _ = capture._read_state(base / "distill.pt")
+        state["scheduler"]["last_epoch"] -= 1
+        torch.save(state, base / "distill.pt")
+    elif fault in ("selector", "nan"):
+        t = torch.zeros(1, 1)
+        if fault == "nan":
+            t.fill_(float("nan"))
+        torch.save({"weight": t}, base / "selector.pt")
+    elif fault in ("manifest", "teacher"):
+        f = args.lookwhere_checkpoint if fault == "teacher" else work / "blip_laion_cc_sbu_558k.json"
+        f.write_bytes(b"changed")
+    else:
+        state, _ = capture._read_state(path)
+        if fault == "arm":
+            state["pilot"]["arm"] = "B"
+        elif fault == "seed":
+            state["pilot"]["seed"] = 43
+        elif fault == "identity":
+            state["pilot"]["selector_sha256"] = "a"*64
+        elif fault == "revision":
+            state["llm_revision"] = "abc"
+        elif fault == "step":
+            state["step"] -= 1
+        elif fault == "scheduler":
+            state["lr_scheduler"]["last_epoch"] -= 1
+        elif fault == "moments":
+            del state["optimizer"]["state"][0]["exp_avg_sq"]
+        elif fault == "precision":
+            state["schedule"]["dtype"] = "other"
+        elif fault == "padding":
+            state["schedule"]["fixed_padding"] = False
+        torch.save(state, path)
+    with pytest.raises(ValueError):
+        capture._checkpoint(args, ctx)
+    assert not args.output.exists()
+
+
+def test_disjoint_ranks_and_active_one(work):
+    args, ctx, _ = bundle(work, "S")
+    args.active = 1
+    info = capture._checkpoint(args, ctx)[-1]
+    dataset = torch.arange(35)
+    ids = [capture._batches(dataset, info, r, ctx.device, None, None) for r in range(4)]
+    assert all(len(v) == 4 for v in ids)
+    assert len({int(x.item()) for v in ids for x in v}) == 16
+    args.active = 5
+    args.warmup = 4
+    with pytest.raises(ValueError, match="window"):
+        capture._checkpoint(args, ctx)
+
+
+@pytest.mark.parametrize("fault", [None, "missing", "duplicate", "wrong_rank", "incomplete", "truncated"])
+def test_seal_requires_four_complete_windows(work, fault):
+    info = dict(arm="D", warmup=3, active=5 if fault == "incomplete" else 1)
+    for rank in range(4):
+        folder = work / f"rank-{rank}"
+        folder.mkdir()
+        i = 0 if fault == "wrong_rank" and rank == 3 else rank
+        events = [dict(name="process_name", pid=10, args=dict(name="/device:TPU:0")),
+                  dict(pid=10, name="private-op", ph="X", ts=2, dur=1),
+                  dict(name=f"textaware_D_r{i}#3", ph="X", cat="user_annotation", ts=0, dur=10+rank)]
+        trace = dict(traceEvents=events, truncated=(fault == "truncated" and rank == 1))
+        (folder / "private.pt.trace.json").write_text(json.dumps(trace))
+        if not (fault == "missing" and rank == 3):
+            (folder / "private.xplane.pb").write_bytes(bytes([0 if fault == "duplicate" else rank]))
+    if fault:
+        with pytest.raises(ValueError):
+            capture._seal(work, info)
+        assert not (work / "capture.json").exists()
+    else:
+        result = capture._seal(work, info)
+        assert len(result["ranks"]) == 4
+        receipt = (work / "capture.json").read_text()
+        assert json.loads(receipt) == result and "private" not in receipt and str(work.resolve()) not in receipt
+
+
+def test_stack_does_not_cast_or_broadcast():
+    expected = dict(marker=torch.ones(1, 2))
+    for t in (torch.ones(2), torch.ones(1, 2).half(), torch.full((1, 2), float("nan"))):
+        with pytest.raises(ValueError, match="tensor"):
+            capture._verify_stack(expected, dict(marker=t))

@@ -14,12 +14,14 @@ from torch import nn
 from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.utils.data import DataLoader, Dataset
 
-from textaware.train import build_lr_scheduler, build_model_config, epoch_indices, run_alignment
+from textaware.train import (
+    build_lr_scheduler, build_model_config, check_pilot_update, epoch_indices, run_alignment, trim_metrics,
+)
 from textaware.vision import spatial_scores, student_head
 from device_utils import all_reduce_sum, load_state_dict_cpu, save_checkpoint_cpu, seed_all
 from modeling import Selector
 from softwhere_experiment_utils import DEFAULT_HIGH_RES, image_transform
-from wandb_xprof import StepPerfTracker, init_wandb_run
+from wandb_xprof import StepPerfTracker, init_wandb_run, private_wandb_session
 
 
 ARMS = {
@@ -89,21 +91,31 @@ def distill(args, ctx, dataset, folder, protocol, study_id):
         state = load_state_dict_cpu(checkpoint)
         if state["protocol"] != protocol:
             raise ValueError("Incompatible distillation checkpoint")
+        check_pilot_update(state["optimizer"], state["scheduler"], state["step"])
         raw.head.load_state_dict(state["head"])
         optimizer.load_state_dict(state["optimizer"])
         scheduler.load_state_dict(state["scheduler"])
         step = state["step"]
+        if step > args.distill_steps:
+            raise ValueError("Invalid distillation optimizer boundary")
+
+    limit = min(args.distill_steps, args.distill_stop_after_updates or args.distill_steps)
+    metrics = folder / "distill.jsonl"
+    if ctx.is_main:
+        trim_metrics(metrics, step)
 
     per_rank = args.batch_size // ctx.world_size
     batches = len(dataset) // args.batch_size
     running = torch.zeros((), device=ctx.device)
     micro = step * args.grad_acc_steps
-    with init_wandb_run(name=folder.name + "-distill", device=ctx.device, job_type="textaware-distill",
-                        project=args.wandb_project, mode=args.wandb_mode, enabled=ctx.is_main,
-                        config=protocol, run_id=f"{study_id}-distill", resume="allow") as run:
+    with private_wandb_session(), init_wandb_run(
+        name=folder.name + "-distill", device=ctx.device, job_type="textaware-distill",
+        project=args.wandb_project, mode=args.wandb_mode, enabled=ctx.is_main and args.wandb_mode != "disabled",
+        config=protocol, run_id=f"{study_id}-distill", resume="allow",
+    ) as run:
         perf = StepPerfTracker(ctx.device)
         perf.start_step()
-        while step < args.distill_steps:
+        while step < limit:
             epoch, skip = divmod(micro, batches)
             order = epoch_indices(len(dataset), epoch, ctx.rank, ctx.world_size, args.seed)
             loader = DataLoader(dataset, sampler=order[skip * per_rank:batches * per_rank],
@@ -124,21 +136,26 @@ def distill(args, ctx, dataset, folder, protocol, study_id):
                 metric = all_reduce_sum(running) / ctx.world_size
                 timing = perf.end_step(step - 1, args.batch_size * args.grad_acc_steps)
                 if ctx.is_main:
-                    print(f"distill step {step} spatial KL {metric.item():.6f}", flush=True)
+                    log = {"train/step": step, "train/spatial_kl": metric.item(), **timing}
+                    with metrics.open("a") as stream:
+                        stream.write(json.dumps(log) + "\n")
+                    print(f"distill step {step} spatial KL {log['train/spatial_kl']:.6f}", flush=True)
                     if run is not None:
-                        run.log({"train/step": step, "train/spatial_kl": metric.item(), **timing})
-                    if step % args.save_steps == 0 or step == args.distill_steps:
+                        run.log(log)
+                    if step % args.save_steps == 0 or step == limit:
                         atomic_save({"protocol": protocol, "step": step, "head": raw.head.state_dict(),
                                      "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict()},
                                     checkpoint)
                 running.zero_()
                 perf.start_step()
-                if step == args.distill_steps:
+                if step == limit:
                     break
         perf.stop()
-    if ctx.is_main:
+    complete = step == args.distill_steps
+    if ctx.is_main and complete:
         atomic_save(raw.head.state_dict(), folder / "selector.pt")
     barrier(ctx)
+    return complete
 
 
 def run_pilot(args, ctx):
@@ -168,24 +185,30 @@ def run_pilot(args, ctx):
     if ctx.is_main:
         folder.mkdir(parents=True, exist_ok=True)
         if not record.exists():
-            record.write_text(json.dumps({"study_id": uuid.uuid4().hex, **protocol}, indent=2))
+            temp = record.with_suffix(".json.tmp")
+            temp.write_text(json.dumps({"study_id": uuid.uuid4().hex, **protocol}, indent=2))
+            temp.replace(record)
     barrier(ctx)
     stored = json.loads(record.read_text())
     study_id = stored.pop("study_id")
     if stored != protocol:
         raise ValueError("Pilot protocol changed. Use a separate output directory.")
     if not head.exists():
-        distill(args, ctx, dataset, folder, protocol, study_id)
+        if not distill(args, ctx, dataset, folder, protocol, study_id):
+            return
     if not (folder / "distill.pt").exists():
         raise ValueError("Missing shared distillation checkpoint")
     saved = load_state_dict_cpu(folder / "distill.pt")
     weights = load_state_dict_cpu(head)
+    check_pilot_update(saved["optimizer"], saved["scheduler"], saved["step"])
     if (saved["protocol"] != protocol or saved["step"] != args.distill_steps
             or saved["head"].keys() != weights.keys()
-            or any(not torch.equal(t, weights[k]) for k, t in saved["head"].items())):
+            or any(t.dtype != weights[k].dtype or not torch.equal(t, weights[k])
+                   for k, t in saved["head"].items())):
         raise ValueError("Selector does not match completed distillation")
     head_digest = digest(head)
-    for arm in ARMS:
+    # Canonical execution order for the requested subset, counterbalanced by seed.
+    for arm in (ARMS if args.seed == 42 else reversed(ARMS)):
         if arm not in args.arms:
             continue
         mode, connector = ARMS[arm]
@@ -199,7 +222,7 @@ def run_pilot(args, ctx):
 
 
 def check_answer_path(model, batch, ctx):
-    """After the first update, isolate answer gradients from spatial supervision."""
+    """After an optimizer update, isolate answer gradients from spatial supervision."""
     from device_utils import amp_autocast
 
     model.eval()
@@ -226,10 +249,16 @@ def check_answer_path(model, batch, ctx):
         else:
             with torch.no_grad(), amp_autocast(ctx.device):
                 ids = batch["input_ids"]
-                changed = torch.where(batch["question_mask"], (ids + 1) % model.get_input_embeddings().num_embeddings, ids)
-                changed = torch.where(changed == model.image_token_id, ids, changed)
+                vocab = model.get_input_embeddings().num_embeddings
+                replacement = (ids + 1) % vocab
+                replacement = torch.where(replacement == model.image_token_id, (ids + 2) % vocab, replacement)
+                changed = torch.where(batch["question_mask"], replacement, ids)
+                passed &= (changed != ids).any(dim=1).all()
+                # Release the answer logits before the second full-vocabulary forward.
+                sites = result.patch_indices
+                del result
                 other = model(**{**batch, "input_ids": changed}, use_cache=False)
-                passed &= (result.patch_indices == other.patch_indices).all()
+                passed &= (sites == other.patch_indices).all()
         if all_reduce_sum(passed.int()).item() != ctx.world_size:
             raise RuntimeError("Controlled answer gradient, gate or image-only invariance check failed")
         return metrics

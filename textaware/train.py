@@ -11,6 +11,7 @@ import argparse
 import json
 import math
 import uuid
+from contextlib import nullcontext
 from functools import partial
 from pathlib import Path
 
@@ -31,7 +32,7 @@ from device_utils import (
     save_checkpoint_cpu,
     seed_all,
 )
-from wandb_xprof import StepPerfTracker, init_wandb_run
+from wandb_xprof import StepPerfTracker, init_wandb_run, private_wandb_session
 
 
 def parse_args(argv=None):
@@ -47,9 +48,18 @@ def parse_args(argv=None):
     p.add_argument("--lookwhere-checkpoint", help="Use sparse DINOv2 from lookwhere_dinov2.pt")
     p.add_argument("--selector-head", help="Optional pretrained TokenLearner SR head state dict")
     pilot = p.add_mutually_exclusive_group()
-    pilot.add_argument("--arms", nargs="+", choices=list("ABCD"), help="Shared distillation then these arms")
+    pilot.add_argument("--arms", nargs="+", choices=list("ABCD"),
+                       help="Shared distillation then selected arms in ACBD (seed 42) or DBCA (seed 43) order")
     pilot.add_argument("--distill-only", action="store_true", help="Prepare the shared selector and stop")
     p.add_argument("--distill-steps", type=int, default=600)
+    p.add_argument("--distill-stop-after-updates", type=int,
+                   help="Pause at this absolute distillation update without shortening --distill-steps")
+    p.add_argument("--stop-after-updates", type=int,
+                   help="Pause each alignment arm at this absolute update without shortening --max-steps")
+    p.add_argument("--fixed-padding", action="store_true",
+                   help="Right-pad alignment text to --max-seq-len and reject overlength examples")
+    p.add_argument("--check-answer-every", type=int,
+                   help="Check the answer-only gradient after update 1 and each Nth pilot alignment update")
     # Resampler
     p.add_argument("--selection-mode", choices=("image_only", "question_aware"), default="image_only")
     p.add_argument("--resampler", choices=("softwhere", "perceiver"), default="softwhere")
@@ -83,6 +93,18 @@ def parse_args(argv=None):
     args = p.parse_args(argv)
     if min(args.epochs, args.batch_size, args.grad_acc_steps, args.save_steps) < 1 or args.max_steps < 0:
         p.error("Epochs, batch size, accumulation and save interval must be positive. The step cap cannot be negative.")
+    if any(n is not None and n < 1 for n in (
+        args.stop_after_updates, args.distill_stop_after_updates, args.check_answer_every
+    )):
+        p.error("Stop updates and answer check intervals must be positive")
+    if args.fixed_padding and args.max_seq_len < 1:
+        p.error("--fixed-padding requires a positive --max-seq-len")
+    if args.distill_stop_after_updates and not (args.arms or args.distill_only):
+        p.error("--distill-stop-after-updates requires --distill-only or --arms")
+    if args.check_answer_every and not args.arms:
+        p.error("--check-answer-every requires --arms")
+    if args.stop_after_updates and args.distill_only:
+        p.error("Use --distill-stop-after-updates with --distill-only")
     if args.diversity_loss_weight is None:
         args.diversity_loss_weight = 0.0 if args.lookwhere_checkpoint else 0.1
     args.arm = None
@@ -125,11 +147,70 @@ def build_model_config(args):
     )
 
 
+def _fixed_collate(items, *, pad_token_id, length):
+    """Keep the usual image stack and right-pad only the collated text fields."""
+    from textaware.data import collate_fn
+
+    if pad_token_id is None:
+        raise ValueError("A tokenizer pad token is required for --fixed-padding")
+    batch = collate_fn(items, pad_token_id=pad_token_id)
+    shape = batch["input_ids"].shape
+    if shape[1] > length:
+        raise ValueError("Text exceeds --max-seq-len with --fixed-padding")
+    for name, fill in (("input_ids", pad_token_id), ("attention_mask", 0),
+                       ("labels", -100), ("question_mask", False)):
+        if name in batch:
+            if batch[name].shape != shape:
+                raise ValueError(f"Misaligned {name} in alignment batch")
+            batch[name] = torch.nn.functional.pad(batch[name], (0, length - shape[1]), value=fill)
+    attention = batch["attention_mask"]
+    used = attention.eq(1)
+    if (not (used | attention.eq(0)).all() or (used[:, 1:] & ~used[:, :-1]).any()
+            or ((batch["input_ids"] != pad_token_id) & ~used).any()
+            or (batch["labels"].ne(-100) & ~used).any()):
+        raise ValueError("Expected valid, right-padded alignment text")
+    if "question_mask" in batch:
+        question = batch["question_mask"]
+        if question.dtype != torch.bool or (question & (~used | batch["labels"].ne(-100))).any():
+            raise ValueError("Question mask overlaps padding or answer supervision")
+    return batch
+
+
+def check_pilot_update(optimizer, scheduler, update):
+    """Validate the CPU checkpoint before AdamW can silently initialize a missing moment."""
+    groups, states = optimizer["param_groups"], optimizer["state"]
+    params = [index for group in groups for index in group["params"]]
+    if (type(update) is not int or update < 1 or scheduler["last_epoch"] != update
+            or [group["lr"] for group in groups] != scheduler["_last_lr"]
+            or not params or len(states) != len(params) or set(states) != set(params)):
+        raise ValueError("Inconsistent pilot optimizer or scheduler boundary")
+    for state in states.values():
+        if state.get("step") != update or "exp_avg" not in state or "exp_avg_sq" not in state:
+            raise ValueError("Incomplete pilot AdamW state")
+
+
+def trim_metrics(path, committed):
+    """Discard the uncheckpointed suffix, including any torn final record."""
+    if not path.exists():
+        return
+    lines = path.read_text().splitlines(keepends=True)
+    keep = []
+    for line in lines:
+        if not line.endswith("\n") or json.loads(line)["train/step"] > committed:
+            break
+        keep.append(line)
+    if len(keep) != len(lines):
+        temp = path.with_suffix(".jsonl.tmp")
+        temp.write_text("".join(keep))
+        temp.replace(path)
+
+
 def _unwrap(model):
     return model.module if isinstance(model, DDP) else model
 
 
-def save_trainable(path, model, optimizer, lr_scheduler, step: int, *, scaler=None, grad_acc_steps=None) -> None:
+def save_trainable(path, model, optimizer, lr_scheduler, step: int, *,
+                   scaler=None, grad_acc_steps=None, schedule=None) -> None:
     """Publish a complete optimizer boundary without exposing partial files."""
     if grad_acc_steps is not None and step % grad_acc_steps:
         raise ValueError("Save only at a complete optimizer boundary")
@@ -140,6 +221,7 @@ def save_trainable(path, model, optimizer, lr_scheduler, step: int, *, scaler=No
         {
             "step": step,
             "grad_acc_steps": grad_acc_steps,
+            **({"schedule": schedule} if schedule is not None else {}),
             "scaler": scaler.state_dict() if scaler is not None else None,
             "pilot": getattr(raw, "pilot", None),
             "llm_model_name": raw.config.llm_model_name,
@@ -250,14 +332,17 @@ def run_alignment(args, dist_ctx):
     if args.arm:
         processor.question_aware = True  # Validate identical question spans in every arm.
     model.setup_tokenizer(processor.tokenizer)  # registers <image>, resizes embeddings
-    trainable = model.configure_trainable_parameters()
+    if args.fixed_padding and processor.tokenizer.pad_token_id in (None, model.image_token_id):
+        raise ValueError("Fixed padding requires a pad token distinct from the image marker")
 
     model.to(device)
     if not model_config.lookwhere_checkpoint:
         model.vision_encoder.to(dtype=compute_dtype)
     model.language_model.to(dtype=compute_dtype)
-    model.language_model.gradient_checkpointing_enable(
-        gradient_checkpointing_kwargs={"use_reentrant": False}
+    # A device transfer can replace Parameter objects. Track the final optimizer leaves.
+    trainable = model.configure_trainable_parameters()
+    model.language_model.activation_checkpointing_enable(
+        activation_checkpointing_kwargs={"use_reentrant": False}
     )
     if dist_ctx.is_main:
         n_train = sum(p.numel() for p in trainable)
@@ -269,7 +354,8 @@ def run_alignment(args, dist_ctx):
     if dist_ctx.enabled:
         model = DDP(model, device_ids=[dist_ctx.local_rank] if device.type == "cuda" else None)
 
-    dataset = AlignmentDataset(processor, args.data_dir, args.max_seq_len)
+    # The dataset truncates at its limit. One extra token makes overflow observable.
+    dataset = AlignmentDataset(processor, args.data_dir, args.max_seq_len + int(args.fixed_padding))
     steps_per_epoch = math.ceil(math.ceil(len(dataset) / dist_ctx.world_size) / per_rank_bs)
     total_opt_steps = args.epochs * steps_per_epoch // args.grad_acc_steps
     if args.arm:
@@ -285,50 +371,72 @@ def run_alignment(args, dist_ctx):
     lr_scheduler = build_lr_scheduler(optimizer, total_opt_steps, args.warmup_ratio, args.lr)
     scaler = make_grad_scaler(device)
 
+    # The pause is an execution boundary only. The scheduler retains its entire horizon.
+    limit = min(total_opt_steps, args.stop_after_updates or total_opt_steps)
+    schedule = {
+        "updates": total_opt_steps, "max_seq_len": args.max_seq_len, "fixed_padding": args.fixed_padding,
+        "dtype": str(compute_dtype), "seed": args.seed, "world_size": dist_ctx.world_size,
+        "batch_size": args.batch_size, "grad_acc_steps": args.grad_acc_steps,
+        "lr": args.lr, "weight_decay": args.weight_decay, "warmup_ratio": args.warmup_ratio,
+        "max_grad_norm": args.max_grad_norm, "diversity_loss_weight": args.diversity_loss_weight,
+    }
+    pinned_schedule = schedule if args.fixed_padding or args.stop_after_updates else None
     step = 0  # micro-steps completed
     ckpt_path = latest_checkpoint(run_dir) if args.resume else None
     if ckpt_path is not None:
         ckpt = load_state_dict_cpu(ckpt_path)
         step = ckpt["step"]
-        if (ckpt.get("grad_acc_steps") not in (None, args.grad_acc_steps)
+        if (type(step) is not int or ckpt.get("grad_acc_steps") not in (None, args.grad_acc_steps)
                 or step < 0 or step % args.grad_acc_steps or step > total_opt_steps * args.grad_acc_steps):
             raise ValueError("Checkpoint must be on an optimizer boundary in the requested schedule")
+        if "schedule" in ckpt:
+            if ckpt["schedule"] != schedule:
+                raise ValueError("Alignment checkpoint schedule, precision or padding changed")
+            pinned_schedule = schedule
+        elif args.fixed_padding:
+            raise ValueError("Cannot switch an existing dynamic checkpoint to fixed padding")
+        if args.arm:
+            if ckpt_path.name != f"checkpoint_{step}.pt":
+                raise ValueError("Pilot checkpoint filename and microbatch count disagree")
+            check_pilot_update(ckpt["optimizer"], ckpt["lr_scheduler"], step // args.grad_acc_steps)
         load_trainable(model, ckpt)
         optimizer.load_state_dict(ckpt["optimizer"])
         lr_scheduler.load_state_dict(ckpt["lr_scheduler"])
+        if pinned_schedule and lr_scheduler.last_epoch != step // args.grad_acc_steps:
+            raise ValueError("Checkpoint scheduler and optimizer boundary disagree")
         if scaler.is_enabled() and ckpt.get("scaler"):
             scaler.load_state_dict(ckpt["scaler"])
         if dist_ctx.is_main:
             print(f"resumed {ckpt_path} at micro-step {step}")
 
-    if step == total_opt_steps * args.grad_acc_steps:
-        return
     metrics_path = run_dir / "metrics.jsonl"
     if args.arm and dist_ctx.is_main:
-        # A crash may leave metrics beyond the most recent optimizer checkpoint.
-        if metrics_path.exists():
-            committed = step // args.grad_acc_steps
-            lines = metrics_path.read_text().splitlines(keepends=True)
-            metrics_path.write_text("".join(lines[:committed]))
+        trim_metrics(metrics_path, step // args.grad_acc_steps)
+    if step >= limit * args.grad_acc_steps:
+        return
     # Validate a resumed checkpoint before replacing the original run metadata.
     if dist_ctx.is_main:
-        (run_dir / "config.json").write_text(
-            json.dumps(run_config, indent=2, default=str)
-        )
+        temp = run_dir / "config.json.tmp"
+        temp.write_text(json.dumps(run_config, indent=2, default=str))
+        temp.replace(run_dir / "config.json")
     collate = partial(collate_fn, pad_token_id=processor.tokenizer.pad_token_id)
+    if args.fixed_padding:
+        collate = partial(_fixed_collate, pad_token_id=processor.tokenizer.pad_token_id, length=args.max_seq_len)
     model.train()
     acc = {k: torch.zeros((), device=device) for k in (
         "loss", "ce_loss", "diversity_loss", "spatial_kl", "text_length", "decoder_length"
     )}
 
-    with init_wandb_run(
+    # Keep local paths and CLI arguments out of pilot telemetry.
+    telemetry = {**raw.pilot, **schedule} if args.arm else {**vars(args), **model_config.to_dict()}
+    with (private_wandb_session() if args.arm else nullcontext()), init_wandb_run(
         name=run_id,
         job_type=f"textaware-{args.arm}" if args.arm else "textaware-align",
         device=device,
-        config={**vars(args), **model_config.to_dict()},
+        config=telemetry,
         project=args.wandb_project,
         mode=args.wandb_mode,
-        enabled=dist_ctx.is_main,
+        enabled=dist_ctx.is_main and args.wandb_mode != "disabled",
         run_id=getattr(args, "wandb_id", run_id),
         resume="allow",
     ) as run:
@@ -337,7 +445,7 @@ def run_alignment(args, dist_ctx):
             torch.accelerator.reset_peak_memory_stats(device)
         perf = StepPerfTracker(device)
         perf.start_step()
-        first_update = step // args.grad_acc_steps + 1
+        first_update = 1 if args.check_answer_every else step // args.grad_acc_steps + 1
         for epoch in range(step // steps_per_epoch, args.epochs):
             indices = epoch_indices(len(dataset), epoch, dist_ctx.rank, dist_ctx.world_size, args.seed)
             if args.arm:
@@ -358,7 +466,7 @@ def run_alignment(args, dist_ctx):
                     valid = (batch["question_mask"].any(dim=1)
                              & (batch["input_ids"] == raw.image_token_id).sum(1).eq(1)
                              & batch["labels"].ne(-100).any(dim=1))
-                    if all_reduce_sum(valid.int().sum()).item() != args.batch_size:
+                    if all_reduce_sum(valid.sum(dtype=torch.int32)).item() != args.batch_size:
                         raise ValueError("Every pilot example needs one image, a question and a valid answer")
                 with amp_autocast(device):
                     out = model(**batch, use_cache=False)
@@ -390,7 +498,8 @@ def run_alignment(args, dist_ctx):
 
                 diagnostics = perf.end_step(opt_step - 1, args.batch_size * args.grad_acc_steps)
                 if args.arm:
-                    if opt_step == first_update:
+                    periodic = args.check_answer_every and opt_step % args.check_answer_every == 0
+                    if opt_step == first_update or periodic:
                         from textaware.pilot import check_answer_path
                         diagnostics.update(check_answer_path(raw, batch, dist_ctx))
                     reduced = all_reduce_sum(torch.stack(list(acc.values()))) / dist_ctx.world_size
@@ -415,15 +524,15 @@ def run_alignment(args, dist_ctx):
                     if run is not None:
                         run.log(log)
                     print(f"epoch {epoch} step {opt_step} loss {log['train/loss']:.4f}", flush=True)
-                    if opt_step % args.save_steps == 0 and opt_step != total_opt_steps:
+                    if opt_step % args.save_steps == 0 and opt_step != limit:
                         save_trainable(run_dir / f"checkpoint_{step}.pt", model, optimizer, lr_scheduler, step,
-                                       scaler=scaler, grad_acc_steps=args.grad_acc_steps)
+                                       scaler=scaler, grad_acc_steps=args.grad_acc_steps, schedule=pinned_schedule)
                 for v in acc.values():
                     v.zero_()
                 perf.start_step()
                 # The schedule counts complete updates, even when accumulation
                 # spans epochs. Do not consume an unsaved partial final window.
-                if opt_step >= total_opt_steps:
+                if opt_step >= limit:
                     done = True
                     break
             if done:
@@ -432,7 +541,7 @@ def run_alignment(args, dist_ctx):
         perf.stop()
         if dist_ctx.is_main:
             save_trainable(run_dir / f"checkpoint_{step}.pt", model, optimizer, lr_scheduler, step,
-                           scaler=scaler, grad_acc_steps=args.grad_acc_steps)
+                           scaler=scaler, grad_acc_steps=args.grad_acc_steps, schedule=pinned_schedule)
             print(f"saved {run_dir / f'checkpoint_{step}.pt'}")
 
 

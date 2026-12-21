@@ -6,7 +6,7 @@ import pytest
 
 from lookwhere import dense_credit_readback as rb
 from lookwhere.dense_credit_protocol import WEIGHT
-from test_dense_credit_readback import Artifact, job, sha, write
+from test_dense_credit_readback import Artifact, confirm, job, sha, write
 
 
 def _seal(root, done):
@@ -78,6 +78,7 @@ def test_weight_receipt(tmp_path, monkeypatch, arm):
 
 def test_live_readback_keeps_legacy_scope(tmp_path, monkeypatch):
     root, _, _ = _job(tmp_path, monkeypatch, "live_exchange", study="pr55")
+    confirm(root)
     assert rb.verify(root, tmp_path / "downloads")["history_rows"] == 568
 
 

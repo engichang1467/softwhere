@@ -1,0 +1,16 @@
+stage,subset,attempt,decision,interpretation
+setup,CPU input checks,Initial attempts,Excluded,The initial dependency and file checks did not pass. The isolated setup and regular-file checks passed before fitting.
+data,LLaVA-Pretrain,13 of 558128 records,Quarantined,The answer spans were invalid. The same accepted manifest of 558115 records was used for both seeds.
+data,LLaVA-Pretrain,4745 extra identical-image occurrences,Included and disclosed,Repeated image bytes remain in the training distribution. No independent test is inferred.
+recovery,"S, A, C, B and D",Boundary after first optimizer update,Included,"A deliberate stop and recovery per run tested scheduler, optimizer and input state. Count update one once."
+profiles,Selectors,Inconsistent lifetime counters,Restricted,An allocator lifetime counter below its short capture peak is retained as raw evidence. The inconsistent lifetime estimate is unavailable.
+profiles,A42,Initial five active microbatches,Excluded,The profiler worker failed during shutdown. Keep the training checkpoint and exclude this profile.
+profiles,A42,Two active microbatches,Excluded,A shortened retry also failed. The final profiler synchronizes all ranks after capture while the primary worker seals the traces.
+profiles,All,Kineto correlation warning,Restricted,The replay does not establish complete per-operator attribution. Use rank-local markers and XProf aggregates only.
+tracking,W&B,Initial short histories,Retried,The same run identities were queried again and checked against training history and downloaded artifact payloads.
+reporting,B42,CPU HBM re-render,Investigated,Recomputing the sampled memory curve did not reproduce the PNG exactly. Original charts remain intact. Repeated conversions are reported separately.
+reporting,Reporting worker,W&B configuration check,Retried,"The first environment check failed. After restoring access, the worker read back the existing run and both artifacts without a replacement training job."
+measurement,Training,Backup traffic during pilot,Included and disclosed,Timing includes overlapping backup traffic. This study does not isolate the additional contention.
+scope,All,Generalization and deployment,Outside scope,"No localized VQA, swapped grounded query pairs, ADE20K, COCO-Stuff or serving latency measurement was used. No default changed."
+reporting,Combined run table,First report check,Reconciled,Training rows were grouped by seed and evidence rows by execution order. All ten identities and durations were checked by unique seed and arm key. Measurements are unchanged.
+backup,Read-only W&B export,Initial catalog pass,Retried,The new reporting host lacked a private run receipts directory. After creating it the exporter found all eight new runs and 112 artifact members. No additional W&B training run was started.

@@ -17,6 +17,7 @@ from tempfile import TemporaryDirectory
 
 from .dense_credit_profile import profile_figures
 from .dense_credit_protocol import protocol, select_study
+from .dense_tile_contract import TILE
 from .dense_credit_public import PINS
 from .dense_credit_readback import _file, _local, _sha
 
@@ -42,18 +43,20 @@ def _remember(seen, key, value):
     pool.add(value)
 
 
-def _prepare(checks, seed, arm, seen, *, live=False, weight=False, retention=False):
+def _prepare(checks, seed, arm, seen, *, live=False, weight=False, retention=False, tile=False):
     tag = f"{arm}{seed}"
-    series = protocol(live, weight, retention).series
+    series = TILE.series if tile else protocol(live, weight, retention).series
     root = Path("personal") / f"{series}-{tag}" / f"credit-{seed}"
-    identity = dict(seed=seed, arm=arm, role=arm if arm in ("smoke", "targets") else "train")
+    role = arm if arm in ("smoke", "targets") else ("score" if tile else "train")
+    identity = dict(seed=seed, arm=arm, role=role)
+    steps = (7 if arm == "smoke" else 1) if tile else (10 if arm == "smoke" else 568)
     _require(root.with_suffix(".status").is_file() and (root.parent / "confirmed.sha256").is_file(),
              "Missing launcher confirmation")
     done, _, sources = _local(root)
     cfg = done["config"]
     _require(cfg["commit"] == PINS[series] and cfg.get("study", "pr54") == series
               and all(cfg[k] == v for k, v in identity.items())
-             and cfg["steps"] == (10 if arm == "smoke" else 568), "Wrong measured job")
+             and cfg["steps"] == steps, "Wrong measured job")
     _remember(seen, "run", done["run_id"])
     capture = _file(checks, checks / tag / "capture.json").read_bytes()
     readback = _file(checks, checks / tag / "readback.json").read_bytes()
@@ -119,14 +122,15 @@ def _verify(row, reference, index, report, plots, seen):
                 monitor_metrics_sha256=_digest(report["monitor"]), figures=figures)
 
 
-def audit(checks: Path, output: Path, *, live=False, weight=False, retention=False):
+def audit(checks: Path, output: Path, *, live=False, weight=False, retention=False, tile=False):
     """Seal a fresh directory only after every cell, metric and file matches."""
     checks, output = Path(checks), Path(output)
     _require(not output.exists() and not output.is_symlink(), "Choose a fresh audit directory")
     seen = {}
-    study = protocol(live, weight, retention)
-    if live or weight or retention:
-        jobs = [_prepare(checks, seed, arm, seen, live=live, weight=weight, retention=retention)
+    _require(not tile or not (live or weight or retention), "Choose one study")
+    study = TILE if tile else protocol(live, weight, retention)
+    if live or weight or retention or tile:
+        jobs = [_prepare(checks, seed, arm, seen, live=live, weight=weight, retention=retention, tile=tile)
                 for seed in (42, 43) for arm in study.cells]
     else:
         jobs = [_prepare(checks, seed, arm, seen) for seed, arm in CELLS]
@@ -156,10 +160,11 @@ def main():
     parser.add_argument("checks", type=Path)
     parser.add_argument("output", type=Path)
     select_study(parser)
+    parser.add_argument("--tile-study", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     result = audit(args.checks, args.output, live=args.live_study, weight=args.weight_study,
-                   retention=args.retention_study)
+                   retention=args.retention_study, tile=args.tile_study)
     jobs = len(result["runs"])
     print(f"Verified {jobs} jobs, {4 * jobs} rank captures and {result['plots']} profile plots.")
 

@@ -145,7 +145,7 @@ def load_dotenv_files(extra_paths: list[str | Path] | None = None) -> list[Path]
                     and key.upper() in {"WANDB_RUN_ID", "WANDB_RESUME", "WANDB_NAME"}):
                 continue
             if (os.getenv("SOFTWHERE_LAUNCHER") in {"tpu/run_mask_projection.sh", "tpu/run_budget_replay.sh",
-                                                      "tpu/run_credit.sh"}
+                                                      "tpu/run_credit.sh", "tpu/run_tile.sh"}
                     and key.upper() not in {"WANDB_API_KEY", "WANDB_BASE_URL", "WANDB_ENTITY", "WANDB_PROJECT"}):
                 continue
             if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
@@ -229,6 +229,7 @@ def _launch_metadata() -> dict[str, str]:
     screen = worker == "lookwhere/dense_mask_screen.py"
     mask = worker == "lookwhere/dense_mask_run.py"
     budget = worker == "lookwhere/dense_budget_run.py"
+    tile = worker == "lookwhere/dense_tile_run.py"
     credit = worker == "lookwhere/dense_credit_run.py"
     packing = worker == "lookwhere/dense_mask_pack.py"
     physical = worker == "lookwhere/dense_physical_run.py"
@@ -260,6 +261,13 @@ def _launch_metadata() -> dict[str, str]:
             continue
         if not equals and index + 1 < len(sys.argv):
             value = sys.argv[index + 1]
+        if tile:
+            from lookwhere.dense_tile_contract import TILE
+
+            if ((key == "--arm" and value in TILE.cells) or
+                    (key == "--seed" and value in ("42", "43"))):
+                args.extend([key, value])
+            continue
         if credit:
             if token in {"--live-study", "--weight-study", "--retention-study"}:
                 args.append(token)
@@ -296,7 +304,9 @@ def _launch_metadata() -> dict[str, str]:
     meta = {}
     if worker:
         entry = ["-m", "lookwhere.dense_replay"] if dense else [worker]
-        if credit:
+        if tile:
+            entry = ["-m", "lookwhere.dense_tile_run"]
+        elif credit:
             entry = ["-m", "lookwhere.dense_credit_run"]
         elif budget:
             entry = ["-m", "lookwhere.dense_budget_run"]
@@ -318,6 +328,9 @@ def _launch_metadata() -> dict[str, str]:
         r"|benchmark-imagenet(?:-smoke|-batch|-sync|-prefetch|-compile|-profile)?", target
     ):
         meta["launch_command"] = f"make {target}"
+    elif tile and launcher == "tpu/run_tile.sh" and "--seed" in args and "--arm" in args:
+        seed, arm = args[args.index("--seed") + 1], args[args.index("--arm") + 1]
+        meta["launch_command"] = f"./{launcher} {seed} {arm}"
     elif credit and launcher == "tpu/run_credit.sh" and "--seed" in args and "--arm" in args:
         seed, arm = args[args.index("--seed") + 1], args[args.index("--arm") + 1]
         mode = next((f" {flag}" for flag in ("--live-study", "--weight-study", "--retention-study") if flag in args), "")

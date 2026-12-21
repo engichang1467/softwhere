@@ -344,10 +344,20 @@ def main(argv=None):
         torch.distributed.barrier()
         _capture(model, batches, info, args.output, ctx)
         torch.distributed.barrier()
+        # Keep every rank alive while rank zero parses the traces and closes the receipt.
+        # Read the status on the host even when _seal raises, preserving its original error.
+        failed = True
+        try:
+            if ctx.is_main:
+                _seal(args.output, info)
+            failed = False
+        finally:
+            status = torch.tensor([int(failed)], dtype=torch.int32, device=ctx.device)
+            if all_reduce_sum(status).item() and not failed:
+                raise RuntimeError("Rank zero failed to seal the profile capture")
     finally:
         train.cleanup_distributed()
     if ctx.is_main:
-        _seal(args.output, info)
         print(f"Verified {args.arm} seed {args.seed} on four ranks with {args.active} active microbatches")
 
 

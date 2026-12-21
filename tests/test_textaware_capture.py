@@ -341,3 +341,81 @@ def test_reject_mixed_training_boundaries(work, fault):
     torch.save(state, path)
     with pytest.raises(ValueError):
         capture._checkpoint(args, ctx)
+
+
+@pytest.mark.parametrize("rank", range(4))
+@pytest.mark.parametrize("fault", [None, "seal", "status", "capture"])
+def test_capture_lifetime(work, monkeypatch, capsys, rank, fault):
+    """Drive main on one simulated rank, with CPU tensors and no process group."""
+    import device_utils
+
+    events = []
+    ctx = SimpleNamespace(enabled=True, world_size=4, rank=rank, is_main=rank == 0,
+                          device=SimpleNamespace(type="tpu"))
+    error = ValueError("Invalid trace")
+    tensor = torch.tensor
+
+    def cpu_tensor(values, *, dtype, device):
+        assert device is ctx.device
+        return tensor(values, dtype=dtype)
+
+    def reduce_sum(value):
+        if value.numel() == 32:  # Initial checkpoint identity check.
+            return value * ctx.world_size
+        assert value.tolist() == [int(ctx.is_main and fault == "seal")]
+        events.append("status")
+        if fault == "status":
+            raise RuntimeError("Collective failed")
+        return tensor([int(fault == "seal")], dtype=value.dtype)
+
+    def replay(*args):
+        events.append("capture")
+        if fault == "capture":
+            raise ValueError("Capture failed")
+
+    def seal(output, info):
+        assert ctx.is_main and output.is_dir()
+        events.append("seal")
+        if fault == "seal":
+            raise error
+        events.append("receipt closed")
+
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    monkeypatch.setenv("WANDB_MODE", "disabled")
+    monkeypatch.setattr(train, "init_distributed", lambda _: ctx)
+    monkeypatch.setattr(train, "cleanup_distributed", lambda: events.append("cleanup"))
+    monkeypatch.setattr(device_utils, "all_reduce_sum", reduce_sum)
+    monkeypatch.setattr(torch, "tensor", cpu_tensor)
+    monkeypatch.setattr(torch.nn.parallel, "DistributedDataParallel", lambda raw: raw)
+    monkeypatch.setattr(torch.distributed, "barrier", lambda: events.append("barrier"))
+    monkeypatch.setattr(capture, "_prepare", lambda *_: (object(), [], {}))
+    monkeypatch.setattr(capture, "_capture", replay)
+    monkeypatch.setattr(capture, "_seal", seal)
+    argv = ["--pilot", str(work), "--output", str(work / "profile"), "--data-dir", str(work),
+            "--lookwhere-checkpoint", str(work / "teacher"), "--arm", "A", "--seed", "42"]
+    if fault == "seal" and ctx.is_main:
+        with pytest.raises(ValueError) as exc:
+            capture.main(argv)
+        assert exc.value is error
+    elif fault == "seal":
+        with pytest.raises(RuntimeError, match="Rank zero failed"):
+            capture.main(argv)
+    elif fault == "status":
+        with pytest.raises(RuntimeError, match="Collective failed"):
+            capture.main(argv)
+    elif fault == "capture":
+        with pytest.raises(ValueError, match="Capture failed"):
+            capture.main(argv)
+    else:
+        capture.main(argv)
+
+    expected = ["barrier", "capture"]
+    if fault != "capture":
+        expected.append("barrier")
+        if ctx.is_main:
+            expected.append("seal")
+            if fault != "seal":
+                expected.append("receipt closed")
+        expected.append("status")
+    assert events == [*expected, "cleanup"]
+    assert ("Verified " in capsys.readouterr().out) == (ctx.is_main and fault is None)

@@ -235,3 +235,145 @@ def test_aggregate_label_prior_is_optional_and_anonymous(panels):
     for distinct, count in ((4, 65), (2, 63), (128, 2), (8, True)):
         with pytest.raises(ValueError, match="reference counts"):
             plots._questions(dict(color, label_priors=dict(distinct=distinct, most_common_count=count)))
+
+
+def _summaries():
+    return {f"{a}{s}": plots._summarize_fit(_history(a, s), a)
+            for s in (42, 43) for a in ("LA", "LC", "LX")}
+
+
+def _minimal_panel(panel, *, color):
+    """Keep every input the gallery and its consistency checks need."""
+    def take(obj, keys):
+        return {key: obj[key] for key in keys}
+
+    stats = take(panel, ("status", "split", "dense", "full_schedule", "primary", "seeds",
+                         "image_count", "budgets", "draws", "bootstrap_seed", "family_size"))
+    stats.update(conditions={}, selection={}, comparisons={}, contrasts={})
+    if color and "label_priors" in panel:
+        stats["label_priors"] = take(panel["label_priors"], ("distinct", "most_common_count"))
+    ref = ("reference_logp", "reference_logp_per_token")
+    pairs = ("LC-LA", "LC-C", "LA-A", "LC-LX", "C-A", "C-swap", "LC-swap", "LX-swap",
+             "A-question_only", "C-question_only", "LA-question_only", "LC-question_only",
+             "LX-question_only", "LC-dense")
+    for seed in (42, 43):
+        for arm, mode in plots._rows():
+            k = {"dense": 1369, "question_only": 0}.get(mode, 72)
+            key = f"{seed}/{arm}/{k}/{mode}"
+            metrics = ("answer_accuracy",) if not k else plots.METRICS
+            stats["conditions"][key] = take(panel["conditions"][key], (
+                "questions", "blank_rate", "normalized_blank_rate", *metrics, *ref))
+        for arm in ("C", "LC", "LX"):
+            key = f"{seed}/{arm}/72"
+            stats["selection"][key] = take(panel["selection"][key], (
+                "images", "questions", "unchanged_order", "unchanged_set", "order_only", "mean_jaccard"))
+        for pair in pairs:
+            key = f"{seed}/72/{pair}"
+            src = panel["comparisons"][key]
+            cmp = stats["comparisons"][key] = {}
+            if pair.endswith("-swap"):
+                cmp.update(take(src, ("questions", "prediction_changes", "raw_prediction_changes")))
+            if color and pair.endswith("-question_only"):
+                cmp["prediction_changes"] = src["prediction_changes"]
+            for m in ref:
+                cmp[m] = take(src[m], ("difference", "nominal_95"))
+            for m in plots.METRICS:
+                if m == "target_recall" and pair.endswith("-question_only"):
+                    continue
+                cmp[m] = take(src[m], ("wins", "losses"))
+                effect = key + "/" + m
+                fields = ["primary", "difference", "nominal_95"]
+                if pair in ("LC-LA", "LC-swap"):
+                    fields.append("bonferroni_95")
+                stats["contrasts"][effect] = take(panel["contrasts"][effect], fields)
+    return stats
+
+
+def test_public_cli_byte_identical_with_minimum_stats(tmp_path, panels, monkeypatch):
+    color = dict(panels[0], label_priors={"distinct": 8, "most_common_count": 24, "label": "hidden-fixture"})
+    stats, fits = _write(tmp_path, (color, panels[1]))
+    private, public = tmp_path/"private", tmp_path/"public"
+    plots.render(stats, fits, private)
+    exported = plots.export_public_fits(fits)
+    assert exported == _summaries()
+    path = tmp_path/"public-fits.json"
+    path.write_text(json.dumps(exported, sort_keys=True, allow_nan=False))
+    assert "hidden-fixture" not in path.read_text()
+    for name, panel in (("color", color), ("relation", panels[1])):
+        minimal = _minimal_panel(panel, color=name == "color")
+        assert [len(minimal[k]) for k in ("conditions", "selection", "comparisons", "contrasts")] == [36, 6, 28, 46]
+        (stats/f"{name}.json").write_text(json.dumps(minimal, sort_keys=True))
+    monkeypatch.setattr(plots, "_fits", lambda *_: pytest.fail("Private history read"))
+    plots.main(["--stats", str(stats), "--public-fits", str(path), "--output", str(public)])
+    names = {name+".png" for name, _ in plots.PAGES} | {"textaware-regions.pdf"}
+    assert len(names) == 8 and {p.name for p in public.iterdir()} == names
+    for name in names:
+        assert (public/name).read_bytes() == (private/name).read_bytes(), name
+    with pytest.raises(FileExistsError):
+        plots.render_public(stats, exported, public)
+
+
+@pytest.mark.parametrize(("path", "value"), [
+    ((), []), (("unknown",), 1), (("LA42",), None), (("LX43", "note"), "hidden-fixture"),
+    (("LA42", "question"), 0), (("LC43", "question"), None), (("LC43", "question"), "1e-9"),
+    (("LX43", "head"), True), (("LC42", "rate"), 0), (("LA43", "norm"), float("nan")),
+    (("LX42", "peak"), float("inf")), (("LX42", "peak"), .1), (("LA42", "head"), -1),
+    (("LC43", "clipped"), False), (("LC43", "clipped"), 1.5), (("LA42", "clipped"), 129),
+    (("LC42", "clipped"), -1), (("LA42", "clipped"), 0), (("LC42", "clipped"), 62),
+    (("LA42", "norm"), 1.4), (("LA42", "norm"), .4), (("LA42", "series"), []),
+    (("LA43", "series", "extra"), [1]*16), (("LA43", "series", "region_ce"), [1]*15),
+    (("LC43", "series", "region_kl"), [0]*17), (("LC43", "series", "region_kl"), "0"*16),
+    (("LC43", "series", "caption_ce", 0), -1e-12), (("LA42", "series", "caption_kl", 7), -2e-5),
+    (("LC43", "series", "caption_ce", 4), False), (("LC43", "series", "caption_ce", 8), 10**400),
+    (("LC43", "series", "caption_ce", 2), 1e308), (("LX42", "series", "region_kl", 12), "hidden-fixture"),
+    (("LA43", "series", "region_ce", 15), float("nan")),
+])
+def test_malformed_public_input(path, value):
+    histories = _summaries()
+    node = histories
+    if path:
+        for key in path[:-1]:
+            node = node[key]
+        node[path[-1]] = value
+    else:
+        histories = value
+    with pytest.raises(ValueError):
+        plots._public_runs(histories)
+
+
+def test_public_clipping_and_kl_boundaries():
+    histories = _summaries()
+    for key, count, norm, peak in (("LA42", 0, 1., 1.), ("LC42", 128, 1.1, 1.2),
+                                   ("LX43", 64, .9, 1.25)):
+        histories[key].update(clipped=count, norm=norm, peak=peak)
+        histories[key]["series"]["caption_kl"] = [-1e-5]*16
+    assert len(plots._public_runs(histories)) == 6
+    del histories["LX42"]
+    with pytest.raises(ValueError):
+        plots._public_runs(histories)
+
+
+def test_reject_invalid_source_before_output(tmp_path, panels):
+    stats, fits = _write(tmp_path, panels)
+    out = tmp_path/"figures"
+    public = tmp_path/"public.json"
+    base = ["--stats", str(stats), "--output", str(out)]
+    for flags in ([], ["--fits", str(fits), "--public-fits", str(public)], ["--public-fits", ""]):
+        with pytest.raises(SystemExit):
+            plots.main([*base, *flags])
+    nonfinite = _summaries()
+    nonfinite["LC42"]["head"] = float("nan")
+    for invalid in ('{"LA42":1,"LA42":2}', json.dumps(nonfinite)):
+        public.write_text(invalid)
+        with pytest.raises(ValueError):
+            plots.main([*base, "--public-fits", str(public)])
+    bad = _summaries()
+    del bad["LC43"]["series"]["caption_ce"]
+    with pytest.raises(ValueError):
+        plots.render_public(stats, bad, out)
+    rows = _history("LC")
+    rows[63]["train/step"] = 63
+    (fits/"LC43"/"metrics.jsonl").write_text("".join(json.dumps(row)+"\n" for row in rows))
+    with pytest.raises(ValueError, match="reordered update"):
+        plots.export_public_fits(fits)
+    assert not out.exists()

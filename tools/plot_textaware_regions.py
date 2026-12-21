@@ -1,7 +1,8 @@
 """Make the exploratory TextAware localized replay gallery from aggregates.
 
-Pass --stats (color.json and relation.json), --fits (six localized run folders)
-and --output (fresh directory). Training steps are summarized in memory.
+Pass --stats (color.json and relation.json), --output (a fresh directory) and
+either --fits (six localized run folders) or --public-fits (one JSON file
+containing export_public_fits(fits)). Only the former checks individual steps.
 The plots use only fixed labels and numeric aggregates, never JSON strings.
 Optional color metadata label_priors contains distinct and most_common_count
 over the 128 normalized reference answers. No label identities are needed.
@@ -13,6 +14,7 @@ import json
 import math
 from pathlib import Path
 from statistics import fmean, median
+from sys import float_info
 
 import matplotlib as mpl
 from matplotlib.backends.backend_agg import FigureCanvasAgg
@@ -39,7 +41,10 @@ def _require(ok, message):
 
 
 def _finite(x):
-    return type(x) in (int, float) and math.isfinite(x)
+    try:
+        return type(x) in (int, float) and math.isfinite(x)
+    except OverflowError:
+        return False
 
 
 def _read(obj):
@@ -173,6 +178,53 @@ def _fits(root):
                      "Missing or linked fit history")
             runs[seed, arm] = _summarize_fit([_read(s) for s in path.read_text().splitlines()], arm)
     return runs
+
+
+def _fields(obj, expected):
+    _require(type(obj) is dict and all(type(k) is str for k in obj) and obj.keys() == set(expected),
+             "Unexpected public fit fields")
+
+
+def _checked_fit(fit, arm):
+    """Validate the complete numeric chart schema, including the LA null."""
+    _fields(fit, ("series", "clipped", "norm", "peak", "rate", "head", "question"))
+    series = fit["series"]
+    _fields(series, ("region_ce", "caption_ce", "region_kl", "caption_kl"))
+    for key, values in series.items():
+        floor = -1e-5 if key.endswith("_kl") else 0
+        # The plot takes a decade scale and multiplies ranges by 78.
+        _require(type(values) is list and len(values) == 16
+                 and all(_finite(x) and x >= floor and
+                         (x == 0 or float_info.min <= abs(x) <= float_info.max / 128) for x in values),
+                 "Invalid public eight-update series")
+    for field in ("norm", "peak", "rate", "head", "question"):
+        value = fit[field]
+        if field == "question" and arm == "LA":
+            _require(value is None, "Unexpected LA question gradient")
+        else:
+            _require(_finite(value) and value > 0, "Invalid public training statistic")
+    count, norm, peak = fit["clipped"], fit["norm"], fit["peak"]
+    _require(type(count) is int and 0 <= count <= 128 and norm <= peak
+             and (count > 0) == (peak > 1), "Invalid clipping counts or norm bounds")
+    # Median of 128 values uses ranks 64 and 65. Exactly 64 clipped
+    # places one on each side of the strict threshold.
+    if count == 64:
+        _require(0.5 < norm <= (1 + peak) / 2, "Invalid split clipping median")
+    else:
+        _require((count > 64) == (norm > 1), "Invalid clipping median")
+    return fit
+
+
+def export_public_fits(fits):
+    """Return six numeric chart summaries after checking all private updates."""
+    runs = _fits(_path(fits))
+    return {f"{arm}{seed}": _checked_fit(runs[seed, arm], arm) for seed in SEEDS for arm in LOCAL}
+
+
+def _public_runs(histories):
+    _fields(histories, (f"{arm}{seed}" for seed in SEEDS for arm in LOCAL))
+    return {(seed, arm): _checked_fit(histories[f"{arm}{seed}"], arm)
+            for seed in SEEDS for arm in LOCAL}
 
 
 def _text(ax, x, y, label, size=11, color=INK, bold=False, align="left"):
@@ -557,13 +609,23 @@ def _path(value):
 
 def render(stats, fits, output):
     """Read only the specified aggregates and fit metrics. Create a new gallery."""
-    stats, fits, output = map(_path, (stats, fits, output))
+    fits = _path(fits)
+    _render(stats, output, lambda: _fits(fits))
+
+
+def render_public(stats, histories, output):
+    """Render from the six exported summaries without opening private fit logs."""
+    _render(stats, output, lambda: _public_runs(histories))
+
+
+def _render(stats, output, load_histories):
+    stats, output = map(_path, (stats, output))
     if output.exists() or output.is_symlink():
         raise FileExistsError("Choose a fresh figure directory")
     color, relation = (_read((stats/(panel+".json")).read_text()) for panel in ("color", "relation"))
     _check_panel(color, 64)
     _check_panel(relation, 16)
-    histories = _fits(fits)
+    histories = load_histories()
     pages, pdf = {}, BytesIO()
     meta = {"Creator": "TextAware", "Title": "Localized TextAware development replay",
             "CreationDate": None, "ModDate": None}
@@ -588,10 +650,18 @@ def render(stats, fits, output):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    for flag in ("stats", "fits", "output"):
-        parser.add_argument("--"+flag, required=True, type=_path)
+    parser.add_argument("--stats", required=True, type=_path)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--fits", type=_path)
+    source.add_argument("--public-fits", type=_path)
+    parser.add_argument("--output", required=True, type=_path)
     args = parser.parse_args(argv)
-    render(args.stats, args.fits, args.output)
+    if args.public_fits is None:
+        render(args.stats, args.fits, args.output)
+    else:
+        _require(args.public_fits.is_file() and not args.public_fits.is_symlink(),
+                 "Missing or linked public fit summary")
+        render_public(args.stats, _read(args.public_fits.read_text(encoding="utf-8")), args.output)
 
 
 if __name__ == "__main__":

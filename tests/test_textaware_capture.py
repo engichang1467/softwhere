@@ -1,6 +1,8 @@
 """Synthetic saved-state replay only. No distributed launch or pretrained models."""
 from contextlib import contextmanager, nullcontext
+from functools import lru_cache
 import json
+import warnings
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -24,9 +26,22 @@ def work():
         yield Path(folder)
 
 
+@lru_cache(maxsize=2)
+def saved_schedule(update):
+    # Use the real scheduler with one dummy CPU leaf. Advance only the LR clock.
+    opt = torch.optim.AdamW([nn.Parameter(torch.zeros(1))], lr=1e-4, weight_decay=0.)
+    sched = train.build_lr_scheduler(opt, 600 if update == 600 else 2000, .03, 1e-4)
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", category=UserWarning, module="torch.optim.lr_scheduler")
+        for _ in range(update):
+            sched.step()
+    assert not opt.state
+    return sched.state_dict()
+
+
 def saved_optimizer(update):
     state = {"step": torch.tensor(float(update)), "exp_avg": torch.zeros(1), "exp_avg_sq": torch.zeros(1)}
-    return {"param_groups": [{"lr": 0., "params": [0]}], "state": {0: state}}
+    return {"param_groups": [{"lr": saved_schedule(update)["_last_lr"][0], "params": [0]}], "state": {0: state}}
 
 
 def bundle(work, arm, seed=42):
@@ -39,16 +54,16 @@ def bundle(work, arm, seed=42):
     ctx = SimpleNamespace(device=torch.device("cpu"), rank=0, world_size=4, enabled=False)
     p = dict(seed=seed, device_type="cpu", world_size=4, manifest=capture._sha(manifest),
              teacher=capture._sha(args.lookwhere_checkpoint), llm_revision=QWEN3_REVISION,
-             examples=35, batch_size=4, grad_acc_steps=8, effective_batch=32, distill_steps=3,
-             max_steps=5, max_seq_len=8, sites=72, maps=4, distance=2, variant="v10", aggregation="max",
+             examples=35, batch_size=4, grad_acc_steps=64, effective_batch=256, distill_steps=600,
+             max_steps=2000, max_seq_len=8, sites=72, maps=4, distance=2, variant="v10", aggregation="max",
              lr=1e-4, weight_decay=0., warmup_ratio=.03, max_grad_norm=1.,
              xattn_heads=8, xattn_head_dim=64, cross_attn_every_n_layers=4)
     base = work / f"seed-{seed}"
     base.mkdir()
     (base / "protocol.json").write_text(json.dumps(dict(p, study_id="test")))
     head = dict(weight=torch.ones(1, 1))
-    torch.save(dict(head=head, protocol=p, step=3, scheduler=dict(last_epoch=3, _last_lr=[0.]),
-                    optimizer=saved_optimizer(3)), base / "distill.pt")
+    torch.save(dict(head=head, protocol=p, step=600, scheduler=saved_schedule(600),
+                    optimizer=saved_optimizer(600)), base / "distill.pt")
     torch.save(head, base / "selector.pt")
     if arm == "S":
         return args, ctx, base / "distill.pt"
@@ -56,20 +71,26 @@ def bundle(work, arm, seed=42):
     run.mkdir()
     mode, connector = pilot.ARMS[arm]
     selector = capture._sha(base / "selector.pt")
-    a = train.parse_args(["--data-dir", "fake", "--arms", arm, "--lookwhere-checkpoint", "fake"])
-    settings = dict(vars(a), **p, fixed_padding=True, wandb_id=f"test-{arm}", head_digest=selector,
+    a = train.parse_args(["--data-dir", str(work), "--arms", arm, "--seed", str(seed),
+                          "--lookwhere-checkpoint", str(args.lookwhere_checkpoint), "--fixed-padding",
+                          "--batch-size", "4", "--grad-acc-steps", "64", "--max-seq-len", "8",
+                          "--distill-steps", "600", "--max-steps", "2000", "--stop-after-updates", "128"])
+    settings = dict(vars(a), wandb_id=f"test-{arm}", head_digest=selector, selector_head=str(base / "selector.pt"),
                     arm=arm, selection_mode=mode, connector_type=connector)
-    (run / "config.json").write_text(json.dumps(dict(args=settings)))
+    config = train.build_model_config(SimpleNamespace(**settings))
+    config.dtype = train.get_amp_dtype(ctx.device)
+    (run / "config.json").write_text(json.dumps(dict(args=settings, model_config=config.to_dict()), default=str))
     schedule = {k: p[k] for k in ("seed", "world_size", "max_seq_len", "batch_size", "grad_acc_steps",
                                   "lr", "weight_decay", "warmup_ratio", "max_grad_norm")}
-    schedule.update(updates=5, fixed_padding=True, dtype=str(train.get_amp_dtype(ctx.device)),
+    schedule.update(updates=2000, fixed_padding=True, dtype=str(train.get_amp_dtype(ctx.device)),
                     diversity_loss_weight=0.)
-    path = run / "checkpoint_40.pt"
-    torch.save(dict(step=40, grad_acc_steps=8, schedule=schedule, lr_scheduler=dict(last_epoch=5, _last_lr=[0.]),
-                    optimizer=saved_optimizer(5),
-                    pilot=dict(arm=arm, seed=seed, selector_sha256=selector), llm_revision=QWEN3_REVISION,
-                    llm_model_name="Qwen/Qwen3-1.7B", resampler=dict(weight=torch.full((1, 1), 2.0)),
-                    xattn_blocks={}, media_marker_delta=torch.ones(1) if arm in "BD" else None), path)
+    path = run / "checkpoint_8192.pt"
+    raw = Alignment(config)
+    raw.resampler.weight.detach().fill_(2.)
+    raw.pilot = dict(arm=arm, seed=seed, selector_sha256=selector)
+    train.save_trainable(path, raw, SimpleNamespace(state_dict=lambda: saved_optimizer(128)),
+                         SimpleNamespace(state_dict=lambda: saved_schedule(128)),
+                         8192, grad_acc_steps=64, schedule=schedule)
     return args, ctx, path
 
 
@@ -154,6 +175,10 @@ def test_replay_with_no_update(arm, work, monkeypatch):
     monkeypatch.setattr(wandb_xprof, "XProfCapture", Capture)
     monkeypatch.setattr(torch.optim, "AdamW", lambda *a, **kw: pytest.fail("Unexpected optimizer"))
     raw, batches, info = capture._prepare(args, ctx)
+    assert info["updates_at_restore"] == (600 if arm == "S" else 128)
+    assert info["schedule_updates"] == (600 if arm == "S" else 2000)
+    assert info["microbatches_at_restore"] == (38400 if arm == "S" else 8192)
+    assert info["optimizer_updates"] == 0
     p = raw.head.weight if arm == "S" else raw.resampler.weight
     assert p.item() == (1 if arm == "S" else 2)
     p.register_hook(lambda grad: grads.append(grad.item()))
@@ -161,7 +186,7 @@ def test_replay_with_no_update(arm, work, monkeypatch):
     capture._capture(raw, batches, info, args.output, ctx)
     assert seen == [3, 4, 5, 6, 7]
     order = train.epoch_indices(35, 0, 0, 4, 43)[:8]
-    assert grads == [(i + 1)*(1 if arm == "S" else 3)/8 for i in order]
+    assert grads == [(i + 1)*(1 if arm == "S" else 3)/64 for i in order]
     assert all(t.grad is None and torch.equal(t, old) for t, old in zip(raw.parameters(), before, strict=True))
     assert capture._sha(path) == digest == info["checkpoint_sha256"] and not args.output.exists()
 
@@ -259,3 +284,60 @@ def test_stack_does_not_cast_or_broadcast():
     for t in (torch.ones(2), torch.ones(1, 2).half(), torch.full((1, 2), float("nan"))):
         with pytest.raises(ValueError, match="tensor"):
             capture._verify_stack(expected, dict(marker=t))
+
+
+@pytest.mark.parametrize("arm", list("ABCD"))
+def test_stopped_arm_uses_only_registered_checkpoint(work, arm):
+    args, ctx, path = bundle(work, arm)
+    args.checkpoint_sha256 = capture._sha(path)
+    assert path.name == "checkpoint_8192.pt"
+    # A later file must neither outrank nor substitute for the registered stop.
+    (path.parent / "checkpoint_128000.pt").write_bytes(b"irrelevant")
+    _, state, _, _, info = capture._checkpoint(args, ctx)
+    assert state["step"] == 8192 and state["schedule"]["updates"] == 2000
+    assert state["lr_scheduler"]["last_epoch"] == info["updates_at_restore"] == 128
+    assert state["lr_scheduler"]["_schedulers"][1]["last_epoch"] == 68
+    assert info["checkpoint_sha256"] == args.checkpoint_sha256
+    path.unlink()
+    with pytest.raises(ValueError, match="Missing"):
+        capture._checkpoint(args, ctx)
+
+
+@pytest.mark.parametrize("stop", ["missing", None, 127, 129, 2000, 128.0, "128"])
+def test_reject_wrong_training_limit(work, stop):
+    args, ctx, path = bundle(work, "C")
+    config = path.parent / "config.json"
+    data = json.loads(config.read_text())
+    if stop == "missing":
+        del data["args"]["stop_after_updates"]
+    else:
+        data["args"]["stop_after_updates"] = stop
+    config.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="registered stop"):
+        capture._checkpoint(args, ctx)
+
+
+@pytest.mark.parametrize("fault", ["horizon", "cosine", "adam", "final", "metadata", "stage1"])
+def test_reject_mixed_training_boundaries(work, fault):
+    args, ctx, path = bundle(work, "S" if fault == "stage1" else "A")
+    state, _ = capture._read_state(path)
+    if fault == "horizon":
+        state["schedule"]["updates"] = 128
+    elif fault == "cosine":
+        state["lr_scheduler"]["_schedulers"][1]["T_max"] = 68
+    elif fault == "adam":
+        state["optimizer"]["state"][0]["step"] = 2000
+    elif fault == "final":
+        state["step"] = 128000
+    elif fault == "metadata":
+        config = path.parent / "config.json"
+        data = json.loads(config.read_text())
+        data["args"]["max_steps"] = 128
+        config.write_text(json.dumps(data))
+    else:
+        state["step"] = 128
+        state["scheduler"] = saved_schedule(128)
+        state["optimizer"] = saved_optimizer(128)
+    torch.save(state, path)
+    with pytest.raises(ValueError):
+        capture._checkpoint(args, ctx)

@@ -276,3 +276,126 @@ def test_reject_inconsistent_adamw_state(fault):
         state["param_groups"][0]["lr"] = 0
     with pytest.raises(ValueError, match="pilot"):
         train.check_pilot_update(state, scheduler.state_dict(), 1)
+
+
+def _metric(step, **values):
+    return (json.dumps({"train/step": step, "train/spatial_kl": 0.25, **values}) + "\n").encode()
+
+
+@pytest.mark.parametrize("name", ["metrics.jsonl", "distill.jsonl"])
+def test_trim_requires_committed_history(tmp_path, name):
+    path = tmp_path / name
+    train.trim_metrics(path, 0)
+    with pytest.raises(ValueError, match="Missing"):
+        train.trim_metrics(path, 1)
+    assert not path.exists()
+    path.write_bytes(_metric(1) + b'{"partial":"\xe2')
+    train.trim_metrics(path, 0)
+    assert path.read_bytes() == b""
+    prefix = _metric(1).replace(b"\n", b"\r\n") + _metric(2)
+    path.write_bytes(prefix + _metric(3) + b'{"partial":"\xe2')
+    train.trim_metrics(path, 2)
+    assert path.read_bytes() == prefix
+    stamp = path.stat().st_mtime_ns
+    train.trim_metrics(path, 2)
+    assert path.stat().st_mtime_ns == stamp
+
+
+@pytest.mark.parametrize("history", [
+    b"", _metric(1), _metric(1) + _metric(2)[:-1], _metric(1) + b'{"train/step":',
+    _metric(1) + b'\xff\n', _metric(1) + b'{}\n', _metric(1) + b'[]\n',
+    _metric(True) + _metric(2), _metric(1) + _metric(2.0), _metric(1) + _metric("2"),
+    _metric(1) + b'{"train/step":1,"train/step":2}\n',
+    _metric(1) + _metric(2, loss=float("nan")), _metric(1) + _metric(2, loss=float("inf")),
+    _metric(1) + _metric(3) + _metric(2), _metric(2) + _metric(1),
+    _metric(1) + _metric(1) + _metric(2), _metric(1) + _metric(2) + _metric(2),
+    _metric(1) + _metric(2) + _metric(3) + _metric(1),
+    _metric(1) + _metric(2) + _metric(2)[:-1],
+])
+def test_bad_committed_history_is_never_rewritten(tmp_path, history):
+    path = tmp_path / "metrics.jsonl"
+    path.write_bytes(history)
+    before = path.stat()
+    with pytest.raises(ValueError):
+        train.trim_metrics(path, 2)
+    assert path.read_bytes() == history
+    assert path.stat().st_ino == before.st_ino and path.stat().st_mtime_ns == before.st_mtime_ns
+    assert not path.with_suffix(".jsonl.tmp").exists()
+
+
+def test_probe_history_before_trimming(tmp_path):
+    path = tmp_path / "metrics.jsonl"
+    probes = {"probe/answer_head_grad": 0.1, "probe/attention_gate": 0.02,
+              "probe/answer_question_grad": 0.01}
+    for bad in (_metric(1) + _metric(2), _metric(1, **probes) + _metric(2, **probes)):
+        history = bad + _metric(3)
+        path.write_bytes(history)
+        with pytest.raises(ValueError, match="probe history"):
+            train.trim_metrics(path, 2, arm="D", check_answer_every=3)
+        assert path.read_bytes() == history
+    prefix = _metric(1, **probes) + _metric(2) + _metric(3, **probes)
+    path.write_bytes(prefix + _metric(4))
+    train.trim_metrics(path, 3, arm="D", check_answer_every=3)
+    assert path.read_bytes() == prefix
+    # Legacy non-periodic launches checked the first newly resumed update.
+    train.trim_metrics(path, 3, arm="D")
+
+
+@pytest.mark.parametrize("cadence", [None, 3])
+def test_restart_binds_cadence_before_any_write(weights, monkeypatch, tmp_path, cadence):
+    args = _synthetic_args(weights, monkeypatch, tmp_path, False)
+    args += ["--arms", "D", "--output-dir", str(tmp_path), "--distill-steps", "1"]
+
+    def run(stop, interval):
+        options = [] if interval is None else ["--check-answer-every", str(interval)]
+        train.main([*args, "--stop-after-updates", str(stop), *options])
+
+    run(1, cadence)
+    folder = tmp_path / "seed-42" / "seed-42-D"
+    config = folder / "config.json"
+    history = folder / "metrics.jsonl"
+    checkpoint = folder / "checkpoint_2.pt"
+    prefix = history.read_bytes()
+    history.write_bytes(prefix + _metric(2) + b'{"torn')
+    originals = {p: p.read_bytes() for p in (config, history, checkpoint)}
+    for stop, wrong in ((1, 2), (2, None if cadence else 3)):
+        with pytest.raises(ValueError, match="check-answer-every"):
+            run(stop, wrong)
+        assert all(p.read_bytes() == before for p, before in originals.items())
+    assert train.latest_checkpoint(folder) == checkpoint
+    saved = json.loads(originals[config])
+    assert saved["args"]["check_answer_every"] == cadence
+    state = torch.load(checkpoint, weights_only=True)
+    assert "check_answer_every" not in state["schedule"]
+
+    config.unlink()
+    with pytest.raises(ValueError, match="check-answer-every"):
+        run(2, cadence)
+    assert not config.exists() and history.read_bytes() == originals[history]
+    config.write_bytes(originals[config])
+    history.write_bytes(b"")
+    with pytest.raises(ValueError, match="committed"):
+        run(2, cadence)
+    assert config.read_bytes() == originals[config] and history.read_bytes() == b""
+
+    history.write_bytes(originals[history])
+    run(2, cadence)
+    rows = [json.loads(line) for line in history.read_bytes().splitlines()]
+    assert history.read_bytes().startswith(prefix)
+    assert [r["train/step"] for r in rows] == [1, 2]
+    assert ("probe/answer_head_grad" in rows[1]) == (cadence is None)
+    assert train.latest_checkpoint(folder).name == "checkpoint_4.pt"
+
+
+@pytest.mark.parametrize("config", [
+    b"{", b"{}", b'{"args":{"arm":"D","seed":42,"fixed_padding":true}}',
+    b'{"args":{"arm":"D","seed":42,"fixed_padding":true,"check_answer_every":true}}',
+    b'{"args":{"arm":"D","seed":42,"fixed_padding":true,"check_answer_every":2,"check_answer_every":1}}',
+])
+def test_invalid_cadence_config_is_not_a_fresh_start(tmp_path, config):
+    path = tmp_path / "config.json"
+    path.write_bytes(config)
+    args = SimpleNamespace(arm="D", seed=42, check_answer_every=1)
+    with pytest.raises(ValueError, match="check-answer-every"):
+        train._check_answer_cadence(tmp_path, args, resuming=True)
+    assert path.read_bytes() == config

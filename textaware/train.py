@@ -189,19 +189,77 @@ def check_pilot_update(optimizer, scheduler, update):
             raise ValueError("Incomplete pilot AdamW state")
 
 
-def trim_metrics(path, committed):
-    """Discard the uncheckpointed suffix, including any torn final record."""
-    if not path.exists():
+def _unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate JSON field in pilot evidence")
+    return fields
+
+
+def _check_answer_cadence(run_dir, args, *, resuming):
+    """The prior arm config is the cadence pin. Execution stops can still change."""
+    path = run_dir / "config.json"
+    if not resuming and not path.exists():
         return
-    lines = path.read_text().splitlines(keepends=True)
-    keep = []
-    for line in lines:
-        if not line.endswith("\n") or json.loads(line)["train/step"] > committed:
+    try:
+        previous = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_fields)["args"]
+        cadence = previous["check_answer_every"]
+        matches = (previous["fixed_padding"] is True and previous["arm"] == args.arm
+                   and previous["seed"] == args.seed and type(cadence) is type(args.check_answer_every)
+                   and cadence == args.check_answer_every)
+    except (FileNotFoundError, ValueError, TypeError, KeyError):
+        raise ValueError("Missing or invalid fixed-padding pilot config for --check-answer-every") from None
+    if not matches:
+        raise ValueError("Pilot arm or --check-answer-every changed on restart")
+
+
+def trim_metrics(path, committed, *, arm=None, check_answer_every=None):
+    """Require the complete checkpointed prefix before atomically dropping speculative rows."""
+    if type(committed) is not int or committed < 0:
+        raise ValueError("Invalid committed update count")
+    if not path.exists():
+        if committed:
+            raise ValueError("Missing committed pilot history")
+        return
+
+    # A crash can tear a UTF-8 sequence after the final newline. Decode complete
+    # records individually and retain their exact bytes, including line endings.
+    original = path.read_bytes()
+    lines = original.split(b"\n")
+    if len(lines) - 1 < committed:
+        raise ValueError("Missing or torn committed pilot history")
+    for index, line in enumerate(lines, 1):
+        if not committed or (index == len(lines) and not line):
             break
-        keep.append(line)
-    if len(keep) != len(lines):
+        try:
+            row = json.loads(line.decode("utf-8"), object_pairs_hook=_unique_fields)
+            step = row["train/step"]
+        except (ValueError, KeyError, TypeError):
+            if index == len(lines):  # Only an uncommitted final record may be torn.
+                break
+            raise ValueError(f"Malformed pilot history at record {index}") from None
+        # Even after a speculative row, a second copy of a committed update
+        # is ambiguous. Never silently choose which copy to preserve.
+        if index > committed and type(step) is int and step > committed:
+            continue
+        if type(step) is not int or step != index:
+            raise ValueError(f"Missing, duplicate or reordered committed update at record {index}")
+        if any(type(v) is not int and (type(v) is not float or not math.isfinite(v)) for v in row.values()):
+            raise ValueError(f"Invalid pilot metric at update {step}")
+        if arm and check_answer_every:
+            expected = set()
+            if step == 1 or step % check_answer_every == 0:
+                expected.add("probe/answer_head_grad")
+                if arm in ("C", "D"):
+                    expected.add("probe/answer_question_grad")
+                if arm in ("B", "D"):
+                    expected.add("probe/attention_gate")
+            if {k for k in row if k.startswith("probe/")} != expected:
+                raise ValueError(f"Pilot probe history disagrees with --check-answer-every at update {step}")
+
+    if len(lines) != committed + 1 or lines[-1]:
         temp = path.with_suffix(".jsonl.tmp")
-        temp.write_text("".join(keep))
+        temp.write_bytes(b"\n".join(lines[:committed] + [b""]))
         temp.replace(path)
 
 
@@ -316,6 +374,9 @@ def run_alignment(args, dist_ctx):
 
     run_id = args.resume or uuid.uuid4().hex
     run_dir = Path(args.output_dir) / run_id
+    ckpt_path = latest_checkpoint(run_dir) if args.resume else None
+    if args.arm and args.fixed_padding:
+        _check_answer_cadence(run_dir, args, resuming=ckpt_path is not None)
     model_config = build_model_config(args)
     compute_dtype = get_amp_dtype(device)
     model_config.dtype = compute_dtype
@@ -382,7 +443,6 @@ def run_alignment(args, dist_ctx):
     }
     pinned_schedule = schedule if args.fixed_padding or args.stop_after_updates else None
     step = 0  # micro-steps completed
-    ckpt_path = latest_checkpoint(run_dir) if args.resume else None
     if ckpt_path is not None:
         ckpt = load_state_dict_cpu(ckpt_path)
         step = ckpt["step"]
@@ -411,7 +471,8 @@ def run_alignment(args, dist_ctx):
 
     metrics_path = run_dir / "metrics.jsonl"
     if args.arm and dist_ctx.is_main:
-        trim_metrics(metrics_path, step // args.grad_acc_steps)
+        trim_metrics(metrics_path, step // args.grad_acc_steps, arm=args.arm,
+                     check_answer_every=args.check_answer_every if args.fixed_padding else None)
     if step >= limit * args.grad_acc_steps:
         return
     # Validate a resumed checkpoint before replacing the original run metadata.

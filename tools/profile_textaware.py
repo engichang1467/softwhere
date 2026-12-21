@@ -1,4 +1,7 @@
-"""Replay a completed TextAware pilot arm in a fresh four-rank process.
+"""Replay a registered TextAware pilot checkpoint in a fresh four-rank process.
+
+Stage S completes 600 updates. A-D stop at 128 on a 2,000-update schedule.
+The saved training arguments must certify this stop. Never select the latest file.
 
 One annotation = one train-mode forward and backward with DDP reduction.
 The first shuffled global microbatches of epoch zero are staged before
@@ -15,6 +18,11 @@ from pathlib import Path
 import torch
 
 
+DISTILL_UPDATES = 600
+ALIGNMENT_STOP = 128
+ALIGNMENT_HORIZON = 2000
+
+
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     p.add_argument("--pilot-dir", "--pilot", type=Path, required=True, help="Parent of seed-42 and seed-43")
@@ -26,7 +34,7 @@ def parse_args(argv=None):
     p.add_argument("--seed", type=int, choices=(42, 43), required=True)
     p.add_argument("--warmup", type=int, default=3)
     p.add_argument("--active", type=int, choices=range(1, 6), default=5)
-    p.add_argument("--checkpoint-sha256", help="Optional independent pin of distill.pt or the final alignment file")
+    p.add_argument("--checkpoint-sha256", help="Optional pin of distill.pt or checkpoint_8192.pt")
     args = p.parse_args(argv)
     if args.warmup < 1:
         p.error("At least one warmup is required")
@@ -65,6 +73,20 @@ def _verify_stack(expected, saved):
                  and torch.isfinite(x).all().item(), "Invalid trainable tensor")
 
 
+def _check_boundary(optimizer, scheduler, completed, horizon):
+    """Check optimizer position and the actual serialized warmup/cosine horizon."""
+    from textaware.train import check_pilot_update
+
+    check_pilot_update(optimizer, scheduler, completed)
+    warmup = int(.03 * horizon)
+    parts = scheduler.get("_schedulers", [])
+    _require(scheduler.get("_milestones") == [warmup] and len(parts) == 2
+             and parts[0].get("total_iters") == warmup
+             and parts[1].get("T_max") == horizon - warmup
+             and parts[1].get("last_epoch") == completed - warmup,
+             "Wrong pilot scheduler horizon or progress")
+
+
 def _checkpoint(args, ctx):
     """Bind final state to the pilot, frozen inputs and complete optimizer boundary."""
     from textaware import pilot, train
@@ -85,6 +107,9 @@ def _checkpoint(args, ctx):
         and spec["batch_size"] % ctx.world_size == 0
         and spec["effective_batch"] == spec["grad_acc_steps"] * spec["batch_size"]
         and (spec["sites"], spec["maps"], spec["distance"]) == (72, 4, 2), "Pilot protocol mismatch")
+    _require((spec["distill_steps"], spec["max_steps"]) == (DISTILL_UPDATES, ALIGNMENT_HORIZON)
+             and (spec["batch_size"], spec["grad_acc_steps"]) == (4, 64) and spec["warmup_ratio"] == .03,
+             "Wrong registered pilot horizon or microbatch shape")
     n = args.warmup + args.active
     _require(n <= spec["grad_acc_steps"] and n * spec["batch_size"] <= spec["examples"],
              "Replay exceeds one accumulation window or the unpadded epoch")
@@ -92,7 +117,7 @@ def _checkpoint(args, ctx):
     common = _file(folder / "distill.pt")
     pin = args.checkpoint_sha256
     distill, distill_hash = _read_state(common, pin if args.arm == "S" else None)
-    train.check_pilot_update(distill["optimizer"], distill["scheduler"], distill["step"])
+    _check_boundary(distill["optimizer"], distill["scheduler"], DISTILL_UPDATES, DISTILL_UPDATES)
     head, selector_hash = _read_state(shared)
     _require(distill["protocol"] == spec and type(distill["step"]) is int
              and distill["step"] == distill["scheduler"]["last_epoch"] == spec["distill_steps"],
@@ -109,10 +134,17 @@ def _checkpoint(args, ctx):
         config = TextAwareConfig(lookwhere_checkpoint=str(args.lookwhere_checkpoint),
                                  softwhere_variant=spec["variant"], softwhere_agg=spec["aggregation"])
         checksum, state = distill_hash, head
-        info.update(dtype="torch.float32", updates_at_restore=spec["distill_steps"])
+        info.update(dtype="torch.float32", updates_at_restore=distill["step"],
+                    schedule_updates=spec["distill_steps"])
     else:
         run = folder / f"{folder.name}-{args.arm}"
         settings = json.loads(_file(run / "config.json").read_bytes())["args"]
+        # train.run_alignment records the pause in config.json, separately
+        # from schedule["updates"]. Its checkpoint filename counts microbatches.
+        completed = settings.get("stop_after_updates")
+        _require(type(completed) is int and completed == ALIGNMENT_STOP
+                 and type(settings["max_steps"]) is int and settings["max_steps"] == ALIGNMENT_HORIZON,
+                 "Expected the registered stop at 128 of 2000 alignment updates")
         mode, connector = pilot.ARMS[args.arm]
         _require(settings["arm"] == args.arm and settings["head_digest"] == identity["selector_sha256"]
                  and settings["wandb_id"] == f"{study_id}-{args.arm}" and settings["llm"] == "qwen3"
@@ -134,18 +166,19 @@ def _checkpoint(args, ctx):
         _require((config.num_foveal_tokens, config.softwhere_topk_patches, config.softwhere_nms_min_dist,
                   config.softwhere_variant, config.softwhere_agg) == (4, 72, 2, spec["variant"], spec["aggregation"]),
                  "Different sparse selection configuration")
-        steps = spec["max_steps"] * spec["grad_acc_steps"]
+        steps = completed * spec["grad_acc_steps"]
         checkpoint = _file(run / f"checkpoint_{steps}.pt")
         state, checksum = _read_state(checkpoint, pin)
         _require(state["pilot"] == identity and state["llm_model_name"] == config.llm_model_name
                  and state["llm_revision"] == config.llm_revision, "Checkpoint model identity mismatch")
         _require(type(state["step"]) is int and state["step"] == steps
                  and state["grad_acc_steps"] == spec["grad_acc_steps"] and state.get("schedule") == schedule
-                 and state["lr_scheduler"]["last_epoch"] == spec["max_steps"],
+                 and state["lr_scheduler"]["last_epoch"] == completed,
                  "Incomplete checkpoint or wrong schedule")
-        train.check_pilot_update(state.pop("optimizer"), state["lr_scheduler"], spec["max_steps"])
-        info.update(dtype=str(dtype), updates_at_restore=spec["max_steps"],
+        _check_boundary(state.pop("optimizer"), state["lr_scheduler"], completed, schedule["updates"])
+        info.update(dtype=str(dtype), updates_at_restore=completed, schedule_updates=schedule["updates"],
                     fixed_padding=schedule["fixed_padding"], max_seq_len=spec["max_seq_len"])
+    info["microbatches_at_restore"] = info["updates_at_restore"] * info["grad_acc_steps"]
     info["checkpoint_sha256"] = checksum
     return config, state, manifest, spec["examples"], info
 

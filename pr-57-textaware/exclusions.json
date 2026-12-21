@@ -1,0 +1,12 @@
+{
+  "partial_trace": "ta57-D-b1-r1",
+  "replacement": "ta57-D-b1-w1",
+  "unmeasured": {
+    "error_receipt": "981b63d2d10c32123e0f67678f8593eb5292ab61adcd17254d0c5b27a395537f",
+    "healthcheck": "fda0bcf9ba502e63e47c262f115d3de907b48be51191df58f541e02221cde4d7",
+    "metrics": false,
+    "reason": "gRPC port binding failed at distributed startup",
+    "replacement": "ta57-D-b2-g2",
+    "trial": "ta57-D-b2-g1"
+  }
+}

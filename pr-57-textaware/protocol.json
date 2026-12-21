@@ -1,0 +1,65 @@
+{
+  "adapter_optimizer": "AdamW",
+  "arm_labels": {
+    "A": "Image only, MLP",
+    "B": "Image only, gated",
+    "C": "Question aware, MLP",
+    "D": "Question aware, gated",
+    "S": "Spatial KL"
+  },
+  "arm_source": "Each diagnostic has a fresh model and optimizer, with no shared trained selector or persistent alignment weights. The pilot needs one shared Stage 1 checkpoint per seed.",
+  "clip": 1.0,
+  "cpu_tests": 80,
+  "decision_margin_gib": 25,
+  "dtype": [
+    "BF16"
+  ],
+  "fixed_text_tokens": 2048,
+  "full_training": false,
+  "gated_decoder": 2048,
+  "grad_checkpointing": true,
+  "input_generator": "CPU torch.Generator, 8121 + rank + 11 * microstep, random tokens [200, 25000), one image marker at index 2, next tokens to first third for prompt, remainder supervised. Normal RGB tensor, 518 square.",
+  "ld_loss": "answer CE + spatial KL",
+  "live_serving": false,
+  "lock": "9e51a8e4b2d541af708aa2d24081a08259f66a70656afb792291dcd01be81223",
+  "lookwhere_k": 72,
+  "main": "53779111d91e8ede09e905dcb85121694557223f",
+  "mlp_decoder": 2119,
+  "model": "Qwen/Qwen3-1.7B",
+  "peak_lr": 0.0001,
+  "private_preparation": {
+    "coordinate_rows": 4997,
+    "distinct_pixels": 4986,
+    "draft_digest": "cd3d5e972c29659a3541be838e612076789938f2cf232a092f50c94eda7688a6",
+    "drafts": 126,
+    "fresh": 0,
+    "leaked_targets": 9994,
+    "linked_scenes": 4975,
+    "reviewed": 0,
+    "swap_hits": 0,
+    "total_targets": 9994,
+    "unique_draft_scenes": 63
+  },
+  "questions": "untrained synthetic inputs only",
+  "revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+  "seed": 42,
+  "sensitivity_fraction": 0.2,
+  "synthetic_inputs_only": true,
+  "teacher_sha256": "14c6bc607aca099e54ae717c4707f76b89b5552259e2bb586c87c53f0442aea1",
+  "throughput_scenario": "Assume update 2 maximum among ranks repeats over 2 seeds x (600 KL + 4 x 2000 answer + KL). No real I/O, checkpointer, evaluation, recovery, compilation amortization or service contention model.",
+  "train_budget": 72,
+  "updates_per_check": 2,
+  "views_px": [
+    154,
+    518
+  ],
+  "weight_decay": 0.0,
+  "windows": {
+    "e1": "native generation and log P, no profile, each rank tests one budget",
+    "g1 and g2": "two per chip x32, scheduled LR, profile first answer diagnostic or tail of first KL step",
+    "r1": "simultaneous broad window, truncated and excluded",
+    "s1": "one per chip x64, scheduled LR, profile first answer diagnostic or tail of first KL step",
+    "w1": "second update, no accumulation, fixed LR"
+  },
+  "world_size": 4
+}

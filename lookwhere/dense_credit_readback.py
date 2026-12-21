@@ -116,6 +116,14 @@ def _local(root):
     _require(isinstance(metrics, dict) and metrics and all(
         k and (type(v) in (bool, int, str) or type(v) is float and math.isfinite(v))
         for k, v in metrics.items()), "Invalid summary metrics")
+    # A PR55 run can share its arm name with PR54. Require the right
+    # protocol and both launcher files even if W&B finished before teardown.
+    live = cfg.get("study") == "pr55"
+    if live or root.parent.name.startswith("pr55-"):
+        _require(live and root.parent.name == f"pr55-{arm}{seed}", "Wrong PR55 group")
+        _require(arm not in ("exchange1", "replay1"), "Wrong PR55 arm")
+        _file(root.parent, root.with_suffix(".status"))
+        _file(root.parent, root.parent / "confirmed.sha256")
     files = {name: _file(root, root / name) for name in _EVIDENCE}
     _require(_digest(_json(root, "config.json")) == _digest(cfg), "Local config mismatch")
     stored = _json(root, "metrics.json")
@@ -295,6 +303,8 @@ def verify(root: Path, destination: Path) -> dict:
                  "Wrong or unfinished W&B run")
         if weight or root.with_suffix(".status").exists():
             _require(run.group == root.parent.name, "Wrong study group")
+        elif cfg.get("study") == "pr55":
+            raise ReadbackError("Missing PR55 launcher status")
         _check_values(cfg, run.config, "W&B configuration mismatch")
         summary = dict(run.summary)
         _check_values(done["metrics"], summary, "W&B summary mismatch")

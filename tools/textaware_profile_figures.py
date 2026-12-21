@@ -22,7 +22,7 @@ import numpy as np
 
 
 GIB = 2**30
-ARMS = ("S", "A", "B", "C", "D", "stage1")
+ARMS = ("S", "A", "B", "C", "D", "stage1", "LA", "LC", "LX")
 COLORS = ("#006d77", "#334fa0", "#a34418", "#86438d")
 INK, MUTED = "#142b44", "#50667c"
 

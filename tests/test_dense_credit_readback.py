@@ -60,11 +60,13 @@ def no_network(monkeypatch):
     monkeypatch.setattr(rb, "_run", fail)
 
 
-def job(tmp_path, monkeypatch, seed=42, arm="replay"):
+def job(tmp_path, monkeypatch, seed=42, arm="replay", *, live=False):
     root = tmp_path / f"credit-{seed}"
     cfg = dict(seed=seed, role=arm if arm in ("targets", "smoke") else "train", arm=arm,
                world_size=4, commit="a"*40, steps=10 if arm == "smoke" else 568,
                settings={"rate": 3e-5, "sizes": [72, 77]})
+    if live:
+        cfg["study"] = "pr55"
     metrics = {"train/ce": 1.2, "audit/steps": 568, "audit/ok": True}
     proof, planes, images = [], {}, {}
     for rank in range(4):
@@ -105,7 +107,7 @@ def job(tmp_path, monkeypatch, seed=42, arm="replay"):
     write(root / "complete.json", done)
     evidence = {name: (root / name).read_bytes() for name in
                 ("metrics.json", "config.json", "profiles.json", "history.json")}
-    arts = [Artifact("pr54-evidence", f"credit-{seed}-{arm}-test42", evidence),
+    arts = [Artifact("pr55-evidence" if live else "pr54-evidence", f"credit-{seed}-{arm}-test42", evidence),
             Artifact("xprof-profile", "xprof-test42", planes), SimpleNamespace(type="run_table")]
     run = SimpleNamespace(id="test42", url=url, config={**cfg, "other": "private-value"},
                           summary=summary, state="finished", metadata={}, files=lambda: [],
@@ -269,4 +271,60 @@ def test_smoke_requires_both_histories_and_clean_teardown(tmp_path, monkeypatch)
     partial = [row for row in run.scan_history() if "target_rank0/index" not in row]
     run.scan_history = lambda: iter(partial)
     with pytest.raises(rb.ReadbackError, match="history"):
+        rb.verify(root, tmp_path / "downloads")
+
+
+def confirm(root):
+    receipt = root / "complete.json"
+    root.with_suffix(".status").write_text("0\n")
+    (root.parent / "confirmed.sha256").write_text(f"{sha(receipt.read_bytes())}  {receipt}\n")
+
+
+@pytest.mark.parametrize("seed", [42, 43])
+@pytest.mark.parametrize("arm", ["smoke", "targets", "control", "exchange", "replay", "live_exchange", "live_replay"])
+def test_pr55_sealed_readback(tmp_path, monkeypatch, seed, arm):
+    group = tmp_path / f"pr55-{arm}{seed}"
+    root, run, _, _ = job(group, monkeypatch, seed, arm, live=True)
+    confirm(root)
+    result = rb.verify(root, tmp_path / "downloads")
+    assert result["seed"] == seed and result["arm"] == arm
+    assert result["role"] == run.config["role"]
+    assert result["commit"] == "a" * 40  # Revision pinning belongs to the collector.
+    assert result["complete_sha256"] == sha((root / "complete.json").read_bytes())
+    assert set(result["artifacts"]) == {"pr55-evidence", "xprof-profile"}
+    assert result["artifacts"]["pr55-evidence"]["files"] == 4
+
+
+@pytest.mark.parametrize("case", ["neither", "no_status", "no_seal", "failed", "bad_seal",
+                                   "missing_study", "wrong_arm", "wrong_parent"])
+def test_pr55_requires_local_confirmation_and_group(tmp_path, monkeypatch, case):
+    # A shared arm without study metadata has otherwise consistent PR54 evidence.
+    group = tmp_path / ("pr55-exchange42" if case == "wrong_arm" else "pr55-control42")
+    if case == "wrong_parent":
+        group = tmp_path / "pr54-control42"
+    root, _, _, _ = job(group, monkeypatch, arm="control", live=case != "missing_study")
+    if case != "neither":
+        confirm(root)
+    if case == "no_status":
+        root.with_suffix(".status").unlink()
+    elif case == "no_seal":
+        (group / "confirmed.sha256").unlink()
+    elif case == "failed":
+        root.with_suffix(".status").write_text("1\n")
+    elif case == "bad_seal":
+        (root / "complete.json").write_bytes((root / "complete.json").read_bytes() + b"\n")
+    monkeypatch.setattr(rb, "_run", lambda *args: pytest.fail("Expected local rejection"))
+    with pytest.raises(rb.ReadbackError):
+        rb.verify(root, tmp_path / "downloads")
+
+
+@pytest.mark.parametrize("case", ["wrong_group", "legacy_evidence"])
+def test_pr55_remote_mismatch(tmp_path, monkeypatch, case):
+    root, run, arts, _ = job(tmp_path / "pr55-live_replay42", monkeypatch, arm="live_replay", live=True)
+    confirm(root)
+    if case == "wrong_group":
+        run.group = "pr55-live_replay43"
+    else:
+        arts[0] = Artifact("pr54-evidence", arts[0].name.partition(":")[0], arts[0].files)
+    with pytest.raises(rb.ReadbackError):
         rb.verify(root, tmp_path / "downloads")

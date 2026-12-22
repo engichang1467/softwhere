@@ -630,7 +630,7 @@ class TestTrainLoop:
         from textaware.train import latest_checkpoint, main
 
         self._patch(monkeypatch)
-        args = ["--data-dir", "unused", "--output-dir", str(tmp_path), "--device", "cpu",
+        args = ["--dataset", "llava-pretrain", "--data-dir", "unused", "--output-dir", str(tmp_path), "--device", "cpu",
                 "--batch-size", "2", "--grad-acc-steps", "1", "--num-workers", "0",
                 "--wandb-mode", "disabled", "--max-steps", "1", "--resume", "done"]
         main(args)
@@ -644,7 +644,7 @@ class TestTrainLoop:
         from textaware.train import latest_checkpoint, main
 
         self._patch(monkeypatch)
-        args = ["--data-dir", "unused", "--output-dir", str(tmp_path), "--device", "cpu",
+        args = ["--dataset", "llava-pretrain", "--data-dir", "unused", "--output-dir", str(tmp_path), "--device", "cpu",
                 "--batch-size", "2", "--grad-acc-steps", "2", "--num-workers", "0",
                 "--wandb-mode", "disabled", "--resume", "odd"]
         main(args)  # Three microbatches provide one full update.
@@ -662,7 +662,7 @@ class TestTrainLoop:
         from textaware.train import main
 
         self._patch(monkeypatch)
-        args = ["--data-dir", "unused", "--output-dir", str(tmp_path), "--device", "cpu",
+        args = ["--dataset", "llava-pretrain", "--data-dir", "unused", "--output-dir", str(tmp_path), "--device", "cpu",
                 "--batch-size", "2", "--grad-acc-steps", "2", "--num-workers", "0",
                 "--epochs", "2", "--wandb-mode", "disabled", "--save-steps", "1"]
         main([*args, "--resume", "whole"])
@@ -711,7 +711,7 @@ class TestTrainLoop:
 
         monkeypatch.setattr(textaware.model, "TextAwareForConditionalGeneration", overflowing_model)
         monkeypatch.setattr(train, "make_grad_scaler", lambda _: torch.amp.GradScaler("cpu", init_scale=2.0))
-        args = ["--data-dir", "unused", "--output-dir", str(tmp_path), "--device", "cpu",
+        args = ["--dataset", "llava-pretrain", "--data-dir", "unused", "--output-dir", str(tmp_path), "--device", "cpu",
                 "--batch-size", "2", "--grad-acc-steps", "1", "--num-workers", "0",
                 "--wandb-mode", "disabled", "--max-steps", "1", "--resume", "overflow"]
         with pytest.raises(RuntimeError, match="non-finite"):
@@ -722,7 +722,7 @@ class TestTrainLoop:
         from textaware.train import latest_checkpoint, main
 
         self._patch(monkeypatch)
-        args = ["--data-dir", "unused", "--output-dir", str(tmp_path), "--device", "cpu",
+        args = ["--dataset", "llava-pretrain", "--data-dir", "unused", "--output-dir", str(tmp_path), "--device", "cpu",
                 "--batch-size", "2", "--grad-acc-steps", "1", "--num-workers", "0",
                 "--wandb-mode", "disabled", "--save-steps", "100"]
         main([*args, "--resume", "run", "--max-steps", "2"])

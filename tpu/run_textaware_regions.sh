@@ -2,6 +2,11 @@
 # Run from the SoftWhere checkout on a four-rank host. No new resources.
 set -euo pipefail
 umask 077
+# A launcher started from nohup or a non-interactive background job can
+# inherit ignored signals. Bash cannot trap these without a fresh exec.
+if [[ $(trap -p HUP INT TERM) == *"trap -- '' SIG"* ]]; then
+    exec env --default-signal=HUP,INT,TERM bash "$0" "$@"
+fi
 : "${PILOT:?}" "${DATA:?}" "${CACHE:?}" "${TEACHER:?}" "${CPU:?}"
 : "${OFFLINE:?PR 60 output directory}" "${TRIALS_ROOT:?new PR 61 root}" "${STUDY_LOCK:?}"
 : "${MONITOR_PANE:?tmux pane running tpu-top}"

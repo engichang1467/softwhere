@@ -139,7 +139,9 @@ def _run(home, action="color", case="ok", sig=None, stop=128):
     env = {k: str(home / k) for k in ("PILOT", "OFFLINE", "DATA", "CACHE", "TEACHER", "STUDY_LOCK")}
     env.update(TRIALS_ROOT=str(root), HOME=str(home), PATH=f"{home}/bin:/usr/bin:/bin",
                CPU=sys.executable, MONITOR_PANE="stub", CASE=case, PYTHONDONTWRITEBYTECODE="1")
-    with subprocess.Popen(["bash", "tpu/launch.sh", "LC42", action, str(stop)], cwd=home, env=env,
+    # Match an asynchronous launcher detached under nohup on the TPU host.
+    prefix = ["env", "--ignore-signal=HUP,INT"] if sig is not None else []
+    with subprocess.Popen([*prefix, "bash", "tpu/launch.sh", "LC42", action, str(stop)], cwd=home, env=env,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                           start_new_session=True) as child:
         if sig is not None:

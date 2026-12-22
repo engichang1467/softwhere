@@ -82,7 +82,8 @@ def _run(mode, case, interrupt=None):
                    MONITOR_PANE="stub", PILOT="pilot", DATA="data", CACHE="cache",
                    TEACHER="teacher", OFFLINE="offline")
         # Only signal this child. Its two stubs self-expire even if cleanup breaks.
-        proc = subprocess.Popen(["/bin/bash", str(launcher), "LC42", mode], cwd=root, env=env,
+        prefix = ["env", "--ignore-signal=HUP,INT"] if interrupt is not None else []
+        proc = subprocess.Popen([*prefix, "/bin/bash", str(launcher), "LC42", mode], cwd=root, env=env,
                                 start_new_session=True, stdin=subprocess.DEVNULL)
         try:
             if interrupt is not None:

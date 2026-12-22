@@ -2,6 +2,11 @@
 # Frozen color-pair scores or a separate two-question scoring profile.
 set -euo pipefail
 umask 077
+# A launcher started from nohup or a non-interactive background job can
+# inherit ignored signals. Bash cannot trap these without a fresh exec.
+if [[ $(trap -p HUP INT TERM) == *"trap -- '' SIG"* ]]; then
+    exec env --default-signal=HUP,INT,TERM bash "$0" "$@"
+fi
 cd -- "$(dirname -- "$0")/.."
 : "${PILOT:?}" "${DATA:?}" "${CACHE:?}" "${TEACHER:?}"
 : "${OFFLINE:?PR60 output root}" "${LOCALIZED:?PR61 output root}" "${SUPPORT:?New private output root}"

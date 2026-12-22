@@ -32,7 +32,7 @@ def parse(argv=None):
     parser.add_argument("--seed", type=int, choices=(42, 43), required=True)
     for key in ("pilot", "data-dir", "cache-dir", "lookwhere-checkpoint", "output", "sock-dir"):
         parser.add_argument("--" + key, type=Path, required=True)
-    parser.add_argument("--mode", choices=("smoke", "recovery", "screen", "components", "pairs",
+    parser.add_argument("--mode", choices=("smoke", "recovery", "bridge", "screen", "components", "pairs",
                                           "profile"), required=True)
     parser.add_argument("--candidate", choices=PATHS)
     args = parser.parse_args(argv)
@@ -131,6 +131,23 @@ def profile(args, step, ctx, indices):
             raise RuntimeError("Profile verification failed")
     return dict(input_sha256=input_hash, active=5, warmup=3, optimizer_updates=0)
 
+def bridge(args, step, ctx, indices):
+    """Observe first-use drift separately. Never time these updates as a candidate."""
+    previous = None
+    records = []
+    for phase in ("cold", "warm", "repeat"):
+        # measure() restores the same checkpoint and RNG before every step.
+        row = measure(step, ctx, args.sock_dir, indices, "native", 0, audit=True)
+        _consensus([row.record["start_sha256"], row.record["end_sha256"]], ctx)
+        row.record.update(phase=phase, sequence=len(records))
+        row.record["comparison"] = compare(previous if previous is not None else row, row)
+        records.append(row.record)
+        previous = row
+        if ctx.is_main:
+            print(f"Native {phase} audit complete", flush=True)
+    return dict(records=records)
+
+
 def trials(args, step, ctx, windows):
     """Keep at most one reference and one comparator. Close a pair before moving on."""
     plan = schedule(args.seed, args.mode, args.candidate)
@@ -211,6 +228,8 @@ def main(argv=None):
                         and row.record["start_sha256"] == report["start_sha256"], "Input or restore drift")
                 _consensus(row.record["end_sha256"], ctx)
                 report.update(smoke=row.record, self_check=compare(row, row))
+        elif args.mode == "bridge":
+            report = bridge(args, step, ctx, windows[0])
         elif args.mode == "components":
             step.restore()
             host = list(source(step, ctx, args.sock_dir, windows[0], "native"))

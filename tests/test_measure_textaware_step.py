@@ -283,3 +283,21 @@ def test_reject_existing_partial_journal(run):
     with pytest.raises(FileExistsError):
         run.main("screen")
     assert log.read_text() == "old-partial" and driver.measure.call_count == 0
+
+
+@pytest.mark.parametrize("seed", [42, 43])
+def test_native_bridge_compares_adjacent_fresh_restores(run, seed):
+    run.main("bridge", seed=seed)
+    out = (run.out / "rank-1.json").read_text()
+    assert _PRIVATE not in out
+    rows = json.loads(out)["records"]
+    assert [r["phase"] for r in rows] == ["cold", "warm", "repeat"]
+    assert [r["comparison"]["reference"] for r in rows] == [0, 0, 1]
+    assert all(r["window"] == 0 and r["path"] == "native" for r in rows)
+    assert driver.measure.call_count == 3
+    assert all(x.kwargs["audit"] is True for x in driver.measure.call_args_list)
+
+
+def test_native_bridge_disallows_candidates(run):
+    with pytest.raises(SystemExit):
+        run.main("bridge", candidate="fixed")

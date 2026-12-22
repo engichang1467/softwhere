@@ -26,7 +26,7 @@ import time
 
 env = os.environ
 required = ("STEPS_ROOT", "PILOT", "DATA", "CACHE", "TEACHER", "STUDY_LOCK", "MONITOR_PANE")
-modes = ("smoke", "screen", "pairs", "profile", "components", "recovery")
+modes = ("smoke", "bridge", "screen", "pairs", "profile", "components", "recovery")
 fixed = ("--seed", "--mode", "--pilot", "--data-dir", "--cache-dir",
          "--lookwhere-checkpoint", "--output", "--sock-dir")
 if len(sys.argv) < 4 or any(not env.get(k, "").strip() for k in required):

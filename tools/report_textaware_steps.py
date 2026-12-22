@@ -163,11 +163,57 @@ def _aggregate(root, rows, native):
                 start_sha256=rows[0]["start_sha256"], end_sha256=rows[0]["end_sha256"])
 
 
+def _bridge(root, timing, seed, shards):
+    """Compare cold → warm and warm → repeat for the same four shards."""
+    phases = ("cold", "warm", "repeat")
+    require(all(len(shard["records"]) == 3 for shard in shards), "Partial native triple")
+    groups = list(zip(*(shard["records"] for shard in shards), strict=True))
+    previous_end = timing["driver_start_epoch_s"]
+    summary = {}
+    for j, rows in enumerate(groups):
+        for rank, x in enumerate(rows):
+            require((x["phase"], x["sequence"], x["rank"], x["window"], x["seed"], x["path"])
+                    == (phases[j], j, rank, 0, seed, "native")
+                    and previous_end <= x["begin"] < x["end"] <= timing["driver_end_epoch_s"],
+                    "Invalid native triple order")
+        previous_end = max(x["end"] for x in rows)
+        summary[phases[j]] = _aggregate(root, rows, groups[max(0, j - 1)])
+    require(summary["repeat"]["comparison"]["exact"]
+            and summary["repeat"]["comparison"]["loss_exact"], "Unstable warmed native repeats")
+    return dict(order_digest=summary["cold"]["order_digest"],
+                start_sha256=summary["cold"]["start_sha256"], native=summary)
+
+
+def _check_native(runs):
+    smoke = runs["smoke"]["smoke"]
+    base = runs["screen"]["steps"]["0/native"]
+    repeat = runs["screen"]["steps"]["0/repeat"]
+    require(repeat["summary"]["exact"] and repeat["comparison"]["loss_exact"]
+            and repeat["end_sha256"] == base["end_sha256"], "Native baseline does not reproduce")
+    if "bridge" not in runs:
+        require(base["end_sha256"] == smoke["end_sha256"], "Native baseline does not reproduce")
+        return
+    # Diagnostics only. The original cross-start acceptance check is still binding.
+    triple = runs["bridge"]["native"]
+    cold, warm = triple["cold"], triple["warm"]
+    require(cold["end_sha256"] == smoke["end_sha256"] and
+            warm["end_sha256"] == triple["repeat"]["end_sha256"] == base["end_sha256"],
+            "Unmatched native triple")
+    for name in ("screen", "b2", "b4", "b8"):
+        if name in runs:
+            require(runs[name]["cold_end_sha256"] == cold["end_sha256"]
+                    and runs[name]["steps"]["0/native"]["end_sha256"] == warm["end_sha256"],
+                    "Unmatched native start type")
+
+
 def attempt(parent, tag, seed, mode, candidate=None):
     root, timing, info, shards = _opened(parent, tag, seed, mode, candidate)
     wall = {k+"_s": timing[k+"_s"] for k in ("startup", "driver", "teardown")}
     out = dict(tag=tag, info=info, wall=wall, init_s=max(x["init_s"] for x in shards))
-    if mode in ("screen", "pairs"):
+    if mode == "bridge":
+        require(candidate is None, "A bridge is native only")
+        out.update(_bridge(root, timing, seed, shards))
+    elif mode in ("screen", "pairs"):
         plan = [(phase, w, path) for phase, w, paths in schedule(seed, mode, candidate) for path in paths]
         for rank, shard in enumerate(shards):
             records = shard["records"]
@@ -197,6 +243,11 @@ def attempt(parent, tag, seed, mode, candidate=None):
         out.update(warm={}, steps={})
         for i, (phase, w, path) in enumerate(plan):
             rows = grouped[i]
+            if mode == "screen" and i == 0:
+                require(path == "native" and phase == "warm"
+                        and len({x["end_sha256"] for x in rows}) == 1
+                        and _hex(rows[0]["end_sha256"]), "Missing cold control")
+                out["cold_end_sha256"] = rows[0]["end_sha256"]
             if phase == "warm":
                 out["warm"][path] = max(x["elapsed_s"] for x in rows)
                 continue
@@ -327,11 +378,15 @@ def study(parent, spec, *, final=False):
     require(set(spec) == {"42", "43"}, "Missing seed")
     tags = [t for block in spec.values() for t in block.values()]
     require(len(set(tags)) == len(tags), "Repeated attempt")
+    bridged = ["bridge" in spec[key] for key in ("42", "43")]
+    require(bridged[0] == bridged[1], "Both seeds require the same audit")
     seeds, decisions, margin, plots = {}, {}, {}, {}
     for key in ("42", "43"):
         jobs = spec[key]
         seed = int(key)
         standard = {"smoke", "recovery", "components", "screen"}
+        if bridged[0]:
+            standard.add("bridge")
         require(standard <= jobs.keys() <= (standard | {"b2","b4","b8"} | {"profile_" + p for p in
                 ("native", *STREAMS, "resident")} | ({"pairs"} if final else set())), "Check attempt list")
         runs = {k: attempt(parent, jobs[k], seed, k) for k in sorted(standard)}
@@ -350,9 +405,7 @@ def study(parent, spec, *, final=False):
             for x in run.get("steps", {}).values():
                 require(x["order_digest"] == first["order_digest"] and x["start_sha256"] == first["start_sha256"],
                         "Recovery or input drift")
-        repeat = runs["screen"]["steps"]["0/repeat"]
-        require(repeat["summary"]["exact"] and base["end_sha256"] == first["smoke"]["end_sha256"],
-                "Native baseline does not reproduce")
+        _check_native(runs)
         screen = {p[2:]: x["summary"] for p,x in runs["screen"]["steps"].items()}
         for path in ("native", *STREAMS, "host", "resident"):
             separate = path in ("b2","b4","b8")
@@ -383,9 +436,13 @@ def study(parent, spec, *, final=False):
         if before in margin and path not in margin and can_double(margin[before]):
             output["next_width"] = path
             break
+    output["bridge_diagnostic"] = bridged[0]
+    output["cross_start_exact"] = {key: run["smoke"]["smoke"]["end_sha256"] ==
+                                   run["screen"]["steps"]["0/native"]["end_sha256"]
+                                   for key, run in seeds.items()}
     if not final:
         return output, None
-    passed = winner in STREAMS
+    passed = winner in STREAMS and not output["bridge_diagnostic"]
     for key, runs in seeds.items():
         for path in ("native", winner):
             require("profile_"+path in runs, "Both treatment profiles are required")

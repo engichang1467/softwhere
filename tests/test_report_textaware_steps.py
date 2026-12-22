@@ -609,3 +609,73 @@ def test_final_must_not_certify_inconsistent_evidence(parent, fault):
     except ValueError:
         return
     assert not result["passed"]
+
+
+def _bridged(parent, drift=True):
+    spec = _study(parent)
+    for key, jobs in spec.items():
+        seed = int(key)
+        jobs["bridge"] = _job(parent, seed, "bridge")
+        for rank in range(4):
+            part = f"rank-{rank}.json"
+            with _edit(parent / jobs["bridge"], part) as shard:
+                series = [_row(seed, rank, phase, 0, "native", i)
+                          for i, phase in enumerate(("cold", "warm", "repeat"))]
+                # A standard warmup does not run the extra prediction pass.
+                series[1]["comparison"] = _comparison(96+rank, drift)
+                if drift:
+                    series[0]["end_sha256"] = _hash("cold")
+                shard["records"] = series
+            if drift:
+                with _edit(parent / jobs["screen"], part) as shard:
+                    shard["records"][0]["end_sha256"] = _hash("cold")
+                with _edit(parent / jobs["smoke"], part) as shard:
+                    shard["smoke"]["end_sha256"] = _hash("cold")
+    return spec
+
+
+@pytest.mark.parametrize("drift", [False, True])
+def test_native_bridge_is_diagnostic_even_if_fast_and_exact(parent, drift):
+    spec = _bridged(parent, drift)
+    result, charts = report.study(parent, spec, final=True)
+    assert result["bridge_diagnostic"] and result["passed"] is False
+    assert result["cross_start_exact"] == {"42": not drift, "43": not drift}
+    assert result["attempts"]["42"]["bridge"]["native"]["warm"]["comparison"]["exact"] is not drift
+    assert charts["candidate"] == "fixed"
+    if drift:
+        for jobs in spec.values():
+            jobs.pop("bridge")
+        with pytest.raises(ValueError, match="Native baseline does not reproduce"):
+            report.study(parent, spec, final=True)
+
+
+@pytest.mark.parametrize("fault", ["one_seed", "wrong_cold", "wrong_warm", "lost_rank", "duplicate_order",
+                                    "wrong_path", "wrong_exposure", "repeat_loss", "first_warmup", "width"])
+def test_native_bridge_rejects_missing_or_incomparable_evidence(parent, fault):
+    spec = _bridged(parent)
+    jobs = spec["43"]
+    if fault == "one_seed":
+        jobs.pop("bridge")
+    elif fault == "width":
+        jobs["b2"] = _job(parent, 43, "screen", "b2")
+    else:
+        job = jobs["screen" if fault == "first_warmup" else "bridge"]
+        for r in range(4):
+            with _edit(parent / job, f"rank-{r}.json") as shard:
+                entries = shard["records"]
+                if fault in ("wrong_cold", "first_warmup"):
+                    entries[0]["end_sha256"] = _hash("invented")
+                elif fault == "wrong_warm":
+                    entries[1]["end_sha256"] = entries[2]["end_sha256"] = _hash("invented")
+                elif fault == "lost_rank" and r == 2:
+                    entries.pop()
+                elif fault == "duplicate_order":
+                    entries[2]["begin"] = entries[1]["begin"]
+                elif fault == "wrong_path":
+                    entries[1]["path"] = "ray"
+                elif fault == "wrong_exposure":
+                    entries[2]["input_sha256"] = _hash(str(r))
+                elif fault == "repeat_loss":
+                    entries[2]["comparison"]["loss_exact"] = False
+    with pytest.raises(ValueError):
+        report.study(parent, spec, final=True)

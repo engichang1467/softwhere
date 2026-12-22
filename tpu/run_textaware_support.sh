@@ -23,22 +23,57 @@ export SOFTWHERE_BACKEND=tpu PYTHONPATH="$PWD:$PWD/lookwhere"
 mkdir -p "$SUPPORT/captures"
 test "$(df -Pk "$SUPPORT" | awk 'NR==2 {print $4}')" -gt 6000000
 job=$(mktemp -d "$SUPPORT/captures/$tag-$mode.XXXXXX")
+worker=
+watcher=
+success=0
 finish() {
-    local rc=$?
-    if [[ -n ${watcher:-} ]]; then
-        kill -TERM "$watcher" 2>/dev/null || :
-        wait "$watcher" || :
-    fi
-    printf '%d\n' "$rc" > "$job/exit"
+    local rc=$? pid
+    trap - EXIT
+    trap '' HUP INT TERM
+    # An interrupted shell can enter EXIT with the last command's zero status.
+    if (( rc == 0 && !success )); then rc=1; fi
+    printf '%d\n' "$rc" > "$job/exit" || rc=1
+    for pid in "$worker" "$watcher"; do
+        if [[ -n $pid ]]; then kill -TERM "$pid" 2>/dev/null || :; fi
+    done
+    for pid in "$worker" "$watcher"; do
+        if [[ -n $pid ]]; then wait "$pid" 2>/dev/null || :; fi
+    done
+    exit "$rc"
 }
 trap finish EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+date +%s.%N > "$job/begin"
 python3 -u tpu/observe41.py "$job/sensor.jsonl" --pane "$MONITOR_PANE" 9>&- >"$job/observer.log" 2>&1 &
 watcher=$!
-date +%s.%N > "$job/begin"
+# A background worker makes wait interruptible even for launcher-only signals.
 ./tpu/run_tpu_dist.sh -m tools.replay_textaware_support --mode "$mode" \
     --pilot "$PILOT" --panels "$OFFLINE/private/locked" --root "$OFFLINE/private/ade" \
     --captions "$DATA" --cache-dir "$CACHE" --lookwhere-checkpoint "$TEACHER" \
     --receipt "$receipt" --output "$LOCALIZED/fits" --earlier "$LOCALIZED/main1" \
-    --result "$out" --trial "${tag:0:2}" --seed "${tag:2:2}" --stop 128
+    --result "$out" --trial "${tag:0:2}" --seed "${tag:2:2}" --stop 128 &
+worker=$!
+rc=0
+wait -n -p ended "$worker" "$watcher" || rc=$?
+if [[ ${ended:-} == "$watcher" ]]; then
+    watcher=
+    echo "Observer exited before the worker completed" >&2
+    exit 1
+fi
+[[ ${ended:-} == "$worker" ]] || exit 1
+worker=
+(( rc == 0 )) || exit "$rc"
 date +%s.%N > "$job/end"
-test -s "$job/sensor.jsonl"
+kill -TERM "$watcher"
+wait "$watcher" || rc=$?
+watcher=
+(( rc == 0 || rc == 143 )) || exit 1
+
+terminal=complete.json
+if [[ $mode == profile ]]; then terminal=capture.json; fi
+for path in "$job/begin" "$job/end" "$job/sensor.jsonl" "$out/$terminal"; do
+    [[ -f $path && ! -L $path && -s $path ]] || { echo "Missing launcher evidence: ${path##*/}" >&2; exit 1; }
+done
+success=1

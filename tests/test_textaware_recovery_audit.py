@@ -73,7 +73,7 @@ def fixture(root, arm="D", *, seed=42, distill=4, ratio=0.5):
     digest = sha((folder / "selector.pt").read_bytes())
     run = folder / f"seed-{seed}-{arm}"
     run.mkdir()
-    args = train.parse_args(["--data-dir", "private-placeholder", "--lookwhere-checkpoint",
+    args = train.parse_args(["--dataset", "llava-pretrain", "--data-dir", "private-placeholder", "--lookwhere-checkpoint",
                              "lookwhere_dinov2.pt", "--arms", arm, "--fixed-padding", "--max-seq-len", "512",
                              "--seed", str(seed), "--grad-acc-steps", "2", "--distill-steps", "4",
                              "--max-steps", "6", "--warmup-ratio", str(ratio), "--stop-after-updates", "3"])

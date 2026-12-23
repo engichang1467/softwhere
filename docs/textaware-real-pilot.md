@@ -4,6 +4,10 @@
 
 This is an engineering pilot for proposal experiments 4 and 5. The [synthetic capacity study](https://github.com/engichang1467/softwhere/pull/57#issuecomment-7902765224) established that short, fixed-shape updates fit. We now test whether real images and answers reach the selector through the native training pipeline, whether Ray preserves the inputs, and whether the planned setup can sustain a full schedule. The [K72 vision study](https://github.com/engichang1467/softwhere/pull/58) is independent.
 
+## Reproducing the caption pilot
+
+The training entry point defaults to [RefCOCO](textaware-refcoco-plan.md) since [PR #65](https://github.com/engichang1467/softwhere/pull/65). For the [recorded caption runs](https://github.com/engichang1467/softwhere/pull/59#issuecomment-7918092376), pass `--dataset llava-pretrain` to `textaware.train` for both stages. Use the original caption data and a separate output directory. The A, C, B and D checkpoints stopped at 128 alignment updates on a 2,000-update schedule. The question-conditioned models improved caption loss in only one seed. These runs provide no RefCOCO accuracy evidence.
+
 ## Inputs
 
 - Use the training captions and images from [LLaVA-Pretrain](https://huggingface.co/datasets/liuhaotian/LLaVA-Pretrain/tree/70f9d1e5e1a697fe35830875cfc7de1dd590d727). Check all 558,128 manifest entries against pinned file hashes, image decoding and actual Qwen tokenization. Record duplicates and quarantine malformed or truncated examples before fitting. Keep a single immutable source order for all arms. Share counts and digests only.

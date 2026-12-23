@@ -7,6 +7,7 @@ remote decoding. The caller owns the cursor, trainer, devices and Ray lifetime.
 """
 
 from collections import deque
+from copy import copy
 from functools import lru_cache
 from itertools import batched
 
@@ -14,6 +15,7 @@ import torch
 from torch.utils.data import default_collate
 
 from .dense_batches import ReplayRows, rank_batches
+from .dense_loader import MeasuredLoader
 
 
 def _runtime(*, data):
@@ -139,6 +141,22 @@ class _ReplayLoader:
         if self.plan:
             ray = _runtime(data=self.backend is _data)
             yield from self.backend(ray, ray.put(self.rows), self.plan, self.limit)
+
+
+def bounded(loader: MeasuredLoader, steps: int) -> MeasuredLoader:
+    """Limit Ray dispatch to the next steps of the existing rank plan.
+
+    Stopping the consumer after N batches still submits prefetched work past N.
+    Slice before dispatch, keeping the full row index (including donors), cursor
+    and prefetch settings. Each view has its own wait history and can be reused.
+    """
+    if not isinstance(loader, MeasuredLoader) or not isinstance(loader.loader, _ReplayLoader):
+        raise TypeError("Expected a measured Ray replay loader from loader_for")
+    if type(steps) is not int or not 0 <= steps <= len(loader):
+        raise ValueError("Expected an integer step count within the remaining Ray plan")
+    source = copy(loader.loader)
+    source.plan = source.plan[:steps]
+    return MeasuredLoader(source)
 
 
 def ray_core_loader(records, hashes, seed, ctx, batch, workers, *, start=0, size=518, prefetch=2):

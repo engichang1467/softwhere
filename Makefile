@@ -1,6 +1,9 @@
 SHELL := /usr/bin/env bash
 
 PY ?= $(CURDIR)/.venv/bin/python
+REFCOCO_DIR ?= /mnt/data/refcoco
+REFCOCO_ARCHIVE ?= $(REFCOCO_DIR)/refcoco.zip
+COCO_TRAIN2014_DIR ?= /mnt/data/coco/train2014
 LLAVA_PRETRAIN_DIR ?= /mnt/data/llava-pretrain
 ZONE ?= europe-west4-a
 
@@ -11,7 +14,7 @@ export PY
 # Resolve the recipe name at execution time, including for individual study targets.
 export SOFTWHERE_MAKE_TARGET = $@
 
-.PHONY: help prepare prepare-tpu prepare-cuda prepare-cpu download-llava-pretrain verify-tpu \
+.PHONY: help prepare prepare-tpu prepare-cuda prepare-cpu prepare-refcoco download-llava-pretrain verify-tpu \
         tpu-top tpu-top-window tpu-tmux xprof xprof-remote wandb-login wandb-sync test \
         benchmark cuda-micro all coverage e2e exp1 exp2 exp3 exp4 exp5 exp6 exp7
 
@@ -26,6 +29,7 @@ help:
 	@echo "  make prepare-tpu      Sync uv env with --extra tpu & prepare data"
 	@echo "  make prepare-cuda     Sync uv env with --extra cuda & prepare data"
 	@echo "  make prepare-cpu      Sync uv env with --extra cpu & prepare data"
+	@echo "  make prepare-refcoco          Prepare UNC RefCOCO from REFCOCO_ARCHIVE and COCO_TRAIN2014_DIR"
 	@echo "  make download-llava-pretrain   Download and extract LLaVA-Pretrain (override LLAVA_PRETRAIN_DIR)"
 	@echo "  make verify-tpu       Run TorchTPU device/bf16/TokenLearner smoke test"
 	@echo "  make test             Run pytest unit & TorchTPU compatibility tests"
@@ -72,6 +76,9 @@ prepare-cuda:
 
 prepare-cpu:
 	BACKEND=cpu ./experiment_env.sh prepare
+
+prepare-refcoco:
+	"$(PY)" -m tools.prepare_refcoco --archive "$(REFCOCO_ARCHIVE)" --photos "$(COCO_TRAIN2014_DIR)" --output "$(REFCOCO_DIR)" $(REFCOCO_FLAGS)
 
 download-llava-pretrain:
 	"$(PY)" tools/download_llava_pretrain.py --output-dir "$(LLAVA_PRETRAIN_DIR)"

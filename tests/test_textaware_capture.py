@@ -71,7 +71,7 @@ def bundle(work, arm, seed=42):
     run.mkdir()
     mode, connector = pilot.ARMS[arm]
     selector = capture._sha(base / "selector.pt")
-    a = train.parse_args(["--data-dir", str(work), "--arms", arm, "--seed", str(seed),
+    a = train.parse_args(["--dataset", "llava-pretrain", "--data-dir", str(work), "--arms", arm, "--seed", str(seed),
                           "--lookwhere-checkpoint", str(args.lookwhere_checkpoint), "--fixed-padding",
                           "--batch-size", "4", "--grad-acc-steps", "64", "--max-seq-len", "8",
                           "--distill-steps", "600", "--max-steps", "2000", "--stop-after-updates", "128"])

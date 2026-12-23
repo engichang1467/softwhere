@@ -4,6 +4,9 @@ Use the original rank directories. XProf resolves embedded host references by
 the original XPlane basename. A sibling Kineto trace supplies synchronized
 step durations. Bare XPlanes support allocator and program metrics only.
 When present, capture.json must match the requested replay and source files.
+For the four-rank 3+5 replays, --plot-data also writes chart.json. Pass that
+decoded object to render_public(data, output) to reproduce only the PNGs,
+without the original traces, conversion tools, or private summary.
 """
 
 import argparse
@@ -15,6 +18,7 @@ import re
 from statistics import median
 from tempfile import TemporaryDirectory
 
+import matplotlib as mpl
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.ticker import LogLocator, FormatStrFormatter
@@ -22,7 +26,10 @@ import numpy as np
 
 
 GIB = 2**30
-ARMS = ("S", "A", "B", "C", "D", "stage1")
+_PLOT_ARMS = ("LA", "LC", "LX", "C")
+_MAX_POINTS = 256
+_PROGRAM_KEYS = ("peak_gflops", "measured_gflops", "peak_hbm_gib_s", "hbm_gib_s")
+ARMS = ("S", "A", "B", "C", "D", "stage1", "LA", "LC", "LX")
 COLORS = ("#006d77", "#334fa0", "#a34418", "#86438d")
 INK, MUTED = "#142b44", "#50667c"
 
@@ -121,6 +128,10 @@ def _roofline(payload):
     s = parse_xprof_payloads(roofline=filtered)["summary"]
     peak, rate = s["xprof/peak_gflops"], s["xprof/measured_gflops"]
     limit, bw = s["xprof/peak_hbm_bw_gibs"], s["xprof/hbm_bw_gibs"]
+    return _program(peak, rate, limit, bw)
+
+
+def _program(peak, rate, limit, bw):
     return dict(peak_gflops=peak, measured_gflops=rate, peak_hbm_gib_s=limit, hbm_gib_s=bw,
                 hbm_flop_per_byte=rate * 1e9 / (bw * GIB),
                 program_compute_pct=100 * rate / peak, program_hbm_bw_pct=100 * bw / limit)
@@ -250,6 +261,9 @@ def _allocator(summary, timeline):
     below = [str(i) for i, r in enumerate(ranks)
              if r["lifetime_peak_unavailable_reason"] == "counter_below_capture_peak"]
     note = "Allocator 0. Each timeline starts at its first device sample and may span only part of a step."
+    if summary.get("thinned"):
+        note = ("Allocator 0. Offsets start at each rank’s first sample. Longer timelines were thinned to "
+                "256 points using endpoints and bin extrema.")
     if below:
         where = "all ranks" if len(below) == len(ranks) else ("rank " if len(below) == 1 else "ranks ") + ", ".join(below)
         note += f"\nLifetime peak unavailable for {where} because the reported lifetime counter falls below the capture peak."
@@ -333,8 +347,140 @@ def _roof(summary):
     return fig
 
 
-def render(root: Path, output: Path, *, arm: str, seed: int) -> dict:
+def _points(times, used):
+    """Keep both endpoints and the earliest minimum and latest maximum per index bin."""
+    n = len(times)
+    _check(n == len(used) and n > 0, "Invalid sample lengths")
+    if n <= _MAX_POINTS:
+        return [[t, v] for t, v in zip(times, used)]
+    bins = (_MAX_POINTS - 2) // 2
+    keep = [0]
+    for i in range(bins):
+        start = 1 + (n-2)*i//bins
+        stop = 1 + (n-2)*(i+1)//bins
+        # Every interior bin contains at least two samples, even for n=257.
+        low = min(range(start, stop), key=used.__getitem__)
+        high = max(range(stop-1, start-1, -1), key=used.__getitem__)
+        keep.extend(sorted((low, high)))
+    keep.append(n-1)
+    return [[times[i], used[i]] for i in keep]
+
+
+def _chart(summary, series, durations):
+    """Explicitly project the drawing inputs. Never copy arbitrary receipt fields."""
+    rows = []
+    show_roof = any(row["roofline"] for row in summary["ranks"])
+    for row, (times, used), markers in zip(summary["ranks"], series, durations, strict=True):
+        roof = row["roofline"]
+        points = _points(times, used)
+        _check(max(p[1] for p in points) == row["sampled_peak_gib"] and points[-1][0] == row["span_ms"],
+               "Changed HBM samples")
+        rows.append(dict(rank=row["rank"], capacity_gib=row["capacity_gib"], peak_hbm_gib=row["peak_hbm_gib"],
+                         lifetime_below_peak=row["lifetime_peak_unavailable_reason"] == "counter_below_capture_peak",
+                         samples=row["samples"], points=points, marker_ms=markers,
+                         duty_cycle_pct=row["duty_cycle_pct"] if show_roof else None,
+                         roofline=None if roof is None else {key: roof[key] for key in _PROGRAM_KEYS}))
+    return dict(arm=summary["arm"], seed=summary["seed"], warmup=3,
+                active_steps=summary["active_steps"], ranks=rows)
+
+
+def _fields(value, keys):
+    _check(type(value) is dict and value.keys() == set(keys), "Unexpected chart fields")
+
+
+def _number(x, low, high):
+    return type(x) in (int, float) and low <= x <= high
+
+
+def _public_inputs(data):
+    """Validate the closed chart schema before creating any output or labels."""
+    _fields(data, ("arm", "seed", "warmup", "active_steps", "ranks"))
+    _check(type(data["arm"]) is str and data["arm"] in _PLOT_ARMS and
+           type(data["seed"]) is int and data["seed"] in (42, 43), "Invalid chart title")
+    _check(type(data["warmup"]) is type(data["active_steps"]) is int and
+           (data["warmup"], data["active_steps"]) == (3, 5), "Expected three warmups and five markers")
+    _check(type(data["ranks"]) is list and len(data["ranks"]) == 4, "Expected four chart ranks")
+    ranks, series, durations = [], [], []
+    thinned = False
+    for i, row in enumerate(data["ranks"]):
+        _fields(row, ("rank", "capacity_gib", "peak_hbm_gib", "lifetime_below_peak", "samples",
+                      "points", "marker_ms", "duty_cycle_pct", "roofline"))
+        _check(type(row["rank"]) is int and row["rank"] == i, "Invalid rank order")
+        cap, peak = row["capacity_gib"], row["peak_hbm_gib"]
+        _check(_number(cap, 1/GIB, 2**33) and _number(peak, 1/GIB, cap), "Invalid HBM limits")
+        _check(type(row["lifetime_below_peak"]) is bool, "Invalid lifetime status")
+        points, n = row["points"], row["samples"]
+        _check(type(n) is int and 0 < n < 2**63 and type(points) is list and len(points) == min(n, _MAX_POINTS),
+               "Incorrect HBM sample count")
+        thinned |= n > _MAX_POINTS
+        times, used = [], []
+        for point in points:
+            _check(type(point) is list and len(point) == 2 and _number(point[1], 0, peak)
+                   and _number(point[0], times[-1] if times else 0, 86_400_000), "Invalid device sample")
+            times.append(point[0])
+            used.append(point[1])
+        _check(times[0] == 0, "HBM offsets must start at zero")
+        markers = row["marker_ms"]
+        _check(type(markers) is list and len(markers) == 5
+               and all(_number(d, 1e-9, 86_400_000) for d in markers), "Invalid marker durations")
+        duty, roof = row["duty_cycle_pct"], row["roofline"]
+        _check(duty is None or _number(duty, 0, 100), "Invalid duty cycle")
+        if roof is not None:
+            _fields(roof, _PROGRAM_KEYS)
+            p, r, h, b = (roof[k] for k in _PROGRAM_KEYS)
+            _check(_number(p, 1e-12, 1e12) and _number(h, 1e-12, 1e12)
+                   and _number(r, 1e-12, p) and _number(b, 1e-12, h), "Invalid roofline rates")
+            roof = _program(p, r, h, b)
+        reason = "counter_below_capture_peak" if row["lifetime_below_peak"] else None
+        ranks.append(dict(peak_hbm_gib=peak, capacity_gib=cap, span_ms=times[-1],
+                          lifetime_peak_unavailable_reason=reason, duty_cycle_pct=duty, roofline=roof))
+        series.append((times, used))
+        durations.append(markers)
+    _check(any(r["roofline"] for r in ranks) or all(r["duty_cycle_pct"] is None for r in ranks),
+           "Unused duty counter")
+    return dict(arm=data["arm"], seed=data["seed"], active_steps=5, ranks=ranks, thinned=thinned), series, durations
+
+
+def _draw(folder, summary, series, durations):
+    figures = []
+
+    def save(fig, name):
+        fig.savefig(folder / name, dpi=150)
+        figures.append(name)
+        fig.clear()
+
+    save(_allocator(summary, series), "hbm.png")
+    if summary["active_steps"]:
+        save(_latency(summary, durations), "latency.png")
+    if any(r["roofline"] for r in summary["ranks"]):
+        save(_roof(summary), "roofline.png")
+    return figures
+
+
+def _draw_chart(data, folder):
+    inputs = _public_inputs(data)
+    # Isolate replay from process-wide styles and local matplotlibrc settings.
+    with mpl.rc_context({k: v for k, v in mpl.rcParamsDefault.items() if k != "backend"}):
+        return _draw(folder, *inputs)
+
+
+def render_public(data, output):
+    """Draw PNGs from decoded chart.json in a fresh directory. Return filenames."""
+    _check(str(output).strip() and output is not None, "Expected an output directory")
+    output = Path(output)
+    _check(not output.exists() and not output.is_symlink(), "Use a fresh output directory")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output.parent) as tmp:
+        public = Path(tmp) / "plots"
+        public.mkdir()
+        figures = _draw_chart(data, public)
+        public.rename(output)
+    return figures
+
+
+def render(root: Path, output: Path, *, arm: str, seed: int, plot_data: bool = False) -> dict:
     """Generate a fresh public directory after validating all four private captures."""
+    _check(str(root).strip() and str(output).strip(), "Expected nonempty paths")
     root, output = Path(root), Path(output)
     _check(arm in ARMS and type(seed) is int and seed in (42, 43), "Invalid public title")
     _check(not output.exists() and not output.is_symlink(), "Use a fresh output directory")
@@ -359,16 +505,13 @@ def render(root: Path, output: Path, *, arm: str, seed: int) -> dict:
                       max_peak_hbm_gib=max(r["peak_hbm_gib"] for r in ranks),
                       figures=[], timing_scope="Synchronized profiled markers" if active else None)
 
-        def save(fig, name):
-            fig.savefig(public / name, dpi=150)
-            result["figures"].append(name)
-            fig.clear()
-
-        save(_allocator(result, series), "hbm.png")
-        if active:
-            save(_latency(result, times), "latency.png")
-        if any(r["roofline"] for r in ranks):
-            save(_roof(result), "roofline.png")
+        if plot_data:
+            _check(signatures[0] and signatures[0][1:] == (3, 5), "Expected marker indices 3 through 7")
+            chart = _chart(result, series, times)
+            result["figures"] = _draw_chart(chart, public)
+            (public / "chart.json").write_text(json.dumps(chart, allow_nan=False, sort_keys=True) + "\n")
+        else:
+            result["figures"] = _draw(public, result, series, times)
         (public / "summary.json").write_text(json.dumps(result, allow_nan=False, sort_keys=True, indent=2) + "\n")
         public.rename(output)
     return result
@@ -380,6 +523,8 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--arm", choices=ARMS, required=True)
     parser.add_argument("--seed", type=int, choices=(42, 43), required=True)
+    parser.add_argument("--plot-data", action="store_true",
+                        help="Also export bounded chart.json for LA/LC/LX/C with 3 warmups and 5 active steps")
     args = parser.parse_args(argv)
     result = render(**vars(args))
     print("Verified four ranks, capture peak %.3f GiB" % result["max_peak_hbm_gib"])

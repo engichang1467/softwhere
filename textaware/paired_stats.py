@@ -13,7 +13,7 @@ METRICS = ("target_recall", "answer_accuracy")
 FAMILY = 8
 
 
-def paired_intervals(effects):
+def paired_intervals(effects, *, family=FAMILY):
     """One set of bootstrap image counts for every column, including both seeds."""
     n, columns = effects.shape
     if not n or not columns or not np.isfinite(effects).all():
@@ -25,11 +25,11 @@ def paired_intervals(effects):
         counts = np.zeros((250, n), dtype=np.int32)
         np.add.at(counts, (np.arange(250)[:, None], ids), 1)
         draws[start:start+250] = counts @ effects / n
-    tails = [0.025, 0.975, 0.025 / FAMILY, 1 - 0.025 / FAMILY]
+    tails = [0.025, 0.975, 0.025 / family, 1 - 0.025 / family]
     return np.quantile(draws, tails, axis=0).T
 
 
-def plan_size(disagreements, minimum_gain):
+def plan_size(disagreements, minimum_gain, *, family=FAMILY):
     """Approximate 80% power for an absolute improvement, measured in fractions.
 
     E[mean(D1,D2)^2] <= mean(E[D1^2],E[D2^2]) for signed binary
@@ -41,7 +41,7 @@ def plan_size(disagreements, minimum_gain):
     n, p = len(disagreements), np.mean(disagreements)
     z = NormalDist().inv_cdf(0.975)
     upper = (p + z*z/(2*n) + z*np.sqrt(p*(1-p)/n + z*z/(4*n*n))) / (1 + z*z/n)
-    factor = NormalDist().inv_cdf(1 - 0.025 / FAMILY) + NormalDist().inv_cdf(0.8)
+    factor = NormalDist().inv_cdf(1 - 0.025 / family) + NormalDist().inv_cdf(0.8)
     return ceil(upper * (factor / minimum_gain)**2)
 
 

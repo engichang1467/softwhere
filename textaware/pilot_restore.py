@@ -11,10 +11,10 @@ from copy import deepcopy
 from pathlib import Path
 
 from textaware.evaluate import checkpoint_spec, restore
-from textaware.pilot import ARMS, digest
+from textaware.pilot import digest
 from tools import textaware_recovery_audit as recovery
 from tools.profile_textaware import _file
-from tools.textaware_pilot_report import _protocol
+from tools.textaware_pilot_report import ARMS as CAPTION_ARMS, _protocol
 
 
 # SHA-256 of each canonical JSON object in the independent PR #59 rechecks.
@@ -66,7 +66,7 @@ def _verified(root, seed, stage, manifest):
 
 def pilot_spec(args, seed, arm, teacher_hash):
     """Return (config, checkpoint, identity, microbatches, protocol) for update 128."""
-    if type(seed) is not int or seed not in (42, 43) or type(arm) is not str or arm not in ARMS:
+    if type(seed) is not int or seed not in (42, 43) or type(arm) is not str or arm not in CAPTION_ARMS:
         raise ValueError("Expected PR #59 seed and alignment arm")
     if getattr(args, "development", None) is not None or getattr(args, "confirmation", False):
         raise ValueError("Partial checkpoints are restricted to development")
@@ -82,6 +82,11 @@ def pilot_spec(args, seed, arm, teacher_hash):
     if teacher_hash != protocol["teacher"] or digest(Path(args.lookwhere_checkpoint)) != teacher_hash:
         raise ValueError("Wrong LookWhere teacher")
     settings = recovery._json(run / "config.json")["args"]
+    # The original caption runs predate both dataset selection flags.
+    if (("dataset" in settings) != ("engineering" in settings)
+            or settings.get("dataset", "llava-pretrain") != "llava-pretrain"
+            or settings.get("engineering", False) is not False):
+        raise ValueError("Expected a caption pilot")
     if (type(settings.get("stop_after_updates")) is not int or settings["stop_after_updates"] != 128
             or settings.get("fixed_padding") is not True or settings.get("check_answer_every") != 32
             or settings.get("arms") != [arm] or settings.get("resume") != run.name):

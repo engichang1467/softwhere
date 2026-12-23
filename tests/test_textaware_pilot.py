@@ -54,7 +54,7 @@ def test_shared_pilot(weights, tmp_path, monkeypatch):
             for color in ("red", "blue", "red")]
     manifest = tmp_path / "blip_laion_cc_sbu_558k.json"
     manifest.write_text(json.dumps(rows))
-    args = ["--data-dir", str(tmp_path), "--output-dir", str(tmp_path), "--device", "cpu",
+    args = ["--dataset", "llava-pretrain", "--data-dir", str(tmp_path), "--output-dir", str(tmp_path), "--device", "cpu",
             "--lookwhere-checkpoint", str(weights[0]), "--max-steps", "2", "--distill-steps", "2", "--save-steps", "1",
             "--batch-size", "2", "--grad-acc-steps", "2", "--num-workers", "0", "--wandb-mode", "disabled",
             "--cross-attn-every-n-layers", "2", "--xattn-head-dim", "8", "--xattn-heads", "2"]

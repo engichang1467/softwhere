@@ -20,8 +20,8 @@ from device_utils import (all_reduce_sum, amp_autocast, cleanup_distributed,
 from softwhere_experiment_utils import image_transform
 from textaware.localized import fingerprint, read_pairs
 from textaware.offline import evaluate_image, extract, prepare, selection
-from textaware.pilot import ARMS, digest
-from textaware.pilot_restore import pilot_spec, restore_pilot
+from textaware.pilot import digest
+from textaware.pilot_restore import CAPTION_ARMS, pilot_spec, restore_pilot
 
 
 def _write(path, record):
@@ -41,7 +41,7 @@ def parse(argv=None):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--cache-dir", required=True)
     parser.add_argument("--manifest-sha256", required=True)
-    parser.add_argument("--arms", nargs="+", choices=tuple(ARMS), default=list(ARMS))
+    parser.add_argument("--arms", nargs="+", choices=CAPTION_ARMS, default=list(CAPTION_ARMS))
     parser.add_argument("--seeds", type=int, nargs="+", choices=(42, 43), default=[42, 43])
     parser.add_argument("--budgets", type=int, nargs="+", choices=(16, 72, 128, 136), default=[72])
     parser.add_argument("--mode", choices=("smoke", "score", "profile"), required=True)

@@ -13,7 +13,7 @@ from test_ablation_features import weights  # noqa: F401
 from textaware.model import TextAwareForConditionalGeneration
 from textaware import offline
 from textaware.pilot import digest
-from tools.replay_textaware import _panel, verify
+from tools.replay_textaware import _panel, parse, verify
 
 
 class Tokenizer:
@@ -109,3 +109,12 @@ def test_shards_bound_to_manifest_and_rank(tmp_path):
     (tmp_path / "rank-1.jsonl").write_text("")
     with pytest.raises(ValueError, match="corrupt"):
         verify(tmp_path, reg, rows)
+
+
+def test_caption_replay_keeps_the_four_original_arms(tmp_path):
+    argv = ["--manifest", "pairs", "--root", "images", "--output", str(tmp_path / "out"),
+            "--pilot", str(tmp_path / "pilot"), "--lookwhere-checkpoint", "teacher",
+            "--cache-dir", "cache", "--manifest-sha256", "a" * 64, "--mode", "score"]
+    assert parse(argv).arms == ["A", "C", "B", "D"]
+    with pytest.raises(SystemExit):
+        parse([*argv, "--arms", "X"])

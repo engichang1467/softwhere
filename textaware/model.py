@@ -412,18 +412,34 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         use_cache: bool | None = None,
         question_mask: torch.Tensor | None = None,
         visual_tokens: torch.Tensor | None = None,
+        *,
+        verified_single_image: bool = False,
         **kwargs,
     ) -> TextAwareOutput:
+        """Validate each fixed caption batch before transfer for training or teacher-forced eval."""
         if input_ids is None:
             raise ValueError(
                 "TextAwareForConditionalGeneration needs input_ids to locate "
                 "<image> markers; pass input_ids rather than inputs_embeds."
             )
 
-        has_markers = bool((input_ids == self.image_token_id).any())
-        is_decode_step = self._past_length(cache) > 0
+        if type(verified_single_image) is not bool:
+            raise ValueError("verified_single_image must be a bool")
+        has_markers = verified_single_image or bool((input_ids == self.image_token_id).any())
+        is_decode_step = not verified_single_image and self._past_length(cache) > 0
 
-        if visual_tokens is not None:
+        if verified_single_image:
+            from textaware.fixed_media import single_image_media
+
+            if (type(self) is not TextAwareForConditionalGeneration or use_cache is not False
+                    or cache is not None or position_ids is not None or inputs_embeds is not None
+                    or visual_tokens is not None or kwargs):
+                raise ValueError("Expected an uncached, full caption forward")
+            self._media_state = None
+            inputs_embeds, state = single_image_media(
+                self, input_ids, pixel_values, attention_mask, question_mask, labels
+            )
+        elif visual_tokens is not None:
             # Evaluation replay uses exactly one precomputed sequence per prompt.
             counts = input_ids.eq(self.image_token_id).sum(1)
             if (self.training or pixel_values is not None or is_decode_step or not counts.eq(1).all()
@@ -456,14 +472,15 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
             offset = state["counts"]
 
         # text_time[b, t] = number of <image> markers at or before position t.
-        text_time = offset.unsqueeze(1) + (input_ids == self.image_token_id).cumsum(dim=1)
+        if not verified_single_image:
+            text_time = offset.unsqueeze(1) + (input_ids == self.image_token_id).cumsum(dim=1)
 
         if inputs_embeds is None:
             inputs_embeds = self.get_input_embeddings()(input_ids)
 
         if self.config.connector_type == "mlp":
             if has_markers:
-                if not (state["counts"] == 1).all():
+                if not verified_single_image and not (state["counts"] == 1).all():
                     raise ValueError("MLP alignment expects one image per example")
                 inputs_embeds, attention_mask, position_ids, labels = insert_visual_tokens(
                     input_ids == self.image_token_id, inputs_embeds, state["media_tokens"],
@@ -520,6 +537,8 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
     @torch.no_grad()
     def generate(self, *args, **kwargs):
         """Generate text, resetting any media cached by a previous call."""
+        if kwargs.pop("verified_single_image", False) is not False:
+            raise ValueError("Fixed caption batches cannot be used for generation")
         # A decoded image marker would request a nonexistent extra image
         # on the next uncached replay. Reserve this token for prompt inputs.
         if self._image_token_id is not None:
@@ -545,6 +564,8 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         build ``text_time``); pixel values are only needed on the first step,
         after which the resampled media stay cached on the model.
         """
+        if kwargs.pop("verified_single_image", False) is not False:
+            raise ValueError("Fixed caption batches cannot be used for generation")
         visual_tokens = kwargs.pop("visual_tokens", None)
         question_mask = kwargs.pop("question_mask", None)
         kwargs.pop("inputs_embeds", None)

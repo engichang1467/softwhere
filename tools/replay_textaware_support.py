@@ -11,14 +11,13 @@ import torch.distributed as dist
 import textaware  # noqa: F401
 from device_utils import amp_autocast, cleanup_distributed, init_distributed, synchronize
 from textaware import train
-from textaware.evaluate import restore
 from textaware.offline import extract, prepare, score_answers, selection
 from textaware.pilot import digest
 from textaware.region_protocol import configuration, require
 from textaware.support_order import _raster, evaluate_pair
 from tools.profile_textaware import _seal
 from tools.replay_textaware import _consensus, _crop, _panel, _write
-from tools.replay_textaware_regions import PANELS, verified
+from tools.replay_textaware_regions import PANELS, restore_localized, verified
 from tools.report_textaware_support import N, check_scores, complete, earlier, registration
 from tools.textaware_recovery_audit import _sha
 from tools.train_textaware_regions import parser
@@ -124,9 +123,7 @@ def main():
         if ctx.is_main:
             args.result.mkdir(mode=0o700, parents=True)
         dist.barrier()
-        settings.selector_head = None
-        cfg = train.build_model_config(settings)
-        model, processor = restore((cfg, path, report["pilot"], 8192, None), ctx.device)
+        model, processor = restore_localized(settings, path, report, ctx.device)
         model.language_model.to(dtype=torch.bfloat16)
         model.eval()
         if args.mode == "score":

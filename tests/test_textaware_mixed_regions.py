@@ -200,8 +200,9 @@ def test_image_only_and_selector_isolation(data):
     # All three arms preprocess identically. LA drops only the extra fields.
     items = [conditioned[0], conditioned[0, 0]]
     actual = mix.collate_mixed(items, pad_token_id=1, length=128)
+    recipients = [{k: v for k, v in item.items() if k not in mix._EXTRA} for item in items]
     _equal({k: v for k, v in actual.items() if k not in mix._EXTRA},
-           _fixed_collate(items, pad_token_id=1, length=128))
+           _fixed_collate(recipients, pad_token_id=1, length=128))
     ds.processor.question_aware = False
     with pytest.raises(ValueError):
         mixed(data)

@@ -78,7 +78,7 @@ def _bundle(root, monkeypatch, arm="D", seed=42):
                folder / "distill.pt")
     torch.save(head.state_dict(), folder / "selector.pt")
     selector = digest(folder / "selector.pt")
-    launch = train.parse_args(["--data-dir", "unused", "--arms", arm, "--seed", str(seed),
+    launch = train.parse_args(["--dataset", "llava-pretrain", "--data-dir", "unused", "--arms", arm, "--seed", str(seed),
                                "--lookwhere-checkpoint", str(teacher), "--batch-size", "4",
                                "--grad-acc-steps", "64", "--max-seq-len", "128", "--fixed-padding",
                                "--max-steps", "2000", "--stop-after-updates", "128", "--check-answer-every", "32"])
@@ -180,11 +180,26 @@ def test_corruption_rejected(root, monkeypatch, fault):
         reader.pilot_spec(*request)
 
 
+def test_legacy_caption_identity_and_grounding_rejection(root, monkeypatch):
+    request = _bundle(root, monkeypatch)
+    path = root / "seed-42" / "seed-42-D" / "config.json"
+    cfg = recovery._json(path)
+    del cfg["args"]["dataset"], cfg["args"]["engineering"]
+    path.write_text(json.dumps(cfg))
+    assert reader.pilot_spec(*request)[3] == 8192
+    for extra in ({"dataset": "llava-pretrain"}, {"engineering": False},
+                  {"dataset": "refcoco", "engineering": False},
+                  {"dataset": "llava-pretrain", "engineering": True}):
+        path.write_text(json.dumps({**cfg, "args": {**cfg["args"], **extra}}))
+        with pytest.raises(ValueError, match="caption pilot"):
+            reader.pilot_spec(*request)
+
+
 def test_confirmation_and_bad_arm_rejected_before_io():
     args = Namespace(development=Path("dev.json"))
     with pytest.raises(ValueError, match="development"):
         reader.pilot_spec(args, 42, "C", "unused")
-    for seed, arm in ((42, "S"), (42.0, "D"), (44, "A"), (43, "../D")):
+    for seed, arm in ((42, "S"), (43, "X"), (42.0, "D"), (44, "A"), (43, "../D")):
         with pytest.raises(ValueError, match="seed and alignment"):
             reader.pilot_spec(args, seed, arm, "unused")
 

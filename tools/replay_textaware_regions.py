@@ -94,6 +94,16 @@ def _rank_bindings(registration, shards):
             for rank, receipt in enumerate(shards)]
 
 
+def restore_localized(settings, path, report, device):
+    """Restore a verified localized fit with its original caption protocol."""
+    require(settings.dataset == "llava-pretrain" and not settings.engineering,
+            "Localized replay requires LLaVA settings")
+    settings.selector_head = None
+    cfg = train.build_model_config(settings)
+    protocol = {"dataset": settings.dataset, "development_only": True}
+    return restore((cfg, path, report["pilot"], report["microbatches"], protocol), device)
+
+
 def score(opts, report, path, settings, ctx):
     """Pass native LayerNorm/connector inputs at inference, including for LX."""
     start = time.perf_counter()
@@ -103,9 +113,7 @@ def score(opts, report, path, settings, ctx):
     args = Namespace(manifest=manifest, manifest_sha256=PANELS[opts.panel], root=opts.root,
                      dense=not smoke, budgets=[72], mode="smoke" if smoke else "score")
     rows = _panel(args)
-    settings.selector_head = None
-    cfg = train.build_model_config(settings)
-    model, processor = restore((cfg, path, report["pilot"], opts.stop * 64, None), ctx.device)
+    model, processor = restore_localized(settings, path, report, ctx.device)
     model.language_model.to(dtype=torch.bfloat16)
     model.eval()
     reg = dict(arm=settings.arm, trial=opts.trial, seed=opts.seed, checkpoint_sha256=digest(path),

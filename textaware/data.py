@@ -1,4 +1,4 @@
-"""LLaVA-Pretrain caption alignment data for the TextAware Flamingo VLM.
+"""Shared TextAware processor and collator plus the legacy caption dataset.
 
 Ported from expedition-tayavision ``pipeline/data.py`` and
 ``src/processing.py``. Each image keeps exactly one ``<image>`` marker token
@@ -145,4 +145,8 @@ def collate_fn(batch, pad_token_id: int) -> dict[str, torch.Tensor | None]:
         result["question_mask"] = pad(
             [b["question_mask"] for b in batch], batch_first=True, padding_value=False
         )
+    if any("selector_input_ids" in b for b in batch):
+        for key, fill in (("selector_input_ids", pad_token_id), ("selector_attention_mask", 0),
+                          ("selector_question_mask", False)):
+            result[key] = pad([b[key] for b in batch], batch_first=True, padding_value=fill)
     return result

@@ -23,7 +23,7 @@ def tiny_qwen():
 
 @pytest.mark.parametrize("name", ["qwen3", "base", "global"])
 def test_backbone_selection(name):
-    args = ["--data-dir", "unused"]
+    args = ["--dataset", "llava-pretrain", "--data-dir", "unused"]
     if name != "qwen3":
         args += ["--llm", name]
     cfg = build_model_config(parse_args(args))

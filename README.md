@@ -81,8 +81,109 @@ make test
 
 ### TextAware Flamingo VLM (`textaware/`)
 
+TextAware trains on **RefCOCO UNC** by default. A referring expression selects
+patches from the original photograph. The MLP connector presents the patches to
+frozen Qwen3-1.7B, which predicts a box in the 518-pixel letterboxed frame.
+Read the [migration design](docs/textaware-refcoco-plan.md) for the controls.
+
+#### Prepare the inputs
+
+Use one hardware extra with `textaware`. From the repository root, the following
+example downloads the pinned [archived UNC annotations](https://web.archive.org/web/20220413011718id_/https://bvisionweb1.cs.unc.edu/licheng/referit/data/refcoco.zip)
+and only the referenced COCO train2014 photos. Omit `--download` for local inputs.
+Set `REFCOCO_ARCHIVE` if the archive is outside `REFCOCO_DIR`.
+
+```bash
+uv sync --frozen --extra cpu --extra textaware
+export REFCOCO_DIR="$PWD/personal/refcoco"
+export COCO_TRAIN2014_DIR="$REFCOCO_DIR/train2014"
+make prepare-refcoco REFCOCO_FLAGS="--download --quarantine-cross-split"
+uv run --no-sync python -m tools.verify_refcoco_tokens --data-dir "$REFCOCO_DIR"
+```
+
+Preparation verifies the archive checksum, joins references by annotation ID,
+reserves 32 training images for engineering and 10% for development, and writes
+one record per photo with nested expressions and disjoint sentence pairs.
+Each pair uses distinct annotations and box IoU below 0.5.
+The archive contains cross-split duplicate photos. Without the quarantine
+flag the check stops at the first match. With it, the audit records the
+excluded IDs and retains the highest-priority copy in the order testA,
+testB, val, development, engineering, fit. The screen combines byte equality
+and a conservative grayscale thumbnail heuristic. The official val,
+testA and testB partitions remain separate. The [LMMS release](https://huggingface.co/datasets/lmms-lab-encoder/RefCOCO)
+has no training partition. Its val rows overlap UNC train. To audit local copies
+add `--lmms-val path/to/val-*.parquet` to `REFCOCO_FLAGS`. The audit does not
+use those rows as training or evaluation samples.
+
+#### Smoke test and paired pilot
+
+For a smaller download, set a separate `REFCOCO_DIR` and pass
+`REFCOCO_FLAGS="--download --engineering-only"`. Use the real checkpoint
+from [LookWhere](lookwhere/README.md). Keep distinct run directories for the
+smoke test and pilot. Changing the data audit invalidates existing checkpoints.
+
+```bash
+common=(--data-dir "$REFCOCO_DIR" --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt)
+smoke=(--engineering --output-dir personal/textaware/smoke --device cpu
+       --distill-steps 2 --max-steps 2 --batch-size 1 --grad-acc-steps 1
+       --num-workers 0 --wandb-mode disabled --arms A C X)
+uv run --no-sync python -m textaware.train "${common[@]}" "${smoke[@]}" --stop-after-updates 1
+uv run --no-sync python -m textaware.train "${common[@]}" "${smoke[@]}"
+uv run --no-sync python -m textaware.evaluate_refcoco "${common[@]}" --device cpu \
+    --pilot personal/textaware/smoke --output personal/textaware/smoke-report \
+    --seeds 42 --update 2 --split engineering --limit 1 --arms C
+```
+
+To test memorization on just the first eligible pair, use a fresh directory
+and keep the original archive path. Score only the two seen targets against
+a fixed center box. This check does not estimate downstream accuracy.
+
+```bash
+make prepare-refcoco REFCOCO_DIR="$REFCOCO_DIR/overfit" REFCOCO_ARCHIVE="$REFCOCO_DIR/refcoco.zip" \
+    REFCOCO_FLAGS="--engineering-only --overfit-pair"
+one=(--data-dir "$REFCOCO_DIR/overfit" --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt
+     --device cpu --arms C)
+uv run --no-sync python -m textaware.train "${one[@]}" --engineering \
+    --output-dir personal/textaware/overfit --distill-steps 2 --max-steps 32 \
+    --batch-size 1 --grad-acc-steps 1 --num-workers 0 --wandb-mode disabled \
+    --save-steps 16 --check-answer-every 16
+uv run --no-sync python -m textaware.evaluate_refcoco "${one[@]}" --full \
+    --pilot personal/textaware/overfit --output personal/textaware/overfit-report \
+    --seeds 42 --update 32 --split engineering
+```
+
+For normal standalone alignment, omit `--engineering` and `--arms` to train on
+every fit expression. The pilot uses only paired examples for all three arms.
+A selects from the image alone, C sees the recipient expression and X sees a
+different expression from the same photo. The decoder always gets the recipient.
+The selector never receives target coordinates. Pilot launches share one
+distilled head per seed. The following commands assume a full preparation and
+a four-device host with the matching hardware extra.
+
+```bash
+pilot=(--output-dir personal/textaware/refcoco --batch-size 4 --grad-acc-steps 64
+       --max-seq-len 128 --distill-steps 600 --max-steps 2000 --save-steps 32
+       --check-answer-every 32 --arms A C X)
+for seed in 42 43; do
+    for stop in 1 128; do
+        uv run --no-sync torchrun --nproc_per_node=4 -m textaware.train \
+            "${common[@]}" "${pilot[@]}" --seed "$seed" --stop-after-updates "$stop"
+    done
+done
+uv run --no-sync python -m textaware.evaluate_refcoco "${common[@]}" \
+    --pilot personal/textaware/refcoco --output personal/textaware/dev-report --update 128
+```
+
+On TPU replace `uv run --no-sync torchrun --nproc_per_node=4` with [`./tpu/run_tpu_dist.sh`](tpu/run_tpu_dist.sh). The default evaluation
+uses paired development images. Use `--full` with a fresh output directory for
+ordinary per-expression accuracy. Invalid boxes score zero. The paired report
+averages within images before bootstrapping. It includes site swaps, raster order,
+text-only and teacher-forced foil controls. Keep private row outputs out of Git.
+
+#### Legacy caption training
+
 Ported from expedition-tayavision (`trishanu/flamingo-softwhere`, 7e088f1).
-By default a frozen SigLIP2 tower feeds a SoftWhere resampler (8 TokenLearner foveae + 32
+In the legacy caption configuration a frozen SigLIP2 tower feeds a SoftWhere resampler (8 TokenLearner foveae + 32
 NMS-selected patches = 40 media tokens per image). Gated cross-attention
 blocks feed those tokens into frozen Qwen3-1.7B. A straight-through
 keep-gate on the cross-attention logits lets the language-modelling loss train
@@ -96,9 +197,9 @@ combines with any one hardware extra:
 ```bash
 uv sync --frozen --extra tpu --extra textaware   # or cuda / cpu
 make download-llava-pretrain
-uv run --no-sync python -m textaware.train --data-dir /mnt/data/llava-pretrain
-torchrun --nproc_per_node=4 -m textaware.train --data-dir /mnt/data/llava-pretrain
-uv run --no-sync python -m textaware.train --resampler perceiver ...   # Perceiver baseline
+uv run --no-sync python -m textaware.train --dataset llava-pretrain --data-dir /mnt/data/llava-pretrain
+torchrun --nproc_per_node=4 -m textaware.train --dataset llava-pretrain --data-dir /mnt/data/llava-pretrain
+uv run --no-sync python -m textaware.train --dataset llava-pretrain --resampler perceiver ...   # Perceiver baseline
 ```
 
 `make download-llava-pretrain` downloads the conversation JSON and extracts
@@ -139,7 +240,7 @@ extra installed and the data and weights available, run
 
 ```bash
 uv run --no-sync python -m textaware.train \
-    --data-dir /mnt/data/llava-pretrain \
+    --dataset llava-pretrain --data-dir /mnt/data/llava-pretrain \
     --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt \
     --selection-mode question_aware --topk-patches 72
 ```
@@ -169,13 +270,13 @@ FP16 training uses FP32 trainable parameters for gradient scaling. A nonfinite
 scaled update raises an error before the scheduler advances or a checkpoint
 records an update that the optimizer skipped.
 
-#### Controlled TextAware pilot
+#### Legacy caption pilot
 
 Use one output directory for the study. Run the MLP pair first, then the gated
 pair with the same settings. Both commands reuse the seed's distilled selector.
 
 ```bash
-pilot=(--data-dir /mnt/data/llava-pretrain
+pilot=(--dataset llava-pretrain --data-dir /mnt/data/llava-pretrain
        --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt
        --output-dir personal/textaware/pilot --seed 42)
 uv run --no-sync python -m textaware.train "${pilot[@]}" --arms A C
@@ -1810,6 +1911,7 @@ Targets:
 | `make prepare-tpu` | `BACKEND=tpu ./experiment_env.sh prepare` | Sync `uv` env with `--extra tpu` and prepare checkpoint/data. |
 | `make prepare-cuda` | `BACKEND=cuda ./experiment_env.sh prepare` | Sync `uv` env with `--extra cuda` and prepare checkpoint/data. |
 | `make prepare-cpu` | `BACKEND=cpu ./experiment_env.sh prepare` | Sync `uv` env with `--extra cpu` and prepare checkpoint/data. |
+| `make prepare-refcoco` | `python -m tools.prepare_refcoco` | Prepare RefCOCO UNC for TextAware. |
 | `make download-llava-pretrain` | `tools/download_llava_pretrain.py --output-dir "$(LLAVA_PRETRAIN_DIR)"` | Download LLaVA-Pretrain for TextAware. Defaults to `/mnt/data/llava-pretrain`. |
 | `make verify-tpu` | `tpu/verify_tpu.py` | Run TorchTPU device, bf16 matmul, and TokenLearner-SR forward/backward smoke test. |
 | `make test` | `uv run --no-sync pytest` | Run unit and TorchTPU compatibility test suite. |

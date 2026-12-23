@@ -271,7 +271,8 @@ The step in a filename counts completed microbatches. Accumulation can span
 epochs. A final incomplete accumulation window is skipped. A completed run
 resumes without another update. For a legacy checkpoint that ends mid-window,
 restore the last complete optimizer boundary in a separate run directory.
-FP16 training uses FP32 trainable parameters for gradient scaling. A nonfinite
+FP16 and BF16 training keep trainable parameters in FP32 so small AdamW
+updates do not stall and FP16 gradient scaling works. A nonfinite
 scaled update raises an error before the scheduler advances or a checkpoint
 records an update that the optimizer skipped.
 

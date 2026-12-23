@@ -346,6 +346,51 @@ class TestTraining:
         assert 0.0 <= out.diversity_loss.item() <= 1.0
         assert out.foveal_maps.shape == (1, 4, 64)
 
+    def test_bf16_trainable_master_weights_stay_fp32_and_update(self):
+        """BF16 training must keep trainable master weights in FP32 so small
+        AdamW updates to LayerNorms (weight=1.0) and open gates (>=0.0625) do
+        not round to zero, while keeping frozen encoders in BF16."""
+        model = build_model()
+        model.vision_encoder.to(dtype=torch.bfloat16)
+        model.language_model.to(dtype=torch.bfloat16)
+        model.resampler.to(dtype=torch.bfloat16)
+        model.xattn_blocks.to(dtype=torch.bfloat16)
+        model.media_marker_delta = torch.nn.Parameter(
+            model.media_marker_delta.detach().to(dtype=torch.bfloat16)
+        )
+
+        trainable = model.configure_trainable_parameters()
+
+        assert all(p.dtype == torch.float32 for p in trainable)
+        assert all(p.dtype == torch.bfloat16 for p in model.language_model.parameters())
+        assert all(p.dtype == torch.bfloat16 for p in model.vision_encoder.parameters())
+
+        # Reproduce the BF16 quantization walls observed on LayerNorm weights (1.0,
+        # half-ULP=3.9e-3) and open gates (0.0625=2^-4, half-ULP=2.44e-4) at lr=1e-4.
+        block = model.xattn_blocks[0]
+        with torch.no_grad():
+            block.attn_gate.fill_(0.0625)
+        gate_before = block.attn_gate.detach().clone()
+        norm_before = block.attn.norm.weight.detach().clone()
+
+        opt = torch.optim.AdamW(trainable, lr=1e-4)
+        ids = torch.tensor([[5, IMAGE_TOKEN_ID, 7, 8]])
+        px = torch.randn(1, 3, 64, 64, dtype=torch.bfloat16)
+
+        model.train()
+        out = model(input_ids=ids, pixel_values=px, labels=ids)
+        out.loss.backward()
+        opt.step()
+
+        assert not torch.equal(block.attn_gate, gate_before)
+        assert not torch.equal(block.attn.norm.weight, norm_before)
+
+        # Eval forward without autocast must also work cleanly across the BF16/FP32 boundary.
+        model.eval()
+        with torch.no_grad():
+            eval_out = model(input_ids=ids, pixel_values=px)
+        assert torch.isfinite(eval_out.logits).all()
+
 
 class TestGeneration:
     def test_incremental_decoding_matches_a_full_forward(self, open_gate_model):

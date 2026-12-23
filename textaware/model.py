@@ -233,12 +233,15 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         LLM's own embedding matrix stays frozen, so the rest of the vocabulary
         -- and the tied ``lm_head`` -- cannot drift.
         """
-        # GradScaler unscales FP32 gradients. Keep the frozen encoders in
-        # their original dtype and let autocast handle the trainable layers.
+        # Keep trainable master weights in FP32 so AdamW updates are not lost to
+        # BF16/FP16 rounding (e.g. LayerNorm weights at 1.0 or tanh gates above
+        # 2^-5 stalling at lr<=1e-4) and GradScaler can unscale FP16 gradients.
+        # Frozen encoders stay in their reduced dtype; autocast handles compute.
+        low_precision = (torch.float16, torch.bfloat16)
         for module in (self.resampler, self.xattn_blocks):
-            if any(p.dtype == torch.float16 for p in module.parameters()):
+            if any(p.dtype in low_precision for p in module.parameters()):
                 module.float()
-        if self.media_marker_delta is not None and self.media_marker_delta.dtype == torch.float16:
+        if self.media_marker_delta is not None and self.media_marker_delta.dtype in low_precision:
             self.media_marker_delta = nn.Parameter(self.media_marker_delta.detach().float())
         self.requires_grad_(False)
         self.resampler.requires_grad_(True)
@@ -267,6 +270,14 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         if self.config.lookwhere_checkpoint:
             return self.resampler(pixel_values, self.vision_encoder, question)
         features = self.vision_encoder(pixel_values)
+        first_param = next(self.resampler.parameters(), None)
+        if first_param is not None and features.dtype != first_param.dtype:
+            try:
+                autocast_on = torch.is_autocast_enabled(features.device.type)
+            except RuntimeError:
+                autocast_on = False
+            if not autocast_on:
+                features = features.to(first_param.dtype)
         if self.config.selection_mode == "question_aware":
             return self.resampler(features, question=question)
         return self.resampler(features)

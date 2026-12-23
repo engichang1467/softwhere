@@ -140,7 +140,8 @@ def test_split_pilot_matches_full(weights, monkeypatch, tmp_path, bf16):
     boundary = load(first)
     assert boundary["lr_scheduler"]["_milestones"] == [2]
     if bf16:
-        assert boundary["media_marker_delta"].dtype == torch.bfloat16
+        assert boundary["media_marker_delta"].dtype == torch.float32
+        assert all(t.dtype == torch.float32 for t in boundary["xattn_blocks"].values())
         assert boundary["resampler"]["question_projection.weight"].dtype == torch.float32
     assert all(int(state["step"]) == 1 for state in boundary["optimizer"]["state"].values())
     with pytest.raises(ValueError, match="protocol changed"):

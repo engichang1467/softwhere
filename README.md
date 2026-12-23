@@ -126,12 +126,12 @@ smoke test and pilot. Changing the data audit invalidates existing checkpoints.
 common=(--data-dir "$REFCOCO_DIR" --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt)
 smoke=(--engineering --output-dir personal/textaware/smoke --device cpu
        --distill-steps 2 --max-steps 2 --batch-size 1 --grad-acc-steps 1
-       --num-workers 0 --wandb-mode disabled --arms A C X)
+       --num-workers 0 --wandb-mode disabled --arms A B C D X)
 uv run --no-sync python -m textaware.train "${common[@]}" "${smoke[@]}" --stop-after-updates 1
 uv run --no-sync python -m textaware.train "${common[@]}" "${smoke[@]}"
 uv run --no-sync python -m textaware.evaluate_refcoco "${common[@]}" --device cpu \
     --pilot personal/textaware/smoke --output personal/textaware/smoke-report \
-    --seeds 42 --update 2 --split engineering --limit 1 --arms C
+    --seeds 42 --update 2 --split engineering --limit 1 --arms A B C D X
 ```
 
 To test memorization on just the first eligible pair, use a fresh directory
@@ -153,9 +153,10 @@ uv run --no-sync python -m textaware.evaluate_refcoco "${one[@]}" --full \
 ```
 
 For normal standalone alignment, omit `--engineering` and `--arms` to train on
-every fit expression. The pilot uses only paired examples for all three arms.
+every fit expression. The pilot uses only paired examples for all five arms.
 A selects from the image alone, C sees the recipient expression and X sees a
-different expression from the same photo. The decoder always gets the recipient.
+different expression from the same photo. A, C and X use an MLP.
+B and D repeat A and C with gated cross-attention. The decoder always gets the recipient.
 The selector never receives target coordinates. Pilot launches share one
 distilled head per seed. The following commands assume a full preparation and
 a four-device host with the matching hardware extra.
@@ -163,7 +164,7 @@ a four-device host with the matching hardware extra.
 ```bash
 pilot=(--output-dir personal/textaware/refcoco --batch-size 4 --grad-acc-steps 64
        --max-seq-len 128 --distill-steps 600 --max-steps 2000 --save-steps 32
-       --check-answer-every 32 --arms A C X)
+       --check-answer-every 32 --arms A B C D X)
 for seed in 42 43; do
     for stop in 1 128; do
         uv run --no-sync torchrun --nproc_per_node=4 -m textaware.train \
@@ -174,8 +175,12 @@ uv run --no-sync python -m textaware.evaluate_refcoco "${common[@]}" \
     --pilot personal/textaware/refcoco --output personal/textaware/dev-report --update 128
 ```
 
-On TPU replace `uv run --no-sync torchrun --nproc_per_node=4` with [`./tpu/run_tpu_dist.sh`](tpu/run_tpu_dist.sh). The default evaluation
-uses paired development images. Use `--full` with a fresh output directory for
+On TPU replace `uv run --no-sync torchrun --nproc_per_node=4` with [`./tpu/run_tpu_dist.sh`](tpu/run_tpu_dist.sh). Evaluation defaults to all five arms on paired development images.
+For older three-arm pilots pass `--arms A C X`. Use `--arms B D` for gated replay alone.
+Paired reports keep C minus A and C minus swapped in `contrasts`. The secondary
+`gated_contrasts` compare D against B and D against swapped D. Each connector
+has its own four-test adjustment across two seeds. Only the original MLP
+comparisons and X control enter the development decision. Use `--full` with a fresh output directory for
 ordinary per-expression accuracy. Invalid boxes score zero. The paired report
 averages within images before bootstrapping. It includes site swaps, raster order,
 text-only and teacher-forced foil controls. Keep private row outputs out of Git.

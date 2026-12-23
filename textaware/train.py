@@ -51,7 +51,7 @@ def parse_args(argv=None):
     p.add_argument("--selector-head", help="Optional pretrained TokenLearner SR head state dict")
     pilot = p.add_mutually_exclusive_group()
     pilot.add_argument("--arms", nargs="+", choices=list("ABCDX"),
-                       help="RefCOCO A/C/X or legacy A/C/B/D, reversed for seed 43")
+                       help="RefCOCO A/C/X/B/D or legacy A/C/B/D, reversed for seed 43")
     pilot.add_argument("--distill-only", action="store_true", help="Prepare the shared selector and stop")
     p.add_argument("--distill-steps", type=int, default=600)
     p.add_argument("--distill-stop-after-updates", type=int,
@@ -122,8 +122,6 @@ def parse_args(argv=None):
     if grounding:
         if not args.lookwhere_checkpoint or args.llm != "qwen3" or args.resampler != "softwhere":
             p.error("RefCOCO requires --lookwhere-checkpoint, Qwen3 and SoftWhere")
-        if set(args.arms or ()) - set("ACX"):
-            p.error("RefCOCO pilot arms are A, C and X")
         args.fixed_padding = True
         if args.max_seq_len < 1:
             p.error("RefCOCO needs positive --max-seq-len")

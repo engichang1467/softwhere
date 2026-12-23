@@ -322,13 +322,26 @@ class FlamingoLayer(nn.Module):
         if hidden_states is None:
             hidden_states = kwargs.pop("hidden_states")
         if self.media is not None:
+            in_dtype = hidden_states.dtype
+            param_dtype = self.gated_xattn.attn_gate.dtype
+            media = self.media
+            if in_dtype != param_dtype:
+                try:
+                    autocast_on = torch.is_autocast_enabled(hidden_states.device.type)
+                except RuntimeError:
+                    autocast_on = False
+                if not autocast_on:
+                    hidden_states = hidden_states.to(param_dtype)
+                    media = media.to(param_dtype)
             hidden_states = self.gated_xattn(
                 hidden_states,
-                self.media,
+                media,
                 self.text_time,
                 self.media_valid,
                 self.media_bias,
             )
+            if hidden_states.dtype != in_dtype:
+                hidden_states = hidden_states.to(in_dtype)
         return self.decoder_layer(hidden_states, *args, **kwargs)
 
 

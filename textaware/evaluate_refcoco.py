@@ -11,7 +11,7 @@ import numpy as np
 import torch
 
 from textaware.evaluate import checkpoint_spec, restore
-from textaware.paired_stats import paired_intervals, plan_size
+from textaware.paired_stats import CONNECTORS, paired_intervals, plan_size
 from textaware.refcoco import SPLITS, Frame, digest, iou, load_manifest, pixels, prompt
 from device_utils import amp_autocast, resolve_device
 
@@ -117,13 +117,14 @@ def evaluate(model, processor, image, row, refs, *, parity=False):
             yield ref, name, result
 
 
-def contrasts(scores):
+def contrasts(scores, connector="mlp"):
     """Scores keyed by seed, arm and condition, each averaged within image."""
+    baseline, aware = CONNECTORS[connector]
     effects = {}
     for seed in sorted({k[0] for k in scores}):
-        own = scores[seed, "C", "matched"]
-        effects[f"{seed}/C-A"] = own - scores[seed, "A", "matched"]
-        effects[f"{seed}/C-swap"] = own - scores[seed, "C", "swapped"]
+        own = scores[seed, aware, "matched"]
+        effects[f"{seed}/{aware}-{baseline}"] = own - scores[seed, baseline, "matched"]
+        effects[f"{seed}/{aware}-swap"] = own - scores[seed, aware, "swapped"]
     matrix = np.column_stack(list(effects.values()))
     intervals = paired_intervals(matrix, family=4)
     results = {}
@@ -142,7 +143,7 @@ def main(argv=None):
     p.add_argument("--split", choices=SPLITS[1:], default="development")
     p.add_argument("--update", type=int, required=True)
     p.add_argument("--seeds", type=int, nargs="+", choices=[42, 43], default=[42, 43])
-    p.add_argument("--arms", nargs="+", choices=list("ACX"), default=list("ACX"))
+    p.add_argument("--arms", nargs="+", choices=list("ABCDX"), default=list("ABCDX"))
     p.add_argument("--full", action="store_true", help="All expressions, native matched only")
     p.add_argument("--limit", type=int, help="Engineering image limit")
     p.add_argument("--device")
@@ -207,20 +208,25 @@ def main(argv=None):
                     scores[seed, arm, condition] = np.array(values, dtype=float)
             del model, processor
             gc.collect()
-    if not args.full and {"A", "C"} <= set(args.arms) and args.split != "engineering":
-        report["contrasts"] = contrasts(scores)
-        report["bootstrap"] = dict(draws=20000, seed=42, family=4, unit="image")
-        if "X" in args.arms:
-            report["controls"] = {}
-            for seed in args.seeds:
-                donor = scores[seed, "X", "matched"] - scores[seed, "X", "swapped"]
-                matched = scores[seed, "C", "matched"] - scores[seed, "C", "swapped"]
-                sorted_effect = scores[seed, "C", "matched_raster"] - scores[seed, "C", "swapped_raster"]
-                report["controls"][str(seed)] = dict(
-                    donor_swap_pp=100*float(donor.mean()),
-                    C_minus_X_swap_pp=100*float((matched-donor).mean()),
-                    C_raster_swap_pp=100*float(sorted_effect.mean()))
-        if set(args.seeds) == {42, 43} and "X" in args.arms and args.split == "development":
+    if not args.full and args.split != "engineering":
+        # Keep the prespecified MLP decision independent of the secondary gated family.
+        for connector, pair in CONNECTORS.items():
+            if set(pair) <= set(args.arms):
+                key = "contrasts" if connector == "mlp" else "gated_contrasts"
+                report[key] = contrasts(scores, connector)
+                report["bootstrap"] = dict(draws=20000, seed=42, family=4, unit="image",
+                                           adjustment="per connector")
+    if "contrasts" in report and "X" in args.arms:
+        report["controls"] = {}
+        for seed in args.seeds:
+            donor = scores[seed, "X", "matched"] - scores[seed, "X", "swapped"]
+            matched = scores[seed, "C", "matched"] - scores[seed, "C", "swapped"]
+            sorted_effect = scores[seed, "C", "matched_raster"] - scores[seed, "C", "swapped_raster"]
+            report["controls"][str(seed)] = dict(
+                donor_swap_pp=100*float(donor.mean()),
+                C_minus_X_swap_pp=100*float((matched-donor).mean()),
+                C_raster_swap_pp=100*float(sorted_effect.mean()))
+        if set(args.seeds) == {42, 43} and args.split == "development":
             passed = all(c["adjusted_pp"][0] > 0 for c in report["contrasts"].values())
             report["status"] = "review controls before validation" if passed else "hold"
     (args.output/"report.json").write_text(json.dumps(report, indent=2)+"\n")

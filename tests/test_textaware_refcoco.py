@@ -119,9 +119,9 @@ def test_default_and_invalid_arms():
     args = ["--data-dir", "x", "--lookwhere-checkpoint", "lookwhere_dinov2.pt"]
     cfg = train.parse_args(args)
     assert cfg.dataset == "refcoco" and cfg.connector_type == "mlp" and cfg.fixed_padding
-    for extra in (["--arms", "D"], ["--dataset", "llava-pretrain", "--arms", "X"]):
-        with pytest.raises(SystemExit):
-            train.parse_args(args+extra)
+    assert train.parse_args(args + ["--arms", *"ABCDX"]).arms == list("ABCDX")
+    with pytest.raises(SystemExit):
+        train.parse_args(args + ["--dataset", "llava-pretrain", "--arms", "X"])
 
 
 def test_paired_and_order():
@@ -131,6 +131,13 @@ def test_paired_and_order():
     for seed in (42, 43):
         for arm, condition in (("A", "matched"), ("C", "matched"), ("C", "swapped")):
             scores[seed, arm, condition] = torch.full((5,), float((arm, condition) == ("C", "matched"))).numpy()
+        scores[seed, "B", "matched"] = torch.full((5,), 0.25).numpy()
+        scores[seed, "D", "matched"] = torch.full((5,), 0.75).numpy()
+        scores[seed, "D", "swapped"] = torch.ones(5).numpy()
+    gated = contrasts(scores, "gated")
+    for seed in (42, 43):
+        assert gated[f"{seed}/D-B"]["delta_pp"] == 50
+        assert gated[f"{seed}/D-swap"]["delta_pp"] == -25
     results = contrasts(scores)
     assert len(results) == 4
     assert all(c["adjusted_pp"] == [100, 100] for c in results.values())
@@ -141,25 +148,42 @@ def test_grounding_pilot_and_replay(prepared, weights, tmp_path, monkeypatch):
     monkeypatch.setattr(AutoModelForCausalLM, "from_pretrained",
                         lambda *a, **kw: AutoModelForCausalLM.from_config(tiny_qwen()))
     common = ["--data-dir", str(prepared), "--device", "cpu", "--lookwhere-checkpoint", str(weights[0])]
-    args = [*common, "--output-dir", str(tmp_path), "--arms", "A", "C", "X", "--batch-size", "1",
+    args = [*common, "--output-dir", str(tmp_path), "--arms", *"ABCDX", "--cross-attn-every-n-layers", "2",
+            "--batch-size", "1",
             "--num-workers", "0", "--grad-acc-steps", "1", "--distill-steps", "1", "--max-steps", "2",
             "--wandb-mode", "disabled", "--max-seq-len", "48", "--check-answer-every", "1"]
     train.main([*args, "--stop-after-updates", "1"])
     train.main(args)
-    for arm in "ACX":
+    for arm in "ABCDX":
         run = tmp_path/"seed-42"/f"seed-42-{arm}"
         assert (run/"checkpoint_1.pt").exists()
         assert (run/"checkpoint_2.pt").exists()
         metrics = [json.loads(line) for line in (run/"metrics.jsonl").read_text().splitlines()]
         assert [row["train/step"] for row in metrics] == [1, 2]
         assert all(row["probe/answer_head_grad"] > 0 for row in metrics)
+        if arm in "BD":
+            assert all(row["probe/attention_gate"] > 0 for row in metrics)
+            assert all(("probe/answer_question_grad" in row) == (arm == "D") for row in metrics)
     output = tmp_path/"report"
     replay([*common, "--pilot", str(tmp_path), "--output", str(output), "--seeds", "42", "--update", "2"])
     report = json.loads((output/"report.json").read_text())
     assert len(report["contrasts"]) == 2 and report["images"] == 1
     assert report["means"]["42-A"]["matched/jaccard"] == 1
     assert "42" in report["controls"]
+    assert set(report["gated_contrasts"]) == {"42/D-B", "42/D-swap"}
+    assert report["means"]["42-B"]["matched/jaccard"] == 1
+    assert "swapped_raster/correct" in report["means"]["42-D"]
+    assert "text_only/correct" in report["means"]["42-B"]
     assert report["matched_by_size"]["42-C"]["medium"]["expressions"] == 4
+    for full in (False, True):
+        gated = tmp_path / f"gated-{full}"
+        replay([*common, "--pilot", str(tmp_path), "--output", str(gated), "--seeds", "42",
+                "--update", "2", "--arms", "B", "D", *(["--full"] if full else [])])
+        result = json.loads((gated / "report.json").read_text())
+        assert set(result["means"]) == {"42-B", "42-D"}
+        assert "contrasts" not in result and "controls" not in result
+        assert ("gated_contrasts" in result) == (not full)
+        assert ("swapped/correct" in result["means"]["42-D"]) == (not full)
     with (prepared/"audit.json").open("a") as f:
         f.write(" ")
     with pytest.raises(ValueError, match="protocol changed"):

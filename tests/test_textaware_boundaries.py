@@ -43,7 +43,7 @@ def test_fixed_collate():
 
 
 def test_pilot_limits_are_independent():
-    base = ["--data-dir", "unused", "--lookwhere-checkpoint", "teacher", "--arms", "D"]
+    base = ["--dataset", "llava-pretrain", "--data-dir", "unused", "--lookwhere-checkpoint", "teacher", "--arms", "D"]
     default = train.parse_args(base)
     assert not default.fixed_padding and default.check_answer_every is None
     assert default.distill_stop_after_updates is default.stop_after_updates is None
@@ -104,7 +104,7 @@ def _synthetic_args(weights, monkeypatch, tmp_path, bf16):
         return [example(i, im) for i, im in enumerate(images)]
 
     monkeypatch.setattr(data, "AlignmentDataset", records)
-    args = ["--data-dir", "unused", "--lookwhere-checkpoint", str(weights[0]), "--device", "cpu",
+    args = ["--dataset", "llava-pretrain", "--data-dir", "unused", "--lookwhere-checkpoint", str(weights[0]), "--device", "cpu",
             "--distill-steps", "4", "--max-steps", "4", "--warmup-ratio", "0.5",
             "--batch-size", "1", "--grad-acc-steps", "2", "--num-workers", "0", "--save-steps", "20",
             "--fixed-padding", "--max-seq-len", "8", "--wandb-mode", "disabled",
@@ -221,7 +221,7 @@ def test_ddp_answer_checks_across_updates(weights, monkeypatch, tmp_path):
     finally:
         if torch.distributed.is_initialized():
             torch.distributed.destroy_process_group()
-    for arm in pilot.ARMS:
+    for arm in "ACBD":
         root = tmp_path / "seed-42" / f"seed-42-{arm}"
         assert train.latest_checkpoint(root).name == "checkpoint_4.pt"
         logs = [json.loads(s) for s in (root / "metrics.jsonl").read_text().splitlines()]
@@ -235,7 +235,7 @@ def test_ddp_answer_checks_across_updates(weights, monkeypatch, tmp_path):
 
 def test_protocol_shape_and_horizons():
     args = train.parse_args([
-        "--data-dir", "unused", "--lookwhere-checkpoint", "lookwhere_dinov2.pt", "--arms", "A",
+        "--dataset", "llava-pretrain", "--data-dir", "unused", "--lookwhere-checkpoint", "lookwhere_dinov2.pt", "--arms", "A",
         "--seed", "43", "--batch-size", "4", "--grad-acc-steps", "64", "--fixed-padding",
         "--max-seq-len", "512", "--check-answer-every", "32", "--stop-after-updates", "128",
         "--distill-steps", "600", "--max-steps", "2000",

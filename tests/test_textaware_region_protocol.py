@@ -31,6 +31,7 @@ def test_only_intervention_varies(monkeypatch, tmp_path, trial):
     signature = hashlib.sha256(b"selector").hexdigest()
     monkeypatch.setattr(rp, "pilot_spec", lambda *_: (None, None, dict(selector_sha256=signature), 8192, {}))
     first = rp.configuration(opt)
+    assert first.dataset == "llava-pretrain" and not first.engineering
     assert first.arm == ("A" if trial == "LA" else "C")
     assert first.selection_mode == ("image_only" if trial == "LA" else "question_aware")
     assert first.connector_type == "mlp" and first.fixed_padding
@@ -40,6 +41,13 @@ def test_only_intervention_varies(monkeypatch, tmp_path, trial):
     assert first.resume == trial + "42"
     assert Path(first.selector_head) == opt.pilot / "seed-42/selector.pt"
     assert first.head_digest == signature
+    plan = rp.RegionPlan(trial, opt.seed, opt.panels, opt.root)
+    plan.validate_training(first)
+    for change in (dict(dataset="refcoco"), dict(engineering=True), dict(seed=43),
+                   dict(trial="LX" if trial != "LX" else "LC"), dict(arm="X"),
+                   dict(batch_size=8), dict(grad_acc_steps=32), dict(fixed_padding=False)):
+        with pytest.raises(ValueError, match="Mismatched localized"):
+            plan.validate_training(argparse.Namespace(**{**vars(first), **change}))
     for wrong in [opt.pilot, opt.pilot / "seed-42", opt.root, opt.panels, tmp_path]:
         with pytest.raises(ValueError, match="disjoint"):
             rp.configuration(argparse.Namespace(**dict(vars(opt), output=wrong)))

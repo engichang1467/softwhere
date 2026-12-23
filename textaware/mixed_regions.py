@@ -211,14 +211,8 @@ def collate_mixed(items, *, pad_token_id, length):
     for item in items:
         extras = {k for k in item if k.startswith("selector_")}
         _check("question_mask" in item and extras == _EXTRA, "Inconsistent selector fields")
-    batch = _fixed_collate(items, pad_token_id=pad_token_id, length=length)
-    for item in items:
         ids, mask, question = (item["selector_" + k] for k in _TEXT)
         _check(ids.ndim == 1 and 0 < len(ids) <= length and mask.shape == ids.shape == question.shape
                and mask.eq(1).all() and question.dtype == torch.bool and question.any(),
                "Misaligned or overlong selector prompt")
-    for key in sorted(_EXTRA):
-        fill = pad_token_id if key == "selector_input_ids" else 0
-        batch[key] = torch.stack([torch.nn.functional.pad(item[key], (0, length - len(item[key])),
-                                                          value=fill) for item in items])
-    return batch
+    return _fixed_collate(items, pad_token_id=pad_token_id, length=length)

@@ -100,7 +100,7 @@ def evaluate_pair(model, processor, pixels, questions, budgets, dense=False):
     return records
 
 
-def checkpoint_spec(args, seed, arm, teacher_hash):
+def checkpoint_spec(args, seed, arm, teacher_hash, *, update=None):
     folder = args.pilot / f"seed-{seed}"
     protocol = json.loads((folder / "protocol.json").read_text())
     run = folder / f"seed-{seed}-{arm}"
@@ -112,7 +112,9 @@ def checkpoint_spec(args, seed, arm, teacher_hash):
             or settings["selection_mode"] != mode or settings["connector_type"] != connector
             or settings["llm"] != "qwen3"):
         raise ValueError("Mismatched arm, seed, teacher or shared selector")
-    steps = protocol["max_steps"] * protocol["grad_acc_steps"]
+    if update is not None and not 1 <= update <= protocol["max_steps"]:
+        raise ValueError("Requested update outside training schedule")
+    steps = (update or protocol["max_steps"]) * protocol["grad_acc_steps"]
     checkpoint = run / f"checkpoint_{steps}.pt"
     settings.update(lookwhere_checkpoint=str(args.lookwhere_checkpoint), selector_head=None, cache_dir=args.cache_dir)
     config = build_model_config(argparse.Namespace(**settings))
@@ -124,7 +126,7 @@ def checkpoint_spec(args, seed, arm, teacher_hash):
 
 
 def restore(spec, device):
-    config, checkpoint, identity, steps, _ = spec
+    config, checkpoint, identity, steps, protocol = spec
     config.dtype = get_amp_dtype(device)
     model = TextAwareForConditionalGeneration(config)
     processor = FlamingoProcessor(config)
@@ -132,6 +134,13 @@ def restore(spec, device):
     state = load_state_dict_cpu(checkpoint)
     if state["step"] != steps:
         raise ValueError("Incomplete pilot checkpoint")
+    if protocol.get("dataset") == "refcoco":
+        schedule = state["schedule"]
+        if (schedule.get("dataset") != "refcoco" or schedule["audit"] != protocol["manifest"]
+                or schedule["teacher"] != protocol["teacher"] or schedule["engineering"] != protocol["engineering"]
+                or schedule["arm"] != identity["arm"] or schedule["head"] != identity["selector_sha256"]
+                or schedule["grad_acc_steps"] != protocol["grad_acc_steps"]):
+            raise ValueError("Mismatched RefCOCO checkpoint")
     model.pilot = identity
     load_trainable(model, state)
     return model.to(device).eval(), processor

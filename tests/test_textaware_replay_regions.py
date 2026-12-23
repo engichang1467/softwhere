@@ -32,6 +32,30 @@ def verified_inputs(monkeypatch):
         yield opts, expected, checkpoint
 
 
+def test_restore_localized_uses_verified_steps_and_real_protocol(verified_inputs, monkeypatch):
+    import torch
+    from textaware import evaluate
+
+    opts, _, _ = verified_inputs
+    report, path = replay.verified(opts)
+    settings = SimpleNamespace(dataset="llava-pretrain", engineering=False)
+    model = torch.nn.Identity()
+    model.setup_tokenizer = lambda tokenizer: None
+    monkeypatch.setattr(replay.train, "build_model_config", lambda args: SimpleNamespace())
+    monkeypatch.setattr(evaluate, "TextAwareForConditionalGeneration", lambda cfg: model)
+    monkeypatch.setattr(evaluate, "FlamingoProcessor", lambda cfg: SimpleNamespace(tokenizer=None))
+    monkeypatch.setattr(evaluate, "load_state_dict_cpu", lambda ckpt: {"step": 8192})
+    monkeypatch.setattr(evaluate, "load_trainable", lambda model, state: None)
+    device = torch.device("cpu")
+    restored, _ = replay.restore_localized(settings, path, report, device)
+    assert restored.pilot == report["pilot"] and not restored.training
+    with pytest.raises(ValueError, match="Incomplete pilot"):
+        replay.restore_localized(settings, path, dict(report, microbatches=64), device)
+    settings.dataset = "refcoco"
+    with pytest.raises(ValueError, match="LLaVA"):
+        replay.restore_localized(settings, path, report, device)
+
+
 def test_verified_canonical_receipt_and_checkpoint(verified_inputs):
     opts, expected, path = verified_inputs
     assert replay.verified(opts) == (expected, path)
@@ -80,7 +104,8 @@ def test_score_seals_verified_shards(verified_inputs, monkeypatch, trial, arm):
     shards = [dict(sha256=hashlib.sha256(bytes([r])).hexdigest(), wall_s=r+1., decodes=8)
               for r in range(4)]
     monkeypatch.setattr(replay, "verify", lambda *args: (shards, []))
-    replay.score(opts, report, checkpoint, SimpleNamespace(arm=arm), SimpleNamespace(is_main=True, device="cpu"))
+    settings = SimpleNamespace(arm=arm, dataset="llava-pretrain", engineering=False)
+    replay.score(opts, report, checkpoint, settings, SimpleNamespace(is_main=True, device="cpu"))
     reg = json.loads((opts.result / "registration.json").read_text())
     done = json.loads((opts.result / "complete.json").read_text())
     assert reg["trial"] == trial and reg["checkpoint_sha256"] == report["checkpoint_sha256"]

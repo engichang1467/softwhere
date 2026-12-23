@@ -82,6 +82,15 @@ class RegionPlan:
     def __post_init__(self):
         require(self.trial in TRIALS and self.seed in (42, 43), "Bad localized intervention")
 
+    def validate_training(self, args):
+        # LC and LX share arm C but differ in the source of the selector prompt.
+        require(args.dataset == "llava-pretrain" and not args.engineering
+                and args.trial == self.trial and args.arm == TRIALS[self.trial] and args.seed == self.seed,
+                "Mismatched localized training protocol")
+        # Source counters and the per-step lookup require one item per rank.
+        require(args.batch_size == 4 and args.grad_acc_steps == 64 and args.fixed_padding,
+                "Mismatched localized batch schedule")
+
     def mix(self, captions, ctx):
         require(ctx.world_size == 4, "Require one four-chip worker group")
         data = MixedRegions(captions, fit_rows(self.panels), self.root, seed=self.seed,
@@ -145,6 +154,7 @@ def configuration(opts, device="tpu"):
     head = pilot / f"seed-{opts.seed}" / "selector.pt"
     require(digest(head) == original["selector_sha256"], "Wrong shared selector")
     base = parse_args([
+        "--dataset", "llava-pretrain",
         "--device", device, "--llm", "qwen3", "--data-dir", str(opts.captions),
         "--cache-dir", str(opts.cache_dir), "--lookwhere-checkpoint", str(opts.lookwhere_checkpoint),
         "--output-dir", str(dest), "--batch-size", "4", "--grad-acc-steps", "64",

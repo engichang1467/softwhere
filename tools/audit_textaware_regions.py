@@ -60,6 +60,7 @@ def _settings(opts, run, selector_path, selector):
     stop = cfg["args"]["stop_after_updates"]
     _check(type(stop) is int and stop in BOUNDARIES and opts.stop <= stop, "declared_stop")
     args = train.parse_args([
+        "--dataset", "llava-pretrain",
         "--data-dir", str(opts.captions), "--arms", arm, "--device", "tpu",
         "--cache-dir", str(opts.cache_dir), "--lookwhere-checkpoint", str(opts.lookwhere_checkpoint),
         "--output-dir", str(opts.output.resolve()), "--seed", str(opts.seed), "--wandb-mode", "disabled",
@@ -78,7 +79,11 @@ def _settings(opts, run, selector_path, selector):
     pilot = dict(arm=arm, seed=opts.seed, trial=opts.trial, selector_sha256=selector,
                  recipe="region-1in4-v1", order_sha256=_order(opts.seed), fit_sha256=fingerprint(_FIT),
                  init_sha256=init)
-    expected = dict(args=vars(args), model_config=model.to_dict(), pilot=pilot)
+    expected_args = vars(args).copy()
+    # Archived localized runs predate both RefCOCO flags. Hash the original schema.
+    if "dataset" not in cfg["args"] and "engineering" not in cfg["args"]:
+        del expected_args["dataset"], expected_args["engineering"]
+    expected = dict(args=expected_args, model_config=model.to_dict(), pilot=pilot)
     _check(_bytes(cfg) == _bytes(json.loads(json.dumps(expected, default=str))), "region_config")
     if arm == "C":
         other = "LC" if opts.trial == "LX" else "LX"

@@ -27,6 +27,7 @@ from wandb_xprof import StepPerfTracker, init_wandb_run, private_wandb_session
 ARMS = {
     "A": ("image_only", "mlp"),
     "C": ("question_aware", "mlp"),
+    "X": ("question_aware", "mlp"),
     "B": ("image_only", "gated"),
     "D": ("question_aware", "gated"),
 }
@@ -160,8 +161,13 @@ def distill(args, ctx, dataset, folder, protocol, study_id):
 
 def run_pilot(args, ctx):
     """One immutable protocol per output directory and training seed."""
-    manifest = Path(args.data_dir) / "blip_laion_cc_sbu_558k.json"
-    dataset = Images(manifest)
+    if args.dataset == "refcoco":
+        from textaware.refcoco import Images as RefImages
+        manifest = Path(args.data_dir) / "audit.json"
+        dataset = RefImages(args.data_dir, "engineering" if args.engineering else "fit")
+    else:
+        manifest = Path(args.data_dir) / "blip_laion_cc_sbu_558k.json"
+        dataset = Images(manifest)
     if len(dataset) < args.batch_size or args.batch_size % ctx.world_size:
         raise ValueError("Need a full global microbatch divisible by the world size")
     folder = Path(args.output_dir) / f"seed-{args.seed}"
@@ -180,6 +186,8 @@ def run_pilot(args, ctx):
         "variant": config.softwhere_variant, "aggregation": config.softwhere_agg,
         "distance": config.softwhere_nms_min_dist,
     }
+    if args.dataset == "refcoco":
+        protocol.update(dataset=args.dataset, engineering=args.engineering)
     record = folder / "protocol.json"
     head = folder / "selector.pt"
     if ctx.is_main:

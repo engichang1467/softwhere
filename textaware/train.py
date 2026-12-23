@@ -1,6 +1,5 @@
-"""Caption alignment, shared spatial KL distillation and controlled TextAware tuning.
+"""RefCOCO grounding, shared spatial KL distillation and controlled TextAware tuning.
 
-  python -m textaware.train --data-dir /mnt/data/llava-pretrain
   python -m textaware.train --data-dir DATA --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt --arms A C
   torchrun --nproc_per_node=4 -m textaware.train --data-dir ... (multi-chip)
 """
@@ -10,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import uuid
 from contextlib import nullcontext
 from functools import partial
@@ -39,7 +39,9 @@ def parse_args(argv=None):
     from textaware.config import DEFAULT_LLM, LLM_NAMES
 
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--data-dir", required=True, help="LLaVA-Pretrain root with blip_laion_cc_sbu_558k.json")
+    p.add_argument("--dataset", choices=("refcoco", "llava-pretrain"), default="refcoco")
+    p.add_argument("--data-dir", required=True, help="Prepared dataset root")
+    p.add_argument("--engineering", action="store_true", help="Fit only the RefCOCO smoke partition")
     p.add_argument("--output-dir", default="personal/textaware")
     p.add_argument("--resume", default=None, help="run id under --output-dir to resume")
     p.add_argument("--device", default=None, help="tpu | cuda | cpu (default: softwhere_config)")
@@ -48,8 +50,8 @@ def parse_args(argv=None):
     p.add_argument("--lookwhere-checkpoint", help="Use sparse DINOv2 from lookwhere_dinov2.pt")
     p.add_argument("--selector-head", help="Optional pretrained TokenLearner SR head state dict")
     pilot = p.add_mutually_exclusive_group()
-    pilot.add_argument("--arms", nargs="+", choices=list("ABCD"),
-                       help="Shared distillation then selected arms in ACBD (seed 42) or DBCA (seed 43) order")
+    pilot.add_argument("--arms", nargs="+", choices=list("ABCDX"),
+                       help="RefCOCO A/C/X/B/D or legacy A/C/B/D, reversed for seed 43")
     pilot.add_argument("--distill-only", action="store_true", help="Prepare the shared selector and stop")
     p.add_argument("--distill-steps", type=int, default=600)
     p.add_argument("--distill-stop-after-updates", type=int,
@@ -76,14 +78,14 @@ def parse_args(argv=None):
     p.add_argument("--xattn-head-dim", type=int, default=64)
     # Optimisation
     p.add_argument("--epochs", type=int, default=1)
-    p.add_argument("--batch-size", type=int, default=8, help="global micro-batch")
-    p.add_argument("--grad-acc-steps", type=int, default=32)
+    p.add_argument("--batch-size", type=int, help="Global microbatch. RefCOCO defaults to one per rank")
+    p.add_argument("--grad-acc-steps", type=int, help="RefCOCO defaults to effective batch 256")
     p.add_argument("--lr", type=float, default=1e-4)
     p.add_argument("--weight-decay", type=float, default=0.0)
     p.add_argument("--warmup-ratio", type=float, default=0.03)
     p.add_argument("--max-grad-norm", type=float, default=1.0)
     p.add_argument("--diversity-loss-weight", type=float)
-    p.add_argument("--max-seq-len", type=int, default=2048)
+    p.add_argument("--max-seq-len", type=int)
     p.add_argument("--max-steps", type=int, default=0, help="Updates per arm (default 2000 in a pilot, one epoch otherwise)")
     p.add_argument("--num-workers", type=int, default=4)
     p.add_argument("--save-steps", type=int, default=500)
@@ -91,6 +93,15 @@ def parse_args(argv=None):
     p.add_argument("--wandb-project", default="softwhere-textaware")
     p.add_argument("--wandb-mode", default=None)
     args = p.parse_args(argv)
+    grounding = args.dataset == "refcoco"
+    if args.batch_size is None:
+        args.batch_size = int(os.environ.get("WORLD_SIZE", "1")) if grounding else 8
+    if args.grad_acc_steps is None:
+        if grounding and (args.batch_size < 1 or 256 % args.batch_size):
+            p.error("Specify --grad-acc-steps when the global microbatch does not divide 256")
+        args.grad_acc_steps = 256 // args.batch_size if grounding else 32
+    if args.max_seq_len is None:
+        args.max_seq_len = 128 if args.dataset == "refcoco" else 2048
     if min(args.epochs, args.batch_size, args.grad_acc_steps, args.save_steps) < 1 or args.max_steps < 0:
         p.error("Epochs, batch size, accumulation and save interval must be positive. The step cap cannot be negative.")
     if any(n is not None and n < 1 for n in (
@@ -108,7 +119,17 @@ def parse_args(argv=None):
     if args.diversity_loss_weight is None:
         args.diversity_loss_weight = 0.0 if args.lookwhere_checkpoint else 0.1
     args.arm = None
-    args.connector_type = "gated"
+    if grounding:
+        if not args.lookwhere_checkpoint or args.llm != "qwen3" or args.resampler != "softwhere":
+            p.error("RefCOCO requires --lookwhere-checkpoint, Qwen3 and SoftWhere")
+        args.fixed_padding = True
+        if args.max_seq_len < 1:
+            p.error("RefCOCO needs positive --max-seq-len")
+        if args.output_dir == "personal/textaware":
+            args.output_dir = "personal/textaware/refcoco"
+    elif "X" in (args.arms or ()) or args.engineering:
+        p.error("Arm X and --engineering require RefCOCO")
+    args.connector_type = "mlp" if grounding else "gated"
     if args.arms or args.distill_only:
         if not args.lookwhere_checkpoint or args.llm != "qwen3" or args.resampler != "softwhere":
             p.error("The controlled pilot requires --lookwhere-checkpoint, Qwen3 and SoftWhere")
@@ -173,6 +194,13 @@ def _fixed_collate(items, *, pad_token_id, length):
         question = batch["question_mask"]
         if question.dtype != torch.bool or (question & (~used | batch["labels"].ne(-100))).any():
             raise ValueError("Question mask overlaps padding or answer supervision")
+    if "selector_input_ids" in batch:
+        for key, fill in (("selector_input_ids", pad_token_id), ("selector_attention_mask", 0),
+                          ("selector_question_mask", False)):
+            gap = length - batch[key].size(1)
+            if gap < 0:
+                raise ValueError("Donor prompt exceeds --max-seq-len")
+            batch[key] = torch.nn.functional.pad(batch[key], (0, gap), value=fill)
     return batch
 
 
@@ -250,7 +278,7 @@ def trim_metrics(path, committed, *, arm=None, check_answer_every=None):
             expected = set()
             if step == 1 or step % check_answer_every == 0:
                 expected.add("probe/answer_head_grad")
-                if arm in ("C", "D"):
+                if arm in ("C", "D", "X"):
                     expected.add("probe/answer_question_grad")
                 if arm in ("B", "D"):
                     expected.add("probe/attention_gate")
@@ -366,6 +394,8 @@ def run_alignment(args, dist_ctx, *, regions=None):
     from textaware.data import AlignmentDataset, FlamingoProcessor, collate_fn
     from textaware.model import TextAwareForConditionalGeneration
 
+    if regions is not None:
+        regions.validate_training(args)
     device = dist_ctx.device
     seed_all(args.seed, device)
     if args.batch_size % dist_ctx.world_size:
@@ -386,11 +416,11 @@ def run_alignment(args, dist_ctx, *, regions=None):
         run_config = {"args": vars(args), "model_config": model_config.to_dict()}
         print(f"run {run_id} on {device} x{dist_ctx.world_size}, per-rank batch {per_rank_bs}")
 
-    if regions is None:
-        model = TextAwareForConditionalGeneration(model_config)
-    else:
+    if regions is not None or args.arm == "X":
         from textaware.region_model import RegionModel
         model = RegionModel(model_config)
+    else:
+        model = TextAwareForConditionalGeneration(model_config)
     if args.arm:
         model.pilot = {"arm": args.arm, "selector_sha256": args.head_digest, "seed": args.seed}
     processor = FlamingoProcessor(model_config)
@@ -420,7 +450,14 @@ def run_alignment(args, dist_ctx, *, regions=None):
         model = DDP(model, device_ids=[dist_ctx.local_rank] if device.type == "cuda" else None)
 
     # The dataset truncates at its limit. One extra token makes overflow observable.
-    dataset = AlignmentDataset(processor, args.data_dir, args.max_seq_len + int(args.fixed_padding))
+    if args.dataset == "refcoco":
+        from textaware.refcoco import Alignment, digest
+        dataset = Alignment(processor, args.data_dir, args.max_seq_len, args.arm,
+                            "engineering" if args.engineering else "fit")
+        if args.arm and len(dataset) < args.batch_size:
+            raise ValueError("Need a complete RefCOCO microbatch")
+    else:
+        dataset = AlignmentDataset(processor, args.data_dir, args.max_seq_len + int(args.fixed_padding))
     if regions is not None:
         dataset = regions.mix(dataset, dist_ctx)
         # Bind a localized restart to the exact initialization and order before taking a step.
@@ -451,6 +488,14 @@ def run_alignment(args, dist_ctx, *, regions=None):
         "lr": args.lr, "weight_decay": args.weight_decay, "warmup_ratio": args.warmup_ratio,
         "max_grad_norm": args.max_grad_norm, "diversity_loss_weight": args.diversity_loss_weight,
     }
+    if args.dataset == "refcoco":
+        schedule.update(dataset=args.dataset, engineering=args.engineering, arm=args.arm,
+                        audit=digest(Path(args.data_dir) / "audit.json"),
+                        teacher=digest(args.lookwhere_checkpoint), selection=args.selection_mode,
+                        head=digest(args.selector_head) if args.selector_head else None,
+                        sites=model_config.softwhere_topk_patches, maps=model_config.num_foveal_tokens,
+                        distance=model_config.softwhere_nms_min_dist, aggregation=model_config.softwhere_agg,
+                        variant=model_config.softwhere_variant)
     pinned_schedule = schedule if args.fixed_padding or args.stop_after_updates else None
     step = 0  # micro-steps completed
     if ckpt_path is not None:
@@ -504,8 +549,9 @@ def run_alignment(args, dist_ctx, *, regions=None):
     if regions is not None:
         acc.update(regions.counters(device))
     # Keep local paths and CLI arguments out of pilot telemetry.
-    telemetry = {**raw.pilot, **schedule} if args.arm else {**vars(args), **model_config.to_dict()}
-    with (private_wandb_session() if args.arm else nullcontext()), init_wandb_run(
+    telemetry = {**getattr(raw, "pilot", {}), **schedule} if args.arm or args.dataset == "refcoco" else {
+        **vars(args), **model_config.to_dict()}
+    with (private_wandb_session() if args.arm or args.dataset == "refcoco" else nullcontext()), init_wandb_run(
         name=run_id,
         job_type=f"textaware-{args.arm}" if args.arm else "textaware-align",
         device=device,
@@ -571,6 +617,8 @@ def run_alignment(args, dist_ctx, *, regions=None):
                 grad_norm = torch.nn.utils.clip_grad_norm_(
                     trainable, args.max_grad_norm, error_if_nonfinite=bool(args.arm) or scaler.is_enabled()
                 )
+                verify_delta = args.dataset == "refcoco" and step // args.grad_acc_steps in (1, limit)
+                before = [p.detach().clone() for p in trainable] if verify_delta else []
                 scaler.step(optimizer)
                 scaler.update()
                 lr_scheduler.step()
@@ -578,6 +626,13 @@ def run_alignment(args, dist_ctx, *, regions=None):
                 opt_step = step // args.grad_acc_steps
 
                 diagnostics = perf.end_step(opt_step - 1, args.batch_size * args.grad_acc_steps)
+                if verify_delta:
+                    change = torch.stack([(p.detach()-old).float().norm()
+                                          for p, old in zip(trainable, before, strict=True)]).norm()
+                    del before
+                    if all_reduce_sum((torch.isfinite(change) & (change > 0)).int()).item() != dist_ctx.world_size:
+                        raise RuntimeError("RefCOCO optimizer produced no finite parameter change")
+                    diagnostics["train/parameter_delta_l2"] = change.item()
                 if args.arm:
                     periodic = args.check_answer_every and opt_step % args.check_answer_every == 0
                     if opt_step == first_update or periodic:

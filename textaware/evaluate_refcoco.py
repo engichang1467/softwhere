@@ -1,0 +1,237 @@
+"""Native RefCOCO box decoding and paired K72 replay."""
+
+import argparse
+import gc
+import json
+import math
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from textaware.evaluate import checkpoint_spec, restore
+from textaware.paired_stats import CONNECTORS, paired_intervals, plan_size
+from textaware.refcoco import SPLITS, Frame, digest, iou, load_manifest, pixels, prompt
+from device_utils import amp_autocast, resolve_device
+
+
+def raster(media, ids):
+    order = ids[0].argsort()
+    result = media.index_select(1, order)
+    if not torch.equal(result.index_select(1, order.argsort()), media):
+        raise ValueError("Raster permutation changed visual features")
+    return result
+
+
+def inside(frame, box, ids):
+    left, top, right, bottom = frame.project(box)
+    return sum(left <= 14*(i % 37)+7 < right and top <= 14*(i // 37)+7 < bottom for i in ids)
+
+
+def score(model, tokenizer, inputs, visual, answer):
+    ref = tokenizer(answer, add_special_tokens=False, return_tensors="pt")["input_ids"].to(inputs["input_ids"].device)
+    ids = torch.cat((inputs["input_ids"], ref), dim=1)
+    logits = model(input_ids=ids, attention_mask=torch.ones_like(ids), use_cache=False,
+                   visual_tokens=visual).logits[:, -ref.size(1)-1:-1]
+    value = logits.float().log_softmax(-1).gather(-1, ref.unsqueeze(-1)).sum().item()
+    if not math.isfinite(value):
+        raise ValueError("Nonfinite box score")
+    return value
+
+
+def decode(model, tokenizer, inputs, visual, frame, target):
+    limit = 24
+    ids = model.generate(**inputs, visual_tokens=visual, max_new_tokens=limit, do_sample=False, use_cache=False)
+    new = ids[0, inputs["input_ids"].size(1):]
+    text = tokenizer.decode(new, skip_special_tokens=True)
+    prediction, error = frame.parse(text)
+    overlap = iou(prediction, target)
+    return dict(valid=prediction is not None, iou=overlap, correct=overlap >= 0.5, at_limit=len(new) == limit,
+                bad_syntax=error == "syntax", bad_extent=error == "nonpositive_extent",
+                outside_image=error == "outside_image")
+
+
+@torch.inference_mode()
+def evaluate(model, processor, image, row, refs, *, parity=False):
+    frame, tok = Frame(*row["size"]), processor.tokenizer
+    resampler, encoder = model.resampler, model.vision_encoder
+
+    def inputs_for(ref, visual):
+        return {k: v[None].to(image.device) for k, v in prompt(processor, ref["text"], visual=visual).items()}
+
+    inputs = [inputs_for(ref, True) for ref in refs]
+    selections = []
+    for item in inputs:
+        pooled = None
+        if model.config.selection_mode == "question_aware":
+            pooled = model._pool_questions(item["input_ids"], item["question_mask"], item["attention_mask"],
+                                           None, torch.ones(1, device=image.device))
+        prefix, maps, _, _ = resampler.selection_maps(image, encoder, pooled)
+        ids = resampler.select(maps, 72)
+        if ids.shape != (1, 72) or len(set(ids[0].tolist())) != 72 or not ((0 <= ids) & (ids < 1369)).all():
+            raise ValueError("Invalid K72 selection")
+        selections.append((prefix, ids))
+    if model.config.selection_mode == "image_only" and not torch.equal(selections[0][1], selections[-1][1]):
+        raise ValueError("Image-only sites changed")
+
+    for index, ref in enumerate(refs):
+        item = inputs[index]
+        prefix, ids = selections[index]
+        own = resampler.extract_sites(image, encoder, prefix, ids)
+        if parity:
+            native = model(**item, pixel_values=image, use_cache=False)
+            replay = model(**item, visual_tokens=own, use_cache=False)
+            torch.testing.assert_close(native.patch_indices, ids)
+            torch.testing.assert_close(native.image_hidden_states, own)
+            torch.testing.assert_close(native.logits[:, -1], replay.logits[:, -1])
+            del native, replay
+        conditions = [("matched", item, own, ids)]
+        if len(refs) == 2:
+            donor = refs[1-index]
+            other = selections[1-index][1]
+            swapped = resampler.extract_sites(image, encoder, prefix, other)
+            conditions.extend([("swapped", item, swapped, other),
+                               ("matched_raster", item, raster(own, ids), ids),
+                               ("swapped_raster", item, raster(swapped, other), other),
+                               ("text_only", inputs_for(ref, False), None, None)])
+        for name, recipient, visual, sites in conditions:
+            result = decode(model, tok, recipient, visual, frame, ref["box"])
+            if name == "matched":
+                # A constant center box is a sanity check for the engineering overfit.
+                w, h = row["size"]
+                result["center_correct"] = iou((w/4, h/4, 3*w/4, 3*h/4), ref["box"]) >= 0.5
+            if sites is not None:
+                selected = sites[0].tolist()
+                count = inside(frame, ref["box"], selected)
+                result.update(hit=count > 0, target_fraction=count/72,
+                              padding_fraction=1-inside(frame, (0, 0, *row["size"]), selected)/72)
+            if len(refs) == 2:
+                true = score(model, tok, recipient, visual, frame.encode(ref["box"]))
+                foil = score(model, tok, recipient, visual, frame.encode(donor["box"]))
+                result.update(margin_nats=true-foil)
+                if sites is not None:
+                    a, b = set(ids[0].tolist()), set(other[0].tolist())
+                    result.update(donor_fraction=inside(frame, donor["box"], selected)/72,
+                                  jaccard=len(a & b)/len(a | b))
+            yield ref, name, result
+
+
+def contrasts(scores, connector="mlp"):
+    """Scores keyed by seed, arm and condition, each averaged within image."""
+    baseline, aware = CONNECTORS[connector]
+    effects = {}
+    for seed in sorted({k[0] for k in scores}):
+        own = scores[seed, aware, "matched"]
+        effects[f"{seed}/{aware}-{baseline}"] = own - scores[seed, baseline, "matched"]
+        effects[f"{seed}/{aware}-swap"] = own - scores[seed, aware, "swapped"]
+    matrix = np.column_stack(list(effects.values()))
+    intervals = paired_intervals(matrix, family=4)
+    results = {}
+    for (key, values), ci in zip(effects.items(), intervals, strict=True):
+        # Squared image-mean differences are bounded by their absolute values.
+        results[key] = dict(delta_pp=100*float(values.mean()), ci95_pp=(100*ci[:2]).tolist(),
+                            adjusted_pp=(100*ci[2:]).tolist(),
+                            planned_images_5pp=plan_size(np.abs(values), 0.05, family=4))
+    return results
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__)
+    for name in ("data-dir", "pilot", "lookwhere-checkpoint", "output"):
+        p.add_argument("--"+name, required=True, type=Path)
+    p.add_argument("--split", choices=SPLITS[1:], default="development")
+    p.add_argument("--update", type=int, required=True)
+    p.add_argument("--seeds", type=int, nargs="+", choices=[42, 43], default=[42, 43])
+    p.add_argument("--arms", nargs="+", choices=list("ABCDX"), default=list("ABCDX"))
+    p.add_argument("--full", action="store_true", help="All expressions, native matched only")
+    p.add_argument("--limit", type=int, help="Engineering image limit")
+    p.add_argument("--device")
+    p.add_argument("--cache-dir")
+    args = p.parse_args(argv)
+    if args.limit is not None and (args.split != "engineering" or args.limit < 1):
+        p.error("Use a positive --limit on engineering only")
+    if len(set(args.arms)) != len(args.arms) or len(set(args.seeds)) != len(args.seeds):
+        p.error("Duplicate arms or seeds")
+    device = resolve_device(args.device)
+    rows = [r for r in load_manifest(args.data_dir, args.split) if args.full or r["pairs"]][:args.limit]
+    if not rows:
+        p.error("No eligible images")
+    audit = digest(args.data_dir/"audit.json")
+    teacher = digest(args.lookwhere_checkpoint)
+    args.output.mkdir(parents=True, exist_ok=False)
+    report = dict(split=args.split, images=len(rows), audit=audit, update=args.update, full=args.full,
+                  checkpoints={}, means={}, status="diagnostic")
+    scores = {}
+    common = None
+    for seed in args.seeds:
+        for arm in args.arms:
+            spec = checkpoint_spec(args, seed, arm, teacher, update=args.update)
+            protocol = spec[-1]
+            if (protocol.get("dataset") != "refcoco" or protocol["manifest"] != audit
+                    or protocol["engineering"] != (args.split == "engineering")):
+                raise ValueError("RefCOCO dataset or split differs from training protocol")
+            settings = {k: v for k, v in protocol.items() if k not in ("seed", "study_id")}
+            if common is not None and settings != common:
+                raise ValueError("Incompatible training protocols")
+            common = settings
+            key = f"{seed}-{arm}"
+            report["checkpoints"][key] = digest(spec[1])
+            model, processor = restore(spec, device)
+            totals = defaultdict(list)
+            sizes = defaultdict(list)
+            with (args.output/f"{key}.jsonl").open("x") as stream, amp_autocast(device):
+                for n, row in enumerate(rows):
+                    image = pixels(args.data_dir, row)[None].to(device)
+                    groups = [[i] for i in range(len(row["expressions"]))] if args.full else row["pairs"]
+                    per_image = defaultdict(list)
+                    for j, indices in enumerate(groups):
+                        refs = [row["expressions"][i] for i in indices]
+                        for ref, name, record in evaluate(model, processor, image, row, refs, parity=n == j == 0):
+                            if name == "matched":
+                                left, top, right, bottom = ref["box"]
+                                area = (right-left)*(bottom-top)
+                                size = "small" if area < 32**2 else "medium" if area < 96**2 else "large"
+                                sizes[size].append(record["correct"])
+                            for metric, value in record.items():
+                                per_image[name, metric].append(value)
+                            stream.write(json.dumps(dict(image_id=row["image_id"], sent_id=ref["sent_id"],
+                                                         indices=indices, condition=name, **record))+"\n")
+                        stream.flush()
+                    for label, values in per_image.items():
+                        totals[label].extend(values if args.full else [np.mean(values)])
+            report["means"][key] = {f"{k}/{m}": float(np.mean(v)) for (k, m), v in totals.items()}
+            report.setdefault("matched_by_size", {})[key] = {
+                size: dict(expressions=len(v), accuracy=float(np.mean(v))) for size, v in sizes.items()}
+            for (condition, metric), values in totals.items():
+                if metric == "correct":
+                    scores[seed, arm, condition] = np.array(values, dtype=float)
+            del model, processor
+            gc.collect()
+    if not args.full and args.split != "engineering":
+        # Keep the prespecified MLP decision independent of the secondary gated family.
+        for connector, pair in CONNECTORS.items():
+            if set(pair) <= set(args.arms):
+                key = "contrasts" if connector == "mlp" else "gated_contrasts"
+                report[key] = contrasts(scores, connector)
+                report["bootstrap"] = dict(draws=20000, seed=42, family=4, unit="image",
+                                           adjustment="per connector")
+    if "contrasts" in report and "X" in args.arms:
+        report["controls"] = {}
+        for seed in args.seeds:
+            donor = scores[seed, "X", "matched"] - scores[seed, "X", "swapped"]
+            matched = scores[seed, "C", "matched"] - scores[seed, "C", "swapped"]
+            sorted_effect = scores[seed, "C", "matched_raster"] - scores[seed, "C", "swapped_raster"]
+            report["controls"][str(seed)] = dict(
+                donor_swap_pp=100*float(donor.mean()),
+                C_minus_X_swap_pp=100*float((matched-donor).mean()),
+                C_raster_swap_pp=100*float(sorted_effect.mean()))
+        if set(args.seeds) == {42, 43} and args.split == "development":
+            passed = all(c["adjusted_pp"][0] > 0 for c in report["contrasts"].values())
+            report["status"] = "review controls before validation" if passed else "hold"
+    (args.output/"report.json").write_text(json.dumps(report, indent=2)+"\n")
+    print(json.dumps(report))
+
+
+if __name__ == "__main__":
+    main()

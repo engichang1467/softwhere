@@ -166,6 +166,21 @@ def test_all_stops_after_resume_and_private_cli(bundle, trial, seed):
     assert checks.main(cli) == 1 and path.read_bytes() == b"do not replace"
 
 
+def test_legacy_region_config_preserves_receipt_and_rejects_other_datasets(bundle):
+    opts, run, _ = bundle()
+    path = run / "config.json"
+    config = json.loads(path.read_bytes())
+    del config["args"]["dataset"], config["args"]["engineering"]
+    _json(path, config)
+    assert checks.audit(opts)["settings_sha256"] == checks._sha(config)
+    for extra in ({"dataset": "llava-pretrain"}, {"engineering": False},
+                  {"dataset": "refcoco", "engineering": False},
+                  {"dataset": "llava-pretrain", "engineering": True}):
+        _json(path, {**config, "args": {**config["args"], **extra}})
+        with pytest.raises(ValueError, match="region_config"):
+            checks.audit(opts)
+
+
 def test_initial_stop_survives_later_config_and_append(bundle):
     opts, run, _ = bundle()
     opts.stop = 1

@@ -1,0 +1,212 @@
+{
+  "batched": [
+    {
+      "margin_atol": null,
+      "pairs_per_rank": 1,
+      "passed": false,
+      "precision": "auto",
+      "prompt_width": 128,
+      "ranks": 4,
+      "repeats": 1,
+      "replicated_recipients": 8,
+      "results": [
+        {
+          "arm": "C",
+          "engineering_checkpoint": true,
+          "exact_generation": false,
+          "k": 72,
+          "margin_within_atol": null,
+          "max_abs": {
+            "iou": 0.015508058988801698,
+            "logp_nats": 1.3651962280273438,
+            "margin_nats": 1.2462644577026367
+          },
+          "passed": false,
+          "timing": {
+            "batched": {
+              "median_slowest_rank_s": 2.111324607,
+              "replicated_recipients_per_s": 3.7890904948847597
+            },
+            "scalar": {
+              "median_slowest_rank_s": 3.094903979,
+              "replicated_recipients_per_s": 2.5848944116789347
+            }
+          },
+          "unique_correct": {
+            "batched": [
+              1,
+              1
+            ],
+            "scalar": [
+              1,
+              1
+            ]
+          },
+          "unique_mismatches": {
+            "box": [
+              1,
+              1
+            ],
+            "correct": [
+              0,
+              0
+            ],
+            "eos": [
+              0,
+              0
+            ],
+            "iou": [
+              1,
+              1
+            ],
+            "limit": [
+              0,
+              0
+            ],
+            "preference": [
+              0,
+              0
+            ],
+            "text": [
+              1,
+              1
+            ],
+            "token": [
+              1,
+              1
+            ]
+          }
+        }
+      ],
+      "seed": 42,
+      "source_sha256": "8bdd94014e994c7d9f52c32717b98250d6e1be85aa895af1a14e899d6b42d6fe",
+      "split": "engineering",
+      "unique_pairs": 1,
+      "unique_recipients": 2,
+      "update": 128
+    }
+  ],
+  "interpretation": "Separate diagnostics. No pooled estimates. Mismatch bounds are inclusive counts of distinct recipient positions under shared-pair consensus. Timing includes replicated work.",
+  "pages": [
+    "01-restart-01-01.png",
+    "02-batched-01-C-k72.png"
+  ],
+  "restarts": [
+    {
+      "accumulation": 1,
+      "arm": "C",
+      "checkpoints": [
+        {
+          "elements": 7377008,
+          "exact": {
+            "optimizer": true,
+            "scheduler": true,
+            "weights": true
+          },
+          "update": 1
+        },
+        {
+          "drift": {
+            "exp_avg": {
+              "changed": 7245,
+              "l2": 7.73080715820154e-11,
+              "max_abs": 5.820766091346741e-11
+            },
+            "exp_avg_sq": {
+              "changed": 6900,
+              "l2": 1.1428115913727559e-15,
+              "max_abs": 8.881784197001252e-16
+            },
+            "weights": {
+              "changed": 128,
+              "l2": 3.004329595905154e-09,
+              "max_abs": 9.313225746154785e-10
+            }
+          },
+          "elements": 7377008,
+          "exact": {
+            "optimizer": false,
+            "scheduler": true,
+            "weights": false
+          },
+          "retyped_elements": 0,
+          "update": 2
+        },
+        {
+          "drift": {
+            "exp_avg": {
+              "changed": 5785,
+              "l2": 5.242652776869324e-11,
+              "max_abs": 2.9103830456733704e-11
+            },
+            "exp_avg_sq": {
+              "changed": 4851,
+              "l2": 7.385502937971867e-16,
+              "max_abs": 4.440892098500626e-16
+            },
+            "weights": {
+              "changed": 238,
+              "l2": 4.425398325458826e-09,
+              "max_abs": 1.862645149230957e-09
+            }
+          },
+          "elements": 7377008,
+          "exact": {
+            "optimizer": false,
+            "scheduler": true,
+            "weights": false
+          },
+          "retyped_elements": 0,
+          "update": 3
+        },
+        {
+          "drift": {
+            "exp_avg": {
+              "changed": 3774,
+              "l2": 9.32327897401626e-11,
+              "max_abs": 5.820766091346741e-11
+            },
+            "exp_avg_sq": {
+              "changed": 2815,
+              "l2": 7.148451575972516e-16,
+              "max_abs": 4.440892098500626e-16
+            },
+            "weights": {
+              "changed": 314,
+              "l2": 5.63673532150772e-09,
+              "max_abs": 1.862645149230957e-09
+            }
+          },
+          "elements": 7377008,
+          "exact": {
+            "optimizer": false,
+            "scheduler": true,
+            "weights": false
+          },
+          "retyped_elements": 0,
+          "update": 4
+        }
+      ],
+      "effective_batch": 8,
+      "first_history_difference": null,
+      "history_differences": 0,
+      "horizon": 128,
+      "inference": null,
+      "passed": false,
+      "pause": 1,
+      "pause_verified": true,
+      "ranks": 4,
+      "samples_per_path": 32,
+      "seed": 42,
+      "source_sha256": "faac20575910969403cc8ff270b92ecca37b10f473117a6f6d93fedaef196f63",
+      "split": "engineering",
+      "state_exact": false,
+      "updates": 4
+    }
+  ],
+  "sha256": {
+    "01-restart-01-01.png": "06dc4bd40280ad4a7dc9a1fd097bb33205c7f7a32f28c3af1f4204da75b40745",
+    "02-batched-01-C-k72.png": "e3267efa470b1129c7fe5c00f3c8b5ce35abcc68a0642ead175dad824c013e6e",
+    "parity.pdf": "6fdc2f507b3a292638afb03559b1b937911dab4cb318077bacc78886108086ef"
+  }
+}

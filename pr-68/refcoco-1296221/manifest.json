@@ -1,0 +1,50 @@
+{
+  "checks": {
+    "completed_fits": 6,
+    "primary_positive_estimates": 1,
+    "primary_positive_lower_bounds": 0,
+    "printed_minus_rounded_input_differences_pp": {
+      "42/C-raster": -0.01,
+      "42/D-B": 0.01,
+      "42/D-swap": 0.01,
+      "42/X-swap": -0.01,
+      "43/C-X": -0.01
+    },
+    "secondary_positive_lower_bounds": 2
+  },
+  "decision": "hold",
+  "evaluation_update": 128,
+  "evidence": "reported CUDA aggregates",
+  "matplotlib": "3.11.2",
+  "pages": [
+    {
+      "alt": "Eight paired accuracy contrasts with nominal and adjusted intervals",
+      "file": "01-contrasts.png"
+    },
+    {
+      "alt": "Matched, swapped, raster and text-only box accuracy by seed and arm",
+      "file": "02-accuracy.png"
+    },
+    {
+      "alt": "Seed differences in validity, IoU and margins, with donor and raster controls",
+      "file": "03-seeds.png"
+    },
+    {
+      "alt": "Target hits, target and donor site shares, padding and set overlap",
+      "file": "04-geometry.png"
+    },
+    {
+      "alt": "Update-128 training losses, clipping rates, memory use and throughput",
+      "file": "05-training.png"
+    },
+    {
+      "alt": "Reported progress toward 2,000 updates at the December 24 cutoff",
+      "file": "06-progress.png"
+    }
+  ],
+  "pdf": "refcoco-pilot.pdf",
+  "renderer_sha256": "e965ae617cceae3ef3ee7a487d16e386010b54095e6a4c79e4185c1a48eff2d2",
+  "report_commit": "129622197be88a2508ed7be2cde5906f4a9ce914",
+  "snapshot": "2026-12-24 09:08 EST",
+  "source_sha256": "6659edbb678c9b3aec64d94ce33b5c7f9e3d01f03d62be0a7757b29e42e513b0"
+}

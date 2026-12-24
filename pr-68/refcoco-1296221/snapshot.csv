@@ -1,0 +1,11 @@
+seed_arm,step,status,ce_nats,kl_nats,gate_128,gate_snapshot,layer
+42-A,2000,complete,1.1383,0.067,,,
+42-C,2000,complete,1.1349,0.0683,,,
+42-X,2000,complete,1.1431,0.0678,,,
+42-B,2000,complete,1.0716,0.0714,0.0063,0.0829,24
+42-D,2000,complete,1.0672,0.0738,0.0098,0.0781,24
+43-D,2000,complete,1.0838,0.0773,0.0061,0.062,20
+43-B,1807,in progress,1.0891,0.0746,0.006,0.0597,20
+43-X,128,queued,,,,,
+43-C,128,queued,,,,,
+43-A,128,queued,,,,,

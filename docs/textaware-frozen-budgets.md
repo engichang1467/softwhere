@@ -13,3 +13,13 @@ Report IoU ≥ 0.5 accuracy, invalid and truncated outputs, mean IoU, padding fr
 ## Interpretation
 
 A change in geometry alone is insufficient evidence of useful question conditioning. Check whether keeping the right sites improves the decoded answer and whether the result survives donor, image-only and ordering controls. If predictions ignore the image, prioritize [the reader intervention](textaware-visual-pathways.md). Keep validation and test data sealed. This is exploratory transfer at inference time. A positive result would require fresh matched training and independent confirmation before changing defaults.
+
+## Fixed-shape sensitivity protocol
+
+An engineering run on four ranks repeated a single pair. The static-cache decoder and scalar decoder emitted different coordinates for one of the two expressions. Both assigned the same IoU-threshold outcome on that pair. This observation rules out treating the two decoders as interchangeable.
+
+Preserve the default exact scalar check. The optional `--decoder batched --scalar-shadow` protocol estimates a separate fixed-shape diagnostic. Use a common prompt width of 128, the same pairs per batch within each comparison and the same arms, budgets and recipients as above. Decide the batch size by memory safety and unprofiled speed before opening development scores. Keep one fixed batch shape for each physical K. Discard padding from all estimates. Freeze the first pair on every rank to record scalar disagreement for both matched and swapped conditions, including token, box, IoU and assignment changes. Check residual, site and image-only invariants independently. A separate broader scalar audit may quantify sensitivity. No scalar parity claim follows from this protocol.
+
+Use `--parallel-score` to execute disjoint shards together on one host. Bind all settings to a private registration and verify resumed batches against that registration. Collect XProf in a separate invocation with the hardware counters isolated. Keep the strict training restart discrepancy and the previously published CUDA evidence separate from this evaluation.
+
+The optional `--reuse-vision` path checks independent uncached preparation at every restore. Reuse requires identical source, donor role and ordered sites. Independently compute both question selections and the sham extraction. Recompute and validate each budget. Bind the helper code and options to the registration. Do not pool roots with different decoder settings.

@@ -25,6 +25,9 @@ ALIGNMENT_HORIZON = 2000
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    from textaware.precision import RESTORE_MODES
+
+    p.add_argument("--trainable-precision", choices=RESTORE_MODES, default="auto")
     p.add_argument("--pilot-dir", "--pilot", type=Path, required=True, help="Parent of seed-42 and seed-43")
     p.add_argument("--data-dir", type=Path, required=True)
     p.add_argument("--lookwhere-checkpoint", type=Path, required=True)
@@ -229,17 +232,17 @@ def _prepare(args, ctx):
         raw.setup_tokenizer(tokenizer)
         _require(not info["fixed_padding"] or tokenizer.pad_token_id not in (None, raw.image_token_id),
                  "Invalid padding token for alignment")
+        raw.configure_trainable_parameters()
+        # Validate the original CPU tensors before copying. Historical B/D
+        # profiles need their BF16 blocks back after the #67 training setup.
+        train.load_trainable(raw, state, precision=args.trainable_precision)
+        info.update(trainable_precision=args.trainable_precision, restored_precision=raw.restored_precision)
         raw.to(ctx.device)
         raw.language_model.to(dtype=config.dtype)
-        raw.configure_trainable_parameters()
-        raw.language_model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
-        _verify_stack(raw.resampler.state_dict(), state["resampler"])
-        _verify_stack(raw.xattn_blocks.state_dict(), state["xattn_blocks"])
-        if raw.media_marker_delta is None:
-            _require(state["media_marker_delta"] is None, "Unexpected marker offset")
+        if hasattr(raw.language_model, "activation_checkpointing_enable"):
+            raw.language_model.activation_checkpointing_enable(activation_checkpointing_kwargs={"use_reentrant": False})
         else:
-            _verify_stack({"delta": raw.media_marker_delta}, {"delta": state["media_marker_delta"]})
-        train.load_trainable(raw, state)
+            raw.language_model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
         raw.train()
         dataset = data.AlignmentDataset(processor, args.data_dir, info["max_seq_len"] + int(info["fixed_padding"]))
     del state

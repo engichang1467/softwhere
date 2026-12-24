@@ -4,6 +4,7 @@ import argparse
 import gc
 import json
 import math
+from copy import deepcopy
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +16,7 @@ from textaware.localized import fingerprint, normalize, read_pairs
 from textaware.model import TextAwareForConditionalGeneration
 from textaware.paired_stats import BUDGETS, CONNECTORS, analyze
 from textaware.pilot import ARMS, digest
+from textaware.precision import RESTORE_MODES
 from textaware.train import build_model_config, load_trainable
 from device_utils import amp_autocast, get_amp_dtype, load_state_dict_cpu, resolve_device
 from softwhere_experiment_utils import image_transform
@@ -112,6 +114,10 @@ def checkpoint_spec(args, seed, arm, teacher_hash, *, update=None):
             or settings["selection_mode"] != mode or settings["connector_type"] != connector
             or settings["llm"] != "qwen3"):
         raise ValueError("Mismatched arm, seed, teacher or shared selector")
+    # Different head counts can have identical weight shapes.
+    if any(settings[k] != protocol[k] for k in ("xattn_heads", "xattn_head_dim", "cross_attn_every_n_layers")
+           if k in protocol):
+        raise ValueError("Checkpoint cross-attention configuration changed")
     if update is not None and not 1 <= update <= protocol["max_steps"]:
         raise ValueError("Requested update outside training schedule")
     steps = (update or protocol["max_steps"]) * protocol["grad_acc_steps"]
@@ -125,8 +131,11 @@ def checkpoint_spec(args, seed, arm, teacher_hash, *, update=None):
     return config, checkpoint, identity, steps, protocol
 
 
-def restore(spec, device):
+def restore(spec, device, *, precision="auto"):
+    """Cold restore without mutating the reusable pretrained-model spec."""
     config, checkpoint, identity, steps, protocol = spec
+    # Construction fills text_config; reusing it would initialize an untrained LM.
+    config = deepcopy(config)
     config.dtype = get_amp_dtype(device)
     model = TextAwareForConditionalGeneration(config)
     processor = FlamingoProcessor(config)
@@ -142,7 +151,7 @@ def restore(spec, device):
                 or schedule["grad_acc_steps"] != protocol["grad_acc_steps"]):
             raise ValueError("Mismatched RefCOCO checkpoint")
     model.pilot = identity
-    load_trainable(model, state)
+    load_trainable(model, state, precision=precision)
     return model.to(device).eval(), processor
 
 
@@ -156,6 +165,8 @@ def main(argv=None):
     p.add_argument("--budgets", type=int, nargs="+", choices=BUDGETS, default=list(BUDGETS))
     p.add_argument("--cache-dir")
     p.add_argument("--device")
+    p.add_argument("--trainable-precision", choices=RESTORE_MODES, default="auto",
+                   help="Preserve saved dtypes, explicitly replay legacy casts, or promote to FP32")
     p.add_argument("--dense", action="store_true", help="Also run all 1369 sites")
     plan = p.add_mutually_exclusive_group()
     plan.add_argument("--minimum-gain", type=float, help="Development effect size in fractions")
@@ -184,10 +195,12 @@ def main(argv=None):
                     training=reference, primary_budget=72, bootstrap_seed=42, draws=20_000,
                     max_new_tokens=16, family_size=8, target_recall="any selected site in target",
                     checkpoints=evidence, teacher=teacher_hash, dense=args.dense,
-                    minimum_gain=args.minimum_gain, device=device.type)
+                    minimum_gain=args.minimum_gain, device=device.type,
+                    trainable_precision=args.trainable_precision)
     dev = json.loads(args.development.read_text()) if args.development else None
     if dev is not None:
         if (dev["primary"] != args.primary or dev["protocol"]["checkpoints"] != evidence
+                or dev["protocol"].get("trainable_precision", "legacy") != args.trainable_precision
                 or not dev.get("required_images") or dev["split"] != "development"):
             raise ValueError("Confirmation requires a matching powered development plan")
         protocol["development"] = digest(args.development)
@@ -203,7 +216,7 @@ def main(argv=None):
     scores, controls = {}, {}
     transform = image_transform()
     for (seed, arm), spec in specs.items():
-        model, processor = restore(spec, device)
+        model, processor = restore(spec, device, precision=args.trainable_precision)
         with (args.output / f"{seed}-{arm}.jsonl").open("x") as stream:
             for index, row in enumerate(rows):
                 with Image.open(args.root / row["image"]) as image:

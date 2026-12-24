@@ -20,6 +20,8 @@ marker (``only_attend_immediate_media=True``), matching Flamingo's masking.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -241,6 +243,9 @@ class MaskedCrossAttention(nn.Module):
 class GatedCrossAttentionBlock(nn.Module):
     """Flamingo XATTN-Dense block with ``tanh`` gates initialised at zero."""
 
+    # Plain evaluation flags, never parameters or buffers.
+    _pathways = (True, True)
+
     def __init__(
         self,
         dim: int,
@@ -270,10 +275,38 @@ class GatedCrossAttentionBlock(nn.Module):
         media_valid: torch.Tensor,
         media_bias: torch.Tensor | None = None,
     ) -> torch.Tensor:
-        attended = self.attn(x, media, text_time, media_valid, media_bias)
-        x = x + attended * self.attn_gate.tanh()
-        x = x + self.ff(x) * self.ff_gate.tanh()
+        attention, feedforward = self._pathways
+        if attention:
+            attended = self.attn(x, media, text_time, media_valid, media_bias)
+            x = x + attended * self.attn_gate.tanh()
+        if feedforward:
+            x = x + self.ff(x) * self.ff_gate.tanh()
         return x
+
+
+@contextmanager
+def pathway_switch(model, *, attention: bool = True, feedforward: bool = True):
+    """Temporarily ablate independent residuals on one frozen, exclusively used model.
+
+    Both off bypasses the inserted blocks entirely. The caller still controls
+    prompt markers and media. Nested calls restore their enclosing switches.
+    """
+    if type(attention) is not bool or type(feedforward) is not bool:
+        raise TypeError("Residual switches must be booleans")
+    blocks = tuple(getattr(model, "xattn_blocks", ()))
+    if model.training or not blocks or any(
+        not isinstance(block, GatedCrossAttentionBlock) or block.training for block in blocks
+    ):
+        raise ValueError("Expected a gated model in evaluation mode")
+    previous = [block._pathways for block in blocks]
+    try:
+        for block in blocks:
+            block._pathways = (attention, feedforward)
+        with torch.no_grad():
+            yield
+    finally:
+        for block, setting in zip(blocks, previous, strict=True):
+            block._pathways = setting
 
 
 class FlamingoLayer(nn.Module):
@@ -321,7 +354,8 @@ class FlamingoLayer(nn.Module):
     def forward(self, hidden_states=None, *args, **kwargs):
         if hidden_states is None:
             hidden_states = kwargs.pop("hidden_states")
-        if self.media is not None:
+        # Identity must also bypass the optional round trip through the gate dtype.
+        if self.media is not None and self.gated_xattn._pathways != (False, False):
             in_dtype = hidden_states.dtype
             param_dtype = self.gated_xattn.attn_gate.dtype
             media = self.media

@@ -124,6 +124,12 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
             config._text_config_obj = None  # invalidate cached config
 
         config.llm_hidden_size = self.language_model.config.hidden_size
+        # Opt-in only. Preserve the original FP32 draws before any cast to
+        # the frozen backbone dtype. Legacy initialization keeps its rounding.
+        masters = getattr(config, "trainable_precision", None)
+        if masters not in (None, "fp32"):
+            raise ValueError("Unknown trainable initialization precision")
+        stack_dtype = torch.float32 if masters else config.dtype
         if config.lookwhere_checkpoint:
             from textaware.vision import FrozenLookWhere, SparseResampler
 
@@ -134,7 +140,11 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
             self.vision_encoder = SigLIPVisionEncoder(config)
             if config.vision_tower_config is None:
                 config.vision_tower_config = self.vision_encoder.vision_model.config.to_dict()
-            self.resampler = create_resampler(config).to(config.dtype)
+            self.resampler = create_resampler(config).to(stack_dtype)
+        if masters:
+            self._keep_in_fp32_modules_strict = set(self._keep_in_fp32_modules_strict or ()) | {
+                "resampler", "xattn_blocks", "media_marker_delta",
+            }
 
         self.xattn_blocks, self.xattn_layer_indices = nn.ModuleList(), []
         if config.connector_type == "gated":
@@ -148,11 +158,11 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
                 ff_mult=config.xattn_ff_mult,
                 only_attend_immediate_media=config.only_attend_immediate_media,
             )
-            self.xattn_blocks.to(self.get_input_embeddings().weight.dtype)
+            self.xattn_blocks.to(torch.float32 if masters else self.get_input_embeddings().weight.dtype)
 
         # An input-only offset keeps the frozen vocabulary and tied output head intact.
         self.media_marker_delta = (
-            nn.Parameter(torch.zeros(config.llm_hidden_size, dtype=config.dtype))
+            nn.Parameter(torch.zeros(config.llm_hidden_size, dtype=stack_dtype))
             if config.train_media_token_embedding
             else None
         )
@@ -276,7 +286,10 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
                 autocast_on = torch.is_autocast_enabled(features.device.type)
             except RuntimeError:
                 autocast_on = False
-            if not autocast_on:
+            # AMP does not necessarily cast LayerNorm inputs. A legacy
+            # reduced-precision resampler cannot normalize FP32 activations
+            # with BF16 weights, even inside an autocast region.
+            if not autocast_on or first_param.dtype in (torch.float16, torch.bfloat16):
                 features = features.to(first_param.dtype)
         if self.config.selection_mode == "question_aware":
             return self.resampler(features, question=question)

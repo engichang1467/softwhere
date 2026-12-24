@@ -354,6 +354,7 @@ def test_source_invariance_fails_on_each_mismatched_replica(runner):
 @pytest.mark.parametrize("extra", [
     ["--parallel-score", "--mode", "profile", "--profile-phase", "batch"],
     ["--scalar-shadow"],
+    ["--reuse-vision"],
     ["--scalar-shadow", "--decoder", "batched", "--mode", "profile", "--batch-size", "1"],
 ])
 def test_separate_score_protocol_options(tmp_path, extra):
@@ -363,9 +364,9 @@ def test_separate_score_protocol_options(tmp_path, extra):
 
 def test_shadow_is_explicit_and_keeps_strict_default(tmp_path):
     a = _args(tmp_path, "--decoder", "batched")
-    b = _args(tmp_path, "--decoder", "batched", "--parallel-score", "--scalar-shadow")
-    assert not (a.scalar_shadow or a.parallel_score)
-    assert b.scalar_shadow and b.parallel_score
+    b = _args(tmp_path, "--decoder", "batched", "--parallel-score", "--scalar-shadow", "--reuse-vision")
+    assert not (a.scalar_shadow or a.reuse_vision or a.parallel_score)
+    assert b.scalar_shadow and b.reuse_vision and b.parallel_score
 
 
 def test_numeric_shadow_never_retains_tokens():

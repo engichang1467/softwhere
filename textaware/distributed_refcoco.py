@@ -68,8 +68,10 @@ def parse(argv=None):
     p.add_argument("--batch-size", type=int, default=1, help="Expression pairs per call, two recipients per pair")
     p.add_argument("--decoder", help="batched for fixed-width decode_and_margin, or textaware.module:decode_batch")
     p.add_argument("--prompt-width", type=int, default=128, help="Fixed padded text width for --decoder batched")
+    p.add_argument("--record-geometry", action="store_true", help="Keep private per-recipient budget receipts")
     p.add_argument("--resume", action="store_true", help="Verify and reuse complete score batches")
     p.add_argument("--parallel-score", action="store_true", help="Score disjoint batches on all ranks concurrently")
+    p.add_argument("--reuse-vision", action="store_true", help="Check then reuse identical ordered projections")
     p.add_argument("--scalar-shadow", action="store_true",
                    help="Separate batched protocol. Measure scalar drift on first ranked pair per shard")
     p.add_argument("--cache-dir")
@@ -93,12 +95,14 @@ def parse(argv=None):
         p.error("Prompt width must be positive")
     if args.decoder == "textaware.batched_refcoco:decode_and_margin":
         args.decoder = "batched"
+    if args.record_geometry and (args.study != "refcoco" or args.mode != "score" or args.decoder != "batched"):
+        p.error("Geometry capture requires a batched RefCOCO score run")
     if args.decoder and args.decoder != "batched" and not re.fullmatch(r"textaware[.][a-zA-Z_]\w*:[a-zA-Z_]\w*", args.decoder):
         p.error("Use batched or a textaware module with a named batch decoder")
     if args.parallel_score and args.mode != "score":
         p.error("Keep hardware captures isolated")
-    if args.scalar_shadow and args.decoder != "batched":
-        p.error("Shadow comparisons require --decoder batched")
+    if (args.reuse_vision or args.scalar_shadow) and args.decoder != "batched":
+        p.error("Shadow and projection reuse require --decoder batched")
     if args.scalar_shadow and args.mode == "profile" and args.profile_phase != "batch":
         p.error("Scalar shadow is a batch-level check")
     if not args.output.name or args.output.is_symlink() or args.output.exists() != args.resume:
@@ -207,7 +211,16 @@ def _batched(model, processor, cases, args, decode, *, reuse=False):
         raise ValueError("Invariant reuse requires an earlier checked pathway batch")
     conditions = pathways.CONDITIONS if gated else pathways.NATIVE
     tok = processor.tokenizer
-    entries = [e for c in cases for e in pathways.prepare_pair(model, processor, conditions=conditions, **c)]
+    capture = getattr(args, "record_geometry", False)
+    extra = {"audit": True} if capture else {}
+    def reference(c):
+        return pathways.prepare_pair(model, processor, conditions=conditions, **extra, **c)
+
+    if getattr(args, "reuse_vision", False):
+        from textaware.refcoco_reuse import prepare_batch
+        entries = prepare_batch(model, processor, cases, gated=gated, audit=capture, reference=reference)
+    else:
+        entries = [e for c in cases for e in reference(c)]
     count = len(entries)
     if not 0 < count <= 2*args.batch_size:
         raise ValueError("Invalid decoder batch length")
@@ -251,6 +264,10 @@ def _batched(model, processor, cases, args, decode, *, reuse=False):
                 raise ValueError(f"Batched token or score mismatch: {left} vs {right}")
         for name in conditions:
             records[j//2].append((entry["ref"], name, _metric(entry, raw[name][j])))
+        if capture:
+            from textaware.refcoco_details import detail
+            metrics = {key: item for _, key, item in records[j//2][-len(conditions):]}
+            cases[j//2].setdefault("details", []).append(detail(entry, entries[j ^ 1], metrics, args.budget))
     return records
 
 
@@ -341,9 +358,15 @@ def _register(args, data, decoder):
                                                 "pilot.py", "data.py", "offline.py", "paired_stats.py"))
     source.extend(digest(here.parent/"lookwhere"/name) for name in ("patch_selection.py", "modeling.py",
                                                                    "stage2_model.py", "device_utils.py"))
-    protocol = dict(scalar_shadow=bool(getattr(args, "scalar_shadow", False)),
+    source.append(digest(here / "precision.py"))
+    if getattr(args, "record_geometry", False):
+        source.extend(digest(here / name) for name in ("refcoco_details.py", "refcoco_budget.py"))
+    protocol = dict(reuse_vision=bool(getattr(args, "reuse_vision", False)),
+                    scalar_shadow=bool(getattr(args, "scalar_shadow", False)),
                     parallel_score=bool(getattr(args, "parallel_score", False)))
-    reg = dict(**protocol, study=args.study, mode=args.mode, phase=args.profile_phase if args.mode == "profile" else None,
+    if protocol["reuse_vision"]:
+        source.append(digest(here / "refcoco_reuse.py"))
+    reg = dict(**protocol, record_geometry=getattr(args, "record_geometry", False), study=args.study, mode=args.mode, phase=args.profile_phase if args.mode == "profile" else None,
                world_size=RANKS, split=args.split, limit=args.limit, images=len(indices), budget=args.budget,
                audit=audit, teacher=teacher, update=args.update, batch_size=args.batch_size,
                decoder=args.decoder or decoder.__name__, prompt_width=args.prompt_width,
@@ -418,6 +441,16 @@ def _run_batch(model, processor, cases, decoder, device):
         return [list(pair) for pair in decoder(model, processor, cases)]
 
 
+def _details(path, binding, values, reg, payload=None):
+    if not reg.get("record_geometry"):
+        return
+    from textaware.refcoco_details import validate
+    side = path.with_suffix(".details")
+    if payload is not None:
+        _write(side, dict(binding=binding, payload=payload, sha256=fingerprint([binding, payload])))
+    validate(_read(side), binding, values, _conditions(reg), METRICS, reg["budget"])
+
+
 def _disagreement(entry, tok, baseline, generated):
     """Compare unpadded singleton decoding without publishing token IDs or text."""
     if not 1 <= len(baseline) <= 24:
@@ -450,6 +483,9 @@ def _shadow(path, binding, payload=None):
 
 def _score(args, ctx, tag, spec, data, reg, decoder, read):
     rank, names = ctx.rank, _conditions(reg)
+    if reg.get("reuse_vision"):
+        from textaware.refcoco_reuse import resident_reader
+        read = resident_reader(read, ctx.device)
     work = _parts(args.output, reg, tag, rank, data)
     work[0][0].parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     model = None
@@ -458,7 +494,8 @@ def _score(args, ctx, tag, spec, data, reg, decoder, read):
         if path.exists() or path.is_symlink():
             if not args.resume:
                 raise ValueError("Unexpected preexisting batch")
-            _part(path, binding, (len(tasks), len(names), len(METRICS)))
+            values, _ = _part(path, binding, (len(tasks), len(names), len(METRICS)))
+            _details(path, binding, values, reg)
             if reg.get("scalar_shadow") and j == 0:
                 _shadow(path, binding)
             reused += 1
@@ -473,6 +510,8 @@ def _score(args, ctx, tag, spec, data, reg, decoder, read):
             records = _run_batch(model, processor, cases, call, ctx.device)
             synchronize(ctx.device)
             values = _outcomes(records, cases, names, tag[-1])
+            if reg.get("record_geometry"):
+                _details(path, binding, values, reg, [c["details"] for c in cases])
             if reg.get("scalar_shadow") and j == 0:
                 _shadow(path, binding, cases[0]["shadow"])
             _write(path, dict(sha256=fingerprint([binding, values, reuse]), values=values, reuse=reuse))
@@ -495,6 +534,7 @@ def _merge(root, data, reg):
         for rank in range(RANKS):
             for number, (path, binding, tasks) in enumerate(_parts(root, reg, tag, rank, data)):
                 values, reused = _part(path, binding, (len(tasks), len(names), len(METRICS)))
+                _details(path, binding, values, reg)
                 if reg.get("scalar_shadow") and number == 0:
                     shadow.setdefault(tag, []).append(_shadow(path, binding))
                 if reused:

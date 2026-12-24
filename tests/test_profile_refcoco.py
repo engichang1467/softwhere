@@ -27,4 +27,3 @@ def test_profile_requires_original_audit_and_batch():
                      batch_size=60, grad_acc_steps=3, effective_batch=64, distill_steps=2, max_steps=128).items():
         with pytest.raises(ValueError):
             check_protocol(dict(p, **{k: v}), False, "x")
-

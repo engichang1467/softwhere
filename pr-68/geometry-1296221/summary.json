@@ -1,0 +1,164 @@
+{
+  "all_large_supported": true,
+  "area_bins": {
+    "development_expressions": {
+      "large": 11941,
+      "medium": 0,
+      "small": 0
+    },
+    "excluded_expressions": {
+      "large": 1805,
+      "medium": 0,
+      "small": 0
+    },
+    "paired_recipients": {
+      "large": 10136,
+      "medium": 0,
+      "small": 0
+    },
+    "paired_rescaled_recipients": {
+      "large": 10041,
+      "medium": 95,
+      "small": 0
+    },
+    "paired_unique_references": {
+      "large": 3735,
+      "medium": 0,
+      "small": 0
+    }
+  },
+  "audit_sha256": "363db62b2077d500db8fd3f08950192fd0b721093b03ddeff7c42e40fdd5b08d",
+  "bootstrap": {
+    "draws": 20000,
+    "method": "PCG64 percentile",
+    "seed": 42,
+    "unit": "paired image"
+  },
+  "center_matches_report": true,
+  "counts": {
+    "both_sides_ge_96": 9196,
+    "center_correct": 419,
+    "excluded_expressions": 1805,
+    "excluded_images": 161,
+    "excluded_on_paired_images": 1312,
+    "excluded_on_unpaired_images": 493,
+    "excluded_references": 459,
+    "expressions": 11941,
+    "images": 1699,
+    "paired_images": 1538,
+    "paired_references": 3735,
+    "pairs": 5068,
+    "recipients": 10136,
+    "references": 4194
+  },
+  "manifest_sha256": "2198f1dc0500c47840e3f2b45a2f296022b848281c90013dc69bdc1d062befa5",
+  "metrics": {
+    "box_iou": {
+      "ci95": [
+        0.07017130887618675,
+        0.08049838390969719
+      ],
+      "image_mean": 0.07526884882014602,
+      "recipient_mean": 0.07407555574262314
+    },
+    "center_accuracy": {
+      "ci95": [
+        0.03799299685739054,
+        0.05217280288253141
+      ],
+      "image_mean": 0.04506122670134373,
+      "recipient_mean": 0.04133780584056827
+    },
+    "donor_canvas_area": {
+      "ci95": [
+        0.15008485184470877,
+        0.1589118768498205
+      ],
+      "image_mean": 0.15447424016828915,
+      "recipient_mean": 0.1504482615924313
+    },
+    "donor_grid_fraction": {
+      "ci95": [
+        0.15017535605269658,
+        0.15901385939981408
+      ],
+      "image_mean": 0.1545661636172743,
+      "recipient_mean": 0.15052120957750292
+    },
+    "donor_native_area": {
+      "ci95": [
+        0.2085618929111599,
+        0.22044303101488727
+      ],
+      "image_mean": 0.2145078636653515,
+      "recipient_mean": 0.2086029282104895
+    },
+    "donor_valid_grid_fraction": {
+      "ci95": [
+        0.2096284722844202,
+        0.221569313043318
+      ],
+      "image_mean": 0.2155854259777,
+      "recipient_mean": 0.2096392663140346
+    },
+    "no_target_center": {
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "image_mean": 0.0,
+      "recipient_mean": 0.0
+    },
+    "padding_canvas_area": {
+      "ci95": [
+        0.2737572236922007,
+        0.282201004413289
+      ],
+      "image_mean": 0.2779910227894581,
+      "recipient_mean": 0.27674971735744547
+    },
+    "padding_grid_fraction": {
+      "ci95": [
+        0.27786173689944493,
+        0.2859628158717854
+      ],
+      "image_mean": 0.2819386356447443,
+      "recipient_mean": 0.28070671302716604
+    },
+    "target_canvas_area": {
+      "ci95": [
+        0.15008485184470877,
+        0.1589118768498205
+      ],
+      "image_mean": 0.15447424016828915,
+      "recipient_mean": 0.1504482615924313
+    },
+    "target_grid_fraction": {
+      "ci95": [
+        0.15017535605269658,
+        0.15901385939981408
+      ],
+      "image_mean": 0.1545661636172743,
+      "recipient_mean": 0.15052120957750292
+    },
+    "target_native_area": {
+      "ci95": [
+        0.2085618929111599,
+        0.22044303101488727
+      ],
+      "image_mean": 0.2145078636653515,
+      "recipient_mean": 0.2086029282104895
+    },
+    "target_valid_grid_fraction": {
+      "ci95": [
+        0.2096284722844202,
+        0.221569313043318
+      ],
+      "image_mean": 0.2155854259777,
+      "recipient_mean": 0.2096392663140346
+    }
+  },
+  "nonlarge_recipients": 0,
+  "split": "development",
+  "units": "Fractions. Size bins use original box area in pixels squared unless rescaled. Small <1024, medium [1024,9216), large >=9216. Canvas is letterboxed to 518 square. Grid uses all 1369 patch centers. Valid grid excludes padding. No K72 predictions."
+}

@@ -32,6 +32,16 @@ import torch.nn.functional as F
 # ---------------------------------------------------------------------------
 
 
+def _adapter_norm(norm: nn.LayerNorm, x: torch.Tensor) -> torch.Tensor:
+    """Avoid mixed-dtype affine operands in TorchTPU's LayerNorm lowering."""
+    if (x.device.type == "tpu" and x.dtype == torch.bfloat16
+            and norm.weight is not None and norm.weight.dtype == torch.float32):
+        # Frozen decoder states and projected media can both be BF16. Keep
+        # normalization and its trainable scale and bias in the same dtype.
+        return norm(x.float()).to(x.dtype)
+    return norm(x)
+
+
 class FeedForward(nn.Module):
     """Pre-norm MLP block used inside the resampler and the xattn blocks."""
 
@@ -43,7 +53,7 @@ class FeedForward(nn.Module):
         self.fc2 = nn.Linear(inner, dim, bias=False)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.fc2(F.gelu(self.fc1(self.norm(x))))
+        return self.fc2(F.gelu(self.fc1(_adapter_norm(self.norm, x))))
 
 
 class PerceiverAttention(nn.Module):
@@ -213,8 +223,8 @@ class MaskedCrossAttention(nn.Module):
         b, m, n, _ = media.shape
         media_flat = media.reshape(b, m * n, -1)
 
-        q = self._split(self.to_q(self.norm(x))) * self.scale
-        k, v = self.to_kv(self.norm_media(media_flat)).chunk(2, dim=-1)
+        q = self._split(self.to_q(_adapter_norm(self.norm, x))) * self.scale
+        k, v = self.to_kv(_adapter_norm(self.norm_media, media_flat)).chunk(2, dim=-1)
         k, v = self._split(k), self._split(v)
 
         sim = torch.matmul(q, k.transpose(-1, -2))  # (B, H, T, M*n)

@@ -10,6 +10,7 @@ def test_pinned_inputs_and_fresh_folder(tmp_path):
          "--lookwhere-checkpoint", "teacher", "--seed", "42", "--arm", "C",
          "--update", "128", "--checkpoint-sha256", "d" * 64, "--output"]
     assert options(a + [str(tmp_path / "trace")]).update == 128
+    assert options(["X" if arg == "C" else arg for arg in a] + [str(tmp_path / "trace")]).arm == "X"
     for suffix in ("data/c", "run/a", "."):
         with pytest.raises(SystemExit):
             options(a + [str(tmp_path / suffix)])

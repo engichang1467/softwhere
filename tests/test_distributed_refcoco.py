@@ -349,3 +349,76 @@ def test_source_invariance_fails_on_each_mismatched_replica(runner):
         output[0][names.index(label)][2]["margin_nats"] += 0.01
         with pytest.raises(ValueError, match="control mismatch"):
             driver._outcomes(output, cases, names, "D")
+
+
+@pytest.mark.parametrize("extra", [
+    ["--parallel-score", "--mode", "profile", "--profile-phase", "batch"],
+    ["--scalar-shadow"],
+    ["--scalar-shadow", "--decoder", "batched", "--mode", "profile", "--batch-size", "1"],
+])
+def test_separate_score_protocol_options(tmp_path, extra):
+    with pytest.raises(SystemExit):
+        _args(tmp_path, *extra)
+
+
+def test_shadow_is_explicit_and_keeps_strict_default(tmp_path):
+    a = _args(tmp_path, "--decoder", "batched")
+    b = _args(tmp_path, "--decoder", "batched", "--parallel-score", "--scalar-shadow")
+    assert not (a.scalar_shadow or a.parallel_score)
+    assert b.scalar_shadow and b.parallel_score
+
+
+def test_numeric_shadow_never_retains_tokens():
+    target = [0, 0, 12, 9]
+    frame = SimpleNamespace(parse=lambda s: (target if s == "hit" else None, None))
+    entry = dict(frame=frame, ref=dict(box=target))
+    tok = SimpleNamespace(decode=lambda ids, **kwargs: "hit")
+    out = driver._disagreement(entry, tok, [22], dict(tokens=[49], text="miss"))
+    assert out == dict(tokens=True, box=True, correct=True, abs_iou=1.)
+    with pytest.raises(ValueError):
+        driver._disagreement(entry, tok, [], dict(tokens=[], text="miss"))
+
+
+def test_shadow_only_samples_first_pair_per_rank_and_survives_resume(runner):
+    args, data, reg, decoder, stats = runner
+    reg.update(scalar_shadow=True, study="refcoco")
+
+    def observe(model, processor, cases):
+        for c in cases:
+            if c["parity"]:
+                c["shadow"] = {name: [dict(tokens=True, box=True, correct=bool(i), abs_iou=.1)
+                                       for i in range(2)] for name in ("matched", "swapped")}
+        return decoder(model, processor, cases)
+
+    for rank in range(4):
+        driver._score(args, _ctx(rank), "42-D", None, data, reg, observe, _read)
+    out = driver._merge(args.output, data, reg)
+    assert out["recipients"] == 24
+    assert out["scalar_shadow"]["42-D"]["swapped"] == dict(
+        recipients=8, tokens=8, box=8, correct=4, abs_iou=pytest.approx(.8))
+    args.resume = True
+    driver._score(args, _ctx(0), "42-D", None, data, reg, None, _read)
+    receipt = args.output/"42-D"/"rank-0"/"batch-000000.shadow"
+    before = json.loads(receipt.read_text())
+    before["pairs"]["swapped"][0]["box"] = False
+    receipt.write_text(json.dumps(before))
+    with pytest.raises(ValueError, match="shadow"):
+        driver._score(args, _ctx(0), "42-D", None, data, reg, None, _read)
+    with pytest.raises(ValueError, match="shadow"):
+        driver._merge(args.output, data, reg)
+
+
+@pytest.mark.parametrize("fault", ["empty", "condition", "boolean", "range"])
+def test_reject_invalid_shadow_evidence(tmp_path, fault):
+    record = {name: [dict(tokens=False, box=False, correct=False, abs_iou=0.)
+                     for i in range(2)] for name in ("matched", "swapped")}
+    if fault == "empty":
+        record["matched"].pop()
+    if fault == "condition":
+        del record["swapped"]
+    if fault == "boolean":
+        record["swapped"][1]["tokens"] = 0
+    if fault == "range":
+        record["matched"][0]["abs_iou"] = 1.1
+    with pytest.raises(ValueError, match="shadow"):
+        driver._shadow(tmp_path/"part.json", "bind", record)

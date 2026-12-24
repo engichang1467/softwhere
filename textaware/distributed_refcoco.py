@@ -69,6 +69,9 @@ def parse(argv=None):
     p.add_argument("--decoder", help="batched for fixed-width decode_and_margin, or textaware.module:decode_batch")
     p.add_argument("--prompt-width", type=int, default=128, help="Fixed padded text width for --decoder batched")
     p.add_argument("--resume", action="store_true", help="Verify and reuse complete score batches")
+    p.add_argument("--parallel-score", action="store_true", help="Score disjoint batches on all ranks concurrently")
+    p.add_argument("--scalar-shadow", action="store_true",
+                   help="Separate batched protocol. Measure scalar drift on first ranked pair per shard")
     p.add_argument("--cache-dir")
     p.add_argument("--device")
     args = p.parse_args(argv)
@@ -92,6 +95,12 @@ def parse(argv=None):
         args.decoder = "batched"
     if args.decoder and args.decoder != "batched" and not re.fullmatch(r"textaware[.][a-zA-Z_]\w*:[a-zA-Z_]\w*", args.decoder):
         p.error("Use batched or a textaware module with a named batch decoder")
+    if args.parallel_score and args.mode != "score":
+        p.error("Keep hardware captures isolated")
+    if args.scalar_shadow and args.decoder != "batched":
+        p.error("Shadow comparisons require --decoder batched")
+    if args.scalar_shadow and args.mode == "profile" and args.profile_phase != "batch":
+        p.error("Scalar shadow is a batch-level check")
     if not args.output.name or args.output.is_symlink() or args.output.exists() != args.resume:
         p.error("Require a new output directory or an explicit resume of existing scores")
     for src in (args.data_dir, args.pilot, args.lookwhere_checkpoint, args.cache_dir):
@@ -225,11 +234,15 @@ def _batched(model, processor, cases, args, decode, *, reuse=False):
             if len(output) != len(padded):
                 raise ValueError("Decoder returned an incomplete or enlarged batch")
             raw[name] = output[:count]
-            if name == "matched":
+            shadow = getattr(args, "scalar_shadow", False)
+            if name == "matched" or (name == "swapped" and shadow):
                 for j, entry in enumerate(entries):
                     if cases[j//2]["parity"]:
-                        baseline = _greedy(model, entry["item"], entry["media"]["own"])
-                        if baseline != output[j]["tokens"]:
+                        baseline = _greedy(model, entry["item"], entry["media"][source])
+                        if shadow:
+                            item = _disagreement(entry, tok, baseline, output[j])
+                            cases[j//2].setdefault("shadow", {}).setdefault(name, []).append(item)
+                        elif baseline != output[j]["tokens"]:
                             raise ValueError("Batched matched tokens differ from scalar generation")
     records = [[] for _ in cases]
     for j, entry in enumerate(entries):
@@ -318,17 +331,19 @@ def _register(args, data, decoder):
             checkpoints[tag] = digest(spec[1])
             hashes[tag] = fingerprint([checkpoints[tag], spec[2], spec[3], protocol])
     rows, indices, donors, _ = data
-    source = [digest(inspect.getfile(f)) for f in (main, decoder, pathways.evaluate_pair, native.evaluate,
+    source = [digest(inspect.getfile(inspect.unwrap(f))) for f in (main, decoder, pathways.evaluate_pair, native.evaluate,
                                                   restore, load_manifest, pathways.pathway_switch)]
     if args.decoder == "batched":
         from textaware.batched_refcoco import decode_and_margin
-        source.append(digest(inspect.getfile(decode_and_margin)))
+        source.append(digest(inspect.getfile(inspect.unwrap(decode_and_margin))))
     here = Path(__file__).resolve().parent
     source.extend(digest(here/name) for name in ("model.py", "config.py", "vision.py", "train.py",
                                                 "pilot.py", "data.py", "offline.py", "paired_stats.py"))
     source.extend(digest(here.parent/"lookwhere"/name) for name in ("patch_selection.py", "modeling.py",
                                                                    "stage2_model.py", "device_utils.py"))
-    reg = dict(study=args.study, mode=args.mode, phase=args.profile_phase if args.mode == "profile" else None,
+    protocol = dict(scalar_shadow=bool(getattr(args, "scalar_shadow", False)),
+                    parallel_score=bool(getattr(args, "parallel_score", False)))
+    reg = dict(**protocol, study=args.study, mode=args.mode, phase=args.profile_phase if args.mode == "profile" else None,
                world_size=RANKS, split=args.split, limit=args.limit, images=len(indices), budget=args.budget,
                audit=audit, teacher=teacher, update=args.update, batch_size=args.batch_size,
                decoder=args.decoder or decoder.__name__, prompt_width=args.prompt_width,
@@ -403,6 +418,36 @@ def _run_batch(model, processor, cases, decoder, device):
         return [list(pair) for pair in decoder(model, processor, cases)]
 
 
+def _disagreement(entry, tok, baseline, generated):
+    """Compare unpadded singleton decoding without publishing token IDs or text."""
+    if not 1 <= len(baseline) <= 24:
+        raise ValueError("Invalid scalar shadow length")
+    boxes = [entry["frame"].parse(t)[0] for t in
+             (tok.decode(baseline, skip_special_tokens=True), generated["text"])]
+    x, y = (iou(b, entry["ref"]["box"]) for b in boxes)
+    return dict(tokens=baseline != generated["tokens"], box=boxes[0] != boxes[1],
+                correct=(x >= .5) != (y >= .5), abs_iou=abs(x-y))
+
+
+def _shadow(path, binding, payload=None):
+    dest = path.with_suffix(".shadow")
+    if payload is not None:
+        _write(dest, dict(pairs=payload, sha256=fingerprint([binding, payload])))
+    record = _read(dest)
+    pairs = record["pairs"]
+    if record["sha256"] != fingerprint([binding, pairs]) or set(pairs) != {"matched", "swapped"}:
+        raise ValueError("Scalar shadow binding or conditions changed")
+    for rows in pairs.values():
+        if len(rows) != 2:
+            raise ValueError("Missing shadow recipient")
+        for row in rows:
+            if (set(row) != {"tokens", "box", "correct", "abs_iou"}
+                    or any(type(row[k]) is not bool for k in ("tokens", "box", "correct"))
+                    or not 0 <= row["abs_iou"] <= 1):
+                raise ValueError("Invalid shadow comparison")
+    return pairs
+
+
 def _score(args, ctx, tag, spec, data, reg, decoder, read):
     rank, names = ctx.rank, _conditions(reg)
     work = _parts(args.output, reg, tag, rank, data)
@@ -414,6 +459,8 @@ def _score(args, ctx, tag, spec, data, reg, decoder, read):
             if not args.resume:
                 raise ValueError("Unexpected preexisting batch")
             _part(path, binding, (len(tasks), len(names), len(METRICS)))
+            if reg.get("scalar_shadow") and j == 0:
+                _shadow(path, binding)
             reused += 1
         else:
             first = model is None
@@ -426,6 +473,8 @@ def _score(args, ctx, tag, spec, data, reg, decoder, read):
             records = _run_batch(model, processor, cases, call, ctx.device)
             synchronize(ctx.device)
             values = _outcomes(records, cases, names, tag[-1])
+            if reg.get("scalar_shadow") and j == 0:
+                _shadow(path, binding, cases[0]["shadow"])
             _write(path, dict(sha256=fingerprint([binding, values, reuse]), values=values, reuse=reuse))
             del cases, records
         if j == 0 or (j+1) % 25 == 0 or j+1 == len(work):
@@ -437,6 +486,7 @@ def _merge(root, data, reg):
     names = _conditions(reg)
     scores = {}
     copies = 0
+    shadow = {}
     for tag in reg["tags"]:
         expected = {f"rank-{r}" for r in range(RANKS)}
         if {p.name for p in (root/tag).glob("rank-*")} != expected:
@@ -445,6 +495,8 @@ def _merge(root, data, reg):
         for rank in range(RANKS):
             for number, (path, binding, tasks) in enumerate(_parts(root, reg, tag, rank, data)):
                 values, reused = _part(path, binding, (len(tasks), len(names), len(METRICS)))
+                if reg.get("scalar_shadow") and number == 0:
+                    shadow.setdefault(tag, []).append(_shadow(path, binding))
                 if reused:
                     if number == 0 or reg["study"] != "pathways" or reg["decoder"] != "batched":
                         raise ValueError("Unexpected invariant reuse")
@@ -468,6 +520,14 @@ def _merge(root, data, reg):
         result = dict(means=means, contrasts={k: native.contrasts(acc, k) for k, v in native.CONNECTORS.items()
                                             if set(v) <= arms})
         unit, clusters = "image", len(indices)
+    if shadow:
+        result["scalar_shadow"] = {
+            tag: {
+                name: dict(recipients=2*RANKS, **{
+                    field: sum(row[field] for group in groups_ for row in group[name])
+                    for field in ("tokens", "box", "correct", "abs_iou")})
+                for name in ("matched", "swapped")}
+            for tag, groups_ in shadow.items()}
     outcomes = 2*reg["pairs"]*len(names)*len(scores)
     return dict(status="diagnostic", study=reg["study"], split=reg["split"], limit=reg["limit"],
                 source_images=len(set(indices).union(data[2][i] for i in indices)),
@@ -540,6 +600,13 @@ def run(args, ctx):
     with _workspace(args, ctx, reg) as turns:
         key = fingerprint(reg)
         for index, (tag, spec) in enumerate(specs.items()):
+            if reg.get("parallel_score"):
+                # This path owns disjoint score files. Never overlap XProf sessions.
+                with _together(ctx.device, f"parallel scoring {tag}"):
+                    _score(args, ctx, tag, spec, data, reg, decoder, read)
+                    gc.collect()
+                    synchronize(ctx.device)
+                continue
             for rank in range(RANKS):
                 with owner_turn(turns, index*RANKS+rank, ctx.rank, key, timeout=86400) as owner:
                     if owner:

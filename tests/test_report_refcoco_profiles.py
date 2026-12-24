@@ -148,7 +148,7 @@ def test_missing_counters_not_zero(tmp_path):
     assert p._program(None) == (None, None)
 
 
-@pytest.mark.parametrize("phase,arm", [("train", "D"), ("prefill", "X"), ("batch", "B")])
+@pytest.mark.parametrize("phase,arm", [("train", "D"), ("train", "X"), ("prefill", "X"), ("batch", "B")])
 def test_sealed_variants_and_plots(tmp_path, phase, arm, capsys):
     tag = "42-" + arm
     root = _capture(tmp_path, tag, phase)

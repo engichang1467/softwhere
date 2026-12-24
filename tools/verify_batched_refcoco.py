@@ -40,7 +40,10 @@ def parse(argv=None):
     p.add_argument("--trainable-precision", choices=("auto", "legacy", "fp32"), default="auto")
     p.add_argument("--pairs", type=int, default=1, help="Complete pairs per rank including the shared pair")
     p.add_argument("--budgets", nargs="+", type=int, choices=budget.BUDGETS, default=[72])
-    p.add_argument("--prompt-width", type=int, default=128)
+    p.add_argument("--prompt-width", type=int, default=128,
+                   help="Fixed padded width, or maximum allowed width for unpadded candidates")
+    p.add_argument("--candidate", choices=("fixed", "unpadded-native", "unpadded-cache"), default="fixed",
+                   help="Unpadded variants group equal lengths, require exact B1 log scores and vary shapes")
     p.add_argument("--repeats", type=int, default=1, help="Timed repetitions after one warmup of each path")
     p.add_argument("--margin-atol", type=float, help="Optional maximum absolute margin difference in nats")
     args = p.parse_args(argv)
@@ -51,6 +54,10 @@ def parse(argv=None):
         p.error("Use distinct arms and budgets including 72")
     if args.margin_atol is not None and not (0 <= args.margin_atol < math.inf):
         p.error("Invalid margin tolerance")
+    if args.candidate != "fixed":
+        if args.margin_atol not in (None, 0.0):
+            p.error("Unpadded candidates require exact singleton scores")
+        args.margin_atol = 0.0
     if any(args.output.resolve().is_relative_to(path.resolve()) for path in (args.pilot, args.data_dir)):
         p.error("Keep the smoke output outside the input directories")
     # Always verify the trained width before testing a smaller inference K.
@@ -198,8 +205,14 @@ def _probe(args, ctx, model, processor, pairs, k):
     with _phase(ctx):
         batch, boxes = _prepare(model, processor, args.data_dir, pairs, k, ctx.device)
         eos = model.generation_config.eos_token_id
+        if args.candidate == "fixed":
+            candidate = decode_and_margin
+        else:
+            from functools import partial
+            from textaware.refcoco_unpadded import decode_and_margin as unpadded
+            candidate = partial(unpadded, cached=args.candidate == "unpadded-cache")
         paths = dict(scalar=lambda: _scalar(*batch),
-                     batched=lambda: decode_and_margin(*batch, prompt_width=args.prompt_width))
+                     batched=lambda: candidate(*batch, prompt_width=args.prompt_width))
         warm = {name: run() for name, run in paths.items()}
         check = _compare(warm["scalar"], warm["batched"], boxes, eos)
     # Compare the common first pair in memory. Do not persist its fingerprint.
@@ -216,7 +229,12 @@ def _probe(args, ctx, model, processor, pairs, k):
                 if measured[name] != warm[name]:
                     raise ValueError("Warm and timed results differ on the same path")
             timings.append(seconds)
-    return dict(rank=ctx.rank, parity=check, seconds=timings)
+    shard = dict(rank=ctx.rank, parity=check, seconds=timings)
+    if args.candidate != "fixed":
+        from textaware.refcoco_unpadded import groups
+        sizes = [len(g) for g in groups(batch[2])]
+        shard.update(candidate=args.candidate, generation_calls=len(sizes), singleton_calls=sizes.count(1))
+    return shard
 
 
 def _summary(shards, count, tolerance):
@@ -278,6 +296,8 @@ def main(argv=None):
                           rate="replicated recipient work per median slowest-rank second",
                           warmups_per_path=1, training_k=72, results={})
         with _phase(ctx):
+            if args.candidate != "fixed":
+                report.update(candidate=args.candidate, prompt_width_is_limit=True, scores="singleton_uncached")
             _consensus([report, str(args.output.resolve())], ctx)
         for arm in args.arms:
             with _phase(ctx):
@@ -298,6 +318,13 @@ def main(argv=None):
                                != (arm, args.seed, k, info["checkpoint_sha256"], args.repeats) for r in shards):
                             raise ValueError("Mismatched smoke shards")
                         summary = _summary(shards, args.pairs, args.margin_atol)
+                        if args.candidate != "fixed":
+                            if any(r["candidate"] != args.candidate for r in shards):
+                                raise ValueError("Mixed smoke candidates")
+                            summary.update(generation_calls=sum(r["generation_calls"] for r in shards),
+                                           singleton_calls=sum(r["singleton_calls"] for r in shards),
+                                           exact_scores=summary["parity"]["max_abs_logp_nats"] == 0)
+                            summary["passed"] &= summary["exact_scores"]
                         report["results"][f"{arm}/{k}"] = {**info, **summary}
                         print(arm, k, json.dumps(summary, allow_nan=False), flush=True)
             del model, processor

@@ -22,7 +22,7 @@ def options(argv=None):
         parser.add_argument("--" + name, required=True, type=Path)
     parser.add_argument("--cache-dir")
     parser.add_argument("--seed", type=int, choices=(42, 43), required=True)
-    parser.add_argument("--arm", choices=list("ABCD"), required=True)
+    parser.add_argument("--arm", choices=list("ACXBD"), required=True)
     parser.add_argument("--update", type=int, required=True)
     parser.add_argument("--checkpoint-sha256", required=True)
     parser.add_argument("--engineering", action="store_true")

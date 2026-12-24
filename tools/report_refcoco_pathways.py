@@ -1,7 +1,7 @@
 """Aggregate-only evidence for frozen RefCOCO B/D pathway controls.
 
-The owner supplies the private numeric layout returned by layout_from_panel on
-the driver's verified panel. Batch files alone omit image boundaries and donor
+Use tools.refcoco_pathway_layout to bind the private numeric layout to the
+driver's verified panel and score roots. Batch files alone omit image boundaries and donor
 links. Never infer them from row order. CLI inputs are --runs run1 [run2 ...],
 --layout numeric_layout.json and --output fresh_report_directory. Only the
 files created by publish() are suitable for aggregate publication.
@@ -24,6 +24,7 @@ import numpy as np
 
 from textaware import distributed_refcoco as driver
 from textaware import evaluate_pathways as paths
+from tools import refcoco_pathway_layout as layout_check
 
 DRAWS, SEED = 20_000, 42
 TAGS = ("42-B", "42-D", "43-B", "43-D")
@@ -80,14 +81,48 @@ def _validate(values, tag):
                  "Pathway invariant failed")
 
 
+def _shadow_rows(path, binding):
+    """Independent check of the driver's private first-pair sidecar."""
+    record = driver._read(path)
+    _require(isinstance(record, dict) and set(record) == {"sha256", "pairs"}, "Unexpected shadow fields")
+    pairs = record["pairs"]
+    _require(isinstance(pairs, dict) and set(pairs) == {"matched", "swapped"}
+             and record["sha256"] == driver.fingerprint([binding, pairs]), "Invalid shadow binding")
+    for rows in pairs.values():
+        _require(isinstance(rows, list) and len(rows) == 2, "Missing shadow recipient")
+        for r in rows:
+            _require(isinstance(r, dict) and set(r) == {"tokens", "box", "correct", "abs_iou"}
+                     and all(type(r[k]) is bool for k in ("tokens", "box", "correct"))
+                     and type(r["abs_iou"]) in (int, float) and 0 <= r["abs_iou"] <= 1
+                     and (not r["box"] or r["tokens"])
+                     and (r["box"] or not r["abs_iou"]) and (not r["correct"] or r["abs_iou"] > 0),
+                     "Invalid scalar disagreement")
+    return pairs
+
+
+def _shadow_totals(shards):
+    _require(len(shards) == 4, "Expected four independent shadow pairs")
+    return {name: dict(recipients=8, **{
+        field: sum(row[field] for shard in shards for row in shard[name])
+        for field in ("tokens", "box", "correct", "abs_iou")})
+        for name in ("matched", "swapped")}
+
+
 def _read_tag(root, reg, tag, schedule):
     rows, indices, _, _ = schedule
     _require({p.name for p in (root/tag).glob("rank-*")} == {f"rank-{r}" for r in range(4)},
              "Incomplete or unexpected rank set")
     aggregated = {i: [] for i in indices}
-    copies = 0
+    copies, shadows = 0, []
     for rank in range(4):
-        for j, (path, binding, tasks) in enumerate(driver._parts(root, reg, tag, rank, schedule)):
+        parts = driver._parts(root, reg, tag, rank, schedule)
+        first, anchor, _ = parts[0]
+        expected = {first.with_suffix(".shadow")} if reg.get("scalar_shadow") else set()
+        _require(set(first.parent.glob("*.shadow")) == expected and not any(first.parent.glob("*.details")),
+                 "Missing or unexpected pathway sidecar")
+        if expected:
+            shadows.append(_shadow_rows(first.with_suffix(".shadow"), anchor))
+        for j, (path, binding, tasks) in enumerate(parts):
             v, reuse = driver._part(path, binding, (len(tasks), len(NAMES), len(paths.METRICS)))
             if reuse:
                 _require(j > 0 and reg["decoder"] == "batched", "No initial control check")
@@ -97,29 +132,34 @@ def _read_tag(root, reg, tag, schedule):
                 _require(len(aggregated[i]) == k, "Duplicate or reordered pair")
                 aggregated[i].append(pair)
     _require(all(len(aggregated[i]) == len(rows[i]["pairs"]) for i in indices), "Incomplete pairs")
-    return np.stack([np.mean(aggregated[i], axis=0) for i in indices]), copies
+    means = np.stack([np.mean(aggregated[i], axis=0) for i in indices])
+    return means, copies, _shadow_totals(shadows) if shadows else None
 
 
 def read_runs(roots, layout):
     """Pool only complete, disjoint checkpoint tags from identical designs."""
-    schedule = _schedule(layout)
+    numeric = {k: v for k, v in layout.items() if k != "commitment"}
+    schedule = _schedule(numeric)
     scores, originals, design, copies = {}, [], None, 0
-    common = ("split", "limit", "images", "pairs", "panel", "audit", "teacher", "update",
-              "budget", "batch_size", "decoder", "prompt_width", "code")
-    for root in map(Path, roots):
-        reg = driver._read(root/"registration.json")
+    roots = list(map(Path, roots))
+    registrations = [driver._read(root/"registration.json") for root in roots]
+    shadows, checkpoints = {}, set()
+    if "commitment" in layout or any(k in r for r in registrations for k in layout_check.FLAGS):
+        _require(layout.get("commitment") == layout_check.binding(numeric, registrations),
+                 "Rebuild the private layout against these registrations")
+    for root, reg in zip(roots, registrations, strict=True):
         report = driver._read(root/"report.json")
         tags = reg["tags"]
-        _require(report["status"] == "diagnostic" and reg["study"] == "pathways"
-                 and reg["mode"] == "score" and reg["world_size"] == 4
-                 and reg["budget"] == 72 and reg["split"] in ("engineering", "development"),
-                 "Expected a K72 development or engineering pathway score run")
-        this = {k: reg[k] for k in common}
+        _require(report["status"] == "diagnostic", "Expected diagnostic score report")
+        this = layout_check.design(reg)
         _require(design is None or design == this, "Incompatible registrations")
         design = this
         _require(tags and len(set(tags)) == len(tags) and set(tags) <= set(TAGS)
                  and set(tags) == set(reg["checkpoints"]) == set(report["means"])
+                 and ("parallel_score" not in this or set(tags) == set(reg.get("specs", {})))
                  and not set(tags).intersection(scores), "Missing, unknown or duplicate checkpoint")
+        checkpoints.update(reg["checkpoints"].values())
+        _require(len(checkpoints) == len(scores) + len(tags), "Checkpoint reused across tags")
         _require(reg["images"] == len(layout["indices"]) and reg["pairs"] == sum(layout["pairs"])
                  and reg["limit"] in (None, reg["images"]) and type(reg["batch_size"]) is int
                  and reg["batch_size"] > 0, "Wrong panel denominators")
@@ -131,8 +171,16 @@ def read_runs(roots, layout):
                  and report["bootstrap"] == dict(unit="donor_group", clusters=len(set(layout["groups"])),
                                                  draws=DRAWS, seed=SEED), "Wrong score receipt")
         reused = 0
+        _require(("scalar_shadow" in report) == reg.get("scalar_shadow", False), "Wrong shadow protocol")
+        if reg.get("scalar_shadow"):
+            _require(isinstance(report["scalar_shadow"], dict) and set(report["scalar_shadow"]) == set(tags),
+                     "Wrong shadow tags")
         for tag in tags:
-            values, n = _read_tag(root, reg, tag, schedule)
+            values, n, totals = _read_tag(root, reg, tag, schedule)
+            if totals is not None:
+                _require(driver.fingerprint(totals) == driver.fingerprint(report["scalar_shadow"][tag]),
+                         "Scalar shadow totals disagree")
+                shadows[tag] = totals
             reused += n
             means = report["means"][tag]
             _require(set(means) == set(NAMES), "Missing conditions")
@@ -147,7 +195,7 @@ def read_runs(roots, layout):
         originals.append(report["contrasts"])
         copies += reused
     _require(design is not None, "Need at least one completed run")
-    return scores, design, originals, copies
+    return scores, dict(design, shadows=shadows), originals, copies
 
 
 def _bootstrap(values, groups, draws=DRAWS):
@@ -279,9 +327,10 @@ def analyze(scores, groups, *, pairs, split, limit, update):
                 rows=rows)
 
 
-def collect(roots, layout):
+def collect(roots, layout, *, require_complete=False):
     """Read complete score receipts. A missing checkpoint is distinct from a broken shard."""
     scores, reg, originals, copies = read_runs(roots, layout)
+    _require(not require_complete or set(scores) == set(TAGS), "Require B and D at both seeds")
     report = analyze(scores, layout["groups"], pairs=reg["pairs"], update=reg["update"],
                      split=reg["split"], limit=reg["limit"])
     by_key = {(r["seed"], r["arm"], r["term"]): r for r in report["rows"] if r["metric"] == "accuracy"}
@@ -297,6 +346,16 @@ def collect(roots, layout):
                          "Inconsistent donor-cluster intervals")
     outcomes = report["recipients"]*len(scores)*len(NAMES)
     report.update(outcomes=outcomes, decodes=outcomes-copies, invariant_copies=copies)
+    if "parallel_score" in reg:
+        report["execution"] = {name: reg[name] for name in layout_check.FLAGS}
+    if reg["shadows"]:
+        # Publish aggregate counts only. Scalar checks are diagnostic and
+        # never replace the batched endpoint or enter its bootstrap.
+        report["shadow_disagreements"] = {
+            tag: {name: dict(recipients=v["recipients"], token_mismatches=v["tokens"],
+                             box_mismatches=v["box"], correctness_mismatches=v["correct"],
+                             mean_abs_iou=v["abs_iou"]/v["recipients"]) for name, v in totals.items()}
+            for tag, totals in reg["shadows"].items()}
     return report
 
 
@@ -485,12 +544,13 @@ def publish(report, output):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=Path, nargs="+", required=True)
-    parser.add_argument("--layout", type=Path, required=True, help="Private numeric layout from layout_from_panel")
+    parser.add_argument("--layout", type=Path, required=True, help="Private layout from tools.refcoco_pathway_layout")
+    parser.add_argument("--require-complete", action="store_true", help="Require B and D at both seeds")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     if any(args.output.resolve().is_relative_to(root.resolve()) for root in args.runs):
         parser.error("Keep aggregates outside private score roots")
-    report = collect(args.runs, driver._read(args.layout))
+    report = collect(args.runs, driver._read(args.layout), require_complete=args.require_complete)
     publish(report, args.output)
     print(json.dumps({k: report[k] for k in ("images", "pairs", "groups", "partial", "restricted")}))
 

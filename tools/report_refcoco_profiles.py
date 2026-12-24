@@ -94,7 +94,7 @@ def _metadata(root, tag, pin):
     path = root / "registration.json"
     if "phase" not in c:
         _check(not path.exists() and not path.is_symlink() and c["dataset"] == "refcoco"
-               and c["scope"] == TRAIN_SCOPE and tag[-1] in "ABCD" and type(c["engineering"]) is bool,
+               and c["scope"] == TRAIN_SCOPE and tag[-1] in "ACXBD" and type(c["engineering"]) is bool,
                "wrong_training_scope")
         b, accum, step = c["batch_size"], c["grad_acc_steps"], c["optimizer_update"]
         _check(all(map(_positive, (b, accum, step, c["micro_step"]))) and b % 4 == 0

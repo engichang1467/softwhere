@@ -326,6 +326,28 @@ def _history(data):
     yield "08-history", f
 
 
+def _geometry_rows(arms):
+    labels = (("repeat", "Repeat unchanged batch"),
+              ("pad_content", "Change masked values"),
+              ("unpadded_width", "One → 128 copies, unpadded"),
+              ("padded_width", "One → 128 copies, padded"),
+              ("companions", "Replace other rows"),
+              ("row_rotation", "Rotate complete rows"))
+    rows = []
+    for key, label in labels:
+        row = [label]
+        for group in ("registered", "exploratory"):
+            checks = [arms[t][group] for t in TAGS]
+            counts = [s["geometry"][key] for s in checks]
+            for test, sample in zip(counts, checks, strict=True):
+                if not (0 <= test["flips"] <= test["nonzero"] <= test["checked"] <= sample["diverged"]
+                        and (key == "pad_content" or test["checked"] == sample["diverged"])):
+                    raise ValueError("Inconsistent geometry counts")
+            row.extend(sum(q[k] for q in counts) for k in ("checked", "nonzero", "flips"))
+        rows.append(row)
+    return rows
+
+
 def _frontier(data):
     from matplotlib.ticker import MaxNLocator
     arms = data["fits"]
@@ -333,7 +355,7 @@ def _frontier(data):
     edges = path + ["singleton_cache", "cached_batching"]
     if len(path) != 7 or set(arms) != set(TAGS):
         raise ValueError("Missing probes")
-    labels = ["Generation wrapper", "Explicit attention mask", "Left padding", "Batch companions",
+    labels = ["Generation wrapper", "Explicit attention mask", "Left padding", "Singleton to full batch",
               "Fresh cache at prefix length", "Unused cache capacity", "Incremental decoding",
               "Single-row incremental cache", "Batch with incremental cache"]
     f = page("Which changes can flip the next token?",
@@ -361,6 +383,22 @@ def _frontier(data):
         ax.xaxis.set_major_locator(MaxNLocator(nbins=6,integer=True))
         ax.set_xlabel("Next-token changes", labelpad=5)
     yield "09-path", f
+
+    f = page("Does batch width matter with identical inputs?",
+             "Supplementary tests at the first differing token, using the same history and an uncached full forward pass.",
+             "A score change means any eligible logit differed. A winner change means the next token changed. Only padded rows can enter\n"
+             "the masked-value check. These conditional comparisons cannot estimate the frequency of flips over the full sample.",
+             "09B    /    Batch geometry")
+    f.text(.462,.727, "Prespecified witnesses", color=BLUE, size=12, ha="center", weight="bold")
+    f.text(.794,.727, "Exploratory witnesses", color=PLUM, size=12, ha="center", weight="bold")
+    _table(f.add_axes([.063,.278,.885,.412]),
+           ["Intervention", "Tested", "Score Δ", "Winner Δ", "Tested", "Score Δ", "Winner Δ"],
+           _geometry_rows(arms), [2.55, 1, 1, 1, 1, 1, 1], accent=(3,6))
+    f.text(.065,.195, "Replacing companions keeps the recipient slot fixed. Rotation moves each row, its history and its visual features together.",
+           color=INK, size=10.8)
+    f.text(.065,.153, "Both tests preserve the physical batch size. Only the two copy tests change the number of rows.",
+           color=QUIET, size=10.8)
+    yield "09-width", f
 
     f = page("Numerical drift and the first different choice",
              "Only pairs with different answers were replayed. Drift compares all eligible next-token scores on the shared prefix.",

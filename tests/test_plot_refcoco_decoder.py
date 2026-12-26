@@ -91,3 +91,19 @@ def test_mixed_parents():
                       ("profiles","replay_sha256"),("frontier","replay_sha256")):
         with pytest.raises(ValueError):
             p._sources({**items, key:{**items[key],field:"other"}})
+
+
+def test_geometry_witness_groups_and_masked_denominator():
+    def group(n):
+        tests = {key: dict(checked=n, nonzero=n, flips=0) for key in
+                 ("repeat", "pad_content", "unpadded_width", "padded_width", "companions", "row_rotation")}
+        tests["pad_content"] = dict(checked=0, nonzero=0, flips=0)
+        return {"diverged": n, "geometry": tests}
+
+    data = {k: {"registered": group(3), "exploratory": group(1)} for k in p.TAGS}
+    rows = p._geometry_rows(data)
+    assert rows[0][1:] == [12, 12, 0, 4, 4, 0]
+    assert rows[1][1:] == [0]*6
+    data[p.TAGS[0]]["exploratory"]["geometry"]["repeat"]["flips"] = 2
+    with pytest.raises(ValueError, match="Inconsistent geometry counts"):
+        p._geometry_rows(data)

@@ -149,6 +149,28 @@ def summarize(root, scores, log, exit_code):
     return out
 
 
+def _require_timing(row):
+    """Keep partial reports available, but never combine their timing."""
+    width = 1 if row["decoder"] == "scalar" else 128
+    require(row.get("event_cap_lines") == 0 and row.get("recipients_per_step") == width,
+            "Capped trace or wrong batch width")
+    times = []
+    for rank in row["ranks"]:
+        timing = rank.get("timing")
+        require(rank.get("timing_status") == "verified" and isinstance(timing, dict),
+                "Unverified rank timing")
+        spans = timing.get("marker_duration_ps", [])
+        busy = timing.get("tpu_event_union_ps", [])
+        require(len(spans) == len(busy) == 5 and
+                all(type(m) is int and type(d) is int and 0 < d <= m for m, d in zip(spans, busy)),
+                "Incomplete profile windows")
+        times.append(median(spans) / 1e9)
+        require(times[-1] == timing.get("marker_p50_ms"), "Changed marker median")
+    require(row.get("median_marker_ms") == median(times) and
+            row.get("marker_range_ms") == [min(times), max(times)] and
+            row.get("amortized_ms_per_recipient") == median(times) / width, "Changed profile timing")
+
+
 def pair(items):
     """Pair only captures with identical source checkpoints and companion hashes."""
     cells = {k: {} for k in TAGS}
@@ -161,7 +183,10 @@ def pair(items):
                 "Unknown or duplicate profile")
         require([r["rank"] for r in row["ranks"]] == list(range(4)),
                 "Require one ordered four-rank capture per profile")
+        _require_timing(row)
         for r in row["ranks"]:
+            previous._digest(r["xplane_sha256"])
+            previous._digest(r["trace_sha256"])
             require(r["xplane_sha256"] not in planes and r["trace_sha256"] not in markers, "Reused trace")
             planes.add(r["xplane_sha256"])
             markers.add(r["trace_sha256"])

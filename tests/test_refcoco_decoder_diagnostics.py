@@ -62,7 +62,7 @@ def test_witness_detects_token_only_change_and_rejects_seal_drift(tmp_path):
 
 
 def diff():
-    row = dict(step=4, first_logit_step=1, cached_mask_steps=4, diverged=1,
+    row = dict(step=4, first_logit_step=1, cached_mask_steps=4, diverged=1, fixed_rows_verified=128,
                key_max_abs=.2, value_max_abs=.3, key_changed=42, value_changed=30,
                key_first_layer=2, value_first_layer=1, scalar_eos=0, fixed_eos=0,
                attention_sdpa=1, attention_eager=0)
@@ -88,10 +88,22 @@ def test_cohorts_and_first_edge():
     with pytest.raises(v.Invalid):
         f._group([dict(control,key_changed=4)])
     assert f._group([dict(diverged=0, step=0)])["edges"]["padding"]["max_abs"] is None
-    for bad in ({"step":0}, {"first_logit_step":7}, {"scalar_margin":float("nan")},
+    for bad in ({"fixed_rows_verified":127}, {"step":0}, {"first_logit_step":7}, {"scalar_margin":float("nan")},
                 {"attention_sdpa":"text"}, {"cached_mask_steps":2}, {"endpoint_max_abs":0}):
         with pytest.raises(v.Invalid):
             f._group([dict(diff(), **bad)])
+
+
+def test_paired_order_flips_are_computed_on_the_same_witnesses():
+    rows = [dict(diff(), batching_flip=a, cached_batching_flip=b,
+                 singleton_cache_flip=b, batch_cache_flip=a)
+            for a, b in ((0, 1), (1, 0), (1, 0), (1, 1))]
+    stats = f._group(rows + [dict(diverged=0, step=0)])
+    assert stats["fixed_rows_verified"] == 4 * 128
+    assert stats["order_checks"]["batching"] == {
+        "both": 1, "neither": 0, "batching_only": 2, "cached_batching_only": 1}
+    assert stats["order_checks"]["cache"] == {
+        "both": 1, "neither": 0, "singleton_cache_only": 1, "batch_cache_only": 2}
 
 
 def test_against_changed_trace(tmp_path):

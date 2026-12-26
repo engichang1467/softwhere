@@ -28,6 +28,13 @@ def _range(seq):
     return dict(n=len(vals), minimum=min(vals), median=median(vals), maximum=max(vals))
 
 
+def _joint(diffs, first, second):
+    """Paired winner changes under two orders of the same intervention."""
+    pairs = [(r[first+"_flip"], r[second+"_flip"]) for r in diffs]
+    return {"both": pairs.count((1, 1)), "neither": pairs.count((0, 0)),
+            first+"_only": pairs.count((1, 0)), second+"_only": pairs.count((0, 1))}
+
+
 def _group(observations):
     diffs = [row for row in observations if row["diverged"]]
     for row in observations:
@@ -36,6 +43,7 @@ def _group(observations):
                "Unverified observation")
     for row in diffs:
         _check(1 <= row["first_logit_step"] <= row["step"] <= 24
+               and row.get("fixed_rows_verified") == 128
                and row["cached_mask_steps"] == row["step"] and row["endpoint_flip"] == 1
                and row["scalar_scalar_win"] == row["fixed_fixed_win"] == 1
                and row["scalar_fixed_win"] == row["fixed_scalar_win"] == 0
@@ -56,6 +64,9 @@ def _group(observations):
     first = [next(k for k in CHAIN if r[k+"_flip"]) for r in diffs]
     repeated = [r for r in diffs if r["step"] == 1]
     return dict(probed=len(observations), diverged=len(diffs), edges=edges,
+                fixed_rows_verified=sum(r["fixed_rows_verified"] for r in diffs),
+                order_checks=dict(batching=_joint(diffs, "batching", "cached_batching"),
+                                  cache=_joint(diffs, "singleton_cache", "batch_cache")),
                 first_changed_edge={k: first.count(k) for k in CHAIN},
                 multi_edge=sum(sum(r[k+"_flip"] for k in CHAIN) > 1 for r in diffs),
                 step=_range(r["step"] for r in diffs),

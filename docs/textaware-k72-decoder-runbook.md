@@ -77,13 +77,15 @@ Each rank first checks recipient zero of its original first batch. For each cond
 | Capacity | Add masked future slots |
 | Incremental | Use cached history and a single new query |
 
-Also apply incremental caching before restoring the batch. Check masks and logit differences on the common history, and replay matched → swapped → matched prefill on D. A flip at one link can be reversed later. The first logit difference, first generated token difference and the first observed sensitive link answer different questions. See [PyTorch on numerical accuracy](https://docs.pytorch.org/docs/2.16/notes/numerical_accuracy.html) and [Transformers on cache behavior](https://huggingface.co/docs/transformers/cache_explanation).
+On each divergent probe, recheck all 128 companion sequences against the saved outputs through their first stop or the limit. The original receipts cannot verify later positions after a stop. Count each diagnostic call separately, even when calls share companions.
+
+Also apply incremental caching before restoring the batch. Compare the same witnesses in both orders. For batching, compare a full-prefix batch with a full-prefix singleton, then compare a cached batch with a cached singleton. For cache changes, compare both paths within each batch width. Check masks and logit differences on the common history, and replay matched → swapped → matched prefill on D. A flip at one link can be reversed later. The first logit difference, first generated token difference and the first observed sensitive link answer different questions. See [PyTorch on numerical accuracy](https://docs.pytorch.org/docs/2.16/notes/numerical_accuracy.html) and [Transformers on cache behavior](https://huggingface.co/docs/transformers/cache_explanation).
 
 ## Isolated profiling and gated visual controls
 
 ```bash
 mkdir "$PUB/xprof"
-ACCEPTED=()
+CANDIDATES=()
 for FIT in 42-C 43-C 42-D 43-D; do
   for MODE in scalar fixed; do
     KEY="$FIT-$MODE"
@@ -93,10 +95,15 @@ for FIT in 42-C 43-C 42-D 43-D; do
     if (( STATUS != 0 )); then echo "Profile failed for $KEY" >&2; exit "$STATUS"; fi
     "$CPU" -m tools.report_refcoco_decoder_profiles --root "$OUT/$KEY" --scores "$PUB/results.json" \
       --launcher-log "$OUT/$KEY.log" --exit-code "$STATUS" --output "$PUB/xprof/$KEY.json"
-    ACCEPTED+=("$PUB/xprof/$KEY.json")
+    CANDIDATES+=("$PUB/xprof/$KEY.json")
   done
 done
-"$CPU" -m tools.report_refcoco_decoder_profiles --combine "${ACCEPTED[@]}" --output "$PUB/profiles.json"
+```
+
+Inspect the eight candidate summaries for caps, warnings, timing status and device coverage. Preserve rejected attempts. Replace both paths in a pair if a matched lower tracing level was needed. Run the following in the same shell after reviewing the selected files. The combiner requires five verified intervals with device activity on each of 32 rank traces.
+
+```bash
+"$CPU" -m tools.report_refcoco_decoder_profiles --combine "${CANDIDATES[@]}" --output "$PUB/profiles.json"
 
 "${TPU[@]}" tools.run_refcoco_decoder_dependence "${COMMON[@]}" \
   --pathways "$PATHWAYS" --output "$OUT/donor"

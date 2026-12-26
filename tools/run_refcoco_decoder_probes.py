@@ -95,12 +95,14 @@ def trace_rows(model, processor, entries, rows, trace):
     for condition in primary.CONDITIONS:
         for i, group in witnesses(rows, condition):
             a, b = (rows[i][condition][k]["tokens"] for k in primary.ENDPOINTS)
-            result = trace(model, processor, entries, condition, a, b, index=i)
+            result = trace(model, processor, entries, condition, a, b, index=i,
+                           fixed_batch=[r[condition]["fixed"]["tokens"] for r in rows])
             require(all(type(v) in (float, int) and math.isfinite(v) for v in result.values())
                     and result["diverged"] == int(a != b), "Unverified frontier")
             if a != b:
                 step = result["step"]
-                require(result["endpoint_flip"] == 1 and 1 <= step <= min(len(a), len(b)) and
+                require(result.get("fixed_rows_verified") == len(rows) and
+                        result["endpoint_flip"] == 1 and 1 <= step <= min(len(a), len(b)) and
                         result["cached_mask_steps"] == step and a[:step-1] == b[:step-1] and
                         a[step-1] != b[step-1], "Invalid first disagreement")
             out.append(dict(condition=condition, group=group, observation=result))

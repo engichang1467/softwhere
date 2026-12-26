@@ -56,13 +56,15 @@ def test_exploratory_selection():
 def test_trace_fails_closed():
     rows = observations()
     rows[17]["matched"]["fixed"]["tokens"][1] = 3
-    flags = dict(endpoint_flip=1, step=2, cached_mask_steps=2)
-    def trace(*args, index):
+    flags = dict(endpoint_flip=1, step=2, cached_mask_steps=2, fixed_rows_verified=128)
+    def trace(*args, index, fixed_batch):
+        assert len(fixed_batch) == 128
+        assert fixed_batch[17] == rows[17][args[3]]["fixed"]["tokens"]
         return dict(diverged=1, **flags) if index else dict(diverged=0, step=0)
 
     assert len(probes.trace_rows(None, None, None, rows, trace)) == 3
     for name, val in (("step", 1), ("endpoint_flip", 0), ("cached_mask_steps", 1),
-                      ("margin", float("nan"))):
+                      ("fixed_rows_verified", 127), ("margin", float("nan"))):
         before = dict(flags)
         flags[name] = val
         with pytest.raises(ValueError):

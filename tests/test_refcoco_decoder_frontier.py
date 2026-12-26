@@ -156,6 +156,19 @@ def test_batch_effect_with_eos_at_either_boundary(when):
         assert r["key_changed"] == r["value_changed"] == 0
 
 
+def test_companion_check_stops_at_first_eos_but_rejects_real_drift():
+    args = _toy()
+    args = (*args[:2], args[2] * 2)
+    batch = [[2]] + [[16, 16, 17, 2] for _ in range(3)]
+    with _scripted(args[0], 3):
+        assert _run(args, fixed_batch=batch)["fixed_rows_verified"] == 4
+    with pytest.raises(ValueError, match="Wrong companion batch"):
+        _run(args, fixed_batch=batch[:-1])
+    batch[0] = [18, 2]
+    with _scripted(args[0], 3), pytest.raises(ValueError, match="Companion replay drift"):
+        _run(args, fixed_batch=batch)
+
+
 def test_no_forward_when_tokens_agree():
     args = _toy()
     def reject(*_):

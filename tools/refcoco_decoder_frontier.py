@@ -143,7 +143,7 @@ def _causal_row(kwargs, row, pad, end, span, kind):
              "Unexpected live key, causal boundary or position")
 
 
-def _endpoints(model, item, visual, prefix, blocked, index, step, pad, scalar, batched, stops):
+def _endpoints(model, item, visual, prefix, blocked, index, step, pad, scalar, batched, stops, fixed_batch):
     """Observe the actual scalar generate and fixed greedy calls, before suppression."""
     lm = model.language_model
     selected = []
@@ -187,10 +187,14 @@ def _endpoints(model, item, visual, prefix, blocked, index, step, pad, scalar, b
         selected.clear()
         row, cached = index, True
         tokens, finite = fixed._greedy(model, prefix, blocked)
-        seq = tokens[index].tolist()
-        stop = next((j for j, tok in enumerate(seq, 1) if tok in stops), fixed.LIMIT)
-        _require(finite.item() and seq[:stop] == batched and len(selected) == step and snapshot is not None,
-                 "Fixed replay drift")
+        def emitted(seq):
+            stop = next((j for j, tok in enumerate(seq, 1) if tok in stops), fixed.LIMIT)
+            return seq[:stop]
+
+        _require(finite.item() and emitted(tokens[index].tolist()) == batched
+                 and len(selected) == step and snapshot is not None, "Fixed replay drift")
+        if fixed_batch is not None:
+            _require([emitted(seq) for seq in tokens.tolist()] == fixed_batch, "Companion replay drift")
         original = torch.stack(selected).float().cpu()
     clear_layer_conditioning(lm)
     _require(native.shape == original.shape == (step, blocked.numel()) and torch.isfinite(native).all(),
@@ -321,7 +325,7 @@ def _summarize(scores, blocked, left, right):
 
 @torch.inference_mode()
 def trace(model, processor, entries, condition, scalar_tokens, fixed_tokens, *,
-          index=0, batch_size=64, prompt_width=128):
+          index=0, batch_size=64, prompt_width=128, fixed_batch=None):
     """Localize the first decision change with an original complete K72 companion batch.
 
     batch_size counts pairs. index selects a real recipient before tail duplication.
@@ -333,6 +337,8 @@ def trace(model, processor, entries, condition, scalar_tokens, fixed_tokens, *,
     shape. The wrapper bridge includes the last-only vocabulary projection.
     Each *_margin is top-1 minus top-2. Each *_advantage is the scalar winner
     logit minus the fixed winner logit. KV counts exclude pad and future slots.
+    When supplied, fixed_batch is the sealed through-stop output for each
+    row of a full companion batch. No comparison is possible after EOS.
     All outputs are finite numeric scalars, with no token identities.
     """
     ids, live, visual = _inputs(model, processor, entries, condition, index, batch_size, prompt_width)
@@ -343,6 +349,10 @@ def trace(model, processor, entries, condition, scalar_tokens, fixed_tokens, *,
     if not step:
         return result
 
+    if fixed_batch is not None:
+        _require(len(fixed_batch) == len(entries) == 2 * batch_size and fixed_batch[index] == fixed_tokens,
+                 "Wrong companion batch")
+        result["fixed_rows_verified"] = len(fixed_batch)
     left, right = scalar_tokens[step-1], fixed_tokens[step-1]
     p = entries[index]["cpu"]
     pad = prompt_width - p["input_ids"].numel()
@@ -352,7 +362,7 @@ def trace(model, processor, entries, condition, scalar_tokens, fixed_tokens, *,
     with _isolated(model):
         prefix = _prefix(model, ids, live, visual)
         native, original, history, incremental = _endpoints(
-            model, item, visual, prefix, blocked.to(ids.device), index, step, pad, scalar_tokens, fixed_tokens, stops)
+            model, item, visual, prefix, blocked.to(ids.device), index, step, pad, scalar_tokens, fixed_tokens, stops, fixed_batch)
         del prefix
         scores, fresh = _controls(model, ids, live, visual, index, pad, history)
         scores.update(scalar=native[-1], fixed=original[-1])

@@ -26,6 +26,8 @@ def parse(argv=None):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--cache-dir")
     parser.add_argument("--probe", choices=("trace", "profile"), required=True)
+    parser.add_argument("--host-level", choices=(0, 1, 2), type=int, default=2,
+                        help="TPU profile host tracing only. Use 0 for device-focused retries.")
     parser.add_argument("--fit", choices=primary.TAGS)
     parser.add_argument("--decoder", choices=primary.ENDPOINTS)
     parser.add_argument("--registration-sha256", required=True)
@@ -33,7 +35,7 @@ def parse(argv=None):
     args = parser.parse_args(argv)
     if args.probe == "profile" and (not args.fit or not args.decoder):
         parser.error("Profile exactly one fit and decoder per process group")
-    if args.probe == "trace" and args.decoder:
+    if args.probe == "trace" and (args.decoder or args.host_level != 2):
         parser.error("A diagnostic trace requires both endpoints")
     return args
 
@@ -164,7 +166,7 @@ def run(args, driver, ctx):
             tags = [args.fit] if args.fit else list(primary.TAGS)
             reg = dict(schema="decoder-probes-v1", replay=seal, fits=tags,
                        checkpoints={t: job["checkpoints"][t] for t in tags},
-                       probe=args.probe, decoder=args.decoder,
+                       probe=args.probe, decoder=args.decoder, host_level=args.host_level,
                        code=[driver.digest(Path(f)) for f in (__file__, probe.__file__)])
         driver._consensus([reg, str(output.resolve())], ctx)
         with driver._workspace(args, ctx, reg):
@@ -193,7 +195,7 @@ def run(args, driver, ctx):
                     expected = [r["matched"][args.decoder]["tokens"] for r in rows[:count]]
                     profile = probe.profile(model, processor, entries, decoder=args.decoder,
                                             output=output/"capture", ctx=ctx, driver=driver,
-                                            expected=expected)
+                                            expected=expected, host_level=args.host_level)
                 with driver._together(device, "probe release"):
                     del entries, read, model, processor
                     gc.collect()

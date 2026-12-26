@@ -1,0 +1,128 @@
+"""Synthetic rank receipts and numeric-only XProf reports."""
+import json
+
+import pytest
+
+from tools import report_refcoco_decoder_profiles as p
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data))
+    return p.previous._sha(path.read_bytes())
+
+
+def receipt(root, decoder="scalar"):
+    fp = p.previous._fingerprint
+    single = decoder == "scalar"
+    n = 1 if single else 128
+    folder = root/"capture"
+    reg = dict(arm="C", seed=42, selector_sha256="c"*64, phase="decode", condition="matched",
+               decoder=decoder, budget=72, world_size=4, warmup=3, active=5, max_new_tokens=24,
+               recipients_per_step=n, prompt_width=None if single else 128)
+    outer = dict(probe="profile", replay="a"*64, checkpoints={"42-C": "b"*64}, host_level=2,
+                 fits=["42-C"], decoder=decoder, schema="decoder-probes-v1")
+    write(root/"registration.json", outer)
+    write(folder/"registration.json", reg)
+    inputs, ranks, timings = [], [], []
+    for rank in range(4):
+        write(folder/"turn-000000"/f"block-{rank}.done",
+              dict(plan=fp(reg), rank=rank, block=rank, ok=True))
+        inputs.append(dict(rank=rank, sha256=fp(["media",rank])))
+        dest = folder/f"rank-{rank}"
+        write(dest/"input.json", inputs[-1])
+        plane = write(dest/f"test_{rank}.xplane.pb", ["r",rank])
+        trace = write(dest/f"test_{rank}.trace.json", ["t",rank])
+        ranks.append(dict(rank=rank, xplane_sha256=plane, trace_sha256=trace))
+        timings.append(dict(rank=rank))
+    digest = write(folder/"capture.json", dict(**reg, registration_sha256=fp(reg),
+                   input_sha256=fp(inputs), ranks=ranks, timing=timings, active_markers=20))
+    write(root/"complete.json", dict(registration=fp(outer), capture_sha256=digest,
+                                      checked_recipients_per_rank=n, input_sha256=fp(inputs)))
+    return dict(verification=dict(seal_sha256=outer["replay"]), checkpoints=outer["checkpoints"])
+
+
+@pytest.mark.parametrize("decoder", ["scalar", "fixed"])
+def test_identity(tmp_path, decoder):
+    scores = receipt(tmp_path, decoder)
+    _, info = p.identity(tmp_path, scores)
+    assert info["fit"] == "42-C" and info["decoder"] == decoder
+    assert str(tmp_path) not in json.dumps(info)
+
+
+@pytest.mark.parametrize("broken", ["turn", "inputs", "width", "rank", "replay", "weights"])
+def test_mismatches(tmp_path, broken):
+    scores = receipt(tmp_path)
+    if broken == "replay":
+        scores["verification"]["seal_sha256"] = "f"*64
+    if broken == "weights":
+        scores["checkpoints"]["42-C"] = "0"*64
+    if broken == "turn":
+        write(tmp_path/"capture"/"turn-000000"/"block-1.done", {"ok": False})
+    if broken == "inputs":
+        write(tmp_path/"capture"/"rank-2"/"input.json", dict(rank=2, sha256="8"*64))
+    if broken == "width":
+        d = tmp_path/"complete.json"
+        write(d, dict(json.loads(d.read_text()), checked_recipients_per_rank=128))
+    if broken == "rank":
+        d = tmp_path/"capture"/"capture.json"
+        write(d, dict(json.loads(d.read_text()), active_markers=15))
+    with pytest.raises(ValueError):
+        p.identity(tmp_path, scores)
+
+
+@pytest.mark.parametrize("msg", ["Maximum number of events reached", "1000000 events",
+                                 "Dropped 123 events", "Too many trace events"])
+def test_event_limit_suppresses_timing(tmp_path, monkeypatch, msg):
+    scores = receipt(tmp_path)
+    log = tmp_path/"log"
+    log.write_text("Verified 42-C profile scalar\n"+msg)
+    monkeypatch.setattr(p, "_convert", lambda *a: (None, None, None))
+    report = p.summarize(tmp_path, scores, log, 0)
+    assert report["event_cap_lines"] == 1 and report["median_marker_ms"] is None
+    assert all(not r["memory"] and r["timing_status"] == "host_event_cap" for r in report["ranks"])
+    assert msg not in json.dumps(report)
+    with pytest.raises(ValueError):
+        p.summarize(tmp_path, scores, log, 1)
+
+
+def test_time_and_changed_files(tmp_path, monkeypatch):
+    s = receipt(tmp_path, "fixed")
+    log = tmp_path/"log"
+    log.write_text("Verified 42-C profile fixed")
+    monkeypatch.setattr(p, "_convert", lambda *a: (None, None, None))
+    monkeypatch.setattr(p.previous, "_timing", lambda b, t, r, s: dict(marker_p50_ms=10+r))
+    report = p.summarize(tmp_path, s, log, 0)
+    assert report["median_marker_ms"] == 11.5 and report["amortized_ms_per_recipient"] == 11.5/128
+    assert report["marker_range_ms"] == [10, 13]
+    (tmp_path/"capture"/"rank-3"/"test_3.xplane.pb").write_bytes(b"changed")
+    with pytest.raises(ValueError):
+        p.summarize(tmp_path, s, log, 0)
+
+
+def test_pair_and_digests():
+    def make(fit, decoder):
+        return dict(fit=fit, decoder=decoder, checkpoint=fit, host_level=0, selector_sha256=fit,
+                    input_sha256=fit, ranks=[dict(xplane_sha256=f"{fit}-{decoder}-{i}",
+                                                  trace_sha256=f"{decoder}-{fit}-{i}") for i in range(4)])
+    items = [make(fit, dec) for fit in p.TAGS for dec in ("scalar", "fixed")]
+    assert p.pair(items)["ranks"] == 32
+    with pytest.raises(ValueError):
+        p.pair(items[:-1])
+    items[-1]["input_sha256"] = "mismatch"
+    with pytest.raises(ValueError):
+        p.pair(items)
+    items[-1]["input_sha256"] = items[-2]["input_sha256"]
+    items[0]["ranks"] = items[1]["ranks"]
+    with pytest.raises(ValueError):
+        p.pair(items)
+
+
+def test_memory_timeline_reordered_in_picoseconds():
+    def sample(t, used):
+        return dict(timeOffsetPs=str(t), aggregationStats=dict(heapAllocatedBytes=used, stackReservedBytes=1))
+    alloc = dict(profileSummary=dict(memoryCapacity=1024,peakStats=dict(peakBytesInUse=100)),
+                 memoryProfileSnapshots=[sample(10**17+1,20),sample(10**17,99)])
+    counters = p._counters({"memoryProfilePerAllocator":{"0":alloc}}, None, None)
+    assert counters["points_ps_bytes"] == [[0,100],[1,21]]
+    assert counters["memory_status"] == "verified" and counters["roofline"] is None

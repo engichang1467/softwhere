@@ -70,7 +70,8 @@ def cpu(monkeypatch):
     active = []
 
     class Capture(nullcontext):
-        def __init__(self, device, name, steps, *, enabled, start_step, active_steps, profile_dir):
+        def __init__(self, device, name, steps, *, enabled, start_step, active_steps, profile_dir, tpu_host_tracer_level):
+            assert tpu_host_tracer_level == 2
             super().__init__(self)
             assert enabled and (steps, start_step, active_steps) == (8, 3, 5)
             assert not active
@@ -269,3 +270,16 @@ def test_measured_prediction_must_replay_through_first_end_token(decoder):
     expected[-1][0] = 5
     with pytest.raises(ValueError, match="sealed replay"):
         probe._validate(model, prompt, rows, decoder, expected)
+
+
+@pytest.mark.parametrize("level", [0, 1, 2])
+def test_explicit_host_trace_level(level):
+    capture = driver.XProfCapture("cpu", "probe", 8, enabled=False, tpu_host_tracer_level=level)
+    assert capture.tpu_host_tracer_level == level
+    assert driver.XProfCapture("cpu", "probe", 8, enabled=False).tpu_host_tracer_level == 2
+
+
+@pytest.mark.parametrize("level", [True, -1, 2.0, 3])
+def test_invalid_host_trace_level(level):
+    with pytest.raises(ValueError):
+        driver.XProfCapture("cpu", "probe", 8, enabled=False, tpu_host_tracer_level=level)

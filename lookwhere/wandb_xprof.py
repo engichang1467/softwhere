@@ -1318,7 +1318,14 @@ class XProfCapture:
         start_step: int | None = None,
         active_steps: int | None = None,
         profile_dir: str | Path | None = None,
+        *,
+        tpu_host_tracer_level: int = 2,
     ) -> None:
+        # Long decoder profiles can exhaust the host event buffer. Level 0
+        # preserves device tracing, but allocators may be unavailable.
+        if type(tpu_host_tracer_level) is not int or tpu_host_tracer_level not in (0, 1, 2):
+            raise ValueError("Expected a TPU host tracer level of 0, 1 or 2")
+        self.tpu_host_tracer_level = tpu_host_tracer_level
         self.device = torch.device(device)
         self.run_name = run_name
         self.total_steps = max(1, int(total_steps))
@@ -1372,7 +1379,7 @@ class XProfCapture:
                 tpu_cfg_cls = getattr(tpu_prof_mod, "TpuProfilerConfig", None)
                 if tpu_cfg_cls is not None:
                     tpu_cfg_kwargs: dict[str, Any] = {
-                        "host_tracer_level": 2,
+                        "host_tracer_level": self.tpu_host_tracer_level,
                         "device_tracer_level": 1,
                         "python_tracer_level": 0,
                         "run_dir": self.profile_dir,

@@ -116,9 +116,9 @@ def test_summary_detects_corruption(tmp_path):
                for c in ("matched", "swapped")]
     for rank in range(4):
         p = tmp_path/f"42-C-{rank}.json"
-        write(p, dict(records=records, sha256=fp([reg, "42-C", rank, records])))
+        write(p, dict(records=records, prefill=None, sha256=fp([reg, "42-C", rank, records, None])))
     driver = NS(fingerprint=fp)
     assert len(probes.trace_summary(driver, tmp_path, reg)["fits"]["42-C"]) == 8
-    write(p, dict(records=records, sha256=fp([reg, "42-C", 0, records])))
+    write(p, dict(records=records, prefill=None, sha256=fp([reg, "42-C", 0, records, None])))
     with pytest.raises(ValueError, match="Changed frontier"):
         probes.trace_summary(driver, tmp_path, reg)

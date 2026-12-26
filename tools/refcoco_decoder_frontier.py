@@ -260,6 +260,9 @@ def _controls(model, ids, live, visual, index, pad, history):
     batch = _prefix(model, full_ids, full_live, visual)
     _require(torch.equal(batch[0][row], single[0]), "Batching changed embeddings")
     scores["batch"], _ = _manual(model, batch, index)
+    # Tight cache keeps exactly the same physical key width as the no-cache call.
+    # Adding future slots is a separate change even when fully masked.
+    scores["tight"], _ = _manual(model, batch, index, span=batch[0].size(1), pad=pad)
     scores["fresh"], snapshot = _manual(model, batch, index, span=span, pad=pad)
     return scores, snapshot
 
@@ -285,6 +288,8 @@ _EDGES = {
     "padding": ("unpadded", "padded"),
     "batching": ("padded", "batch"),
     "static": ("batch", "fresh"),
+    "cache_only": ("batch", "tight"),
+    "capacity": ("tight", "fresh"),
     "incremental": ("fresh", "fixed"),
     "cached_batching": ("single_kv", "fixed"),
     "singleton_cache": ("padded", "single_kv"),
@@ -361,3 +366,35 @@ def trace(model, processor, entries, condition, scalar_tokens, fixed_tokens, *,
         result.update(first_logit_step=int(changed.long().argmax())+1,
                       scalar_eos=int(left in stops), fixed_eos=int(right in stops))
     return result
+
+
+@torch.inference_mode()
+def repeat_prefill(model, processor, entries, *, batch_size=64, prompt_width=128):
+    """Test for persistent gated state with a matched, swapped, matched sequence.
+
+    First recipient with distinct projected tensors, in the original physical
+    batch. Check exact prefill logits and all live cached layers. No extra
+    observation enters the decoder comparison or the bootstrap.
+    """
+    _require(model.config.connector_type == "gated", "Require a gated reader")
+    idx = next((i for i, e in enumerate(entries)
+                if not torch.equal(e["media"]["own"], e["media"]["other"])), None)
+    if idx is None:
+        return dict(distinct_media=False)
+    sites = tuple(entries[idx]["sites"])
+    _require(len(set(sites)) == len(sites) == 72, "Invalid repeat geometry")
+    pad = prompt_width - len(entries[idx]["cpu"]["input_ids"])
+    samples = []
+    with _isolated(model):
+        for cond in ("matched", "swapped", "matched"):
+            ids, active, visual = _inputs(model, processor, entries, cond, idx, batch_size, prompt_width)
+            batch = _prefix(model, ids, active, visual)
+            obs = _manual(model, batch, idx, span=prompt_width+fixed.LIMIT-1, pad=pad)
+            _require(all(torch.isfinite(x).all() for x in obs), "Nonfinite repeat observation")
+            samples.append(obs)
+    one, two, three = samples
+    return dict(distinct_media=True, same_sites=sites == tuple(entries[idx]["sites"]),
+                repeated_logits=torch.equal(one[0], three[0]),
+                repeated_keys=torch.equal(one[1][::2], three[1][::2]),
+                repeated_values=torch.equal(one[1][1::2], three[1][1::2]),
+                intervening_logits_changed=not torch.equal(one[0], two[0]))

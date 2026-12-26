@@ -335,3 +335,18 @@ def test_visible_key_invariant(query, kind):
     data["position_ids"][0, -1] = 1
     with pytest.raises(ValueError):
         diag._causal_row(data, 0, 1, 4, 5, kind)
+
+
+@pytest.mark.parametrize("same", [False, True])
+def test_condition_order_preflight(same):
+    model, processor, entries = _toy("gated")
+    for i, e in enumerate(entries):
+        e["sites"] = list(range(i, i+72))
+        if same:
+            e["media"]["other"] = e["media"]["own"].clone()
+    result = diag.repeat_prefill(model, processor, entries, batch_size=1, prompt_width=8)
+    if same:
+        assert result == {"distinct_media": False}
+    else:
+        assert result["distinct_media"] and result["same_sites"]
+        assert result["repeated_keys"] and result["repeated_values"] and result["repeated_logits"]

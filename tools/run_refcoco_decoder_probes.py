@@ -123,13 +123,17 @@ def restore(args, driver, ctx, tag, specs, data, reg):
 
 def trace_summary(driver, output, registration):
     """Read back all private, digest-bound probe records and export only numeric observations."""
-    groups = {}
+    groups, repeats = {}, {}
     for tag in registration["fits"]:
         observations = []
         for rank in range(4):
             p = primary.source._read(output / f"{tag}-{rank}.json")
             records = p["records"]
-            require(driver.fingerprint([registration, tag, rank, records]) == p["sha256"],
+            repeat = p["prefill"]
+            require((repeat is not None) == tag.endswith("D"), "Unexpected prefill control")
+            if repeat is not None:
+                repeats.setdefault(tag, []).append(repeat)
+            require(driver.fingerprint([registration, tag, rank, records, repeat]) == p["sha256"],
                     "Changed frontier receipt")
             for cond in primary.CONDITIONS:
                 cohort = [v for v in records if v["condition"] == cond]
@@ -140,7 +144,7 @@ def trace_summary(driver, output, registration):
             require(all(v["condition"] in primary.CONDITIONS for v in records), "Unknown condition")
             observations.extend(records)
         groups[tag] = observations
-    return dict(registration=driver.fingerprint(registration), fits=groups)
+    return dict(registration=driver.fingerprint(registration), fits=groups, prefill=repeats)
 
 
 @torch.inference_mode()
@@ -180,8 +184,10 @@ def run(args, driver, ctx):
                     with driver._together(device, "same-prefix diagnostics"):
                         with driver.amp_autocast(device):
                             records = trace_rows(model, processor, entries, rows, probe.trace)
-                        digest = driver.fingerprint([reg, tag, rank, records])
-                        driver._write(output / f"{tag}-{rank}.json", dict(records=records, sha256=digest))
+                            prefill = probe.repeat_prefill(model, processor, entries) if tag.endswith("D") else None
+                        digest = driver.fingerprint([reg, tag, rank, records, prefill])
+                        driver._write(output / f"{tag}-{rank}.json", dict(records=records, prefill=prefill,
+                                                                         sha256=digest))
                 else:
                     count = 1 if args.decoder == "scalar" else len(rows)
                     expected = [r["matched"][args.decoder]["tokens"] for r in rows[:count]]

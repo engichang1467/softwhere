@@ -66,6 +66,10 @@ def diff():
                key_max_abs=.2, value_max_abs=.3, key_changed=42, value_changed=30,
                key_first_layer=2, value_first_layer=1, scalar_eos=0, fixed_eos=0,
                attention_sdpa=1, attention_eager=0)
+    row["has_padding"] = 1
+    for k in ("repeat", "pad_content", "unpadded_width", "padded_width", "companions", "row_rotation"):
+        row[k+"_flip"] = 0
+        row[k+"_max_abs"] = 0.
     for path in f.PATHS:
         row[path+"_margin"] = .125
         row[path+"_scalar_win"] = int(path in ("scalar","last","unpadded","tight","fresh"))
@@ -80,6 +84,10 @@ def test_cohorts_and_first_edge():
     a = f._group([diff(), dict(diverged=0, step=0)])
     assert (a["probed"], a["diverged"], a["multi_edge"], a["earlier_logit_change"]) == (2,1,1,1)
     assert a["first_changed_edge"]["padding"] == 1
+    assert a["geometry"]["pad_content"]["checked"] == 1
+    assert f._group([dict(diff(), has_padding=0)])["geometry"]["pad_content"]["checked"] == 0
+    with pytest.raises(v.Invalid):
+        f._group([dict(diff(), row_rotation_flip=1)])
     assert a["edges"]["incremental"]["flips"] == 1
     assert f._group([])["step"] is None
     control = dict(diff(),key_changed=0,key_first_layer=0,key_max_abs=0.)
@@ -94,9 +102,20 @@ def test_cohorts_and_first_edge():
             f._group([dict(diff(), **bad)])
 
 
+def test_known_winners_constrain_flips_but_third_tokens_can_differ():
+    with pytest.raises(v.Invalid, match="contradicts"):
+        f._group([dict(diff(), wrapper_flip=1)])
+    with pytest.raises(v.Invalid, match="Impossible winner"):
+        f._group([dict(diff(), padded_scalar_win=1)])
+    third = dict(diff(), last_scalar_win=0, unpadded_scalar_win=0, wrapper_flip=1)
+    for mask in (0, 1):
+        assert f._group([dict(third, mask_flip=mask)])["edges"]["mask"]["flips"] == mask
+
+
 def test_paired_order_flips_are_computed_on_the_same_witnesses():
     rows = [dict(diff(), batching_flip=a, cached_batching_flip=b,
-                 singleton_cache_flip=b, batch_cache_flip=a)
+                 batch_scalar_win=a, batch_fixed_win=1-a, single_kv_scalar_win=b, single_kv_fixed_win=1-b,
+                 cache_only_flip=1-a, static_flip=1-a, singleton_cache_flip=b, batch_cache_flip=a)
             for a, b in ((0, 1), (1, 0), (1, 0), (1, 1))]
     stats = f._group(rows + [dict(diverged=0, step=0)])
     assert stats["fixed_rows_verified"] == 4 * 128

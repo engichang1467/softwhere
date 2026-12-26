@@ -77,7 +77,8 @@ def test_mismatches(tmp_path, broken):
 def test_event_limit_suppresses_timing(tmp_path, monkeypatch, msg):
     scores = receipt(tmp_path)
     log = tmp_path/"log"
-    log.write_text("Verified 42-C profile scalar\n"+msg)
+    digest = p.previous._sha((tmp_path/"capture/capture.json").read_bytes())
+    log.write_text(f"Verified 42-C profile scalar\nSealed decoder capture {digest}\n"+msg)
     monkeypatch.setattr(p, "_convert", lambda *a: (None, None, None))
     report = p.summarize(tmp_path, scores, log, 0)
     assert report["event_cap_lines"] == 1 and report["median_marker_ms"] is None
@@ -90,7 +91,11 @@ def test_event_limit_suppresses_timing(tmp_path, monkeypatch, msg):
 def test_time_and_changed_files(tmp_path, monkeypatch):
     s = receipt(tmp_path, "fixed")
     log = tmp_path/"log"
-    log.write_text("Verified 42-C profile fixed\nFailed to associate host event")
+    prefix = "Verified 42-C profile fixed\nFailed to associate host event\nSealed decoder capture "
+    log.write_text(prefix+"0"*64)
+    with pytest.raises(ValueError, match="identify this capture"):
+        p.summarize(tmp_path, s, log, 0)
+    log.write_text(prefix+p.previous._sha((tmp_path/"capture/capture.json").read_bytes()))
     monkeypatch.setattr(p, "_convert", lambda *a: (None, None, None))
     monkeypatch.setattr(p.previous, "_timing", lambda b, t, r, s: dict(marker_p50_ms=10+r))
     report = p.summarize(tmp_path, s, log, 0)
@@ -107,7 +112,8 @@ def test_pair_and_digests():
         width = 1 if decoder == "scalar" else 128
         ranks = [dict(rank=i, xplane_sha256=p.previous._sha(f"{fit}-{decoder}-{i}".encode()),
                       trace_sha256=p.previous._sha(f"{decoder}-{fit}-{i}".encode()), timing_status="verified",
-                      timing=dict(marker_p50_ms=1., marker_duration_ps=[10**9]*5, tpu_event_union_ps=[10**8]*5))
+                      timing=dict(marker_p50_ms=1., marker_duration_ps=[10**9]*5, tpu_event_union_ps=[10**8]*5,
+                                  events=600, marker_start_ps=[j*10**9 for j in range(5)]))
                  for i in range(4)]
         return dict(fit=fit, decoder=decoder, checkpoint=fit, host_level=0, selector_sha256=fit,
                     input_sha256=fit, replay_sha256="5"*64, ranks=ranks, event_cap_lines=0,
@@ -116,13 +122,16 @@ def test_pair_and_digests():
     items = [make(fit, dec) for fit in p.TAGS for dec in ("scalar", "fixed")]
     assert p.pair(items)["ranks"] == 32
     for broken in ("event_cap_lines", "recipients_per_step", "timing_status", "timing",
-                   "tpu_event_union_ps", "marker_duration_ps", "amortized_ms_per_recipient"):
+                   "tpu_event_union_ps", "marker_duration_ps", "marker_start_ps",
+                   "events", "amortized_ms_per_recipient"):
         attempt = json.loads(json.dumps(items))
         row = attempt[1]
         if broken in row:
             row[broken] = 6
         elif broken in row["ranks"][1]:
             row["ranks"][1][broken] = None
+        elif broken == "events":
+            row["ranks"][2]["timing"]["events"] = 1_000_000
         else:
             row["ranks"][2]["timing"][broken][3] = 0
         with pytest.raises(ValueError):

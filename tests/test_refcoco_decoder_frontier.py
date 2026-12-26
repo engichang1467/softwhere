@@ -156,12 +156,20 @@ def test_batch_effect_with_eos_at_either_boundary(when):
         assert r["key_changed"] == r["value_changed"] == 0
 
 
-def test_companion_check_stops_at_first_eos_but_rejects_real_drift():
-    args = _toy()
+@pytest.mark.parametrize("connector", ["mlp", "gated"])
+def test_companion_check_stops_at_first_eos_but_rejects_real_drift(connector):
+    args = _toy(connector)
     args = (*args[:2], args[2] * 2)
     batch = [[2]] + [[16, 16, 17, 2] for _ in range(3)]
     with _scripted(args[0], 3):
-        assert _run(args, fixed_batch=batch)["fixed_rows_verified"] == 4
+        result = _run(args, fixed_batch=batch)
+    assert result["fixed_rows_verified"] == 4 and result["has_padding"]
+    for key in ("repeat", "pad_content", "companions", "row_rotation"):
+        assert result[key+"_max_abs"] == result[key+"_flip"] == 0
+    with _scripted(args[0], 3, by_batch=True):
+        result = _run(args, fixed_batch=batch)
+    assert result["padded_width_flip"] == result["unpadded_width_flip"] == 1
+    assert result["row_rotation_flip"] == result["companions_flip"] == 0
     with pytest.raises(ValueError, match="Wrong companion batch"):
         _run(args, fixed_batch=batch[:-1])
     batch[0] = [18, 2]

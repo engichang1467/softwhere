@@ -218,6 +218,8 @@ def run(args, driver, ctx):
                                        checked_recipients_per_rank=len(expected),
                                        input_sha256=profile["input_sha256"])
                     driver._write(output / "complete.json", summary)
+                    if args.probe == "profile":
+                        print("Sealed decoder capture", summary["capture_sha256"], flush=True)
 
 
 def main(argv=None):

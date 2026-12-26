@@ -239,7 +239,63 @@ def _manual(model, prefix, index, *, span=None, pad=0, incremental_width=None):
     return logits, snapshot
 
 
-def _controls(model, ids, live, visual, index, pad, history):
+def _geometry_probes(model, full_ids, full_live, visual, index, pad, batch, single, scores, blocked):
+    """Secondary no-cache probes on the same forced prefix, after primary scoring.
+
+    The reference for each contrast uses the same projection and explicit
+    mask. A row permutation moves complete rows, including generated history.
+    Only the masked-embedding test changes content within the target row.
+    """
+    count = len(full_ids)
+    row = slice(index, index+1)
+    out = dict(has_padding=int(pad > 0))
+
+    def compare(name, ref, trial):
+        _require(torch.isfinite(trial).all(), "Nonfinite geometry score")
+        out[name+"_max_abs"] = float((ref.double() - trial.double()).abs()[~blocked].max())
+        out[name+"_flip"] = int(ref.masked_fill(blocked, -torch.inf).argmax()
+                                != trial.masked_fill(blocked, -torch.inf).argmax())
+
+    repeated, _ = _manual(model, batch, index)
+    compare("repeat", scores["batch"], repeated)
+    if pad:
+        text, mask, pos, media, time = single
+        # Alter only the finite embedding values behind the same mask.
+        filler = torch.full_like(text, 0.125)
+        changed = torch.where(mask.bool()[..., None], text, filler)
+        _require(torch.equal(text[:, pad:], changed[:, pad:]) and not torch.equal(text, changed),
+                 "Invalid masked embedding control")
+        perturbed, _ = _manual(model, (changed, mask, pos, media, time), 0)
+        compare("pad_content", scores["padded"], perturbed)
+
+    def replicas(t):
+        return t.expand(count, *t.shape[1:]).contiguous()
+
+    copies = replicas(visual[row])
+    same = _prefix(model, replicas(full_ids[row]), replicas(full_live[row]), copies)
+    cloned, _ = _manual(model, same, index)
+    compare("padded_width", scores["padded"], cloned)
+    compare("companions", cloned, scores["batch"])
+    del same
+    short = _prefix(model, replicas(full_ids[row, pad:]), replicas(full_live[row, pad:]), copies)
+    short_logits, _ = _manual(model, short, index)
+    compare("unpadded_width", scores["unpadded"], short_logits)
+    del short
+
+    def rotate(x):
+        half = count // 2
+        return torch.cat((x[half:], x[:half]))
+
+    moved = (index + count // 2) % count
+    permuted = _prefix(model, rotate(full_ids), rotate(full_live), rotate(visual))
+    _require(all(torch.equal(t[index], u[moved]) for t, u in zip(batch[:3], permuted[:3])),
+             "Permutation changed the recipient")
+    shifted, _ = _manual(model, permuted, moved)
+    compare("row_rotation", scores["batch"], shifted)
+    return out
+
+
+def _controls(model, ids, live, visual, index, pad, history, geometry=None, blocked=None):
     # These calls never project all query positions to the full vocabulary.
     span = ids.size(1) + (71 if model.config.connector_type == "mlp" else 0) + fixed.LIMIT - 1
     full_ids = torch.cat((ids, history), dim=1) if history.size(1) else ids
@@ -268,6 +324,9 @@ def _controls(model, ids, live, visual, index, pad, history):
     # Adding future slots is a separate change even when fully masked.
     scores["tight"], _ = _manual(model, batch, index, span=batch[0].size(1), pad=pad)
     scores["fresh"], snapshot = _manual(model, batch, index, span=span, pad=pad)
+    if geometry is not None:
+        geometry.update(_geometry_probes(model, full_ids, full_live, visual, index, pad, batch, single,
+                                         scores, blocked))
     return scores, snapshot
 
 
@@ -364,7 +423,8 @@ def trace(model, processor, entries, condition, scalar_tokens, fixed_tokens, *,
         native, original, history, incremental = _endpoints(
             model, item, visual, prefix, blocked.to(ids.device), index, step, pad, scalar_tokens, fixed_tokens, stops, fixed_batch)
         del prefix
-        scores, fresh = _controls(model, ids, live, visual, index, pad, history)
+        scores, fresh = _controls(model, ids, live, visual, index, pad, history,
+                                  result if fixed_batch is not None else None, blocked)
         scores.update(scalar=native[-1], fixed=original[-1])
         result.update(_summarize(scores, blocked, left, right))
         result.update(_cache_deltas(fresh, incremental))

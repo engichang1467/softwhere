@@ -81,6 +81,18 @@ On each divergent probe, recheck all 128 companion sequences against the saved o
 
 Also apply incremental caching before restoring the batch. Compare the same witnesses in both orders. For batching, compare a full-prefix batch with a full-prefix singleton, then compare a cached batch with a cached singleton. For cache changes, compare both paths within each batch width. Check masks and logit differences on the common history, and replay matched → swapped → matched prefill on D. A flip at one link can be reversed later. The first logit difference, first generated token difference and the first observed sensitive link answer different questions. See [PyTorch on numerical accuracy](https://docs.pytorch.org/docs/2.16/notes/numerical_accuracy.html) and [Transformers on cache behavior](https://huggingface.co/docs/transformers/cache_explanation).
 
+### Supplementary geometry checks
+
+These checks address questions raised in the literature audit after scoring began. They leave both endpoints and the four primary intervals unchanged. For divergent witnesses only, use the common history at the first differing decision and a full forward pass without cache. Keep the same explicit mask policy and last-token projection throughout.
+
+* Repeat the real batch unchanged.
+* Hold width and logical positions fixed. Change the masked left-padding embeddings to 0.125 in the padded singleton. Exclude unpadded examples from this check.
+* Compare the unpadded singleton with 128 copies of itself. Repeat at the padded width.
+* Keep the target slot and batch size fixed. Compare 128 copies with the real companions.
+* Rotate the real batch by half the width in rows, moving each prompt, media and forced history together. Compare the same recipient after undoing the slot change.
+
+Report eligible-logit changes and local winner changes in the two witness groups separately. These probes cannot estimate incidence over all answers or establish invariance of incremental cache updates. In particular, a rotation changes both row and companion order.
+
 ## Isolated profiling and gated visual controls
 
 ```bash

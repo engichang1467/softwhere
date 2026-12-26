@@ -18,6 +18,11 @@ from tools.verify_refcoco_decoder import TAGS, CONDITIONS, _bytes, _parse, _fp, 
 CHAIN = ("wrapper", "mask", "padding", "batching", "cache_only", "capacity", "incremental")
 EDGES = CHAIN + ("singleton_cache", "cached_batching", "static", "batch_cache", "endpoint")
 PATHS = ("scalar", "last", "unpadded", "padded", "batch", "tight", "fresh", "single_kv", "fixed")
+# Decode the primary route separately from the reversed batch/cache order.
+ROUTE = (*PATHS[:7], "fixed")
+LINKS = dict(zip(CHAIN, zip(ROUTE[:-1], ROUTE[1:], strict=True), strict=True),
+             singleton_cache=("padded", "single_kv"), cached_batching=("single_kv", "fixed"),
+             static=("batch", "fresh"), batch_cache=("batch", "fixed"), endpoint=("scalar", "fixed"))
 PREFILL = ("same_sites", "repeated_logits", "repeated_keys", "repeated_values", "intervening_logits_changed")
 
 
@@ -33,6 +38,20 @@ def _joint(diffs, first, second):
     pairs = [(r[first+"_flip"], r[second+"_flip"]) for r in diffs]
     return {"both": pairs.count((1, 1)), "neither": pairs.count((0, 0)),
             first+"_only": pairs.count((1, 0)), second+"_only": pairs.count((0, 1))}
+
+
+def _geometry(diffs):
+    output = {}
+    for name in ("repeat", "pad_content", "unpadded_width", "padded_width", "companions", "row_rotation"):
+        rows = [r for r in diffs if name != "pad_content" or r["has_padding"]]
+        for row in rows:
+            _check(row["has_padding"] in (0, 1) and row[name+"_flip"] in (0, 1)
+                   and row[name+"_max_abs"] >= 0 and (not row[name+"_flip"] or row[name+"_max_abs"] > 0),
+                   "Invalid geometry test")
+        output[name] = dict(checked=len(rows), flips=sum(r[name+"_flip"] for r in rows),
+                            nonzero=sum(r[name+"_max_abs"] > 0 for r in rows),
+                            max_abs=_range(r[name+"_max_abs"] for r in rows))
+    return output
 
 
 def _group(observations):
@@ -53,7 +72,12 @@ def _group(observations):
             _check(row[k+"_changed"] >= 0 and row[k+"_first_layer"] >= 0
                    and (row[k+"_changed"] > 0) == (row[k+"_first_layer"] > 0)
                    == (row[k+"_max_abs"] > 0), "Incorrect changed cache layer")
-        for k in EDGES:
+        choices = {p: (row[p+"_scalar_win"], row[p+"_fixed_win"]) for p in PATHS}
+        _check(all(c in ((0, 1), (1, 0), (0, 0)) for c in choices.values()), "Impossible winner")
+        for k, (a, b) in LINKS.items():
+            # When both chose a third token, we cannot infer identity from these flags.
+            if any(choices[a]) or any(choices[b]):
+                _check(row[k+"_flip"] == (choices[a] != choices[b]), "Flip contradicts winner")
             _check(row[k+"_flip"] in (0, 1) and row[k+"_max_abs"] >= 0
                    and (not row[k+"_flip"] or row[k+"_max_abs"] > 0), "Invalid logit comparison")
     edges = {}
@@ -65,6 +89,7 @@ def _group(observations):
     repeated = [r for r in diffs if r["step"] == 1]
     return dict(probed=len(observations), diverged=len(diffs), edges=edges,
                 fixed_rows_verified=sum(r["fixed_rows_verified"] for r in diffs),
+                geometry=_geometry(diffs),
                 order_checks=dict(batching=_joint(diffs, "batching", "cached_batching"),
                                   cache=_joint(diffs, "singleton_cache", "batch_cache")),
                 first_changed_edge={k: first.count(k) for k in CHAIN},

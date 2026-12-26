@@ -113,6 +113,8 @@ def summarize(root, scores, log, exit_code):
     require(text and "Verified "+out["fit"]+" profile "+out["decoder"] in text and
             not re.search(r"profiler teardown error|failed to start profiler|Traceback \(most recent call", text, re.I),
             "Missing clean profile completion")
+    require(re.findall(r"Sealed decoder capture ([0-9a-f]{64})", text) == [out["capture_sha256"]],
+            "Launcher log does not identify this capture")
     caps = re.findall(r"^.*(?:max(?:imum)?(?: number of)? events|event limit|too many trace events|"
                       r"truncat(?:ed|ing) trace|trace (?:was )?truncated|dropped [1-9][0-9,]* (?:trace )?events|"
                       r"(?:1,?000,?000|1000000) (?:trace )?events).*$", text, re.I | re.M)
@@ -159,11 +161,15 @@ def _require_timing(row):
         timing = rank.get("timing")
         require(rank.get("timing_status") == "verified" and isinstance(timing, dict),
                 "Unverified rank timing")
+        starts = timing.get("marker_start_ps", [])
         spans = timing.get("marker_duration_ps", [])
         busy = timing.get("tpu_event_union_ps", [])
         require(len(spans) == len(busy) == 5 and
                 all(type(m) is int and type(d) is int and 0 < d <= m for m, d in zip(spans, busy)),
                 "Incomplete profile windows")
+        require(type(timing.get("events")) is int and 0 < timing["events"] < 1_000_000 and
+                len(starts) == 5 and starts[0] == 0 and all(type(t) is int for t in starts) and
+                all(starts[i]+spans[i] <= starts[i+1] for i in range(4)), "Invalid marker timeline")
         times.append(median(spans) / 1e9)
         require(times[-1] == timing.get("marker_p50_ms"), "Changed marker median")
     require(row.get("median_marker_ms") == median(times) and

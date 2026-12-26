@@ -77,3 +77,17 @@ def test_telemetry_clock(full):
     sample["samples"].reverse()
     with pytest.raises(ValueError, match="timeline"):
         list(p._telemetry(sample))
+
+
+def test_mixed_parents():
+    items = dict(scores={"verification":{"seal_sha256":"a","registration_sha256":"r"}},
+                 frontier={"replay_sha256":"a"}, visual={"replay_sha256":"a","registration_sha256":"d"},
+                 profiles={"replay_sha256":"a"}, history={"primary_seal":"a"},
+                 systems={"registration":"r"})
+    items["donor-systems"] = {"registration":"d"}
+    p._sources(items)
+    for key,field in (("systems","registration"),("donor-systems","registration"),
+                      ("history","primary_seal"),("visual","replay_sha256"),
+                      ("profiles","replay_sha256"),("frontier","replay_sha256")):
+        with pytest.raises(ValueError):
+            p._sources({**items, key:{**items[key],field:"other"}})

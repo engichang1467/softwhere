@@ -165,3 +165,15 @@ def test_masked_donors():
     _, g, d = example()
     with pytest.raises(ValueError):
         stats.check_groups(g, np.ma.array(d, mask=True))
+
+@pytest.mark.parametrize("kind", ("anchor", "comparison"))
+def test_donor_conflict_remains_fatal_on_retry(tmp_path, kind):
+    replay.reject_conflicts(tmp_path)
+    where = tmp_path/"42-D"/"rank-3"
+    where.mkdir(parents=True)
+    (where/f"batch-000003.{kind}-conflict-17").touch()
+    with pytest.raises(ValueError, match="conflict"):
+        replay.reject_conflicts(tmp_path)
+    (where/"batch-000003.json").touch()
+    with pytest.raises(ValueError, match="conflict"):
+        replay.seal(None, NS(output=tmp_path), None, None, None, None, None)

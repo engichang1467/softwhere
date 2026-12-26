@@ -72,7 +72,8 @@ def test_mismatches(tmp_path, broken):
 
 
 @pytest.mark.parametrize("msg", ["Maximum number of events reached", "1000000 events",
-                                 "Dropped 123 events", "Too many trace events"])
+                                 "Dropped 123 events", "Too many trace events", "Trace was truncated",
+                                 "dropped 1,024 trace events"])
 def test_event_limit_suppresses_timing(tmp_path, monkeypatch, msg):
     scores = receipt(tmp_path)
     log = tmp_path/"log"
@@ -89,10 +90,11 @@ def test_event_limit_suppresses_timing(tmp_path, monkeypatch, msg):
 def test_time_and_changed_files(tmp_path, monkeypatch):
     s = receipt(tmp_path, "fixed")
     log = tmp_path/"log"
-    log.write_text("Verified 42-C profile fixed")
+    log.write_text("Verified 42-C profile fixed\nFailed to associate host event")
     monkeypatch.setattr(p, "_convert", lambda *a: (None, None, None))
     monkeypatch.setattr(p.previous, "_timing", lambda b, t, r, s: dict(marker_p50_ms=10+r))
     report = p.summarize(tmp_path, s, log, 0)
+    assert report["association_warning_lines"] == 1 and report["event_cap_lines"] == 0
     assert report["median_marker_ms"] == 11.5 and report["amortized_ms_per_recipient"] == 11.5/128
     assert report["marker_range_ms"] == [10, 13]
     (tmp_path/"capture"/"rank-3"/"test_3.xplane.pb").write_bytes(b"changed")
@@ -103,10 +105,18 @@ def test_time_and_changed_files(tmp_path, monkeypatch):
 def test_pair_and_digests():
     def make(fit, decoder):
         return dict(fit=fit, decoder=decoder, checkpoint=fit, host_level=0, selector_sha256=fit,
-                    input_sha256=fit, ranks=[dict(xplane_sha256=f"{fit}-{decoder}-{i}",
+                    input_sha256=fit, replay_sha256="5"*64, ranks=[dict(rank=i, xplane_sha256=f"{fit}-{decoder}-{i}",
                                                   trace_sha256=f"{decoder}-{fit}-{i}") for i in range(4)])
     items = [make(fit, dec) for fit in p.TAGS for dec in ("scalar", "fixed")]
     assert p.pair(items)["ranks"] == 32
+    items[0]["ranks"].append(items[1]["ranks"].pop())
+    with pytest.raises(ValueError, match="four-rank"):
+        p.pair(items)
+    items[1]["ranks"].append(items[0]["ranks"].pop())
+    items[1]["replay_sha256"] = "b"*64
+    with pytest.raises(ValueError, match="different primary"):
+        p.pair(items)
+    items[1]["replay_sha256"] = "5"*64
     with pytest.raises(ValueError):
         p.pair(items[:-1])
     items[-1]["input_sha256"] = "mismatch"

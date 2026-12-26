@@ -259,7 +259,7 @@ def _scores(data):
                for t,c,r,m in rows]
     _table(f.add_axes([.064,.275,.89,.49]), ["Fit","Selection",*names,"Net"], numbers,
            [1,1.32,1,1,1,1,1,1,1.12,1,1,1], accent=(8,), fontsize=10.8)
-    f.text(.067,.21, "Stop compares the recorded end token. Limit includes answers that stopped exactly at position 24.",
+    f.text(.067,.21, "Stop compares EOS presence, position and token. Limit includes answers that stop at position 24.",
            size=10.9, color=QUIET)
     bal = sum(m["balanced_changes_within_photo"] for t,c,r,m in rows)
     f.text(.067,.158, f"Gains and losses cancel within {bal:,} photo × fit × selection rows.", size=11.2, color=INK)
@@ -612,6 +612,23 @@ def _profiles(data):
     yield "16-roofline", f
 
 
+def _sources(data):
+    """Reject summaries from unrelated replays before creating the output directory."""
+    parents = {data[key]["replay_sha256"] for key in ("frontier", "visual", "profiles") if key in data}
+    if "history" in data:
+        parents.add(data["history"]["primary_seal"])
+    if "scores" in data:
+        proof = data["scores"]["verification"]
+        parents.add(proof["seal_sha256"])
+        if "systems" in data and data["systems"]["registration"] != proof["registration_sha256"]:
+            raise ValueError("Wrong primary telemetry")
+    if "visual" in data and "donor-systems" in data:
+        if data["visual"]["registration_sha256"] != data["donor-systems"]["registration"]:
+            raise ValueError("Wrong donor telemetry")
+    if len(parents) > 1:
+        raise ValueError("Mixed decoder replay seals")
+
+
 def main(argv=None):
     import matplotlib
     matplotlib.use("Agg")
@@ -628,6 +645,12 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not any(getattr(args, key.replace("-", "_")) for key in renderers):
         parser.error("Supply at least one analysis")
+    reports = {}
+    for key in renderers:
+        path = getattr(args, key.replace("-", "_"))
+        if path:
+            reports[key] = json.loads(path.read_text())
+    _sources(reports)
     out = args.output
     out.mkdir(mode=0o700, parents=True)
     with plt.rc_context({"font.family":"DejaVu Sans", "pdf.fonttype":42, "font.size":10,
@@ -635,10 +658,8 @@ def main(argv=None):
             PdfPages(out/"decoder-report.pdf", metadata={"Title": "SoftWhere K72 decoder audit",
                                                           "CreationDate":None}) as pdf:
         for key, fn in renderers.items():
-            path = getattr(args, key.replace("-", "_"))
-            if path:
-                data = json.loads(path.read_text())
-                for name, fig in fn(data):
+            if key in reports:
+                for name, fig in fn(reports[key]):
                     fig.savefig(out/(name+".png"), dpi=144, facecolor="white")
                     pdf.savefig(fig)
                     plt.close(fig)

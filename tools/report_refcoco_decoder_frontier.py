@@ -41,6 +41,10 @@ def _group(observations):
                and row["scalar_fixed_win"] == row["fixed_scalar_win"] == 0
                and all(row[k+"_margin"] >= 0 for k in PATHS)
                and any(row[k+"_flip"] for k in CHAIN), "Inconsistent endpoint")
+        for k in ("key", "value"):
+            _check(row[k+"_changed"] >= 0 and row[k+"_first_layer"] >= 0
+                   and (row[k+"_changed"] > 0) == (row[k+"_first_layer"] > 0)
+                   == (row[k+"_max_abs"] > 0), "Incorrect changed cache layer")
         for k in EDGES:
             _check(row[k+"_flip"] in (0, 1) and row[k+"_max_abs"] >= 0
                    and (not row[k+"_flip"] or row[k+"_max_abs"] > 0), "Invalid logit comparison")
@@ -61,8 +65,10 @@ def _group(observations):
                 prefill_mismatch=sum(any(r[k] for k in ("incremental_max_abs", "key_changed", "value_changed"))
                                      for r in repeated),
                 numeric_changes={k: _range(r[k] for r in diffs)
-                                 for k in ("key_max_abs", "value_max_abs", "key_changed", "value_changed",
-                                           "key_first_layer", "value_first_layer")},
+                                 for k in ("key_max_abs", "value_max_abs", "key_changed", "value_changed")},
+                cache={k: dict(unchanged=sum(r[k+"_changed"] == 0 for r in diffs),
+                               first_layer=_range(r[k+"_first_layer"] for r in diffs if r[k+"_changed"] > 0))
+                       for k in ("key", "value")},
                 flags={k: sum(r[k] for r in diffs)
                        for k in ("scalar_eos", "fixed_eos", "attention_sdpa", "attention_eager")},
                 paths={k: dict(top_two_gap=_range(r[k+"_margin"] for r in diffs),

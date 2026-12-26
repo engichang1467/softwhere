@@ -224,6 +224,14 @@ def load_batch(driver, path, binding, offsets, args, old, data, tag, rank, numbe
                      token_sets=token_sets)
 
 
+def reject_conflicts(root):
+    # A retry must not bury an earlier failed binding. Preserve the failed
+    # attempt unchanged and require separate diagnosis and a fresh workspace.
+    for kind in ("anchor", "comparison"):
+        require(next(root.glob(f"*/rank-*/batch-*.{kind}-conflict-*"), None) is None,
+                "Prior donor control conflict. Review it before any new run.")
+
+
 def precheck(driver, args, job, old, data, work, rank):
     for tag in stats.TAGS:
         for n, tasks in enumerate(work[rank]):
@@ -233,6 +241,7 @@ def precheck(driver, args, job, old, data, work, rank):
 
 
 def seal(driver, args, job, old, data, reg, work):
+    reject_conflicts(args.output)
     cells, digests = {}, {}
     token_sets = (set(), set())
     for tag in stats.TAGS:
@@ -281,6 +290,7 @@ def run(args, driver, ctx):
             job, parent, data, specs, base, work = primary.setup(args, driver, rank, stack)
             digest = probes.validate_replay(args, driver, job, work, ctx, stack)
             old = old_scores(args, driver, ctx, stack, base, data)
+            reject_conflicts(args.output)
             precheck(driver, args, job, old, data, work, rank)
             reg = dict(schema="k72-donors-v1", replay=digest, pathways=REG70, summary=SUMMARY70,
                        anchors_per_rank=8, fits=list(stats.TAGS), group_sha256=driver.fingerprint(data[3].tolist()),

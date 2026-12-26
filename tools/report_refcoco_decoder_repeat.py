@@ -36,7 +36,40 @@ def _summary(rows, condition):
         out["absolute_iou_sum"] += abs(a["iou"] - b["iou"])
         out["scalar_only_correct"] += int(a["correct"] and not b["correct"])
         out["batched_only_correct"] += int(b["correct"] and not a["correct"])
+    for i in range(0, len(rows), 2):
+        pair = rows[i:i+2]
+        v._check(len(pair) == 2 and pair[0]["photo"] == pair[1]["photo"], "Unpaired shadow rows")
+        for k in ("tokens", "box", "iou", "correct", "invalid", "at_limit", "eos"):
+            out[k+"_mismatch_photos"] += int(any(
+                p[condition]["scalar"][k] != p[condition]["fixed"][k] for p in pair))
+        out["net_correct_changed_photos"] += int(sum(
+            p[condition]["fixed"]["correct"] - p[condition]["scalar"]["correct"] for p in pair) != 0)
+    out["correct_drift_pp"] = 100*(out["batched_correct"] - out["scalar_correct"])/len(rows)
+    out["mean_abs_iou"] = out["absolute_iou_sum"]/len(rows)
     return dict(out)
+
+
+def _joint(rows, summaries):
+    """Preserve cancellations, pair directions and within-photo reversals."""
+    out = Counter()
+    for i in range(0, len(rows), 2):
+        net = []
+        for mode, dec in (("scalar", "scalar"), ("batched", "fixed")):
+            a = rows[i:i+2]
+            diff = sum(row["matched"][dec]["correct"] - row["swapped"][dec]["correct"] for row in a)
+            net.append(diff)
+            out[mode+"_net"] += diff
+            out[mode+"_iou_net"] += sum(row["matched"][dec]["iou"] - row["swapped"][dec]["iou"]
+                                        for row in a)
+        out["changed_photos"] += int(net[0] != net[1])
+        out["sign_reversal_photos"] += int(net[0]*net[1] < 0)
+        out["absolute_photo_drift_sum"] += abs(net[0]-net[1])
+    n = len(rows)
+    return dict(out, scalar_pp=100*out["scalar_net"]/n, batched_pp=100*out["batched_net"]/n,
+                mean_iou_gap_drift=(out["batched_iou_net"]-out["scalar_iou_net"])/n,
+                difference_in_differences_pp=100*(out["batched_net"]-out["scalar_net"])/n,
+                mean_abs_photo_drift_pp=100*out["absolute_photo_drift_sum"]/n,
+                disagreement_bound_pp=100*sum(s["correct_mismatches"] for s in summaries.values())/n)
 
 
 def _contrasts(x):
@@ -75,8 +108,11 @@ def compare(rows, ref):
              "Wrong historical comparison size")
     prefix = [selected[k] for k in keys]
     recovery = {}
-    for c in v.CONDITIONS:
-        old, new = ref["conditions"][c], _summary(prefix, c)
+    summaries = {c: _summary(prefix, c) for c in v.CONDITIONS}
+    joint = _joint(prefix, summaries)
+    for c, new in [*summaries.items(), ("matched_minus_swapped", joint)]:
+        old = ref["conditions"][c] if c in v.CONDITIONS else ref["effects"][c]
+        v._check(set(old) == set(new), "Wrong historical counter support")
         changed = {k: value-old[k] for k, value in new.items()
                    if not math.isclose(value, old[k], abs_tol=1e-12, rel_tol=0)}
         recovery[c] = dict(checked=len(new), delta=changed)

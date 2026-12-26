@@ -28,6 +28,10 @@ def test_first_pair_only_and_equal_photo_weight():
         row["matched"] = deepcopy(row["swapped"])
     ref = dict(photos=32, recipients=64,
                conditions={c: r._summary(case[:64], c) for c in v.CONDITIONS})
+    joint = r._joint(case[:64], ref["conditions"])
+    assert joint["sign_reversal_photos"] == joint["changed_photos"] == 32
+    ref["effects"] = {"matched_minus_swapped": joint}
+    joint["changed_photos"] = 31
     ref["conditions"]["matched"]["tokens_mismatches"] -= 1
     prefix, result = r.compare(extra + case[::-1], ref)
     assert len(prefix) == 64 and result["prefix_pairs"]["interaction_pp"] == -200
@@ -35,6 +39,7 @@ def test_first_pair_only_and_equal_photo_weight():
     assert result["remainder"]["scalar_ms_pp"] == 100
     assert result["history"]["matched"]["delta"] == {"tokens_mismatches": 1}
     assert not result["history"]["swapped"]["delta"]
+    assert result["history"]["matched_minus_swapped"]["delta"] == {"changed_photos":1}
 
 
 def test_witness_detects_token_only_change_and_rejects_seal_drift(tmp_path):
@@ -77,6 +82,11 @@ def test_cohorts_and_first_edge():
     assert a["first_changed_edge"]["padding"] == 1
     assert a["edges"]["incremental"]["flips"] == 1
     assert f._group([])["step"] is None
+    control = dict(diff(),key_changed=0,key_first_layer=0,key_max_abs=0.)
+    cache = f._group([diff(),control])["cache"]["key"]
+    assert cache["unchanged"] == 1 and cache["first_layer"]["median"] == 2
+    with pytest.raises(v.Invalid):
+        f._group([dict(control,key_changed=4)])
     assert f._group([dict(diverged=0, step=0)])["edges"]["padding"]["max_abs"] is None
     for bad in ({"step":0}, {"first_logit_step":7}, {"scalar_margin":float("nan")},
                 {"attention_sdpa":"text"}, {"cached_mask_steps":2}, {"endpoint_max_abs":0}):

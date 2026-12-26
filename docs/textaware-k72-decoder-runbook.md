@@ -83,17 +83,20 @@ Also apply incremental caching before restoring the batch. Check masks and logit
 
 ```bash
 mkdir "$PUB/xprof"
+ACCEPTED=()
 for FIT in 42-C 43-C 42-D 43-D; do
   for MODE in scalar fixed; do
     KEY="$FIT-$MODE"
+    STATUS=0
     "${TPU[@]}" tools.run_refcoco_decoder_probes "${COMMON[@]}" --probe profile \
-      --fit "$FIT" --decoder "$MODE" --host-level 2 --output "$OUT/$KEY" >"$OUT/$KEY.log" 2>&1
-    STATUS=$?
+      --fit "$FIT" --decoder "$MODE" --host-level 2 --output "$OUT/$KEY" >"$OUT/$KEY.log" 2>&1 || STATUS=$?
+    if (( STATUS != 0 )); then echo "Profile failed for $KEY" >&2; exit "$STATUS"; fi
     "$CPU" -m tools.report_refcoco_decoder_profiles --root "$OUT/$KEY" --scores "$PUB/results.json" \
       --launcher-log "$OUT/$KEY.log" --exit-code "$STATUS" --output "$PUB/xprof/$KEY.json"
+    ACCEPTED+=("$PUB/xprof/$KEY.json")
   done
 done
-"$CPU" -m tools.report_refcoco_decoder_profiles --combine "$PUB"/xprof/*.json --output "$PUB/profiles.json"
+"$CPU" -m tools.report_refcoco_decoder_profiles --combine "${ACCEPTED[@]}" --output "$PUB/profiles.json"
 
 "${TPU[@]}" tools.run_refcoco_decoder_dependence "${COMMON[@]}" \
   --pathways "$PATHWAYS" --output "$OUT/donor"
@@ -102,7 +105,7 @@ done
 flock -u 9
 ```
 
-Use a new directory for every profile. If host tracing saturates, repeat both endpoints with the same lower host tracer level. Never infer timing from a capped or incomplete trace. Three warmups and five active steps per chip include generation only. A fixed call generates 24 slots for 128 rows, including post-stop work. Its per-row cost is amortized. Scalar generation covers one row and ends at the first stop or the cap.
+Use a new directory for every profile. Preserve excluded attempts separately. Before combining, inspect caps and timing status and choose eight verified paths explicitly, one per endpoint and fit. If host tracing saturates, repeat both endpoints with the same lower host tracer level. Never infer timing from a capped or incomplete trace. Three warmups and five active steps per chip include generation only. A fixed call generates 24 slots for 128 rows, including post-stop work. Its per-row cost is amortized. Scalar generation covers one row and ends at the first stop or the cap.
 
 For the donor control the recipient question and coordinates stay fixed. Replace the image pixels and visual prefix. Verify 64 matched recipients per D fit across launches and reconcile all available historical fixed pair means. A failed anchor check prevents reuse of the matched observations. Use 20,000 paired draws of 769 two-photo groups, separately adjusting the two scalar intervals. A donor effect alone cannot establish a benefit from choosing different sites on the same photo.
 

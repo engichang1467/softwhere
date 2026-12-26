@@ -64,7 +64,7 @@ def identity(root, scores):
             all(len({r[key] for r in capture["ranks"]}) == 4 for key in ("xplane_sha256", "trace_sha256")),
             "Duplicate traces or changed inputs")
     summary = dict(fit=fit, decoder=decoder, checkpoint=outer["checkpoints"][fit],
-                   host_level=outer["host_level"], capture_sha256=digest,
+                   host_level=outer["host_level"], capture_sha256=digest, replay_sha256=outer["replay"],
                    registration_sha256=fp(outer), input_sha256=fp(inputs),
                    selector_sha256=reg["selector_sha256"], recipients_per_step=width)
     return capture, summary
@@ -114,9 +114,13 @@ def summarize(root, scores, log, exit_code):
             not re.search(r"profiler teardown error|failed to start profiler|Traceback \(most recent call", text, re.I),
             "Missing clean profile completion")
     caps = re.findall(r"^.*(?:max(?:imum)?(?: number of)? events|event limit|too many trace events|"
-                      r"truncat(?:ed|ing) trace|dropped [1-9][0-9]* events|"
+                      r"truncat(?:ed|ing) trace|trace (?:was )?truncated|dropped [1-9][0-9,]* (?:trace )?events|"
                       r"(?:1,?000,?000|1000000) (?:trace )?events).*$", text, re.I | re.M)
-    out.update(log_sha256=sha256(log.read_bytes()).hexdigest(), event_cap_lines=len(caps), ranks=[])
+    associations = re.findall(r"^.*(?:failed to (?:associate|match)|could not associate|"
+                              r"no matching (?:cpu|host) (?:event|activity)|unmatched (?:cpu|host) events?).*$",
+                              text, re.I | re.M)
+    out.update(log_sha256=sha256(log.read_bytes()).hexdigest(), event_cap_lines=len(caps),
+               association_warning_lines=len(associations), ranks=[])
     for i, seals in enumerate(capture["ranks"]):
         folder = root/"capture"/f"rank-{i}"
         name, plane = figures._read(folder, "*.xplane.pb")
@@ -149,10 +153,14 @@ def pair(items):
     """Pair only captures with identical source checkpoints and companion hashes."""
     cells = {k: {} for k in TAGS}
     markers, planes = set(), set()
+    parents = {previous._digest(row["replay_sha256"]) for row in items}
+    require(len(parents) == 1, "Profile jobs use different primary replays")
     for row in items:
         fit, decoder = row["fit"], row["decoder"]
         require(fit in cells and decoder in ("scalar", "fixed") and decoder not in cells[fit],
                 "Unknown or duplicate profile")
+        require([r["rank"] for r in row["ranks"]] == list(range(4)),
+                "Require one ordered four-rank capture per profile")
         for r in row["ranks"]:
             require(r["xplane_sha256"] not in planes and r["trace_sha256"] not in markers, "Reused trace")
             planes.add(r["xplane_sha256"])
@@ -164,7 +172,7 @@ def pair(items):
                     ("checkpoint", "input_sha256", "selector_sha256", "host_level")),
                 "Unmatched capture pair")
     require(len(planes) == len(markers) == 32, "Incomplete profile set")
-    return dict(profiles=cells, captures=8, ranks=32, warmup=3, active=5,
+    return dict(profiles=cells, replay_sha256=parents.pop(), captures=8, ranks=32, warmup=3, active=5,
                 scope="Serial rank windows, prepared visual inputs, generation only. "
                       "Each fixed call emits 24 positions for 128 recipients including post-EOS work. "
                       "Scalar stops at EOS or 24. Per-recipient fixed cost is amortized.")

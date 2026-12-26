@@ -45,6 +45,10 @@ def identity(root, scores):
                     phase="decode", condition="matched", decoder=decoder, budget=72, world_size=4,
                     warmup=3, active=5, max_new_tokens=24, recipients_per_step=width,
                     prompt_width=None if width == 1 else 128)
+    annotations = outer.get("annotations_only", False)
+    require(type(annotations) is bool, "Invalid Kineto filter")
+    if annotations:
+        expected["annotations_only"] = True
     require(expected == reg and all(capture[k] == v for k, v in expected.items()) and
             capture["registration_sha256"] == fp(reg) and seal["checked_recipients_per_rank"] == width and
             capture["active_markers"] == 20 and len(capture["timing"]) == len(capture["ranks"]) == 4,
@@ -64,7 +68,8 @@ def identity(root, scores):
             all(len({r[key] for r in capture["ranks"]}) == 4 for key in ("xplane_sha256", "trace_sha256")),
             "Duplicate traces or changed inputs")
     summary = dict(fit=fit, decoder=decoder, checkpoint=outer["checkpoints"][fit],
-                   host_level=outer["host_level"], capture_sha256=digest, replay_sha256=outer["replay"],
+                   host_level=outer["host_level"], annotations_only=annotations,
+                   capture_sha256=digest, replay_sha256=outer["replay"],
                    registration_sha256=fp(outer), input_sha256=fp(inputs),
                    selector_sha256=reg["selector_sha256"], recipients_per_step=width)
     return capture, summary
@@ -119,6 +124,7 @@ def summarize(root, scores, log, exit_code):
                       r"truncat(?:ed|ing) trace|trace (?:was )?truncated|dropped [1-9][0-9,]* (?:trace )?events|"
                       r"(?:1,?000,?000|1000000) (?:trace )?events).*$", text, re.I | re.M)
     associations = re.findall(r"^.*(?:failed to (?:associate|match)|could not associate|"
+                              r"failed to recover relationship|not maintained address stability|"
                               r"no matching (?:cpu|host) (?:event|activity)|unmatched (?:cpu|host) events?).*$",
                               text, re.I | re.M)
     out.update(log_sha256=sha256(log.read_bytes()).hexdigest(), event_cap_lines=len(caps),
@@ -200,7 +206,7 @@ def pair(items):
     for cell in cells.values():
         require(set(cell) == {"scalar", "fixed"} and
                 all(cell["scalar"][k] == cell["fixed"][k] for k in
-                    ("checkpoint", "input_sha256", "selector_sha256", "host_level")),
+                    ("checkpoint", "input_sha256", "selector_sha256", "host_level", "annotations_only")),
                 "Unmatched capture pair")
     require(len(planes) == len(markers) == 32, "Incomplete profile set")
     return dict(profiles=cells, replay_sha256=parents.pop(), captures=8, ranks=32, warmup=3, active=5,

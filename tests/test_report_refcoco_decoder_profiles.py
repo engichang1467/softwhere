@@ -12,7 +12,7 @@ def write(path, data):
     return p.previous._sha(path.read_bytes())
 
 
-def receipt(root, decoder="scalar"):
+def receipt(root, decoder="scalar", annotations_only=False):
     fp = p.previous._fingerprint
     single = decoder == "scalar"
     n = 1 if single else 128
@@ -22,6 +22,8 @@ def receipt(root, decoder="scalar"):
                recipients_per_step=n, prompt_width=None if single else 128)
     outer = dict(probe="profile", replay="a"*64, checkpoints={"42-C": "b"*64}, host_level=2,
                  fits=["42-C"], decoder=decoder, schema="decoder-probes-v1")
+    if annotations_only:
+        outer["annotations_only"] = reg["annotations_only"] = True
     write(root/"registration.json", outer)
     write(folder/"registration.json", reg)
     inputs, ranks, timings = [], [], []
@@ -43,9 +45,11 @@ def receipt(root, decoder="scalar"):
 
 
 @pytest.mark.parametrize("decoder", ["scalar", "fixed"])
-def test_identity(tmp_path, decoder):
-    scores = receipt(tmp_path, decoder)
+@pytest.mark.parametrize("annotations_only", [False, True])
+def test_identity(tmp_path, decoder, annotations_only):
+    scores = receipt(tmp_path, decoder, annotations_only)
     _, info = p.identity(tmp_path, scores)
+    assert info["annotations_only"] is annotations_only
     assert info["fit"] == "42-C" and info["decoder"] == decoder
     assert str(tmp_path) not in json.dumps(info)
 
@@ -116,11 +120,16 @@ def test_pair_and_digests():
                                   events=600, marker_start_ps=[j*10**9 for j in range(5)]))
                  for i in range(4)]
         return dict(fit=fit, decoder=decoder, checkpoint=fit, host_level=0, selector_sha256=fit,
+                    annotations_only=False,
                     input_sha256=fit, replay_sha256="5"*64, ranks=ranks, event_cap_lines=0,
                     recipients_per_step=width, median_marker_ms=1., marker_range_ms=[1., 1.],
                     amortized_ms_per_recipient=1./width)
     items = [make(fit, dec) for fit in p.TAGS for dec in ("scalar", "fixed")]
     assert p.pair(items)["ranks"] == 32
+    items[0]["annotations_only"] = True
+    with pytest.raises(ValueError, match="Unmatched capture"):
+        p.pair(items)
+    items[0]["annotations_only"] = False
     for broken in ("event_cap_lines", "recipients_per_step", "timing_status", "timing",
                    "tpu_event_union_ps", "marker_duration_ps", "marker_start_ps",
                    "events", "amortized_ms_per_recipient"):

@@ -31,11 +31,13 @@ def parse(argv=None):
     parser.add_argument("--fit", choices=primary.TAGS)
     parser.add_argument("--decoder", choices=primary.ENDPOINTS)
     parser.add_argument("--registration-sha256", required=True)
+    parser.add_argument("--annotations-only", action="store_true",
+                        help="Record Kineto CPU annotations and all TPU events, omitting CPU operators")
     parser.set_defaults(resume=False, smoke=False)
     args = parser.parse_args(argv)
     if args.probe == "profile" and (not args.fit or not args.decoder):
         parser.error("Profile exactly one fit and decoder per process group")
-    if args.probe == "trace" and (args.decoder or args.host_level != 2):
+    if args.probe == "trace" and (args.decoder or args.host_level != 2 or args.annotations_only):
         parser.error("A diagnostic trace requires both endpoints")
     return args
 
@@ -169,6 +171,7 @@ def run(args, driver, ctx):
             reg = dict(schema="decoder-probes-v1", replay=seal, fits=tags,
                        checkpoints={t: job["checkpoints"][t] for t in tags},
                        probe=args.probe, decoder=args.decoder, host_level=args.host_level,
+                       annotations_only=args.annotations_only,
                        code=[driver.digest(Path(f)) for f in (__file__, probe.__file__)])
         driver._consensus([reg, str(output.resolve())], ctx)
         with driver._workspace(args, ctx, reg):
@@ -197,7 +200,8 @@ def run(args, driver, ctx):
                     expected = [r["matched"][args.decoder]["tokens"] for r in rows[:count]]
                     profile = probe.profile(model, processor, entries, decoder=args.decoder,
                                             output=output/"capture", ctx=ctx, driver=driver,
-                                            expected=expected, host_level=args.host_level)
+                                            expected=expected, host_level=args.host_level,
+                                            annotations_only=args.annotations_only)
                 with driver._together(device, "probe release"):
                     del entries, read, model, processor
                     gc.collect()

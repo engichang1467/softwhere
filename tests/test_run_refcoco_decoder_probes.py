@@ -22,7 +22,9 @@ def test_nonoverlap(tmp_path):
 
 
 @pytest.mark.parametrize("flags,valid", [
-    (["--probe", "trace"], True), (["--probe", "trace", "--fit", "42-D"], True),
+    (["--probe", "trace"], True),
+    (["--probe", "trace", "--annotations-only"], False),
+    (["--probe", "profile", "--decoder", "scalar", "--fit", "42-D", "--annotations-only"], True), (["--probe", "trace", "--fit", "42-D"], True),
     (["--probe", "trace", "--decoder", "scalar"], False),
     (["--probe", "profile"], False),
     (["--probe", "profile", "--decoder", "fixed", "--fit", "43-C"], True),

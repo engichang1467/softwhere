@@ -130,7 +130,8 @@ def _validate(model, prompt, results, decoder, expected=None):
 
 
 @torch.inference_mode()
-def _capture(model, processor, entries, decoder, folder, ctx, driver, label, expected, host_level):
+def _capture(model, processor, entries, decoder, folder, ctx, driver, label, expected, host_level,
+             annotations_only):
     step, digest = _stage(model, processor, entries, decoder)
     results = []
 
@@ -144,7 +145,7 @@ def _capture(model, processor, entries, decoder, folder, ctx, driver, label, exp
     name = f"{label}_r{ctx.rank}"
     with driver.XProfCapture(ctx.device, name, _WARM + _ACTIVE, enabled=True,
                              start_step=_WARM, active_steps=_ACTIVE, profile_dir=folder,
-                             tpu_host_tracer_level=host_level) as trace:
+                             tpu_host_tracer_level=host_level, tpu_annotations_only=annotations_only) as trace:
         for i in range(_WARM, _WARM + _ACTIVE):
             with trace.step_context(i, label=name):
                 generate()
@@ -153,7 +154,8 @@ def _capture(model, processor, entries, decoder, folder, ctx, driver, label, exp
     driver._write(folder / "input.json", dict(rank=ctx.rank, sha256=digest))
 
 
-def profile(model, processor, entries, *, decoder, output, ctx, driver, expected=None, host_level=2):
+def profile(model, processor, entries, *, decoder, output, ctx, driver, expected=None, host_level=2,
+            annotations_only=False):
     """Return the verified capture on rank zero and None on peers. Never resume."""
     if not ctx.enabled or ctx.backend != "tpu_dist" or ctx.device.type != "tpu":
         raise ValueError("Expected a distributed TPU capture")
@@ -163,6 +165,8 @@ def profile(model, processor, entries, *, decoder, output, ctx, driver, expected
                 or output.exists() or output.is_symlink()):
             raise ValueError("Expected four local ranks and a fresh dedicated profile path")
         reg = _registration(model, entries, decoder)
+        if annotations_only:
+            reg["annotations_only"] = True
         identity = [reg, str(output.resolve()), host_level]
         driver.synchronize(ctx.device)
     driver._consensus(identity, ctx)
@@ -174,7 +178,8 @@ def profile(model, processor, entries, *, decoder, output, ctx, driver, expected
         for rank in range(4):
             with driver.owner_turn(turns, rank, ctx.rank, key, timeout=86400) as owner:
                 if owner:
-                    _capture(model, processor, entries, decoder, output / f"rank-{rank}", ctx, driver, label, expected, host_level)
+                    _capture(model, processor, entries, decoder, output / f"rank-{rank}", ctx, driver,
+                             label, expected, host_level, annotations_only)
         with driver._together(ctx.device, "decoder profile readback"):
             if ctx.is_main:
                 if driver._read(output / "registration.json") != reg:

@@ -95,6 +95,8 @@ Report eligible-logit changes and local winner changes in the two witness groups
 
 ## Isolated profiling and gated visual controls
 
+The initial host-level-2 scalar attempt hit TPU trace truncation on every chip. At level 0 the scalar retry had no native cap warning, but the combined Kineto traces still exceeded one million events per rank. Exclude these attempts from timing. The matched replays below keep the same three warmups and five measured generations per rank. The [PyTorch activity filter](https://docs.pytorch.org/docs/2.15/profiler.html) retains CPU step annotations and TPU activity while omitting individual CPU operators at collection time. It cannot attribute time to those host operators. All original event, digest, marker and output checks still apply. Record any event-association warnings and unavailable memory counters separately.
+
 ```bash
 mkdir "$PUB/xprof"
 CANDIDATES=()
@@ -103,7 +105,7 @@ for FIT in 42-C 43-C 42-D 43-D; do
     KEY="$FIT-$MODE"
     STATUS=0
     "${TPU[@]}" tools.run_refcoco_decoder_probes "${COMMON[@]}" --probe profile \
-      --fit "$FIT" --decoder "$MODE" --host-level 2 --output "$OUT/$KEY" >"$OUT/$KEY.log" 2>&1 || STATUS=$?
+      --fit "$FIT" --decoder "$MODE" --host-level 0 --annotations-only --output "$OUT/$KEY" >"$OUT/$KEY.log" 2>&1 || STATUS=$?
     if (( STATUS != 0 )); then echo "Profile failed for $KEY" >&2; exit "$STATUS"; fi
     "$CPU" -m tools.report_refcoco_decoder_profiles --root "$OUT/$KEY" --scores "$PUB/results.json" \
       --launcher-log "$OUT/$KEY.log" --exit-code "$STATUS" --output "$PUB/xprof/$KEY.json"

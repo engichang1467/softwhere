@@ -68,10 +68,13 @@ def root():
 def cpu(monkeypatch):
     # Use the real owner_turn, workspace, JSON receipts, Kineto validation and seal.
     active = []
+    filters = []
 
     class Capture(nullcontext):
-        def __init__(self, device, name, steps, *, enabled, start_step, active_steps, profile_dir, tpu_host_tracer_level):
+        def __init__(self, device, name, steps, *, enabled, start_step, active_steps, profile_dir, tpu_host_tracer_level,
+                     tpu_annotations_only):
             assert tpu_host_tracer_level == 2
+            filters.append(tpu_annotations_only)
             super().__init__(self)
             assert enabled and (steps, start_step, active_steps) == (8, 3, 5)
             assert not active
@@ -112,9 +115,10 @@ def cpu(monkeypatch):
     monkeypatch.setattr(driver, "amp_autocast", lambda device: nullcontext())
     monkeypatch.setattr(driver, "synchronize", lambda device: None)
     monkeypatch.setattr(driver, "XProfCapture", Capture)
+    return filters
 
 
-def run_ranks(output, decoder, samples, monkeypatch):
+def run_ranks(output, decoder, samples, monkeypatch, annotations_only=False):
     fence = Barrier(4, timeout=15)
     identities = []
 
@@ -129,7 +133,8 @@ def run_ranks(output, decoder, samples, monkeypatch):
     monkeypatch.setattr(driver, "_consensus", lambda identity, ctx: identities.append(identity))
 
     def run(rank):
-        return probe.profile(*samples[rank], decoder=decoder, output=output, ctx=ctx(rank), driver=driver)
+        return probe.profile(*samples[rank], decoder=decoder, output=output, ctx=ctx(rank), driver=driver,
+                             annotations_only=annotations_only)
 
     with ThreadPoolExecutor(4) as pool:
         result, *peers = pool.map(run, range(4))
@@ -138,15 +143,18 @@ def run_ranks(output, decoder, samples, monkeypatch):
 
 
 @pytest.mark.parametrize("arm", ["C", "D"])
-def test_isolated_sessions(cpu, root, monkeypatch, arm):
+@pytest.mark.parametrize("filtered", [False, True])
+def test_isolated_sessions(cpu, root, monkeypatch, arm, filtered):
     samples = [batch(arm) for _ in range(4)]
     hashes = []
     for decoder, n in (("scalar", 1), ("fixed", 128)):
         output = root / decoder
-        report = run_ranks(output, decoder, samples, monkeypatch)
+        report = run_ranks(output, decoder, samples, monkeypatch, filtered)
+        assert cpu[-4:] == [filtered]*4
         assert report == json.loads((output/"capture.json").read_text())
         assert report["active_markers"] == 20 and report["recipients_per_step"] == n
         assert report["decoder"] == decoder and report["arm"] == arm
+        assert report.get("annotations_only", False) is filtered
         assert "private" not in json.dumps(report)
         assert len(report["ranks"]) == len(report["timing"]) == 4
         hashes.append(report["input_sha256"])
@@ -283,3 +291,10 @@ def test_explicit_host_trace_level(level):
 def test_invalid_host_trace_level(level):
     with pytest.raises(ValueError):
         driver.XProfCapture("cpu", "probe", 8, enabled=False, tpu_host_tracer_level=level)
+
+
+def test_annotation_setting_is_opt_in_and_typed():
+    default = driver.XProfCapture("cpu", "test", 8, enabled=False)
+    assert default.tpu_annotations_only is False
+    with pytest.raises(ValueError, match="boolean"):
+        driver.XProfCapture("cpu", "test", 8, enabled=False, tpu_annotations_only="yes")

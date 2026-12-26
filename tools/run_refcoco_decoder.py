@@ -215,8 +215,9 @@ def run(args, driver, ctx):
                             model.config.softwhere_topk_patches == model.num_media_tokens == 72 and
                             model.config.selection_mode == "question_aware", "Unexpected checkpoint")
                     if ctx.is_main:
-                        require(driver.digest(specs[tag][1]) == reg["checkpoints"][tag],
-                                "Changed checkpoint during restore")
+                        require(driver.digest(specs[tag][1]) == reg["checkpoints"][tag] and
+                                driver.digest(args.lookwhere_checkpoint) == reg["teacher"],
+                                "Changed checkpoint or teacher during restore")
                     folder = args.output / tag / f"rank-{rank}"
                     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
                     for directory in (folder.parent, folder):

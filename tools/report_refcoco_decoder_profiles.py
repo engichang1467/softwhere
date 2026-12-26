@@ -111,6 +111,32 @@ def _counters(memory, overview, payload):
     return out
 
 
+def _check_filter(raw):
+    # Check what Kineto actually retained instead of trusting the requested flag.
+    events = json.loads(raw)["traceEvents"]
+    require(not any(e.get("cat") == "cpu_op" for e in events), "Kineto retained CPU operators")
+    return sum(e.get("cat") == "user_annotation" for e in events)
+
+
+def _monitor(root, wall, polls):
+    """Return whole-launch display samples, never an inferred allocator peak."""
+    from tools import report_refcoco_decoder_telemetry as telemetry
+
+    receipt, digest = previous._read(wall)
+    start, stop = telemetry._time(receipt["started"]), telemetry._time(receipt["ended"])
+    require(receipt["exit"] == 0 and 0 < receipt["seconds"] and
+            abs(stop - start - receipt["seconds"]) < 3 and
+            start <= (root/"registration.json").stat().st_mtime <= (root/"complete.json").stat().st_mtime <= stop,
+            "Wrong profile wall clock")
+    require(re.fullmatch("[a-f0-9]{40}", receipt["source"]), "Invalid launch source")
+    with polls.open("rb") as f:
+        samples = telemetry._samples(f, start, stop)
+    stats = telemetry._series(samples, 0, stop-start)
+    return dict(source=receipt["source"], wall_sha256=digest, seconds=receipt["seconds"],
+                hbm_pct=[[round(t, 6)] + [r[0] for r in ranks] for t, ranks in samples],
+                **stats)
+
+
 def summarize(root, scores, log, exit_code):
     require(type(exit_code) is int and exit_code == 0, "Exclude failed launcher")
     capture, out = identity(root, scores)
@@ -141,6 +167,9 @@ def summarize(root, scores, log, exit_code):
         require(sha256(trace).hexdigest() == seals["trace_sha256"], "Changed Kineto")
         row.update(rank=i, xplane_sha256=seals["xplane_sha256"], trace_sha256=seals["trace_sha256"],
                    timing=None, timing_status="host_event_cap" if caps else "verified")
+        if out["annotations_only"]:
+            row["user_annotations"] = _check_filter(trace)
+            require(row["user_annotations"] >= 5, "Missing generation annotations")
         if not caps:
             try:
                 row["timing"] = previous._timing(trace, out["fit"], i, capture["timing"][i])
@@ -209,6 +238,12 @@ def pair(items):
                     ("checkpoint", "input_sha256", "selector_sha256", "host_level", "annotations_only")),
                 "Unmatched capture pair")
     require(len(planes) == len(markers) == 32, "Incomplete profile set")
+    require(len({(x["host_level"], x["annotations_only"]) for x in items}) == 1,
+            "Mixed tracing settings across fits")
+    if any("monitor" in x for x in items):
+        require(all("monitor" in x for x in items) and
+                len({x["monitor"]["source"] for x in items}) == 1 and
+                len({x["monitor"]["wall_sha256"] for x in items}) == 8, "Mixed display evidence")
     return dict(profiles=cells, replay_sha256=parents.pop(), captures=8, ranks=32, warmup=3, active=5,
                 scope="Serial rank windows, prepared visual inputs, generation only. "
                       "Each fixed call emits 24 positions for 128 recipients including post-EOS work. "
@@ -222,14 +257,20 @@ def main(argv=None):
     p.add_argument("--launcher-log", type=Path)
     p.add_argument("--exit-code", type=int)
     p.add_argument("--combine", nargs=8, type=Path)
+    p.add_argument("--wall", type=Path)
+    p.add_argument("--polls", type=Path)
     p.add_argument("--output", type=Path, required=True)
     args = p.parse_args(argv)
+    if bool(args.wall) != bool(args.polls) or (args.combine and args.wall):
+        p.error("Supply both wall receipt and polls only for individual launches")
     if args.combine:
         result = pair([previous._read(path)[0] for path in args.combine])
     else:
         if any(v is None for v in (args.root, args.scores, args.launcher_log, args.exit_code)):
             p.error("Supply a single checked launch or combine eight summaries")
         result = summarize(args.root, previous._read(args.scores)[0], args.launcher_log, args.exit_code)
+        if args.wall:
+            result["monitor"] = _monitor(args.root, args.wall, args.polls)
     blob = (json.dumps(result, indent=2, sort_keys=True, allow_nan=False)+"\n").encode()
     with args.output.open("xb") as stream:
         stream.write(blob)

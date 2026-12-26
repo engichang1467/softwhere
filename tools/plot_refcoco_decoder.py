@@ -564,11 +564,20 @@ def _profiles(data):
     f.text(.618,.151,"Whiskers span the four per-chip medians.",color=QUIET,size=10.1)
     yield "14-cost", f
 
-    f = page("HBM during the isolated generation calls",
-             "Columns use independent elapsed times. Rows show the same checkpoint on four chips in successive capture windows.",
-             "XProf allocator snapshots sorted by integer picoseconds within each capture. Peaks come from allocator summaries.\n"
-             "Each axis begins at the first reported allocation. Traces are aligned by relative time only. Missing counters stay blank.",
-             "15    /    Memory by chip")
+    sampled = all("monitor" in obs and all(row["memory"] is None for row in obs["ranks"])
+                  for _, _, obs in records)
+    if sampled:
+        f = page("Sampled HBM occupancy during each profile launch",
+                 "Each chart includes startup, warmup, four serial chip windows and teardown. Values are percentages of chip capacity.",
+                 "XProf allocator snapshots were unavailable. These tpu-top readings can miss short peaks and include idle time.\n"
+                 "The labeled maximum is the highest sampled percentage across four chips during the entire launch.",
+                 "15    /    HBM display samples")
+    else:
+        f = page("HBM during the isolated generation calls",
+                 "Columns use independent elapsed times. Rows show the same checkpoint on four chips in successive capture windows.",
+                 "XProf allocator snapshots sorted by integer picoseconds within each capture. Peaks come from allocator summaries.\n"
+                 "Each axis begins at the first reported allocation. Traces are aligned by relative time only. Missing counters stay blank.",
+                 "15    /    Memory by chip")
     colors = [BLUE,TEAL,AMBER,PLUM]
     for j,(t,d,obs) in enumerate(records):
         x0=.123+.446*(j%2)
@@ -583,7 +592,20 @@ def _profiles(data):
             if np.any(np.diff(pts[:,0])<0):
                 raise ValueError("Unsorted memory snapshot")
             ax.plot(pts[:,0]/1e12, pts[:,1]/2**30, lw=1.05, color=colors[row["rank"]], alpha=.84)
-        if peaks:
+        if sampled:
+            series = np.asarray(obs["monitor"]["hbm_pct"], dtype=float)
+            if (series.shape != (obs["monitor"]["polls"], 5) or len(series) < 2 or not np.isfinite(series).all()
+                    or np.any(np.diff(series[:, 0]) <= 0) or series[0, 0] < 0
+                    or series[-1, 0] > obs["monitor"]["seconds"]+3
+                    or np.any((series[:, 1:] < 0) | (series[:, 1:] > 100))):
+                raise ValueError("Invalid chart samples")
+            for idx, line in enumerate(colors):
+                ax.plot(series[:, 0], series[:, idx+1], lw=1.1, color=line, alpha=.82)
+            ax.set_ylim(0,100)
+            ax.set_yticks([0,50,100], ["0%", "50%", "100%"])
+            ax.text(.982,.76, f"Observed max {series[:, 1:].max():.1f}%", transform=ax.transAxes, ha="right",
+                    fontsize=9.5, color=INK, bbox=dict(facecolor="white", edgecolor="none", alpha=.86, pad=1.2))
+        elif peaks:
             ax.set_ylim(0, max(peaks)*1.22)
             ax.text(.982,.77, f"Peak {max(peaks):.2f} GiB · {len(peaks)}/4",transform=ax.transAxes,ha="right",
                     fontsize=9.5,color=INK, bbox=dict(facecolor="white",edgecolor="none",alpha=.82,pad=1.2))
@@ -596,12 +618,12 @@ def _profiles(data):
         if not j%2:
             ax.set_ylabel(tag(t),weight="bold",size=10)
         if j>=6:
-            ax.set_xlabel("Seconds since first sample",size=9.2)
+            ax.set_xlabel("Seconds since launch" if sampled else "Seconds since first sample",size=9.2)
         ax.spines[["right","top"]].set_visible(False)
         ax.tick_params(length=0, labelcolor=QUIET, labelsize=8.5)
     handles = [Line2D([],[],lw=2,color=c,label=f"TPU {i}") for i,c in enumerate(colors)]
     f.legend(handles=handles,ncol=4,loc="center",bbox_to_anchor=(.52,.106),frameon=False,fontsize=9.2)
-    yield "15-allocator", f
+    yield "15-occupancy" if sampled else "15-allocator", f
 
     f = page("Compute and bandwidth in the captured programs",
              "Each point on the left is an XProf Program total for one chip, including infeed and outfeed.",

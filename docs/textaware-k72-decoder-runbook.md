@@ -114,6 +114,8 @@ for FIT in 42-C 43-C 42-D 43-D; do
 done
 ```
 
+For a monitored launch, also pass `--wall "$WALL"` and `--polls "$POLLS"` to the single-capture reporter above. Use the same wall receipt fields and poll format as the replay telemetry below, with one UTC timing receipt per fresh invocation. Its interval must enclose the capture registration and completion file modification times. Pass these options for all eight jobs or none. Retain the files' original timestamps when backing them up. When all allocator snapshots are missing, the HBM figure can instead show sampled occupancy during the entire launches, including startup and waiting. It cannot identify brief allocation peaks.
+
 Inspect the eight candidate summaries for caps, warnings, timing status and device coverage. Preserve rejected attempts. Replace both paths in a pair if a matched lower tracing level was needed. Run the following in the same shell after reviewing the selected files. The combiner requires five verified intervals with device activity on each of 32 rank traces.
 
 ```bash

@@ -107,3 +107,21 @@ def test_geometry_witness_groups_and_masked_denominator():
     data[p.TAGS[0]]["exploratory"]["geometry"]["repeat"]["flips"] = 2
     with pytest.raises(ValueError, match="Inconsistent geometry counts"):
         p._geometry_rows(data)
+
+
+def test_launch_display_fallback_cannot_be_mistaken_for_allocator():
+    data = profiles()
+    for cell in data["profiles"].values():
+        for obs in cell.values():
+            obs["monitor"] = dict(polls=2, seconds=4, hbm_pct=[[1, 4, 6, 9, 8], [3, 11, 12, 13, 14]])
+    figs = list(p._profiles(data))
+    name, fig = figs[1]
+    assert name == "15-occupancy" and len(fig.axes) == 8
+    assert all(len(ax.lines) == 4 for ax in fig.axes)
+    assert "14.0%" in fig.axes[0].texts[0].get_text()
+    assert "unavailable" in fig.texts[4].get_text()
+    plt.close("all")
+    data["profiles"]["42-C"]["scalar"]["monitor"]["hbm_pct"][1][0] = 0
+    with pytest.raises(ValueError, match="Invalid chart samples"):
+        list(p._profiles(data))
+    plt.close("all")

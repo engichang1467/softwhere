@@ -129,7 +129,10 @@ def test_pair_and_digests():
     items[0]["annotations_only"] = True
     with pytest.raises(ValueError, match="Unmatched capture"):
         p.pair(items)
-    items[0]["annotations_only"] = False
+    items[1]["annotations_only"] = True
+    with pytest.raises(ValueError, match="Mixed tracing settings"):
+        p.pair(items)
+    items[0]["annotations_only"] = items[1]["annotations_only"] = False
     for broken in ("event_cap_lines", "recipients_per_step", "timing_status", "timing",
                    "tpu_event_union_ps", "marker_duration_ps", "marker_start_ps",
                    "events", "amortized_ms_per_recipient"):
@@ -172,3 +175,35 @@ def test_memory_timeline_reordered_in_picoseconds():
     counters = p._counters({"memoryProfilePerAllocator":{"0":alloc}}, None, None)
     assert counters["points_ps_bytes"] == [[0,100],[1,21]]
     assert counters["memory_status"] == "verified" and counters["roofline"] is None
+
+
+def test_effective_kineto_filter():
+    raw = {"traceEvents": [{"cat":"user_annotation"}]*5}
+    assert p._check_filter(json.dumps(raw)) == 5
+    raw["traceEvents"].append({"cat":"cpu_op"})
+    with pytest.raises(ValueError, match="CPU operators"):
+        p._check_filter(json.dumps(raw))
+
+
+def test_monitor_is_scoped_to_launch(tmp_path):
+    from datetime import datetime, timezone
+    import os
+
+    def stamp(i):
+        return datetime.fromtimestamp(i, timezone.utc).isoformat()
+
+    for name in ("registration.json", "complete.json"):
+        obj = tmp_path/name
+        write(obj, {})
+        os.utime(obj, (101, 101))
+    wall = tmp_path/"wall"
+    receipt = dict(started=stamp(100), ended=stamp(105), seconds=5, exit=0, source="a"*40)
+    write(wall, receipt)
+    polls = tmp_path/"meter"
+    polls.write_text("".join(json.dumps(dict(time_utc=stamp(i), hbm_mxu_duty_pct={
+        str(j): [j, 0, i-90] for j in range(4)}))+"\n" for i in range(98,107)))
+    data = p._monitor(tmp_path, wall, polls)
+    assert data["polls"] == 6 and data["hbm_pct"][-1] == [5., 0, 1, 2, 3]
+    write(wall, dict(receipt, started=stamp(102), seconds=3))
+    with pytest.raises(ValueError, match="profile wall clock"):
+        p._monitor(tmp_path, wall, polls)

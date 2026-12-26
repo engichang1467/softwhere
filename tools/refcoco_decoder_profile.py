@@ -95,7 +95,7 @@ def _stage(model, processor, entries, decoder):
     return step, digest.hexdigest()
 
 
-def _validate(model, prompt, results, decoder):
+def _validate(model, prompt, results, decoder, expected=None):
     """Check all eight repetitions after stopping the profiler. Export no IDs."""
     vocab = model.get_input_embeddings().weight.size(0)
     stops, suppressed = fixed._generation(model, vocab)
@@ -120,10 +120,17 @@ def _validate(model, prompt, results, decoder):
         if baseline is not None and not torch.equal(ids, baseline):
             raise ValueError("Unstable repeated generation")
         baseline = ids
+    if expected is not None:
+        if baseline is None or len(baseline) != len(expected):
+            raise ValueError("Incomplete replay comparison")
+        for sequence, tokens in zip(baseline.tolist(), expected, strict=True):
+            end = next((i for i, tok in enumerate(sequence, 1) if tok in stops), len(sequence))
+            if sequence[:end] != tokens:
+                raise ValueError("Profile output differs from the sealed replay")
 
 
 @torch.inference_mode()
-def _capture(model, processor, entries, decoder, folder, ctx, driver, label):
+def _capture(model, processor, entries, decoder, folder, ctx, driver, label, expected):
     step, digest = _stage(model, processor, entries, decoder)
     results = []
 
@@ -141,11 +148,11 @@ def _capture(model, processor, entries, decoder, folder, ctx, driver, label):
             with trace.step_context(i, label=name):
                 generate()
     driver.synchronize(ctx.device)
-    _validate(model, entries[0]["cpu"]["input_ids"], results, decoder)
+    _validate(model, entries[0]["cpu"]["input_ids"], results, decoder, expected)
     driver._write(folder / "input.json", dict(rank=ctx.rank, sha256=digest))
 
 
-def profile(model, processor, entries, *, decoder, output, ctx, driver):
+def profile(model, processor, entries, *, decoder, output, ctx, driver, expected=None):
     """Return the verified capture on rank zero and None on peers. Never resume."""
     if not ctx.enabled or ctx.backend != "tpu_dist" or ctx.device.type != "tpu":
         raise ValueError("Expected a distributed TPU capture")
@@ -166,7 +173,7 @@ def profile(model, processor, entries, *, decoder, output, ctx, driver):
         for rank in range(4):
             with driver.owner_turn(turns, rank, ctx.rank, key, timeout=86400) as owner:
                 if owner:
-                    _capture(model, processor, entries, decoder, output / f"rank-{rank}", ctx, driver, label)
+                    _capture(model, processor, entries, decoder, output / f"rank-{rank}", ctx, driver, label, expected)
         with driver._together(ctx.device, "decoder profile readback"):
             if ctx.is_main:
                 if driver._read(output / "registration.json") != reg:

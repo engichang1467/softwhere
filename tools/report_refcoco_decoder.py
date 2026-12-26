@@ -89,7 +89,7 @@ def summarize(rows, photo_count):
         outcomes=aux, conditions=by_condition,
         effect_reversals_within_photo=int((a*b < 0).sum()),
         effect_changed_within_photo=int((a != b).sum()),
-        effect_to_or_from_zero=int(((a == 0) != (b == 0)).sum()))
+        effect_to_or_from_zero_within_photo=int(((a == 0) != (b == 0)).sum()))
 
 
 def _rows(root, tag, job, seal):

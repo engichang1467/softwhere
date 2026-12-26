@@ -102,3 +102,14 @@ def test_signed_cancellation():
     assert fit["effect_to_or_from_zero"] and not fit["sign_reversal"]
     with pytest.raises(ValueError, match="Photo average"):
         report._exact_effects(fit, dict(scalar_ms=-1., fixed_ms=1.))
+
+
+def test_overall_and_within_photo_change_have_separate_keys():
+    rows = [row(0, 0, j, [True, True, False, True]) for j in range(2)]
+    _, extra = report.summarize(rows, 1)
+    fit = {"scalar_ms": dict(estimate=0.), "fixed_ms": dict(estimate=-100.)}
+    report._exact_effects(fit, dict(scalar_ms=0., fixed_ms=-100.))
+    fit.update(extra)
+    assert fit["effect_to_or_from_zero"] is True
+    assert type(fit["effect_to_or_from_zero_within_photo"]) is int
+    assert fit["effect_to_or_from_zero_within_photo"] == 1

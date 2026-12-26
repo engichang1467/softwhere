@@ -251,3 +251,21 @@ def test_real_fixed_cache_generation_only(monkeypatch):
         tokens, finite = step()
     assert shapes == [(128, 199, 8)] + [(128, 1, 8)]*23
     assert finite.item() and tokens.shape == (128, 24) and model._media_state is None
+
+
+@pytest.mark.parametrize("decoder", ["scalar", "fixed"])
+def test_measured_prediction_must_replay_through_first_end_token(decoder):
+    model, _, entries = batch()
+    prompt = entries[0]["cpu"]["input_ids"]
+    if decoder == "scalar":
+        rows = [(torch.tensor([[3, 6, 7, 4, 2]]), None)]
+        expected = [[4, 2]]
+    else:
+        rows = [(torch.tensor([[4, 2] + [5]*22]*128), torch.tensor(True))]
+        expected = [[4, 2] for _ in range(128)]
+    probe._validate(model, prompt, rows, decoder, expected)
+    with pytest.raises(ValueError, match="Incomplete"):
+        probe._validate(model, prompt, rows, decoder, expected[:-1])
+    expected[-1][0] = 5
+    with pytest.raises(ValueError, match="sealed replay"):
+        probe._validate(model, prompt, rows, decoder, expected)

@@ -1,6 +1,6 @@
 # Test leakage through preview pixels and selected patch IDs
 
-[Issue #78](https://github.com/engichang1467/softwhere/issues/78) · [Study decisions](undefined) · [Decoder reference](https://github.com/engichang1467/softwhere/pull/72#issuecomment-8110354426)
+[Issue #78](https://github.com/engichang1467/softwhere/issues/78) · [Study decisions](https://github.com/engichang1467/softwhere/issues/73#issuecomment-8111330163) · [Decoder reference](https://github.com/engichang1467/softwhere/pull/72#issuecomment-8110354426)
 
 Check whether apparently hidden detail reaches the reader through preprocessing, selected positions or metadata. This synthetic study has no fitted model and makes no claim about natural-image accuracy.
 
@@ -37,3 +37,9 @@ The CLI rejects a reused output directory. It writes a private fixture manifest,
 Three geometries for each object count exercise square and padded images. Each policy sees 24 two-object requests and 192 four-object requests. The six deliberate faults probe visibility in the preview, a patch boundary, padding, normalization, selection IDs and the prefix.
 
 The input capture exercises the production selector resize and extractor gather. Its lossless patch projection, preview-derived prefix and red-channel decoder are synthetic. Identical twin observations on misses and readable bits on hits establish the finite information bound in this setup. They do not validate a learned reader, transfer to photographs or measure accelerator latency.
+
+## Reading the result
+
+The two-object and four-object ceilings are 75% and 62.5% respectively for the blind policy. Chance on a miss is exactly 50% because the fixture contains every assignment and its opposite. The synthetic request-aware oracle is a readability control. Its score cannot be interpreted as the accuracy of a trained TextAware reader.
+
+See the [blinded inventory](https://github.com/engichang1467/softwhere/issues/73#issuecomment-8111695046) for the independent real-image eligibility decision. No result of this fixture unlocks selector training.

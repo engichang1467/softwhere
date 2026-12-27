@@ -1,0 +1,53 @@
+{
+  "study": "TextAware hidden detail — controlled CPU fixtures",
+  "revision": "66ba01c759f2943ba1880dcdecf51f02779d1ac2",
+  "seed": 42,
+  "templates": 6,
+  "grid": 37,
+  "budget": 72,
+  "common": 71,
+  "free": 1,
+  "primary_twin_comparisons": 216,
+  "all_rows": 272,
+  "checks": {
+    "preview": 216,
+    "prefix": 216,
+    "ordered_layout": 216,
+    "outside_pixels": 216,
+    "padding": 144,
+    "miss_inputs_equal": 78,
+    "hit_inputs_changed": 138
+  },
+  "cases": [
+    {
+      "objects": 2,
+      "requests": 24,
+      "blind_hits": 12,
+      "blind_correct": 18,
+      "oracle_correct": 24
+    },
+    {
+      "objects": 4,
+      "requests": 192,
+      "blind_hits": 48,
+      "blind_correct": 120,
+      "oracle_correct": 192
+    }
+  ],
+  "injected_violations": {
+    "visible": 8,
+    "boundary": 8,
+    "padding": 8,
+    "normalization": 8,
+    "site_id": 8,
+    "prefix": 2
+  },
+  "resize_pass": true,
+  "isolated_fallback": false,
+  "private_receipts_sha256": {
+    "raw": "72dcd9f1dd427a935a4bfae5398a4f07274c5cdffcfca1ea3f3324dc1e8b663a",
+    "manifest": "b407d5e42de6e5fc37a655770013c9d597f7b9497c6c5d912e03e7b7b4d7a097",
+    "summary": "2d75011788e519203bfa8ca29a2e770e8080459b4f0cd3cbd79f3f1a62553b60"
+  },
+  "scope": "Exhaustive synthetic CPU test with real resize and gather, synthetic lossless projection, derived prefix and deterministic readout. No trained model or natural-image score."
+}

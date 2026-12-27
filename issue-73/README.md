@@ -43,3 +43,31 @@ The comparison uses raw XYWH boxes from the RefCOCO+ source, checks their top-le
 | [Synthetic tests](tests/test_audit_textaware_sources.py) | `247cf762fb5129f1e53a7f1bf7f90367639bf398849d423629de093b04748cfa` |
 
 The separate [RefCOCOs split disclosure](https://openaccess.thecvf.com/content/CVPR2026/papers/Jia_Small_Object_Great_Challenge_A_Benchmark_for_Small_Object_Visual_CVPR_2026_paper.pdf#page=5) explains why training membership alone cannot certify disjoint photos. The stress test cannot substitute for the human-annotated primary.
+
+## RefCLEF fallback screen
+
+[The u-LLaVA authors](https://github.com/OPPOMKLab/u-LLaVA/tree/986c4fab68f94f83564bb50de7f6469b461221b8#datasets) identify a [training-only JSON export](https://huggingface.co/datasets/jinxu95/ullava/blob/d0545ae0f6a92edeb4746047497888f50f22a497/refclef_train.json). The pinned artifact contains 17,978 photo IDs and 108,652 expression occurrences, matching [their paper, page 3](https://arxiv.org/pdf/2311.05348#page=3). It lacks per-record split tags. Those totals do not independently establish the [UNC split](https://github.com/lichengunc/refer) or held-out independence. Preserve a blocked state until a trusted training-only membership list and the other checks are available.
+
+![RefCLEF source counts and annotation discrepancies](fallback.png)
+
+A photo can have multiple pairs but contributes to each count at most once. The raw annotation and mask screens each yield 14,041 photos. Equal totals need not identify the same cases. Requiring disjoint source boxes with both boxes exactly matching their masks yields 14,019. Requiring a distinct normalized description for each target that occurs on no other target in its photo yields 14,009. These are specification checks, without any model predictions or manual ambiguity assessment. The count is not an approved panel size.
+
+[Aggregate screen](clef-v1.json) · [Figure source](plot_fallback.py) · [Eight synthetic tests](tests/test_audit_refclef_training.py)
+
+From the same pinned checkout, with a new output and only the training file staged, use
+
+```bash
+PYTHONPATH="$AUDIT" uv run --no-sync python -m pytest -q "$AUDIT/tests/test_audit_refclef_training.py"
+uv run --no-project --isolated --python 3.12 --with pycocotools==2.0.10 --with numpy==2.5.5 \
+  python "$AUDIT/tools/audit_refclef_training.py" --train-json "$DATA/refclef_train.json" \
+  --output "$DATA/clef-replication.json"
+cmp "$DATA/clef-replication.json" "$AUDIT/clef-v1.json"
+```
+
+| File | SHA-256 |
+| --- | --- |
+| Training source | `0e58b79cdc2a557b713e934fb8d16c9671774c55f56764ac229129ce23d73756` |
+| RefCLEF aggregate JSON | `50c52ef27c3a1d5b1b760be4cad7b51dcde1e3a78d609c37349ca82e8330b9ff` |
+| Figure | `68dcb952255cf7bd10b8ac4cb7634251d15946ad7ae3de19700f2c35a94ddcf5` |
+| [Audit CLI](tools/audit_refclef_training.py) | `a27e89cbf9f04feccbd333158a5485cec60c0c950940eed6e2b6517bc7dd8d06` |
+| Tests | `be55697fba5b1c804194142514d7059cacf30ac228f1b7738ac50abbb4de5812` |

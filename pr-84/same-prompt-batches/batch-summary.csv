@@ -1,0 +1,9 @@
+width,precision,cells,through_stop_differences,stop_differences,likelihood_differences,box_differences,decision_differences,scalar_valid,batch_valid,record_differences,control_failures,calls,rows_forwarded
+1,cpu_fp32,104,0,0,0,0,0,0,0,0,0,104,2756
+1,cpu_bf16,104,0,0,0,0,0,0,0,0,0,104,2756
+2,cpu_fp32,104,0,0,0,0,0,0,0,0,0,56,2756
+2,cpu_bf16,104,0,0,0,0,0,0,0,0,0,56,2756
+4,cpu_fp32,104,0,0,0,0,0,0,0,0,0,32,2756
+4,cpu_bf16,104,0,0,0,0,0,0,0,0,0,32,2756
+8,cpu_fp32,104,0,0,0,0,0,0,0,0,0,24,2756
+8,cpu_bf16,104,0,0,0,0,0,0,0,0,0,24,2756

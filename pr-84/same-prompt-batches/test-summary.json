@@ -1,0 +1,17 @@
+{
+  "evaluation_mode": "synthetic_CPU_no_trained_boxes",
+  "independent_sham": true,
+  "no_input_padding": true,
+  "real_images": false,
+  "selected_input_hashes": {
+    "summarize_batches.py": "53d822249506c487df1f9beb96fb4ef4752436b9796443c8051f6bc4d8b957ca",
+    "test_batch_schedule.py": "7e50a6b4bf60262e859cccf373ed78fd77e34a207d0e11a0d0a3583ee75d234b",
+    "test_deferred.py": "890eccabceaa91643adc21b5d2781facafd0c036ee669500771dbf2d378c6f54",
+    "test_double_replay.py": "93d00c75b59cd96977e772374686f212f2086249641c8025f917f002e08df55f",
+    "test_same_prompt.py": "1fe2d5041538dc4894e16b029cc0b6ea1af9148e59b5e774e811896f26113fbf",
+    "unpadded_batch.py": "ad3f2257995b69c6a2c0a37d48ad5011ac041de87d3e6a3129e5392469632239"
+  },
+  "synthetic_tests": 70,
+  "text_kv_cache": false,
+  "training": false
+}

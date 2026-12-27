@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="790" viewBox="0 0 1220 790" role="img" aria-labelledby="title desc">
+<title id="title">How batching changes generation calls</title>
+<desc id="desc">Same question per group   /   13 controls retained   /   One independent identity call per request These are scheduling counts. The active TPU study still generates one answer at a time. No hardware speedup is claimed.</desc>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1220" height="790" fill="#FFFFFF" rx="0"/>
+<rect x="0" y="0" width="9" height="790" fill="#00695E" rx="0"/>
+<text x="48" y="49" font-weight="700" font-size="17" text-anchor="start" fill="#00695E">SOFTWHERE    /    TEXTAWARE</text>
+<text x="1170" y="49" font-weight="700" font-size="17" text-anchor="end" fill="#456171">CALL COUNTS   /   PROJECTED</text>
+<text x="46" y="107" font-weight="700" font-size="37" text-anchor="start" fill="#102B39">How batching changes generation calls</text>
+<text x="47" y="145" font-weight="400" font-size="20" text-anchor="start" fill="#456171">Same question per group   /   13 controls retained   /   One independent identity call per request</text>
+<line x1="47" y1="177" x2="1172" y2="177" stroke="#D8E4E8" stroke-width="1"/>
+<text x="50" y="226" font-weight="600" font-size="19" text-anchor="start" fill="#102B39">Width</text>
+<text x="192" y="226" font-weight="600" font-size="19" text-anchor="start" fill="#102B39">Calls across four checkpoints</text>
+<text x="950" y="226" font-weight="600" font-size="19" text-anchor="end" fill="#102B39">Total</text>
+<text x="1150" y="226" font-weight="600" font-size="19" text-anchor="end" fill="#102B39">Reduction</text>
+<text x="65" y="277" font-weight="750" font-size="24" text-anchor="start" fill="#102B39">1</text>
+<rect x="190" y="247" width="600" height="38" fill="#EFF4F7" rx="0"/>
+<rect x="190" y="247" width="600" height="38" fill="#254D94" rx="0"/>
+<text x="950" y="274" font-weight="640" font-size="21" text-anchor="end" fill="#102B39">466,640</text>
+<text x="1150" y="274" font-weight="650" font-size="21" text-anchor="end" fill="#456171">Baseline</text>
+<text x="65" y="351" font-weight="750" font-size="24" text-anchor="start" fill="#102B39">2</text>
+<rect x="190" y="321" width="600" height="38" fill="#EFF4F7" rx="0"/>
+<rect x="190" y="321" width="78.03188753643066" height="38" fill="#254D94" rx="0"/>
+<rect x="268.03188753643065" y="321" width="260.9840562317847" height="38" fill="#00695E" rx="0"/>
+<text x="950" y="348" font-weight="640" font-size="21" text-anchor="end" fill="#102B39">263,664</text>
+<text x="1150" y="348" font-weight="650" font-size="21" text-anchor="end" fill="#00695E">43.5%</text>
+<text x="65" y="425" font-weight="750" font-size="24" text-anchor="start" fill="#102B39">4</text>
+<rect x="190" y="395" width="600" height="38" fill="#EFF4F7" rx="0"/>
+<rect x="190" y="395" width="78.03188753643066" height="38" fill="#254D94" rx="0"/>
+<rect x="268.03188753643065" y="395" width="130.49202811589234" height="38" fill="#00695E" rx="0"/>
+<text x="950" y="422" font-weight="640" font-size="21" text-anchor="end" fill="#102B39">162,176</text>
+<text x="1150" y="422" font-weight="650" font-size="21" text-anchor="end" fill="#00695E">65.2%</text>
+<text x="65" y="499" font-weight="750" font-size="24" text-anchor="start" fill="#102B39">8</text>
+<rect x="190" y="469" width="600" height="38" fill="#EFF4F7" rx="0"/>
+<rect x="190" y="469" width="78.03188753643066" height="38" fill="#254D94" rx="0"/>
+<rect x="268.03188753643065" y="469" width="26.230070289730843" height="38" fill="#00695E" rx="0"/>
+<rect x="294.2619578261615" y="469" width="52.130978913080746" height="38" fill="#00695E" rx="0"/>
+<text x="950" y="496" font-weight="640" font-size="21" text-anchor="end" fill="#102B39">121,632</text>
+<text x="1150" y="496" font-weight="650" font-size="21" text-anchor="end" fill="#00695E">73.9%</text>
+<rect x="190" y="554" width="22" height="16" fill="#254D94" rx="3"/>
+<text x="225" y="569" font-weight="600" font-size="17" text-anchor="start" fill="#102B39">Singleton calls</text>
+<rect x="410" y="554" width="22" height="16" fill="#00695E" rx="3"/>
+<text x="445" y="569" font-weight="600" font-size="17" text-anchor="start" fill="#102B39">Multi-row calls</text>
+<rect x="49" y="610" width="1120" height="90" fill="#EFF4F7" rx="8"/>
+<text x="68" y="645" font-weight="600" font-size="18" text-anchor="start" fill="#102B39">Every width generates the same 466,640 fresh rows and keeps the previous D outputs and checks.</text>
+<text x="68" y="675" font-weight="480" font-size="17" text-anchor="start" fill="#456171">A larger call can take longer and use more memory. Only a four-chip comparison can measure wall time.</text>
+<line x1="47" y1="723" x2="1172" y2="723" stroke="#D8E4E8" stroke-width="1"/>
+<text x="48" y="762" font-weight="400" font-size="16" text-anchor="start" fill="#456171">These are scheduling counts. The active TPU study still generates one answer at a time. No hardware speedup is claimed.</text>
+</g>
+</svg>

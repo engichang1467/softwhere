@@ -1,0 +1,171 @@
+{
+  "accelerator_measured": false,
+  "analytical_design_counts": [
+    {
+      "blocks": {
+        "1": 466640
+      },
+      "grouped_calls": 466640,
+      "width": 1
+    },
+    {
+      "blocks": {
+        "1": 60688,
+        "2": 202976
+      },
+      "grouped_calls": 263664,
+      "width": 2
+    },
+    {
+      "blocks": {
+        "1": 60688,
+        "4": 101488
+      },
+      "grouped_calls": 162176,
+      "width": 4
+    },
+    {
+      "blocks": {
+        "1": 60688,
+        "4": 20400,
+        "8": 40544
+      },
+      "grouped_calls": 121632,
+      "width": 8
+    }
+  ],
+  "diagnostic": "tiny-cpu-generation-diagnostic",
+  "source_sha256": "cb60a3a3106d6545638aab9dc087f445b964a8d5ae79f8cde0fab04afbd36c4d",
+  "synthetic_only": true,
+  "toy_counts": [
+    {
+      "batch_valid": 0,
+      "box_differences": 0,
+      "calls": 104,
+      "cells": 104,
+      "control_failures": 0,
+      "decision_differences": 0,
+      "likelihood_differences": 0,
+      "precision": "cpu_fp32",
+      "record_differences": 0,
+      "rows_forwarded": 2756,
+      "scalar_valid": 0,
+      "stop_differences": 0,
+      "through_stop_differences": 0,
+      "width": 1
+    },
+    {
+      "batch_valid": 0,
+      "box_differences": 0,
+      "calls": 104,
+      "cells": 104,
+      "control_failures": 0,
+      "decision_differences": 0,
+      "likelihood_differences": 0,
+      "precision": "cpu_bf16",
+      "record_differences": 0,
+      "rows_forwarded": 2756,
+      "scalar_valid": 0,
+      "stop_differences": 0,
+      "through_stop_differences": 0,
+      "width": 1
+    },
+    {
+      "batch_valid": 0,
+      "box_differences": 0,
+      "calls": 56,
+      "cells": 104,
+      "control_failures": 0,
+      "decision_differences": 0,
+      "likelihood_differences": 0,
+      "precision": "cpu_fp32",
+      "record_differences": 0,
+      "rows_forwarded": 2756,
+      "scalar_valid": 0,
+      "stop_differences": 0,
+      "through_stop_differences": 0,
+      "width": 2
+    },
+    {
+      "batch_valid": 0,
+      "box_differences": 0,
+      "calls": 56,
+      "cells": 104,
+      "control_failures": 0,
+      "decision_differences": 0,
+      "likelihood_differences": 0,
+      "precision": "cpu_bf16",
+      "record_differences": 0,
+      "rows_forwarded": 2756,
+      "scalar_valid": 0,
+      "stop_differences": 0,
+      "through_stop_differences": 0,
+      "width": 2
+    },
+    {
+      "batch_valid": 0,
+      "box_differences": 0,
+      "calls": 32,
+      "cells": 104,
+      "control_failures": 0,
+      "decision_differences": 0,
+      "likelihood_differences": 0,
+      "precision": "cpu_fp32",
+      "record_differences": 0,
+      "rows_forwarded": 2756,
+      "scalar_valid": 0,
+      "stop_differences": 0,
+      "through_stop_differences": 0,
+      "width": 4
+    },
+    {
+      "batch_valid": 0,
+      "box_differences": 0,
+      "calls": 32,
+      "cells": 104,
+      "control_failures": 0,
+      "decision_differences": 0,
+      "likelihood_differences": 0,
+      "precision": "cpu_bf16",
+      "record_differences": 0,
+      "rows_forwarded": 2756,
+      "scalar_valid": 0,
+      "stop_differences": 0,
+      "through_stop_differences": 0,
+      "width": 4
+    },
+    {
+      "batch_valid": 0,
+      "box_differences": 0,
+      "calls": 24,
+      "cells": 104,
+      "control_failures": 0,
+      "decision_differences": 0,
+      "likelihood_differences": 0,
+      "precision": "cpu_fp32",
+      "record_differences": 0,
+      "rows_forwarded": 2756,
+      "scalar_valid": 0,
+      "stop_differences": 0,
+      "through_stop_differences": 0,
+      "width": 8
+    },
+    {
+      "batch_valid": 0,
+      "box_differences": 0,
+      "calls": 24,
+      "cells": 104,
+      "control_failures": 0,
+      "decision_differences": 0,
+      "likelihood_differences": 0,
+      "precision": "cpu_bf16",
+      "record_differences": 0,
+      "rows_forwarded": 2756,
+      "scalar_valid": 0,
+      "stop_differences": 0,
+      "through_stop_differences": 0,
+      "width": 8
+    }
+  ],
+  "training": false
+}

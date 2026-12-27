@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="800" viewBox="0 0 1220 800" role="img" aria-labelledby="title desc">
+<title id="title">When does reusing a visual projection save time?</title>
+<desc id="desc">Single cross-attention layer   /   K72   /   Synthetic inputs   /   FP32   /   One CPU thread These timings cover one component. TPU speed, full decoder parity on trained weights and overall wall time remain unmeasured.</desc>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1220" height="800" fill="#FFFFFF" rx="0"/>
+<rect x="0" y="0" width="9" height="800" fill="#00695E" rx="0"/>
+<text x="48" y="49" font-weight="700" font-size="17" text-anchor="start" fill="#00695E">SOFTWHERE    /    TEXTAWARE</text>
+<text x="1170" y="49" font-weight="700" font-size="17" text-anchor="end" fill="#456171">ENGINEERING TEST    /    CPU ONLY</text>
+<text x="46" y="107" font-weight="700" font-size="37" text-anchor="start" fill="#102B39">When does reusing a visual projection save time?</text>
+<text x="47" y="145" font-weight="400" font-size="20" text-anchor="start" fill="#456171">Single cross-attention layer   /   K72   /   Synthetic inputs   /   FP32   /   One CPU thread</text>
+<line x1="47" y1="177" x2="1172" y2="177" stroke="#D8E4E8" stroke-width="1"/>
+<text x="53" y="225" font-weight="700" font-size="19" text-anchor="start" fill="#102B39">Forward calls</text>
+<text x="230" y="225" font-weight="700" font-size="19" text-anchor="start" fill="#102B39">Native time ÷ time with reuse</text>
+<text x="955" y="225" font-weight="700" font-size="18" text-anchor="middle" fill="#102B39">Median</text>
+<text x="1155" y="225" font-weight="700" font-size="19" text-anchor="end" fill="#102B39">Wins</text>
+<line x1="323.2857142857143" y1="247" x2="323.2857142857143" y2="548" stroke="#9F451E" stroke-width="2"/>
+<text x="323.2857142857143" y="575" font-weight="600" font-size="17" text-anchor="middle" fill="#9F451E">1.0×</text>
+<line x1="513.8571428571429" y1="247" x2="513.8571428571429" y2="548" stroke="#D8E4E8" stroke-width="1"/>
+<text x="513.8571428571429" y="575" font-weight="600" font-size="17" text-anchor="middle" fill="#456171">1.5×</text>
+<line x1="704.4285714285714" y1="247" x2="704.4285714285714" y2="548" stroke="#D8E4E8" stroke-width="1"/>
+<text x="704.4285714285714" y="575" font-weight="600" font-size="17" text-anchor="middle" fill="#456171">2.0×</text>
+<line x1="895" y1="247" x2="895" y2="548" stroke="#D8E4E8" stroke-width="1"/>
+<text x="895" y="575" font-weight="600" font-size="17" text-anchor="middle" fill="#456171">2.5×</text>
+<text x="57" y="287" font-weight="700" font-size="21" text-anchor="start" fill="#102B39">1 call</text>
+<line x1="319.2477809554421" y1="280" x2="321.8303458878318" y2="280" stroke="#9F451E" stroke-width="6"/>
+<line x1="319.2477809554421" y1="273" x2="319.2477809554421" y2="287" stroke="#9F451E" stroke-width="2"/>
+<line x1="321.8303458878318" y1="273" x2="321.8303458878318" y2="287" stroke="#9F451E" stroke-width="2"/>
+<circle cx="321.2903931555045" cy="280" r="8" fill="#9F451E"/>
+<text x="957" y="286" font-weight="700" font-size="19" text-anchor="middle" fill="#9F451E">0.995×</text>
+<text x="1155" y="286" font-weight="600" font-size="18" text-anchor="end" fill="#102B39">47 / 180</text>
+<text x="57" y="363" font-weight="700" font-size="21" text-anchor="start" fill="#102B39">8 calls</text>
+<line x1="488.3911042724704" y1="356" x2="772.1215376533137" y2="356" stroke="#00695E" stroke-width="6"/>
+<line x1="488.3911042724704" y1="349" x2="488.3911042724704" y2="363" stroke="#00695E" stroke-width="2"/>
+<line x1="772.1215376533137" y1="349" x2="772.1215376533137" y2="363" stroke="#00695E" stroke-width="2"/>
+<circle cx="611.9606317563732" cy="356" r="8" fill="#00695E"/>
+<text x="957" y="362" font-weight="700" font-size="19" text-anchor="middle" fill="#00695E">1.757×</text>
+<text x="1155" y="362" font-weight="600" font-size="18" text-anchor="end" fill="#102B39">180 / 180</text>
+<text x="57" y="439" font-weight="700" font-size="21" text-anchor="start" fill="#102B39">16 calls</text>
+<line x1="497.85408281107476" y1="432" x2="806.8318521608388" y2="432" stroke="#00695E" stroke-width="6"/>
+<line x1="497.85408281107476" y1="425" x2="497.85408281107476" y2="439" stroke="#00695E" stroke-width="2"/>
+<line x1="806.8318521608388" y1="425" x2="806.8318521608388" y2="439" stroke="#00695E" stroke-width="2"/>
+<circle cx="631.2247047660812" cy="432" r="8" fill="#00695E"/>
+<text x="957" y="438" font-weight="700" font-size="19" text-anchor="middle" fill="#00695E">1.808×</text>
+<text x="1155" y="438" font-weight="600" font-size="18" text-anchor="end" fill="#102B39">180 / 180</text>
+<text x="57" y="515" font-weight="700" font-size="21" text-anchor="start" fill="#102B39">24 calls</text>
+<line x1="501.4277789158726" y1="508" x2="798.0834965757541" y2="508" stroke="#00695E" stroke-width="6"/>
+<line x1="501.4277789158726" y1="501" x2="501.4277789158726" y2="515" stroke="#00695E" stroke-width="2"/>
+<line x1="798.0834965757541" y1="501" x2="798.0834965757541" y2="515" stroke="#00695E" stroke-width="2"/>
+<circle cx="624.4454673517052" cy="508" r="8" fill="#00695E"/>
+<text x="957" y="514" font-weight="700" font-size="19" text-anchor="middle" fill="#00695E">1.790×</text>
+<text x="1155" y="514" font-weight="600" font-size="18" text-anchor="end" fill="#102B39">180 / 180</text>
+<rect x="50" y="606" width="1120" height="99" fill="#EFF4F7" rx="8"/>
+<text x="71" y="637" font-weight="600" font-size="18" text-anchor="start" fill="#102B39">Dots show the median of six paired timing ratios per row. Lines span the observed range.</text>
+<text x="71" y="664" font-weight="400" font-size="17" text-anchor="start" fill="#456171">Each ratio summarizes 30 balanced trials at one prompt length and seed. A win means reuse was faster.</text>
+<text x="71" y="689" font-weight="400" font-size="17" text-anchor="start" fill="#456171">Prompts of 32, 64 and 128 tokens · Seeds 42 and 43 · Every timed attention output matched bit for bit.</text>
+<line x1="47" y1="733" x2="1172" y2="733" stroke="#D8E4E8" stroke-width="1"/>
+<text x="48" y="772" font-weight="400" font-size="16" text-anchor="start" fill="#456171">These timings cover one component. TPU speed, full decoder parity on trained weights and overall wall time remain unmeasured.</text>
+</g>
+</svg>

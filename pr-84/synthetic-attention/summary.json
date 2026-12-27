@@ -1,0 +1,62 @@
+{
+  "accelerator_measured": false,
+  "checkpoint_used": false,
+  "conditions": 13,
+  "correctness_tests": {
+    "test_both": 8,
+    "test_deferred": 23,
+    "test_scope_replay": 8,
+    "test_visual_projection": 16
+  },
+  "groups": [
+    {
+      "hi": 0.9961815671719725,
+      "lo": 0.9894057221469621,
+      "mid": 0.9947648995834075,
+      "steps": 1,
+      "total": 180,
+      "wins": 47
+    },
+    {
+      "hi": 2.177605233723087,
+      "lo": 1.433185056187141,
+      "mid": 1.7573929618795399,
+      "steps": 8,
+      "total": 180,
+      "wins": 180
+    },
+    {
+      "hi": 2.2686742747848094,
+      "lo": 1.4580129608986219,
+      "mid": 1.8079358820699283,
+      "steps": 16,
+      "total": 180,
+      "wins": 180
+    },
+    {
+      "hi": 2.2457213178524285,
+      "lo": 1.4673892250416447,
+      "mid": 1.7901492771596463,
+      "steps": 24,
+      "total": 180,
+      "wins": 180
+    }
+  ],
+  "paired_windows": 720,
+  "production_change": false,
+  "schema": "cpu-single-layer-engineering-v1",
+  "source": "630de6c148ec1bac0096305ea09cecaf72ecef717e2532986f6f8e820bfe2797",
+  "study_data_used": false,
+  "tests_passed": 55,
+  "tokenizer": {
+    "distinct_sequences": 64,
+    "distinct_text": 64,
+    "maximum_tokens": 17,
+    "minimum_tokens": 17,
+    "round_trip": true,
+    "synthetic_boxes": 64,
+    "tokenizer_sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+  },
+  "torch": "2.15.0+cpu",
+  "training": false
+}

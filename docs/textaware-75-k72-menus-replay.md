@@ -50,3 +50,17 @@ uv run --no-sync python -m tools.run_refcoco_menu \
 ```
 
 Use `43-B` for the independent reader and report it separately. Check that H and R4 use identical original positions and core inputs before transformer mixing. Replay all tied original winners on R4 at the same sites. Independently reoptimizing each degraded layout would answer a different question. Retain all options, invalid boxes and failures for the paired whole-photo analysis. The CLI cannot approve a #76 decision.
+
+## Verify a paired comparison
+
+Do this before combining the four independent run roots. Verify the manifest, eligibility, teacher, original input hashes, layout, menu seed, runtime, receipt bindings and complete result sets. Require identical H predictions across interpolation settings **within each reader**. B42 and B43 have different learned weights and can produce different answers. TPU receipts also bind the TorchTPU and libtpu versions.
+
+```bash
+uv run --offline --no-sync python -m tools.run_refcoco_menu \
+  --manifest "$PANEL" --manifest-sha256 "$PIN" \
+  --eligibility "$RELEASE" --eligibility-sha256 "$RELEASE_PIN" \
+  --expected-count 256 --menu-seed 42 \
+  --verify-paired "$B42_BILINEAR" "$B42_BICUBIC" "$B43_BILINEAR" "$B43_BICUBIC"
+```
+
+The four roots may appear in any order. Verification checks comparability. A valid receipt alone does not establish a positive result on #76 or #79.

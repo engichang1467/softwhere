@@ -328,3 +328,158 @@ def test_stale_teacher_map_and_block_optimum(monkeypatch):
     run.menu.validate_menu(result["menu"], frame, image_key=1, seed=42)
     with pytest.raises(ValueError, match="teacher ranking"):
         run._rebuild_menu(result, model, image, frame, 1, 42)
+
+
+# Pair verification consumes fabricated sealed JSON only, with no reader or image calls.
+def _paired_fixture(root):
+    flags = fixture_args(root)
+    common = flags[:flags.index("--images")]
+    args = run.parse(flags)
+    panel = run.load_panel(args.manifest, args.manifest_sha256)
+    row = panel["photos"][0]
+    folders = []
+    for reader, mode in (("43-B", "bicubic"), ("42-B", "bilinear"),
+                         ("42-B", "bicubic"), ("43-B", "bilinear")):
+        folder = root/f"{reader}-{mode}"
+        folder.mkdir(mode=0o700)
+        folders.append(str(folder))
+        rt = dict(source="f"*64, tokenizer="1"*64, generation="2"*64, precision="3"*64,
+                  versions=dict.fromkeys(run._packages("tpu"), "1.0"), device="tpu", amp="torch.bfloat16")
+        weights = dict(teacher="4"*64, selector=run.fingerprint([reader, "selector"]),
+                       protocol=run.fingerprint([reader, "protocol"]), revision="a"*40,
+                       update=128, checkpoint=run.CHECKPOINTS[reader])
+        reg = dict(schema="k72-menu-run-v1", dataset=panel["dataset"], role=panel["role"], photos=1,
+                   exposure_sha256="c"*64, eligibility_sha256=panel["eligibility_sha256"],
+                   manifest_sha256=args.manifest_sha256, reader=reader, weights=weights, runtime=rt,
+                   menu_seed=42, interpolation=mode, payloads=list(run.menu.PAYLOADS),
+                   options=list(run.menu.OPTIONS), world_size=4)
+        menu = run.menu.build_menu(torch.zeros(1369), run.Frame(*row["size"]),
+                                   image_key=run._key(panel, row), seed=42)
+        result = dict(menu=menu, interpolation=mode, answer_lengths=[18, 18],
+                      image_sha256="5"*64, prefix_sha256="6"*64, preview_sha256="7"*64,
+                      map_sha256="8"*64, payloads={})
+        for p in run.menu.PAYLOADS:
+            # H varies across readers, R and R4 may also vary across kernels.
+            options = []
+            for j in range(4):
+                donors = []
+                for i in (0, 1):
+                    hit = j == (i + int(reader == "43-B") + int(p != "H" and mode == "bicubic"))
+                    donors.append(dict(valid=True, correct=hit, iou=float(hit), margin_nats=0.,
+                                       true_logp=-1., foil_logp=-1., tokens=[6 + int(hit), 2],
+                                       eos=True, at_limit=False, error=None, box=row["expressions"][i if hit else 1-i]["box"]))
+                options.append(dict(option=j, recipients=donors, prefix_sha256="6"*64,
+                                    core_sha256="a"*64 if p != "R" else "b"*64,
+                                    additions_sha256="c"*64 if p == "H" else "d"*64,
+                                    media_sha256=run.fingerprint([p, j, reader, mode if p != "H" else None])))
+            result["payloads"][p] = options
+        _reseal(folder, reg, row, result)
+    return common + ["--verify-paired", *folders]
+
+
+def _reseal(folder, reg, row, result):
+    result["fixed_h"] = run.menu.fixed_h_choices(result["payloads"])
+    digest = run.fingerprint(reg)
+    binding = run._binding(digest, 0, row)
+    record = dict(result=result, binding=binding, sha256=run.fingerprint([binding, result]))
+    dump(folder/"registration.json", reg)
+    dump(folder/"photo-000000.json", record)
+    dump(folder/"complete.json", dict(registration_sha256=digest, records_sha256=run.fingerprint([record["sha256"]]),
+                                      summary=run.menu.public_summary([result])))
+
+
+def test_paired_readback_no_scoring(tmp_path, monkeypatch, capsys):
+    argv = _paired_fixture(tmp_path)
+    def forbidden(*a, **kw):
+        pytest.fail("No scoring or image reads during paired verification")
+    monkeypatch.setattr(run, "_restore", forbidden)
+    monkeypatch.setattr(run, "pixels", forbidden)
+    monkeypatch.setattr(run.menu, "evaluate_pair", forbidden)
+    run.main(argv)
+    output = capsys.readouterr().out
+    assert not any(x in output for x in ("sample-", "sha256", "private-", "tokens", "box"))
+    verified = json.loads(output)
+    assert verified["status"] == "verified_pairs"
+    a, b = [verified["cells"][r] for r in ("42-B", "43-B")]
+    assert a["bilinear"]["payloads"]["H"] != b["bilinear"]["payloads"]["H"]
+    assert a["bilinear"]["payloads"]["R4"] != a["bicubic"]["payloads"]["R4"]
+    assert a["bilinear"]["payloads"]["H"] == a["bicubic"]["payloads"]["H"]
+    with pytest.raises(SystemExit):
+        run.parse(argv + ["--resume"])
+    with pytest.raises(SystemExit):
+        run.parse(argv[:-1])
+
+
+@pytest.mark.parametrize("change", ["manifest", "eligibility", "role", "count", "seed", "selector",
+                                    "teacher", "checkpoint", "torch-tpu", "libtpu", "versions",
+                                    "image", "map", "prefix", "preview", "layout", "h_token",
+                                    "h_score", "h_media", "duplicate", "missing", "row", "seal"])
+def test_reject_paired_mismatch_even_if_resealed(tmp_path, change):
+    args = run.parse(_paired_fixture(tmp_path))
+    folder = args.verify_paired[0]
+    reg = run._read(folder/"registration.json")
+    record = run._read(folder/"photo-000000.json")
+    data = record["result"]
+    row = run._read(args.manifest)["photos"][0]
+    if change in ("manifest", "eligibility"):
+        reg[change+"_sha256"] = "0"*64
+    elif change == "role":
+        reg["role"] = "primary"
+    elif change == "count":
+        reg["photos"] = 2
+    elif change == "seed":
+        reg["menu_seed"] = 43
+    elif change in ("selector", "teacher", "checkpoint"):
+        reg["weights"][change] = "0"*64
+    elif change in ("torch-tpu", "libtpu"):
+        reg["runtime"]["versions"][change] = "1.1"
+    elif change == "versions":
+        del reg["runtime"]["versions"]["torch-tpu"]
+    elif change in ("image", "map", "prefix", "preview"):
+        data[change+"_sha256"] = "0"*64
+    elif change == "layout":
+        for field in ("options", "layouts"):
+            opts = data["menu"][field]
+            opts[0], opts[1] = opts[1], opts[0]
+    elif change == "h_token":
+        data["payloads"]["H"][1]["recipients"][0]["tokens"][0] += 1
+    elif change == "h_score":
+        data["payloads"]["H"][1]["recipients"][0].update(true_logp=-2., margin_nats=-1.)
+    elif change == "h_media":
+        data["payloads"]["H"][0]["media_sha256"] = "0"*64
+    elif change == "duplicate":
+        args.verify_paired[1] = folder
+    _reseal(folder, reg, row, data)
+    if change == "missing":
+        (folder/"complete.json").rename(folder/"old.json")
+    if change == "row":
+        record["sha256"] = "0"*64
+        dump(folder/"photo-000000.json", record)
+    if change == "seal":
+        seal = run._read(folder/"complete.json")
+        seal["summary"]["photos"] = 2
+        dump(folder/"complete.json", seal)
+    with pytest.raises(ValueError):
+        run.verify_paired(args)
+
+
+def test_tpu_version_pins_and_resume(tmp_path, monkeypatch):
+    from contextlib import nullcontext
+    pins = {"torch-tpu": "0.3.0", "libtpu": "0.0.54"}
+    monkeypatch.setattr(run.importlib.metadata, "version", lambda p: pins.get(p, "v1"))
+    assert set(run._versions("cpu")).isdisjoint(pins)
+    reg = {"runtime": run._versions("tpu")}
+    assert pins.items() <= reg["runtime"].items()
+    args = Namespace(output=tmp_path/"versions", resume=False)
+    ctx = SimpleNamespace(device=None, is_main=True)
+    driver = SimpleNamespace(_together=lambda *a: nullcontext())
+    with run._workspace(args, ctx, reg, driver):
+        pass
+    args.resume = True
+    for name in pins:
+        previous = pins[name]
+        pins[name] = previous + ".1"
+        with pytest.raises(ValueError, match="Stale menu registration"):
+            with run._workspace(args, ctx, {"runtime": run._versions("tpu")}, driver):
+                pytest.fail("Resumed on a changed TPU stack")
+        pins[name] = previous

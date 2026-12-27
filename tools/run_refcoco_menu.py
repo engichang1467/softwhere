@@ -25,13 +25,18 @@ Example (PYTHONPATH includes the repository root and lookwhere):
       --cache-dir "$CACHE" --reader 42-B --menu-seed 42 --output "$NEW"
 Pass --resume with unchanged arguments after interruption. Use a fresh root per
 reader or interpolation. No default training decision. No official split loader.
+To compare, retain --manifest, --manifest-sha256, --eligibility,
+--eligibility-sha256, --expected-count and --menu-seed. Replace all other
+arguments with --verify-paired ROOT1 ROOT2 ROOT3 ROOT4, in any order. This
+read-only mode checks all four seals without loading images or model weights.
+It verifies internal consistency. Keep independent external pins for archival use.
 Every file in the output root is private. Only the aggregate returned by run()
 may be shared, subject to the caller's release review.
 """
 from __future__ import annotations
 
 import argparse
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import fcntl
 import hashlib
 import importlib.metadata
@@ -68,17 +73,30 @@ def _path(text):
 
 def parse(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    for name in ("manifest", "eligibility", "images", "pilot", "lookwhere-checkpoint", "cache-dir", "output"):
+    for name in ("manifest", "eligibility"):
         parser.add_argument("--"+name, type=_path, required=True)
+    parser.add_argument("--verify-paired", type=_path, nargs=4, metavar="ROOT")
+    paths = ("images", "pilot", "lookwhere-checkpoint", "cache-dir", "output")
+    for name in paths:
+        parser.add_argument("--"+name, type=_path)
     parser.add_argument("--manifest-sha256", required=True)
     parser.add_argument("--eligibility-sha256", required=True)
     parser.add_argument("--expected-count", required=True, type=int)
-    parser.add_argument("--reader", choices=tuple(CHECKPOINTS), required=True)
+    parser.add_argument("--reader", choices=tuple(CHECKPOINTS))
     parser.add_argument("--menu-seed", type=int, default=42)
-    parser.add_argument("--interpolation", choices=menu.MODES, default="bilinear")
+    parser.add_argument("--interpolation", choices=menu.MODES)
     parser.add_argument("--resume", action="store_true")
-    parser.add_argument("--device", default="cpu")
+    parser.add_argument("--device")
     args = parser.parse_args(argv)
+    inputs = [getattr(args, p.replace("-", "_")) for p in paths] + [args.reader]
+    if args.verify_paired:
+        if any(v is not None for v in inputs + [args.device, args.interpolation]) or args.resume:
+            parser.error("Paired readback accepts only panel pins, menu seed and four sealed roots")
+    else:
+        if any(v is None for v in inputs):
+            parser.error("Evaluation requires a reader, images, pilot, teacher, cache and output")
+        args.interpolation = args.interpolation or "bilinear"
+        args.device = args.device or "cpu"
     if (not SHA.fullmatch(args.manifest_sha256) or not SHA.fullmatch(args.eligibility_sha256)
             or not 1 <= args.expected_count <= 256 or not 0 <= args.menu_seed < 2**63):
         parser.error("Expected both SHA-256 pins, a registered photo count and a nonnegative menu seed")
@@ -224,6 +242,17 @@ def _restore(args, device):
                                   protocol=fingerprint(protocol), revision=QWEN3_REVISION, update=128)
 
 
+def _packages(backend):
+    base = ("torch", "torchvision", "transformers", "tokenizers", "numpy", "Pillow", "timm")
+    return base + (("torch-tpu", "libtpu") if backend == "tpu" else ())
+
+
+def _versions(backend):
+    versions = {p: importlib.metadata.version(p) for p in _packages(backend)}
+    require(all(isinstance(v, str) and v.strip() for v in versions.values()), "Missing runtime version")
+    return versions
+
+
 def _runtime(model, processor, device):
     from device_utils import get_amp_dtype
 
@@ -234,8 +263,7 @@ def _runtime(model, processor, device):
     tok = processor.tokenizer
     vocab = [tok.backend_tokenizer.to_str(), tok.chat_template, processor.chat_options, model.image_token_id]
     return dict(source=fingerprint({name: digest(root/name) for name in files}),
-                versions={p: importlib.metadata.version(p) for p in
-                          ("torch", "torchvision", "transformers", "tokenizers", "numpy", "Pillow", "timm")},
+                versions=_versions(device.type),
                 tokenizer=fingerprint(vocab), generation=fingerprint(model.generation_config.to_dict()),
                 precision=fingerprint([(n, str(p.dtype)) for n, p in model.named_parameters()]),
                 device=device.type, amp=str(get_amp_dtype(device)))
@@ -263,14 +291,19 @@ def _rebuild_menu(result, model, image, frame, image_key, seed):
     require(fingerprint(result["menu"]) == fingerprint(rebuilt), "Cached options differ from teacher ranking")
 
 
-def _read_row(path, index, row, panel, reg, model, processor):
+def _bound_record(path, index, row, reg):
     record = _read(path)
     binding = _binding(fingerprint(reg), index, row)
     require(set(record) == {"binding", "result", "sha256"} and record["binding"] == binding
             and record["sha256"] == fingerprint([binding, record["result"]]), "Damaged or stale menu receipt")
-    menu.validate_result(record["result"], model, processor, row, image_key=_key(panel, row),
-                         seed=reg["menu_seed"], interpolation=reg["interpolation"])
     return record["result"], record["sha256"]
+
+
+def _read_row(path, index, row, panel, reg, model, processor):
+    result, sha = _bound_record(path, index, row, reg)
+    menu.validate_result(result, model, processor, row, image_key=_key(panel, row),
+                         seed=reg["menu_seed"], interpolation=reg["interpolation"])
+    return result, sha
 
 
 @contextmanager
@@ -390,8 +423,107 @@ def run(args, ctx):
     return summary
 
 
+def _check_registration(args, panel, release, reg):
+    """Check a scientific run against the external pins before trusting any cell."""
+    reader, mode = reg["reader"], reg["interpolation"]
+    require(reader in CHECKPOINTS and mode in menu.MODES, "Unexpected reader or interpolation")
+    w, rt = reg["weights"], reg["runtime"]
+    require(set(w) == {"teacher", "selector", "protocol", "revision", "update", "checkpoint"}
+            and all(SHA.fullmatch(w[k]) for k in ("teacher", "selector", "protocol"))
+            and re.fullmatch("[0-9a-f]{40}", w["revision"]) and type(w["update"]) is int and w["update"] == 128
+            and w["checkpoint"] == CHECKPOINTS[reader], "Incorrect frozen reader identity")
+    require(set(rt) == {"source", "versions", "tokenizer", "generation", "precision", "device", "amp"}
+            and all(SHA.fullmatch(rt[k]) for k in ("source", "tokenizer", "generation", "precision"))
+            and rt["device"] in ("cpu", "tpu", "cuda")
+            and set(rt["versions"]) == set(_packages(rt["device"]))
+            and all(type(x) is str and x.strip() for x in (*rt["versions"].values(), rt["amp"])),
+            "Incomplete runtime fingerprint")
+    require(type(reg["world_size"]) is int and reg["world_size"] > 0, "Invalid world size")
+    expected = dict(schema="k72-menu-run-v1", dataset=panel["dataset"], role=panel["role"],
+                    photos=args.expected_count, exposure_sha256=release["exposure_sha256"],
+                    eligibility_sha256=args.eligibility_sha256, manifest_sha256=args.manifest_sha256,
+                    reader=reader, weights=w, runtime=rt, menu_seed=args.menu_seed,
+                    interpolation=mode, payloads=list(menu.PAYLOADS), options=list(menu.OPTIONS),
+                    world_size=reg["world_size"])
+    require(fingerprint(reg) == fingerprint(expected), "Unmatched panel or menu registration")
+    return reader, mode
+
+
+def _align(anchors, key, value):
+    sha = fingerprint(value)
+    require(anchors.setdefault(key, sha) == sha, "Unmatched paired " + key[0])
+
+
+def _paired_rows(folder, reg, panel, anchors, hashes):
+    for i, row in enumerate(panel["photos"]):
+        result, sha = _bound_record(_path_for(folder, i), i, row, reg)
+        hashes.append(sha)
+        menu.validate_menu(result["menu"], Frame(*row["size"]), image_key=_key(panel, row),
+                           seed=reg["menu_seed"])
+        payloads = result["payloads"]
+        require(result["interpolation"] == reg["interpolation"] and set(payloads) == set(menu.PAYLOADS)
+                and fingerprint(result["fixed_h"]) == fingerprint(menu.fixed_h_choices(payloads)),
+                "Unbound interpolation or R4 outcomes")
+        require(len(result["answer_lengths"]) == 2
+                and all(type(n) is int and 0 < n <= menu.LIMIT for n in result["answer_lengths"]),
+                "Invalid reference lengths")
+        inputs = [result[k+"_sha256"] for k in ("image", "preview", "prefix", "map")]
+        require(all(SHA.fullmatch(x) for x in inputs), "Invalid input digest")
+        _align(anchors, ("inputs", i), [inputs, result["answer_lengths"]])
+        _align(anchors, ("layout", i), result["menu"])
+        # The trained projection and predictions may differ between B42 and B43.
+        # For a given reader every H record is independent of the replay kernel.
+        _align(anchors, ("H outcomes", reg["reader"], i), payloads["H"])
+        for j in range(4):
+            h, r, mix = (payloads[p][j] for p in menu.PAYLOADS)
+            require(all(SHA.fullmatch(opt[k+"_sha256"]) for opt in (h, r, mix)
+                        for k in ("media", "core", "additions")), "Invalid visual receipt")
+            require(all(opt["prefix_sha256"] == result["prefix_sha256"] for opt in (h, r, mix))
+                    and mix["core_sha256"] == h["core_sha256"]
+                    and mix["additions_sha256"] == r["additions_sha256"], "Changed R4 input binding")
+        yield result
+
+
+def verify_paired(args):
+    """Reconcile four locked private roots. Only return recomputed aggregates."""
+    panel = load_panel(args.manifest, args.manifest_sha256)
+    release = eligibility(args, panel)
+    roots = args.verify_paired
+    require(len(roots) == 4 and len({p.resolve() for p in roots}) == 4, "Expected four distinct run roots")
+    anchors, cells = {}, {k: {} for k in CHECKPOINTS}
+    with ExitStack() as locks:
+        for root in roots:
+            require(".." not in root.parts and not any(p.is_symlink() for p in root.parents),
+                    "Unsafe paired root")
+            _private(root, directory=True)
+            fd = os.open(root, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW)
+            locks.callback(os.close, fd)
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            require(len(_inventory(root, len(panel["photos"]))) == args.expected_count,
+                    "Incomplete paired inventory")
+            reg = _read(root/"registration.json")
+            seal = _read(root/"complete.json")
+            reader, mode = _check_registration(args, panel, release, reg)
+            require(mode not in cells[reader], "Duplicate reader and interpolation")
+            weights = reg["weights"]
+            _align(anchors, ("runtime",), [reg["runtime"], reg["world_size"]])
+            _align(anchors, ("teacher",), [weights["teacher"], weights["revision"]])
+            _align(anchors, ("weights", reader), weights)
+            hashes = []
+            summary = menu.public_summary(_paired_rows(root, reg, panel, anchors, hashes))
+            expected = dict(registration_sha256=fingerprint(reg), records_sha256=fingerprint(hashes),
+                            summary=summary)
+            require(fingerprint(seal) == fingerprint(expected), "Unverified paired completion seal")
+            cells[reader][mode] = summary
+    require(all(set(v) == set(menu.MODES) for v in cells.values()), "Missing paired cell")
+    return dict(status="verified_pairs", photos=args.expected_count, cells=cells)
+
+
 def main(argv=None):
     args = parse(argv)
+    if args.verify_paired:
+        print(json.dumps(verify_paired(args), sort_keys=True, allow_nan=False))
+        return
     os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", WANDB_MODE="disabled")
     from device_utils import init_distributed, cleanup_distributed
 

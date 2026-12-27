@@ -1,0 +1,41 @@
+{
+  "scope": "Historical UNC engineering smoke only. Four previously examined recipient photos. No inference or fresh validation.",
+  "schema": "donor-site-smoke-aggregate-v1",
+  "source": "23ac2fe92668f21489fb3c3ca9dbc2d50d37d2fd",
+  "hardware": "four v6e chips, one host",
+  "seed_order": [
+    "42-B",
+    "42-D",
+    "43-D",
+    "43-B"
+  ],
+  "decoder": "unbatched scalar, no cache, no padding",
+  "update": 128,
+  "budget": 72,
+  "conditions": 13,
+  "pairs_per_fit": 4,
+  "recipients_per_fit": 8,
+  "completed_rank_receipts": 16,
+  "outcomes": 416,
+  "primary_inference": false,
+  "confidence_intervals": 0,
+  "elapsed_seconds": 310,
+  "training_updates": 0,
+  "category_support_verified": true,
+  "sham_matched_all": true,
+  "anchors_verified": true,
+  "registration_sha256": "223f8052a3b4d348b9bea31896c6e2d31f001c63a6df9b29a2a203573fb3fe34",
+  "completion_sha256": "6c3eed4248060c10dd4859820eb8d4d7c6eaf8819003561fbc3642cd27122643",
+  "private_report_sha256": "03e270455c4c01c49b0534cc5f4e70692787e6e1d43b37a5e6bc830565199d5c",
+  "input_sha256": "6146865125ce91e3a308b6d386e5d6fd1065bc35654a7c4d19f5ea38b93eeaa5",
+  "category_receipt_sha256": "61c74d111dfba7736c7b71e533c695605b4da2441c0e08608463734f0256d3aa",
+  "panel": {
+    "photos": 1538,
+    "pairs": 5068,
+    "same_category_pairs": 4889,
+    "photos_with_same_category_pair": 1520,
+    "referenced_annotation_ids": 4011,
+    "full_replay_launched": false
+  },
+  "diagnostic": "The remote process exited successfully after SSH disconnected. Verified independently from the sealed receipts. No duplicate launch."
+}

@@ -16,3 +16,24 @@ Check whether apparently hidden detail reaches the reader through preprocessing,
 Coordinate the preview and sparse-input contracts with #75. Report each broken invariant to #73. Resolve leakage before interpreting any real-image detail gains.
 
 This branch starts at `0f548072e393b5417979ef5f2ad3e2901ad4bf55`. Keep #68–72 inputs and registered results unchanged. Work from the locked uv environment with one hardware extra. Keep private manifests, samples and traces outside version control. Do not fit selectors or open official evaluation splits.
+
+## Run the exhaustive control
+
+From the repository root on a CPU host, select a fresh output directory.
+
+```bash
+uv sync --frozen --extra cpu --extra textaware
+umask 077
+export PYTHONPATH="$PWD:$PWD/lookwhere"
+export SOFTWHERE_BACKEND=cpu TORCH_DEVICE_BACKEND_AUTOLOAD=0
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+uv run --no-sync python -m pytest -q tests/test_refcoco_hidden_detail.py
+uv run --no-sync python -m tools.refcoco_hidden_detail \
+  --seed 42 --output personal/hidden/summary.json
+```
+
+The CLI rejects a reused output directory. It writes a private fixture manifest, a JSONL record for each twin comparison and a summary with hashes of those two files. A nonzero exit means at least one required check failed.
+
+Three geometries for each object count exercise square and padded images. Each policy sees 24 two-object requests and 192 four-object requests. The six deliberate faults probe visibility in the preview, a patch boundary, padding, normalization, selection IDs and the prefix.
+
+The input capture exercises the production selector resize and extractor gather. Its lossless patch projection, preview-derived prefix and red-channel decoder are synthetic. Identical twin observations on misses and readable bits on hits establish the finite information bound in this setup. They do not validate a learned reader, transfer to photographs or measure accelerator latency.

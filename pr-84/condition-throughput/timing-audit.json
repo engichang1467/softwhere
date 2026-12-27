@@ -1,0 +1,3129 @@
+{
+  "comparisons_per_width": 8,
+  "display": {
+    "polls": 1199,
+    "unavailable": 0
+  },
+  "fits": 4,
+  "ranks": 4,
+  "receipts": 256,
+  "schema": "same-prompt-width-aggregate-v1",
+  "timed_orders": [
+    "forward",
+    "reverse"
+  ],
+  "widths": {
+    "1": {
+      "all_phases": {
+        "anchor_regenerations": 48,
+        "calls": 1520,
+        "checks": 1664,
+        "first8_digest_changes": 0,
+        "fresh_rows": 1520,
+        "likelihood_calls": 3328,
+        "mismatches": {
+          "anchors": 0,
+          "boxes": 0,
+          "decisions": 0,
+          "identity": 0,
+          "invalid_changed": 0,
+          "iou_changed": 0,
+          "records": 0,
+          "scores": 0,
+          "sham": 0,
+          "stops": 0,
+          "tokens": 0
+        },
+        "receipts": 64,
+        "result_digest_changes": 0,
+        "reused_rows": 144
+      },
+      "all_phases_exact": true,
+      "by_fit": {
+        "42-B": {
+          "anchor": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 104,
+              "checks": 104,
+              "first8_digest_changes": 0,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 0,
+                "decisions": 0,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 0,
+                "records": 0,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 0
+              },
+              "receipts": 4,
+              "result_digest_changes": 0,
+              "reused_rows": 0
+            },
+            "max_generation_s": 50.991615269042086,
+            "max_likelihood_s": 4.712102669029264,
+            "max_prepare_s": 2.829858938988764,
+            "max_wall_s": 58.59802263599704
+          },
+          "forward": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 104,
+              "checks": 104,
+              "first8_digest_changes": 0,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 0,
+                "decisions": 0,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 0,
+                "records": 0,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 0
+              },
+              "receipts": 4,
+              "result_digest_changes": 0,
+              "reused_rows": 0
+            },
+            "generation": {
+              "candidate_s": 46.23938091497985,
+              "saving_pct": 0.0,
+              "scalar_s": 46.23938091497985,
+              "speedup": 1.0
+            },
+            "max_generation_s": 46.23938091497985,
+            "max_likelihood_s": 4.986097298999084,
+            "max_prepare_s": 0.34248357597971335,
+            "max_wall_s": 51.60898344698944,
+            "wall": {
+              "candidate_s": 51.60898344698944,
+              "saving_pct": 0.0,
+              "scalar_s": 51.60898344698944,
+              "speedup": 1.0
+            }
+          },
+          "reverse": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 104,
+              "checks": 104,
+              "first8_digest_changes": 0,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 0,
+                "decisions": 0,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 0,
+                "records": 0,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 0
+              },
+              "receipts": 4,
+              "result_digest_changes": 0,
+              "reused_rows": 0
+            },
+            "generation": {
+              "candidate_s": 45.55774986901088,
+              "saving_pct": 0.0,
+              "scalar_s": 45.55774986901088,
+              "speedup": 1.0
+            },
+            "max_generation_s": 45.55774986901088,
+            "max_likelihood_s": 4.958188816061011,
+            "max_prepare_s": 0.3655956349975895,
+            "max_wall_s": 50.899445937015116,
+            "wall": {
+              "candidate_s": 50.899445937015116,
+              "saving_pct": 0.0,
+              "scalar_s": 50.899445937015116,
+              "speedup": 1.0
+            }
+          },
+          "warm": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 104,
+              "checks": 104,
+              "first8_digest_changes": 0,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 0,
+                "decisions": 0,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 0,
+                "records": 0,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 0
+              },
+              "receipts": 4,
+              "result_digest_changes": 0,
+              "reused_rows": 0
+            },
+            "max_generation_s": 45.09129408301669,
+            "max_likelihood_s": 4.886640716867987,
+            "max_prepare_s": 0.3781840250012465,
+            "max_wall_s": 50.28350708601647
+          }
+        },
+        "42-D": {
+          "anchor": {
+            "counts": {
+              "anchor_regenerations": 24,
+              "calls": 104,
+              "checks": 104,
+              "first8_digest_changes": 0,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 0,
+                "decisions": 0,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 0,
+                "records": 0,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 0
+              },
+              "receipts": 4,
+              "result_digest_changes": 0,
+              "reused_rows": 0
+            },
+            "max_generation_s": 45.17285024406738,
+            "max_likelihood_s": 4.899777679180261,
+            "max_prepare_s": 1.711211674992228,
+            "max_wall_s": 51.70212213098421
+          },
+          "forward": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 80,
+              "checks": 104,
+              "first8_digest_changes": 0,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 0,
+                "decisions": 0,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 0,
+                "records": 0,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 0
+              },
+              "receipts": 4,
+              "result_digest_changes": 0,
+              "reused_rows": 24
+            },
+            "generation": {
+              "candidate_s": 35.93298399599735,
+              "saving_pct": 0.0,
+              "scalar_s": 35.93298399599735,
+              "speedup": 1.0
+            },
+            "max_generation_s": 35.93298399599735,
+            "max_likelihood_s": 5.134005852974951,
+            "max_prepare_s": 0.4070596539822873,
+            "max_wall_s": 41.47671780199744,
+            "wall": {
+              "candidate_s": 41.47671780199744,
+              "saving_pct": 0.0,
+              "scalar_s": 41.47671780199744,
+              "speedup": 1.0
+            }
+          },
+          "reverse": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 80,
+              "checks": 104,
+              "first8_digest_changes": 0,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 0,
+                "decisions": 0,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 0,
+                "records": 0,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 0
+              },
+              "receipts": 4,
+              "result_digest_changes": 0,
+              "reused_rows": 24
+            },
+            "generation": {
+              "candidate_s": 35.244358005933464,
+              "saving_pct": 0.0,
+              "scalar_s": 35.244358005933464,
+              "speedup": 1.0
+            },
+            "max_generation_s": 35.244358005933464,
+            "max_likelihood_s": 5.005970203957986,
+            "max_prepare_s": 0.36834422501851805,
+            "max_wall_s": 40.64157802500995,
+            "wall": {
+              "candidate_s": 40.64157802500995,
+              "saving_pct": 0.0,
+              "scalar_s": 40.64157802500995,
+              "speedup": 1.0
+            }
+          },
+          "warm": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 80,
+              "checks": 104,
+              "first8_digest_changes": 0,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 0,
+                "decisions": 0,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 0,
+                "records": 0,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 0
+              },
+              "receipts": 4,
+              "result_digest_changes": 0,
+              "reused_rows": 24
+            },
+            "max_generation_s": 34.38730861901422,
+            "max_likelihood_s": 4.902132107061334,
+            "max_prepare_s": 0.37571994500467554,
+            "max_wall_s": 39.687410558981355
+          }
+        },
+        "43-B": {
+          "anchor": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 104,
+              "checks": 104,
+              "first8_digest_changes": 0,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 0,
+                "decisions": 0,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 0,
+                "records": 0,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 0
+              },
+              "receipts": 4,
+              "result_digest_changes": 0,
+              "reused_rows": 0
+            },
+            "max_generation_s": 46.28750802992727,
+            "max_likelihood_s": 5.0735802568960935,
+            "max_prepare_s": 1.5851187570078764,
+            "max_wall_s": 52.82186675700359
+          },
+          "forward": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 104,
+              "checks": 104,
+              "first8_digest_changes": 0,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 0,
+                "decisions": 0,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 0,
+                "records": 0,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 0
+              },
+              "receipts": 4,
+              "result_digest_changes": 0,
+              "reused_rows": 0
+            },
+            "generation": {
+              "candidate_s": 46.150291130150435,
+              "saving_pct": 0.0,
+              "scalar_s": 46.150291130150435,
+              "speedup": 1.0
+            },
+            "max_generation_s": 46.150291130150435,
+            "max_likelihood_s": 5.014624844072387,
+            "max_prepare_s": 0.3280206649797037,
+            "max_wall_s": 51.47198966098949,
+            "wall": {
+              "candidate_s": 51.47198966098949,
+              "saving_pct": 0.0,
+              "scalar_s": 51.47198966098949,
+              "speedup": 1.0
+            }
+          },
+          "reverse": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 104,
+              "checks": 104,
+              "first8_digest_changes": 0,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 0,
+                "decisions": 0,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 0,
+                "records": 0,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 0
+              },
+              "receipts": 4,
+              "result_digest_changes": 0,
+              "reused_rows": 0
+            },
+            "generation": {
+              "candidate_s": 45.84289424313465,
+              "saving_pct": 0.0,
+              "scalar_s": 45.84289424313465,
+              "speedup": 1.0
+            },
+            "max_generation_s": 45.84289424313465,
+            "max_likelihood_s": 4.9716639080725145,
+            "max_prepare_s": 0.37468318501487374,
+            "max_wall_s": 51.19128941599047,
+            "wall": {
+              "candidate_s": 51.19128941599047,
+              "saving_pct": 0.0,
+              "scalar_s": 51.19128941599047,
+              "speedup": 1.0
+            }
+          },
+          "warm": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 104,
+              "checks": 104,
+              "first8_digest_changes": 0,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 0,
+                "decisions": 0,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 0,
+                "records": 0,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 0
+              },
+              "receipts": 4,
+              "result_digest_changes": 0,
+              "reused_rows": 0
+            },
+            "max_generation_s": 45.867271910072304,
+            "max_likelihood_s": 5.0121610049391165,
+            "max_prepare_s": 0.339660936006112,
+            "max_wall_s": 51.26109099999303
+          }
+        },
+        "43-D": {
+          "anchor": {
+            "counts": {
+              "anchor_regenerations": 24,
+              "calls": 104,
+              "checks": 104,
+              "first8_digest_changes": 0,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 0,
+                "decisions": 0,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 0,
+                "records": 0,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 0
+              },
+              "receipts": 4,
+              "result_digest_changes": 0,
+              "reused_rows": 0
+            },
+            "max_generation_s": 45.18802326603327,
+            "max_likelihood_s": 4.884182980051264,
+            "max_prepare_s": 1.5019370280206203,
+            "max_wall_s": 51.56984975497471
+          },
+          "forward": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 80,
+              "checks": 104,
+              "first8_digest_changes": 0,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 0,
+                "decisions": 0,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 0,
+                "records": 0,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 0
+              },
+              "receipts": 4,
+              "result_digest_changes": 0,
+              "reused_rows": 24
+            },
+            "generation": {
+              "candidate_s": 34.867987818986876,
+              "saving_pct": 0.0,
+              "scalar_s": 34.867987818986876,
+              "speedup": 1.0
+            },
+            "max_generation_s": 34.867987818986876,
+            "max_likelihood_s": 4.984640846058028,
+            "max_prepare_s": 0.3776846039982047,
+            "max_wall_s": 40.26235096997698,
+            "wall": {
+              "candidate_s": 40.26235096997698,
+              "saving_pct": 0.0,
+              "scalar_s": 40.26235096997698,
+              "speedup": 1.0
+            }
+          },
+          "reverse": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 80,
+              "checks": 104,
+              "first8_digest_changes": 0,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 0,
+                "decisions": 0,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 0,
+                "records": 0,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 0
+              },
+              "receipts": 4,
+              "result_digest_changes": 0,
+              "reused_rows": 24
+            },
+            "generation": {
+              "candidate_s": 35.185601544042584,
+              "saving_pct": 0.0,
+              "scalar_s": 35.185601544042584,
+              "speedup": 1.0
+            },
+            "max_generation_s": 35.185601544042584,
+            "max_likelihood_s": 5.010907411808148,
+            "max_prepare_s": 0.37865444499766454,
+            "max_wall_s": 40.58908178599086,
+            "wall": {
+              "candidate_s": 40.58908178599086,
+              "saving_pct": 0.0,
+              "scalar_s": 40.58908178599086,
+              "speedup": 1.0
+            }
+          },
+          "warm": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 80,
+              "checks": 104,
+              "first8_digest_changes": 0,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 0,
+                "decisions": 0,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 0,
+                "records": 0,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 0
+              },
+              "receipts": 4,
+              "result_digest_changes": 0,
+              "reused_rows": 24
+            },
+            "max_generation_s": 36.133460673037916,
+            "max_likelihood_s": 5.125510884041432,
+            "max_prepare_s": 0.37826893499004655,
+            "max_wall_s": 41.66393576998962
+          }
+        }
+      },
+      "by_order": {
+        "forward": {
+          "generation": {
+            "candidate_s": 163.1906438601145,
+            "saving_pct": 0.0,
+            "scalar_s": 163.1906438601145,
+            "speedup": 1.0
+          },
+          "wall": {
+            "candidate_s": 184.82004187995335,
+            "saving_pct": 0.0,
+            "scalar_s": 184.82004187995335,
+            "speedup": 1.0
+          }
+        },
+        "reverse": {
+          "generation": {
+            "candidate_s": 161.83060366212158,
+            "saving_pct": 0.0,
+            "scalar_s": 161.83060366212158,
+            "speedup": 1.0
+          },
+          "wall": {
+            "candidate_s": 183.3213951640064,
+            "saving_pct": 0.0,
+            "scalar_s": 183.3213951640064,
+            "speedup": 1.0
+          }
+        }
+      },
+      "exact_vs_scalar": true,
+      "fresh_anchor": {
+        "anchor_regenerations": 48,
+        "calls": 416,
+        "checks": 416,
+        "first8_digest_changes": 0,
+        "fresh_rows": 416,
+        "likelihood_calls": 832,
+        "mismatches": {
+          "anchors": 0,
+          "boxes": 0,
+          "decisions": 0,
+          "identity": 0,
+          "invalid_changed": 0,
+          "iou_changed": 0,
+          "records": 0,
+          "scores": 0,
+          "sham": 0,
+          "stops": 0,
+          "tokens": 0
+        },
+        "receipts": 16,
+        "result_digest_changes": 0,
+        "reused_rows": 0
+      },
+      "overall": {
+        "generation": {
+          "candidate_s": 325.0212475222361,
+          "cells": 8,
+          "faster_cells": 0,
+          "geometric_mean_speedup": 1.0,
+          "max_speedup": 1.0,
+          "min_speedup": 1.0,
+          "observed_2x_cells": 0,
+          "observed_4x_cells": 0,
+          "pass_2x": false,
+          "pass_4x": false,
+          "saving_pct": 0.0,
+          "scalar_s": 325.0212475222361,
+          "speedup": 1.0
+        },
+        "wall": {
+          "candidate_s": 368.14143704395974,
+          "cells": 8,
+          "faster_cells": 0,
+          "geometric_mean_speedup": 1.0,
+          "max_speedup": 1.0,
+          "min_speedup": 1.0,
+          "observed_2x_cells": 0,
+          "observed_4x_cells": 0,
+          "pass_2x": false,
+          "pass_4x": false,
+          "saving_pct": 0.0,
+          "scalar_s": 368.14143704395974,
+          "speedup": 1.0
+        }
+      },
+      "timed_counts": {
+        "anchor_regenerations": 0,
+        "calls": 736,
+        "checks": 832,
+        "first8_digest_changes": 0,
+        "fresh_rows": 736,
+        "likelihood_calls": 1664,
+        "mismatches": {
+          "anchors": 0,
+          "boxes": 0,
+          "decisions": 0,
+          "identity": 0,
+          "invalid_changed": 0,
+          "iou_changed": 0,
+          "records": 0,
+          "scores": 0,
+          "sham": 0,
+          "stops": 0,
+          "tokens": 0
+        },
+        "receipts": 32,
+        "result_digest_changes": 0,
+        "reused_rows": 96
+      },
+      "timed_display_by_rank": {
+        "0": {
+          "available": 184,
+          "max_hbm_pct": 17.4,
+          "median_duty_pct": 85.0,
+          "median_mxu_pct": 1.0,
+          "unavailable": 0
+        },
+        "1": {
+          "available": 184,
+          "max_hbm_pct": 17.6,
+          "median_duty_pct": 87.0,
+          "median_mxu_pct": 1.0,
+          "unavailable": 0
+        },
+        "2": {
+          "available": 184,
+          "max_hbm_pct": 17.5,
+          "median_duty_pct": 86.0,
+          "median_mxu_pct": 1.0,
+          "unavailable": 0
+        },
+        "3": {
+          "available": 184,
+          "max_hbm_pct": 18.0,
+          "median_duty_pct": 87.0,
+          "median_mxu_pct": 1.0,
+          "unavailable": 0
+        }
+      },
+      "warm_d_reuse": {
+        "anchor_regenerations": 0,
+        "calls": 160,
+        "checks": 208,
+        "first8_digest_changes": 0,
+        "fresh_rows": 160,
+        "likelihood_calls": 416,
+        "mismatches": {
+          "anchors": 0,
+          "boxes": 0,
+          "decisions": 0,
+          "identity": 0,
+          "invalid_changed": 0,
+          "iou_changed": 0,
+          "records": 0,
+          "scores": 0,
+          "sham": 0,
+          "stops": 0,
+          "tokens": 0
+        },
+        "receipts": 8,
+        "result_digest_changes": 0,
+        "reused_rows": 48
+      }
+    },
+    "2": {
+      "all_phases": {
+        "anchor_regenerations": 48,
+        "calls": 848,
+        "checks": 1664,
+        "first8_digest_changes": 64,
+        "fresh_rows": 1520,
+        "likelihood_calls": 3328,
+        "mismatches": {
+          "anchors": 40,
+          "boxes": 1181,
+          "decisions": 155,
+          "identity": 0,
+          "invalid_changed": 0,
+          "iou_changed": 1055,
+          "records": 1181,
+          "scores": 0,
+          "sham": 69,
+          "stops": 0,
+          "tokens": 1181
+        },
+        "receipts": 64,
+        "result_digest_changes": 64,
+        "reused_rows": 144
+      },
+      "all_phases_exact": false,
+      "by_fit": {
+        "42-B": {
+          "anchor": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 56,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 86,
+                "decisions": 12,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 84,
+                "records": 86,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 86
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 41.75100163705065,
+            "max_likelihood_s": 5.092595208028797,
+            "max_prepare_s": 0.3335079350217711,
+            "max_wall_s": 47.350147547986126
+          },
+          "forward": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 56,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 86,
+                "decisions": 12,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 84,
+                "records": 86,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 86
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "generation": {
+              "candidate_s": 24.536251616023947,
+              "saving_pct": 46.93646166859663,
+              "scalar_s": 46.23938091497985,
+              "speedup": 1.8845332057477837
+            },
+            "max_generation_s": 24.536251616023947,
+            "max_likelihood_s": 4.95541788788978,
+            "max_prepare_s": 0.35191266500623897,
+            "max_wall_s": 29.701926081994316,
+            "wall": {
+              "candidate_s": 29.701926081994316,
+              "saving_pct": 42.448147399564895,
+              "scalar_s": 51.60898344698944,
+              "speedup": 1.7375635271772985
+            }
+          },
+          "reverse": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 56,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 86,
+                "decisions": 12,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 84,
+                "records": 86,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 86
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "generation": {
+              "candidate_s": 24.794145062129246,
+              "saving_pct": 45.576449378166885,
+              "scalar_s": 45.55774986901088,
+              "speedup": 1.8374398373024003
+            },
+            "max_generation_s": 24.794145062129246,
+            "max_likelihood_s": 4.9316752789891325,
+            "max_prepare_s": 0.3774152050027624,
+            "max_wall_s": 29.855603499978315,
+            "wall": {
+              "candidate_s": 29.855603499978315,
+              "saving_pct": 41.34395188324298,
+              "scalar_s": 50.899445937015116,
+              "speedup": 1.7048540297318755
+            }
+          },
+          "warm": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 56,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 86,
+                "decisions": 12,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 84,
+                "records": 86,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 86
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 25.40679114300292,
+            "max_likelihood_s": 5.189936804963509,
+            "max_prepare_s": 0.3366432449838612,
+            "max_wall_s": 30.867824004992144
+          }
+        },
+        "42-D": {
+          "anchor": {
+            "counts": {
+              "anchor_regenerations": 24,
+              "calls": 56,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 17,
+                "boxes": 72,
+                "decisions": 8,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 61,
+                "records": 72,
+                "scores": 0,
+                "sham": 5,
+                "stops": 0,
+                "tokens": 72
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 23.847352339944337,
+            "max_likelihood_s": 5.0013563070388045,
+            "max_prepare_s": 0.3717175140045583,
+            "max_wall_s": 29.15691252198303
+          },
+          "forward": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 48,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 49,
+                "decisions": 5,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 40,
+                "records": 49,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 49
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "generation": {
+              "candidate_s": 20.95077792496886,
+              "saving_pct": 41.69485638236276,
+              "scalar_s": 35.93298399599735,
+              "speedup": 1.7151145472824134
+            },
+            "max_generation_s": 20.95077792496886,
+            "max_likelihood_s": 5.091426424973179,
+            "max_prepare_s": 0.4056849839980714,
+            "max_wall_s": 26.450710642995546,
+            "wall": {
+              "candidate_s": 26.450710642995546,
+              "saving_pct": 36.227570442611714,
+              "scalar_s": 41.47671780199744,
+              "speedup": 1.5680757451777936
+            }
+          },
+          "reverse": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 48,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 49,
+                "decisions": 5,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 40,
+                "records": 49,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 49
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "generation": {
+              "candidate_s": 22.44847028289223,
+              "saving_pct": 36.306201749758124,
+              "scalar_s": 35.244358005933464,
+              "speedup": 1.5700115670150077
+            },
+            "max_generation_s": 22.44847028289223,
+            "max_likelihood_s": 4.9581733359373175,
+            "max_prepare_s": 0.40174403399578296,
+            "max_wall_s": 27.570349565998185,
+            "wall": {
+              "candidate_s": 27.570349565998185,
+              "saving_pct": 32.162207016095714,
+              "scalar_s": 40.64157802500995,
+              "speedup": 1.4741045603256397
+            }
+          },
+          "warm": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 48,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 49,
+                "decisions": 5,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 40,
+                "records": 49,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 49
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "max_generation_s": 22.178168353973888,
+            "max_likelihood_s": 5.185157634026837,
+            "max_prepare_s": 0.3929610040213447,
+            "max_wall_s": 27.8057904120069
+          }
+        },
+        "43-B": {
+          "anchor": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 56,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 90,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 80,
+                "records": 90,
+                "scores": 0,
+                "sham": 6,
+                "stops": 0,
+                "tokens": 90
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 25.06130531404051,
+            "max_likelihood_s": 5.217671802995028,
+            "max_prepare_s": 0.39166275499155745,
+            "max_wall_s": 30.724458840006264
+          },
+          "forward": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 56,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 90,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 80,
+                "records": 90,
+                "scores": 0,
+                "sham": 6,
+                "stops": 0,
+                "tokens": 90
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "generation": {
+              "candidate_s": 23.844418424007017,
+              "saving_pct": 48.33311374621161,
+              "scalar_s": 46.150291130150435,
+              "speedup": 1.9354756450543342
+            },
+            "max_generation_s": 23.844418424007017,
+            "max_likelihood_s": 4.939152038015891,
+            "max_prepare_s": 0.3552999250241555,
+            "max_wall_s": 29.163593886012677,
+            "wall": {
+              "candidate_s": 29.163593886012677,
+              "saving_pct": 43.34084600557864,
+              "scalar_s": 51.47198966098949,
+              "speedup": 1.7649398720257272
+            }
+          },
+          "reverse": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 56,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 90,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 80,
+                "records": 90,
+                "scores": 0,
+                "sham": 6,
+                "stops": 0,
+                "tokens": 90
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "generation": {
+              "candidate_s": 24.227538497099886,
+              "saving_pct": 47.15094040833131,
+              "scalar_s": 45.84289424313465,
+              "speedup": 1.8921812568215377
+            },
+            "max_generation_s": 24.227538497099886,
+            "max_likelihood_s": 5.112590325938072,
+            "max_prepare_s": 0.3416893550020177,
+            "max_wall_s": 29.59945281900582,
+            "wall": {
+              "candidate_s": 29.59945281900582,
+              "saving_pct": 42.17873166179727,
+              "scalar_s": 51.19128941599047,
+              "speedup": 1.729467423908611
+            }
+          },
+          "warm": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 56,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 90,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 80,
+                "records": 90,
+                "scores": 0,
+                "sham": 6,
+                "stops": 0,
+                "tokens": 90
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 25.57811369697447,
+            "max_likelihood_s": 5.313403731997823,
+            "max_prepare_s": 0.33973757599596865,
+            "max_wall_s": 31.189850255992496
+          }
+        },
+        "43-D": {
+          "anchor": {
+            "counts": {
+              "anchor_regenerations": 24,
+              "calls": 56,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 23,
+                "boxes": 87,
+                "decisions": 14,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 74,
+                "records": 87,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 87
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 25.248897790996125,
+            "max_likelihood_s": 5.136579633981455,
+            "max_prepare_s": 0.4122751239920035,
+            "max_wall_s": 30.789266968989978
+          },
+          "forward": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 48,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 57,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 48,
+                "records": 57,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 57
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "generation": {
+              "candidate_s": 21.220597660081694,
+              "saving_pct": 39.14017129337669,
+              "scalar_s": 34.867987818986876,
+              "speedup": 1.6431199713369733
+            },
+            "max_generation_s": 21.220597660081694,
+            "max_likelihood_s": 5.008234977140091,
+            "max_prepare_s": 0.3759681340015959,
+            "max_wall_s": 26.45448571201996,
+            "wall": {
+              "candidate_s": 26.45448571201996,
+              "saving_pct": 34.29473174145576,
+              "scalar_s": 40.26235096997698,
+              "speedup": 1.5219479754120953
+            }
+          },
+          "reverse": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 48,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 57,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 48,
+                "records": 57,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 57
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "generation": {
+              "candidate_s": 20.631511780025903,
+              "saving_pct": 41.3637656465785,
+              "scalar_s": 35.185601544042584,
+              "speedup": 1.705430116764735
+            },
+            "max_generation_s": 20.631511780025903,
+            "max_likelihood_s": 5.036202296090778,
+            "max_prepare_s": 0.3655738449888304,
+            "max_wall_s": 25.935366139980033,
+            "wall": {
+              "candidate_s": 25.935366139980033,
+              "saving_pct": 36.10260444735779,
+              "scalar_s": 40.58908178599086,
+              "speedup": 1.5650090138277148
+            }
+          },
+          "warm": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 48,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 57,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 48,
+                "records": 57,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 57
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "max_generation_s": 21.413263396010734,
+            "max_likelihood_s": 5.374482201063074,
+            "max_prepare_s": 0.40277309401426464,
+            "max_wall_s": 27.21602135102148
+          }
+        }
+      },
+      "by_order": {
+        "forward": {
+          "generation": {
+            "candidate_s": 90.55204562508152,
+            "saving_pct": 44.51149680939926,
+            "scalar_s": 163.1906438601145,
+            "speedup": 1.8021751218717164
+          },
+          "wall": {
+            "candidate_s": 111.7707163230225,
+            "saving_pct": 39.52456931287721,
+            "scalar_s": 184.82004187995335,
+            "speedup": 1.65356408154185
+          }
+        },
+        "reverse": {
+          "generation": {
+            "candidate_s": 92.10166562214727,
+            "saving_pct": 43.087609180250006,
+            "scalar_s": 161.83060366212158,
+            "speedup": 1.7570866125922364
+          },
+          "wall": {
+            "candidate_s": 112.96077202496235,
+            "saving_pct": 38.38102098017349,
+            "scalar_s": 183.3213951640064,
+            "speedup": 1.6228766135158457
+          }
+        }
+      },
+      "exact_vs_scalar": false,
+      "fresh_anchor": {
+        "anchor_regenerations": 48,
+        "calls": 224,
+        "checks": 416,
+        "first8_digest_changes": 16,
+        "fresh_rows": 416,
+        "likelihood_calls": 832,
+        "mismatches": {
+          "anchors": 40,
+          "boxes": 335,
+          "decisions": 44,
+          "identity": 0,
+          "invalid_changed": 0,
+          "iou_changed": 299,
+          "records": 335,
+          "scores": 0,
+          "sham": 27,
+          "stops": 0,
+          "tokens": 335
+        },
+        "receipts": 16,
+        "result_digest_changes": 16,
+        "reused_rows": 0
+      },
+      "overall": {
+        "generation": {
+          "candidate_s": 182.65371124722878,
+          "cells": 8,
+          "faster_cells": 8,
+          "geometric_mean_speedup": 1.7685132553225238,
+          "max_speedup": 1.9354756450543342,
+          "min_speedup": 1.5700115670150077,
+          "observed_2x_cells": 0,
+          "observed_4x_cells": 0,
+          "pass_2x": false,
+          "pass_4x": false,
+          "saving_pct": 43.802532099156785,
+          "scalar_s": 325.0212475222361,
+          "speedup": 1.7794396035145839
+        },
+        "wall": {
+          "candidate_s": 224.73148834798485,
+          "cells": 8,
+          "faster_cells": 8,
+          "geometric_mean_speedup": 1.6298035944609977,
+          "max_speedup": 1.7649398720257272,
+          "min_speedup": 1.4741045603256397,
+          "observed_2x_cells": 0,
+          "observed_4x_cells": 0,
+          "pass_2x": false,
+          "pass_4x": false,
+          "saving_pct": 38.955122750512416,
+          "scalar_s": 368.14143704395974,
+          "speedup": 1.6381390954609447
+        }
+      },
+      "timed_counts": {
+        "anchor_regenerations": 0,
+        "calls": 416,
+        "checks": 832,
+        "first8_digest_changes": 32,
+        "fresh_rows": 736,
+        "likelihood_calls": 1664,
+        "mismatches": {
+          "anchors": 0,
+          "boxes": 564,
+          "decisions": 74,
+          "identity": 0,
+          "invalid_changed": 0,
+          "iou_changed": 504,
+          "records": 564,
+          "scores": 0,
+          "sham": 28,
+          "stops": 0,
+          "tokens": 564
+        },
+        "receipts": 32,
+        "result_digest_changes": 32,
+        "reused_rows": 96
+      },
+      "timed_display_by_rank": {
+        "0": {
+          "available": 113,
+          "max_hbm_pct": 17.4,
+          "median_duty_pct": 85.0,
+          "median_mxu_pct": 1.0,
+          "unavailable": 0
+        },
+        "1": {
+          "available": 113,
+          "max_hbm_pct": 17.6,
+          "median_duty_pct": 87.0,
+          "median_mxu_pct": 1.0,
+          "unavailable": 0
+        },
+        "2": {
+          "available": 113,
+          "max_hbm_pct": 17.5,
+          "median_duty_pct": 88.0,
+          "median_mxu_pct": 1.0,
+          "unavailable": 0
+        },
+        "3": {
+          "available": 113,
+          "max_hbm_pct": 18.0,
+          "median_duty_pct": 87.0,
+          "median_mxu_pct": 1.0,
+          "unavailable": 0
+        }
+      },
+      "warm_d_reuse": {
+        "anchor_regenerations": 0,
+        "calls": 96,
+        "checks": 208,
+        "first8_digest_changes": 8,
+        "fresh_rows": 160,
+        "likelihood_calls": 416,
+        "mismatches": {
+          "anchors": 0,
+          "boxes": 106,
+          "decisions": 15,
+          "identity": 0,
+          "invalid_changed": 0,
+          "iou_changed": 88,
+          "records": 106,
+          "scores": 0,
+          "sham": 0,
+          "stops": 0,
+          "tokens": 106
+        },
+        "receipts": 8,
+        "result_digest_changes": 8,
+        "reused_rows": 48
+      }
+    },
+    "4": {
+      "all_phases": {
+        "anchor_regenerations": 48,
+        "calls": 512,
+        "checks": 1664,
+        "first8_digest_changes": 64,
+        "fresh_rows": 1520,
+        "likelihood_calls": 3328,
+        "mismatches": {
+          "anchors": 37,
+          "boxes": 1191,
+          "decisions": 126,
+          "identity": 0,
+          "invalid_changed": 0,
+          "iou_changed": 1077,
+          "records": 1191,
+          "scores": 0,
+          "sham": 73,
+          "stops": 0,
+          "tokens": 1191
+        },
+        "receipts": 64,
+        "result_digest_changes": 64,
+        "reused_rows": 144
+      },
+      "all_phases_exact": false,
+      "by_fit": {
+        "42-B": {
+          "anchor": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 32,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 88,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 84,
+                "records": 88,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 88
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 38.150372559030075,
+            "max_likelihood_s": 5.230620513932081,
+            "max_prepare_s": 0.36950275499839336,
+            "max_wall_s": 43.67498679101118
+          },
+          "forward": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 32,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 88,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 84,
+                "records": 88,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 88
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "generation": {
+              "candidate_s": 14.20365708495956,
+              "saving_pct": 69.28233725474014,
+              "scalar_s": 46.23938091497985,
+              "speedup": 3.2554560166017623
+            },
+            "max_generation_s": 14.20365708495956,
+            "max_likelihood_s": 5.10636490691104,
+            "max_prepare_s": 0.3627263749949634,
+            "max_wall_s": 19.679252247005934,
+            "wall": {
+              "candidate_s": 19.679252247005934,
+              "saving_pct": 61.868552851424354,
+              "scalar_s": 51.60898344698944,
+              "speedup": 2.622507339161802
+            }
+          },
+          "reverse": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 32,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 88,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 84,
+                "records": 88,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 88
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "generation": {
+              "candidate_s": 15.22171602200251,
+              "saving_pct": 66.5880864051265,
+              "scalar_s": 45.55774986901088,
+              "speedup": 2.9929444093661046
+            },
+            "max_generation_s": 15.22171602200251,
+            "max_likelihood_s": 5.266566424223129,
+            "max_prepare_s": 0.3859378340130206,
+            "max_wall_s": 20.91972730800626,
+            "wall": {
+              "candidate_s": 20.91972730800626,
+              "saving_pct": 58.89989188901366,
+              "scalar_s": 50.899445937015116,
+              "speedup": 2.433083624256193
+            }
+          },
+          "warm": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 32,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 88,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 84,
+                "records": 88,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 88
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 14.220043795998208,
+            "max_likelihood_s": 5.057456856069621,
+            "max_prepare_s": 0.3340119750064332,
+            "max_wall_s": 19.58865703799529
+          }
+        },
+        "42-D": {
+          "anchor": {
+            "counts": {
+              "anchor_regenerations": 24,
+              "calls": 32,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 16,
+                "boxes": 68,
+                "decisions": 9,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 60,
+                "records": 68,
+                "scores": 0,
+                "sham": 2,
+                "stops": 0,
+                "tokens": 68
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 14.058246744039934,
+            "max_likelihood_s": 5.143992094992427,
+            "max_prepare_s": 0.4100056840106845,
+            "max_wall_s": 19.51300934399478
+          },
+          "forward": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 32,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 46,
+                "decisions": 7,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 40,
+                "records": 46,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 46
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "generation": {
+              "candidate_s": 14.030212844983907,
+              "saving_pct": 60.9545011721076,
+              "scalar_s": 35.93298399599735,
+              "speedup": 2.561114673954796
+            },
+            "max_generation_s": 14.030212844983907,
+            "max_likelihood_s": 5.0506221161049325,
+            "max_prepare_s": 0.3751753240067046,
+            "max_wall_s": 19.381909925985383,
+            "wall": {
+              "candidate_s": 19.381909925985383,
+              "saving_pct": 53.270386488846064,
+              "scalar_s": 41.47671780199744,
+              "speedup": 2.139970620046556
+            }
+          },
+          "reverse": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 32,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 46,
+                "decisions": 7,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 40,
+                "records": 46,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 46
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "generation": {
+              "candidate_s": 14.37794048897922,
+              "saving_pct": 59.20498683347086,
+              "scalar_s": 35.244358005933464,
+              "speedup": 2.4512800030677884
+            },
+            "max_generation_s": 14.37794048897922,
+            "max_likelihood_s": 5.027140387130203,
+            "max_prepare_s": 0.3956829450035002,
+            "max_wall_s": 19.841508719982812,
+            "wall": {
+              "candidate_s": 19.841508719982812,
+              "saving_pct": 51.17928563754888,
+              "scalar_s": 40.64157802500995,
+              "speedup": 2.048310871848114
+            }
+          },
+          "warm": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 32,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 46,
+                "decisions": 7,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 40,
+                "records": 46,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 46
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "max_generation_s": 14.36609593895264,
+            "max_likelihood_s": 5.0566161360475235,
+            "max_prepare_s": 0.4018612439977005,
+            "max_wall_s": 19.867139198991936
+          }
+        },
+        "43-B": {
+          "anchor": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 32,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 94,
+                "decisions": 6,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 82,
+                "records": 94,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 94
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 14.513590806978755,
+            "max_likelihood_s": 5.014130147028482,
+            "max_prepare_s": 0.37399263499537483,
+            "max_wall_s": 19.749254360998748
+          },
+          "forward": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 32,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 94,
+                "decisions": 6,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 82,
+                "records": 94,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 94
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "generation": {
+              "candidate_s": 14.731213605991798,
+              "saving_pct": 68.07991185917406,
+              "scalar_s": 46.150291130150435,
+              "speedup": 3.1328234295224116
+            },
+            "max_generation_s": 14.731213605991798,
+            "max_likelihood_s": 5.5467723301262595,
+            "max_prepare_s": 0.3399678450077772,
+            "max_wall_s": 20.660802210011752,
+            "wall": {
+              "candidate_s": 20.660802210011752,
+              "saving_pct": 59.86010576608712,
+              "scalar_s": 51.47198966098949,
+              "speedup": 2.4912870825532294
+            }
+          },
+          "reverse": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 32,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 94,
+                "decisions": 6,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 82,
+                "records": 94,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 94
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "generation": {
+              "candidate_s": 14.000543905014638,
+              "saving_pct": 69.45972950407395,
+              "scalar_s": 45.84289424313465,
+              "speedup": 3.2743652356759436
+            },
+            "max_generation_s": 14.000543905014638,
+            "max_likelihood_s": 5.159959744894877,
+            "max_prepare_s": 0.3676035340176895,
+            "max_wall_s": 19.430839687003754,
+            "wall": {
+              "candidate_s": 19.430839687003754,
+              "saving_pct": 62.04268361145402,
+              "scalar_s": 51.19128941599047,
+              "speedup": 2.6345382001288176
+            }
+          },
+          "warm": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 32,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 94,
+                "decisions": 6,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 82,
+                "records": 94,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 94
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 14.362877961015329,
+            "max_likelihood_s": 5.0238471868797205,
+            "max_prepare_s": 0.3388708850252442,
+            "max_wall_s": 19.62661507501616
+          }
+        },
+        "43-D": {
+          "anchor": {
+            "counts": {
+              "anchor_regenerations": 24,
+              "calls": 32,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 21,
+                "boxes": 86,
+                "decisions": 11,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 77,
+                "records": 86,
+                "scores": 0,
+                "sham": 7,
+                "stops": 0,
+                "tokens": 86
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 13.777127807989018,
+            "max_likelihood_s": 5.013958648050902,
+            "max_prepare_s": 0.3779599340050481,
+            "max_wall_s": 19.172579359001247
+          },
+          "forward": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 32,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 57,
+                "decisions": 7,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 52,
+                "records": 57,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 57
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "generation": {
+              "candidate_s": 14.102498743013712,
+              "saving_pct": 59.55459541793693,
+              "scalar_s": 34.867987818986876,
+              "speedup": 2.4724687769435367
+            },
+            "max_generation_s": 14.102498743013712,
+            "max_likelihood_s": 5.068646715051727,
+            "max_prepare_s": 0.36967016497510485,
+            "max_wall_s": 19.582077152997954,
+            "wall": {
+              "candidate_s": 19.582077152997954,
+              "saving_pct": 51.3638009673106,
+              "scalar_s": 40.26235096997698,
+              "speedup": 2.056081724905927
+            }
+          },
+          "reverse": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 32,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 57,
+                "decisions": 7,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 52,
+                "records": 57,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 57
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "generation": {
+              "candidate_s": 14.681301856035134,
+              "saving_pct": 58.27468847545998,
+              "scalar_s": 35.185601544042584,
+              "speedup": 2.3966268038810616
+            },
+            "max_generation_s": 14.681301856035134,
+            "max_likelihood_s": 5.2138892440416384,
+            "max_prepare_s": 0.41148102399893105,
+            "max_wall_s": 20.15085806499701,
+            "wall": {
+              "candidate_s": 20.15085806499701,
+              "saving_pct": 50.35399378767915,
+              "scalar_s": 40.58908178599086,
+              "speedup": 2.0142607156017838
+            }
+          },
+          "warm": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 32,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 57,
+                "decisions": 7,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 52,
+                "records": 57,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 57
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "max_generation_s": 16.09861231598188,
+            "max_likelihood_s": 5.42730319002294,
+            "max_prepare_s": 0.38633621399640106,
+            "max_wall_s": 21.936486108985264
+          }
+        }
+      },
+      "by_order": {
+        "forward": {
+          "generation": {
+            "candidate_s": 57.067582278948976,
+            "saving_pct": 65.03011390293504,
+            "scalar_s": 163.1906438601145,
+            "speedup": 2.8596032518502557
+          },
+          "wall": {
+            "candidate_s": 79.30404153600102,
+            "saving_pct": 57.09121114283071,
+            "scalar_s": 184.82004187995335,
+            "speedup": 2.3305248799464033
+          }
+        },
+        "reverse": {
+          "generation": {
+            "candidate_s": 58.2815022720315,
+            "saving_pct": 63.98610587048499,
+            "scalar_s": 161.83060366212158,
+            "speedup": 2.7767061134898348
+          },
+          "wall": {
+            "candidate_s": 80.34293377998983,
+            "saving_pct": 56.173727726590805,
+            "scalar_s": 183.3213951640064,
+            "speedup": 2.2817363835133477
+          }
+        }
+      },
+      "exact_vs_scalar": false,
+      "fresh_anchor": {
+        "anchor_regenerations": 48,
+        "calls": 128,
+        "checks": 416,
+        "first8_digest_changes": 16,
+        "fresh_rows": 416,
+        "likelihood_calls": 832,
+        "mismatches": {
+          "anchors": 37,
+          "boxes": 336,
+          "decisions": 36,
+          "identity": 0,
+          "invalid_changed": 0,
+          "iou_changed": 303,
+          "records": 336,
+          "scores": 0,
+          "sham": 25,
+          "stops": 0,
+          "tokens": 336
+        },
+        "receipts": 16,
+        "result_digest_changes": 16,
+        "reused_rows": 0
+      },
+      "overall": {
+        "generation": {
+          "candidate_s": 115.34908455098048,
+          "cells": 8,
+          "faster_cells": 8,
+          "geometric_mean_speedup": 2.794414569917219,
+          "max_speedup": 3.2743652356759436,
+          "min_speedup": 2.3966268038810616,
+          "observed_2x_cells": 8,
+          "observed_4x_cells": 0,
+          "pass_2x": false,
+          "pass_4x": false,
+          "saving_pct": 64.51029419450833,
+          "scalar_s": 325.0212475222361,
+          "speedup": 2.81771848287697
+        },
+        "wall": {
+          "candidate_s": 159.64697531599086,
+          "cells": 8,
+          "faster_cells": 8,
+          "geometric_mean_speedup": 2.291501891798972,
+          "max_speedup": 2.6345382001288176,
+          "min_speedup": 2.0142607156017838,
+          "observed_2x_cells": 8,
+          "observed_4x_cells": 0,
+          "pass_2x": false,
+          "pass_4x": false,
+          "saving_pct": 56.63433690108418,
+          "scalar_s": 368.14143704395974,
+          "speedup": 2.305971887756055
+        }
+      },
+      "timed_counts": {
+        "anchor_regenerations": 0,
+        "calls": 256,
+        "checks": 832,
+        "first8_digest_changes": 32,
+        "fresh_rows": 736,
+        "likelihood_calls": 1664,
+        "mismatches": {
+          "anchors": 0,
+          "boxes": 570,
+          "decisions": 60,
+          "identity": 0,
+          "invalid_changed": 0,
+          "iou_changed": 516,
+          "records": 570,
+          "scores": 0,
+          "sham": 32,
+          "stops": 0,
+          "tokens": 570
+        },
+        "receipts": 32,
+        "result_digest_changes": 32,
+        "reused_rows": 96
+      },
+      "timed_display_by_rank": {
+        "0": {
+          "available": 80,
+          "max_hbm_pct": 17.4,
+          "median_duty_pct": 85.0,
+          "median_mxu_pct": 1.0,
+          "unavailable": 0
+        },
+        "1": {
+          "available": 80,
+          "max_hbm_pct": 17.6,
+          "median_duty_pct": 87.5,
+          "median_mxu_pct": 1.0,
+          "unavailable": 0
+        },
+        "2": {
+          "available": 80,
+          "max_hbm_pct": 17.5,
+          "median_duty_pct": 87.0,
+          "median_mxu_pct": 1.0,
+          "unavailable": 0
+        },
+        "3": {
+          "available": 80,
+          "max_hbm_pct": 18.1,
+          "median_duty_pct": 87.0,
+          "median_mxu_pct": 1.0,
+          "unavailable": 0
+        }
+      },
+      "warm_d_reuse": {
+        "anchor_regenerations": 0,
+        "calls": 64,
+        "checks": 208,
+        "first8_digest_changes": 8,
+        "fresh_rows": 160,
+        "likelihood_calls": 416,
+        "mismatches": {
+          "anchors": 0,
+          "boxes": 103,
+          "decisions": 14,
+          "identity": 0,
+          "invalid_changed": 0,
+          "iou_changed": 92,
+          "records": 103,
+          "scores": 0,
+          "sham": 0,
+          "stops": 0,
+          "tokens": 103
+        },
+        "receipts": 8,
+        "result_digest_changes": 8,
+        "reused_rows": 48
+      }
+    },
+    "8": {
+      "all_phases": {
+        "anchor_regenerations": 48,
+        "calls": 384,
+        "checks": 1664,
+        "first8_digest_changes": 64,
+        "fresh_rows": 1520,
+        "likelihood_calls": 3328,
+        "mismatches": {
+          "anchors": 40,
+          "boxes": 1217,
+          "decisions": 132,
+          "identity": 0,
+          "invalid_changed": 0,
+          "iou_changed": 1089,
+          "records": 1217,
+          "scores": 0,
+          "sham": 73,
+          "stops": 0,
+          "tokens": 1217
+        },
+        "receipts": 64,
+        "result_digest_changes": 64,
+        "reused_rows": 144
+      },
+      "all_phases_exact": false,
+      "by_fit": {
+        "42-B": {
+          "anchor": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 24,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 92,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 86,
+                "records": 92,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 92
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 35.567442437051795,
+            "max_likelihood_s": 4.9696617079898715,
+            "max_prepare_s": 0.3326879550004378,
+            "max_wall_s": 40.76379113300936
+          },
+          "forward": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 24,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 92,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 86,
+                "records": 92,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 92
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "generation": {
+              "candidate_s": 11.323319326009369,
+              "saving_pct": 75.51152480430154,
+              "scalar_s": 46.23938091497985,
+              "speedup": 4.083553557371574
+            },
+            "max_generation_s": 11.323319326009369,
+            "max_likelihood_s": 5.211958812898956,
+            "max_prepare_s": 0.33646545599913225,
+            "max_wall_s": 16.80480463799904,
+            "wall": {
+              "candidate_s": 16.80480463799904,
+              "saving_pct": 67.43821808608142,
+              "scalar_s": 51.60898344698944,
+              "speedup": 3.0710849997203273
+            }
+          },
+          "reverse": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 24,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 92,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 86,
+                "records": 92,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 92
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "generation": {
+              "candidate_s": 10.987855921994196,
+              "saving_pct": 75.88147800629567,
+              "scalar_s": 45.55774986901088,
+              "speedup": 4.146191048775834
+            },
+            "max_generation_s": 10.987855921994196,
+            "max_likelihood_s": 5.394989253021777,
+            "max_prepare_s": 0.35750009497860447,
+            "max_wall_s": 16.77952232901589,
+            "wall": {
+              "candidate_s": 16.77952232901589,
+              "saving_pct": 67.03397842526715,
+              "scalar_s": 50.899445937015116,
+              "speedup": 3.0334263955176812
+            }
+          },
+          "warm": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 24,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 92,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 86,
+                "records": 92,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 92
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 10.423328800010495,
+            "max_likelihood_s": 5.230407234979793,
+            "max_prepare_s": 0.35461781499907374,
+            "max_wall_s": 15.929942931019468
+          }
+        },
+        "42-D": {
+          "anchor": {
+            "counts": {
+              "anchor_regenerations": 24,
+              "calls": 24,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 18,
+                "boxes": 73,
+                "decisions": 8,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 64,
+                "records": 73,
+                "scores": 0,
+                "sham": 5,
+                "stops": 0,
+                "tokens": 73
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 10.887661640997976,
+            "max_likelihood_s": 5.180705443985062,
+            "max_prepare_s": 0.3755559549899772,
+            "max_wall_s": 16.53780319800717
+          },
+          "forward": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 24,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 49,
+                "decisions": 4,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 41,
+                "records": 49,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 49
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "generation": {
+              "candidate_s": 10.864934751967667,
+              "saving_pct": 69.76333846034626,
+              "scalar_s": 35.93298399599735,
+              "speedup": 3.3072434226528413
+            },
+            "max_generation_s": 10.864934751967667,
+            "max_likelihood_s": 5.0433748960494995,
+            "max_prepare_s": 0.3741707939771004,
+            "max_wall_s": 16.30310700100381,
+            "wall": {
+              "candidate_s": 16.30310700100381,
+              "saving_pct": 60.693353126850646,
+              "scalar_s": 41.47671780199744,
+              "speedup": 2.5440989744742306
+            }
+          },
+          "reverse": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 24,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 49,
+                "decisions": 4,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 41,
+                "records": 49,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 49
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "generation": {
+              "candidate_s": 12.3115162490285,
+              "saving_pct": 65.06812169211358,
+              "scalar_s": 35.244358005933464,
+              "speedup": 2.862714656183359
+            },
+            "max_generation_s": 12.3115162490285,
+            "max_likelihood_s": 5.488550180045422,
+            "max_prepare_s": 0.3975305039784871,
+            "max_wall_s": 18.239042012981372,
+            "wall": {
+              "candidate_s": 18.239042012981372,
+              "saving_pct": 55.12221006340488,
+              "scalar_s": 40.64157802500995,
+              "speedup": 2.228273721617829
+            }
+          },
+          "warm": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 24,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 49,
+                "decisions": 4,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 41,
+                "records": 49,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 49
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "max_generation_s": 10.646150955028133,
+            "max_likelihood_s": 5.21780651298468,
+            "max_prepare_s": 0.3677640449895989,
+            "max_wall_s": 16.15835169298225
+          }
+        },
+        "43-B": {
+          "anchor": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 24,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 92,
+                "decisions": 8,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 82,
+                "records": 92,
+                "scores": 0,
+                "sham": 7,
+                "stops": 0,
+                "tokens": 92
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 11.171268755017081,
+            "max_likelihood_s": 5.197911244089482,
+            "max_prepare_s": 0.34990038501564413,
+            "max_wall_s": 16.75261019502068
+          },
+          "forward": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 24,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 92,
+                "decisions": 8,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 82,
+                "records": 92,
+                "scores": 0,
+                "sham": 7,
+                "stops": 0,
+                "tokens": 92
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "generation": {
+              "candidate_s": 10.390991129010217,
+              "saving_pct": 77.48445161547056,
+              "scalar_s": 46.150291130150435,
+              "speedup": 4.441375279525086
+            },
+            "max_generation_s": 10.390991129010217,
+            "max_likelihood_s": 5.1404422449704725,
+            "max_prepare_s": 0.334870824997779,
+            "max_wall_s": 15.759008500986965,
+            "wall": {
+              "candidate_s": 15.759008500986965,
+              "saving_pct": 69.38333139095518,
+              "scalar_s": 51.47198966098949,
+              "speedup": 3.266194675747898
+            }
+          },
+          "reverse": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 24,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 92,
+                "decisions": 8,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 82,
+                "records": 92,
+                "scores": 0,
+                "sham": 7,
+                "stops": 0,
+                "tokens": 92
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "generation": {
+              "candidate_s": 11.296131905022776,
+              "saving_pct": 75.35903417198737,
+              "scalar_s": 45.84289424313465,
+              "speedup": 4.058282483648302
+            },
+            "max_generation_s": 11.296131905022776,
+            "max_likelihood_s": 5.656544557103189,
+            "max_prepare_s": 0.3432957949989941,
+            "max_wall_s": 17.329194758000085,
+            "wall": {
+              "candidate_s": 17.329194758000085,
+              "saving_pct": 66.1481573218841,
+              "scalar_s": 51.19128941599047,
+              "speedup": 2.9540489405809134
+            }
+          },
+          "warm": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 24,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 92,
+                "decisions": 8,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 82,
+                "records": 92,
+                "scores": 0,
+                "sham": 7,
+                "stops": 0,
+                "tokens": 92
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 10.738981434027664,
+            "max_likelihood_s": 5.123488975892542,
+            "max_prepare_s": 0.34618035500170663,
+            "max_wall_s": 16.20062275402597
+          }
+        },
+        "43-D": {
+          "anchor": {
+            "counts": {
+              "anchor_regenerations": 24,
+              "calls": 24,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 104,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 22,
+                "boxes": 87,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 77,
+                "records": 87,
+                "scores": 0,
+                "sham": 8,
+                "stops": 0,
+                "tokens": 87
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 0
+            },
+            "max_generation_s": 10.64446256303927,
+            "max_likelihood_s": 5.1185232751013245,
+            "max_prepare_s": 0.37134689500089735,
+            "max_wall_s": 16.061406424996676
+          },
+          "forward": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 24,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 58,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 51,
+                "records": 58,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 58
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "generation": {
+              "candidate_s": 10.94132360999356,
+              "saving_pct": 68.62071976509176,
+              "scalar_s": 34.867987818986876,
+              "speedup": 3.1868162447127726
+            },
+            "max_generation_s": 10.94132360999356,
+            "max_likelihood_s": 5.094383246032521,
+            "max_prepare_s": 0.3769739849958569,
+            "max_wall_s": 16.41445104999002,
+            "wall": {
+              "candidate_s": 16.41445104999002,
+              "saving_pct": 59.231265302341576,
+              "scalar_s": 40.26235096997698,
+              "speedup": 2.4528600345730998
+            }
+          },
+          "reverse": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 24,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 58,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 51,
+                "records": 58,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 58
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "generation": {
+              "candidate_s": 11.631768698978703,
+              "saving_pct": 66.94168015169795,
+              "scalar_s": 35.185601544042584,
+              "speedup": 3.024957119989152
+            },
+            "max_generation_s": 11.631768698978703,
+            "max_likelihood_s": 5.1708540840190835,
+            "max_prepare_s": 0.4095336330065038,
+            "max_wall_s": 17.226818706985796,
+            "wall": {
+              "candidate_s": 17.226818706985796,
+              "saving_pct": 57.55799848388894,
+              "scalar_s": 40.58908178599086,
+              "speedup": 2.3561565531267377
+            }
+          },
+          "warm": {
+            "counts": {
+              "anchor_regenerations": 0,
+              "calls": 24,
+              "checks": 104,
+              "first8_digest_changes": 4,
+              "fresh_rows": 80,
+              "likelihood_calls": 208,
+              "mismatches": {
+                "anchors": 0,
+                "boxes": 58,
+                "decisions": 10,
+                "identity": 0,
+                "invalid_changed": 0,
+                "iou_changed": 51,
+                "records": 58,
+                "scores": 0,
+                "sham": 0,
+                "stops": 0,
+                "tokens": 58
+              },
+              "receipts": 4,
+              "result_digest_changes": 4,
+              "reused_rows": 24
+            },
+            "max_generation_s": 10.984713298967108,
+            "max_likelihood_s": 5.073740075982641,
+            "max_prepare_s": 0.3771854749938939,
+            "max_wall_s": 16.473448119009845
+          }
+        }
+      },
+      "by_order": {
+        "forward": {
+          "generation": {
+            "candidate_s": 43.52056881698081,
+            "saving_pct": 73.33145590485798,
+            "scalar_s": 163.1906438601145,
+            "speedup": 3.7497360052068287
+          },
+          "wall": {
+            "candidate_s": 65.28137118997984,
+            "saving_pct": 64.67841337662816,
+            "scalar_s": 184.82004187995335,
+            "speedup": 2.831129899862179
+          }
+        },
+        "reverse": {
+          "generation": {
+            "candidate_s": 46.227272775024176,
+            "saving_pct": 71.43477702676071,
+            "scalar_s": 161.83060366212158,
+            "speedup": 3.500760350923318
+          },
+          "wall": {
+            "candidate_s": 69.57457780698314,
+            "saving_pct": 62.04775894011769,
+            "scalar_s": 183.3213951640064,
+            "speedup": 2.63489051521929
+          }
+        }
+      },
+      "exact_vs_scalar": false,
+      "fresh_anchor": {
+        "anchor_regenerations": 48,
+        "calls": 96,
+        "checks": 416,
+        "first8_digest_changes": 16,
+        "fresh_rows": 416,
+        "likelihood_calls": 832,
+        "mismatches": {
+          "anchors": 40,
+          "boxes": 344,
+          "decisions": 36,
+          "identity": 0,
+          "invalid_changed": 0,
+          "iou_changed": 309,
+          "records": 344,
+          "scores": 0,
+          "sham": 28,
+          "stops": 0,
+          "tokens": 344
+        },
+        "receipts": 16,
+        "result_digest_changes": 16,
+        "reused_rows": 0
+      },
+      "overall": {
+        "generation": {
+          "candidate_s": 89.74784159200499,
+          "cells": 8,
+          "faster_cells": 8,
+          "geometric_mean_speedup": 3.594251579444048,
+          "max_speedup": 4.441375279525086,
+          "min_speedup": 2.862714656183359,
+          "observed_2x_cells": 8,
+          "observed_4x_cells": 4,
+          "pass_2x": false,
+          "pass_4x": false,
+          "saving_pct": 72.38708475947716,
+          "scalar_s": 325.0212475222361,
+          "speedup": 3.621493751345993
+        },
+        "wall": {
+          "candidate_s": 134.85594899696298,
+          "cells": 8,
+          "faster_cells": 8,
+          "geometric_mean_speedup": 2.714145107865303,
+          "max_speedup": 3.266194675747898,
+          "min_speedup": 2.228273721617829,
+          "observed_2x_cells": 8,
+          "observed_4x_cells": 0,
+          "pass_2x": false,
+          "pass_4x": false,
+          "saving_pct": 63.36844065155864,
+          "scalar_s": 368.14143704395974,
+          "speedup": 2.7298865180374836
+        }
+      },
+      "timed_counts": {
+        "anchor_regenerations": 0,
+        "calls": 192,
+        "checks": 832,
+        "first8_digest_changes": 32,
+        "fresh_rows": 736,
+        "likelihood_calls": 1664,
+        "mismatches": {
+          "anchors": 0,
+          "boxes": 582,
+          "decisions": 64,
+          "identity": 0,
+          "invalid_changed": 0,
+          "iou_changed": 520,
+          "records": 582,
+          "scores": 0,
+          "sham": 30,
+          "stops": 0,
+          "tokens": 582
+        },
+        "receipts": 32,
+        "result_digest_changes": 32,
+        "reused_rows": 96
+      },
+      "timed_display_by_rank": {
+        "0": {
+          "available": 66,
+          "max_hbm_pct": 17.4,
+          "median_duty_pct": 86.0,
+          "median_mxu_pct": 1.0,
+          "unavailable": 0
+        },
+        "1": {
+          "available": 66,
+          "max_hbm_pct": 17.6,
+          "median_duty_pct": 87.0,
+          "median_mxu_pct": 1.0,
+          "unavailable": 0
+        },
+        "2": {
+          "available": 66,
+          "max_hbm_pct": 17.4,
+          "median_duty_pct": 87.0,
+          "median_mxu_pct": 1.0,
+          "unavailable": 0
+        },
+        "3": {
+          "available": 66,
+          "max_hbm_pct": 18.1,
+          "median_duty_pct": 87.0,
+          "median_mxu_pct": 1.0,
+          "unavailable": 0
+        }
+      },
+      "warm_d_reuse": {
+        "anchor_regenerations": 0,
+        "calls": 48,
+        "checks": 208,
+        "first8_digest_changes": 8,
+        "fresh_rows": 160,
+        "likelihood_calls": 416,
+        "mismatches": {
+          "anchors": 0,
+          "boxes": 107,
+          "decisions": 14,
+          "identity": 0,
+          "invalid_changed": 0,
+          "iou_changed": 92,
+          "records": 107,
+          "scores": 0,
+          "sham": 0,
+          "stops": 0,
+          "tokens": 107
+        },
+        "receipts": 8,
+        "result_digest_changes": 8,
+        "reused_rows": 48
+      }
+    }
+  }
+}

@@ -1,0 +1,2866 @@
+{
+  "chain": [
+    "wrapper",
+    "mask",
+    "padding",
+    "batching",
+    "cache_only",
+    "capacity",
+    "incremental"
+  ],
+  "fits": {
+    "42-C": {
+      "exploratory": {
+        "by_condition": {
+          "matched": {
+            "diverged": 0,
+            "probed": 0
+          },
+          "swapped": {
+            "diverged": 0,
+            "probed": 0
+          }
+        },
+        "cache": {
+          "key": {
+            "first_layer": null,
+            "unchanged": 0
+          },
+          "value": {
+            "first_layer": null,
+            "unchanged": 0
+          }
+        },
+        "diverged": 0,
+        "earlier_logit_change": 0,
+        "edges": {
+          "batch_cache": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "batching": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "cache_only": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "cached_batching": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "capacity": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "endpoint": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "incremental": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "mask": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "padding": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "singleton_cache": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "static": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "wrapper": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          }
+        },
+        "first_changed_edge": {
+          "batching": 0,
+          "cache_only": 0,
+          "capacity": 0,
+          "incremental": 0,
+          "mask": 0,
+          "padding": 0,
+          "wrapper": 0
+        },
+        "first_logit_step": null,
+        "fixed_rows_verified": 0,
+        "flags": {
+          "attention_eager": 0,
+          "attention_sdpa": 0,
+          "fixed_eos": 0,
+          "scalar_eos": 0
+        },
+        "geometry": {
+          "companions": {
+            "checked": 0,
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "pad_content": {
+            "checked": 0,
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "padded_width": {
+            "checked": 0,
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "repeat": {
+            "checked": 0,
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "row_rotation": {
+            "checked": 0,
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "unpadded_width": {
+            "checked": 0,
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          }
+        },
+        "multi_edge": 0,
+        "numeric_changes": {
+          "key_changed": null,
+          "key_max_abs": null,
+          "value_changed": null,
+          "value_max_abs": null
+        },
+        "order_checks": {
+          "batching": {
+            "batching_only": 0,
+            "both": 0,
+            "cached_batching_only": 0,
+            "neither": 0
+          },
+          "cache": {
+            "batch_cache_only": 0,
+            "both": 0,
+            "neither": 0,
+            "singleton_cache_only": 0
+          }
+        },
+        "paths": {
+          "batch": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          },
+          "fixed": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          },
+          "fresh": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          },
+          "last": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          },
+          "padded": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          },
+          "scalar": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          },
+          "single_kv": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          },
+          "tight": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          },
+          "unpadded": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          }
+        },
+        "prefill_choices": 0,
+        "prefill_mismatch": 0,
+        "probed": 0,
+        "step": null
+      },
+      "registered": {
+        "by_condition": {
+          "matched": {
+            "diverged": 4,
+            "probed": 4
+          },
+          "swapped": {
+            "diverged": 4,
+            "probed": 4
+          }
+        },
+        "cache": {
+          "key": {
+            "first_layer": {
+              "maximum": 10,
+              "median": 2.0,
+              "minimum": 1,
+              "n": 8
+            },
+            "unchanged": 0
+          },
+          "value": {
+            "first_layer": {
+              "maximum": 10,
+              "median": 2.0,
+              "minimum": 1,
+              "n": 8
+            },
+            "unchanged": 0
+          }
+        },
+        "diverged": 8,
+        "earlier_logit_change": 8,
+        "edges": {
+          "batch_cache": {
+            "flips": 7,
+            "max_abs": {
+              "maximum": 0.75,
+              "median": 0.28125,
+              "minimum": 0.125,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "batching": {
+            "flips": 5,
+            "max_abs": {
+              "maximum": 0.53125,
+              "median": 0.26171875,
+              "minimum": 0.140625,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "cache_only": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            },
+            "nonzero": 0
+          },
+          "cached_batching": {
+            "flips": 3,
+            "max_abs": {
+              "maximum": 0.75,
+              "median": 0.28125,
+              "minimum": 0.1484375,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "capacity": {
+            "flips": 5,
+            "max_abs": {
+              "maximum": 0.75,
+              "median": 0.259765625,
+              "minimum": 0.14111328125,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "endpoint": {
+            "flips": 8,
+            "max_abs": {
+              "maximum": 0.4296875,
+              "median": 0.3037109375,
+              "minimum": 0.15625,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "incremental": {
+            "flips": 5,
+            "max_abs": {
+              "maximum": 0.53125,
+              "median": 0.2431640625,
+              "minimum": 0.125,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "mask": {
+            "flips": 8,
+            "max_abs": {
+              "maximum": 0.5,
+              "median": 0.2734375,
+              "minimum": 0.1328125,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "padding": {
+            "flips": 5,
+            "max_abs": {
+              "maximum": 0.5,
+              "median": 0.2734375,
+              "minimum": 0.15625,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "singleton_cache": {
+            "flips": 3,
+            "max_abs": {
+              "maximum": 0.5,
+              "median": 0.26123046875,
+              "minimum": 0.125,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "static": {
+            "flips": 5,
+            "max_abs": {
+              "maximum": 0.75,
+              "median": 0.259765625,
+              "minimum": 0.14111328125,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "wrapper": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.03125,
+              "n": 8
+            },
+            "nonzero": 8
+          }
+        },
+        "first_changed_edge": {
+          "batching": 0,
+          "cache_only": 0,
+          "capacity": 0,
+          "incremental": 0,
+          "mask": 8,
+          "padding": 0,
+          "wrapper": 0
+        },
+        "first_logit_step": {
+          "maximum": 1,
+          "median": 1.0,
+          "minimum": 1,
+          "n": 8
+        },
+        "fixed_rows_verified": 1024,
+        "flags": {
+          "attention_eager": 0,
+          "attention_sdpa": 8,
+          "fixed_eos": 0,
+          "scalar_eos": 0
+        },
+        "geometry": {
+          "companions": {
+            "checked": 8,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            },
+            "nonzero": 0
+          },
+          "pad_content": {
+            "checked": 8,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            },
+            "nonzero": 0
+          },
+          "padded_width": {
+            "checked": 8,
+            "flips": 5,
+            "max_abs": {
+              "maximum": 0.53125,
+              "median": 0.26171875,
+              "minimum": 0.140625,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "repeat": {
+            "checked": 8,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            },
+            "nonzero": 0
+          },
+          "row_rotation": {
+            "checked": 8,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            },
+            "nonzero": 0
+          },
+          "unpadded_width": {
+            "checked": 8,
+            "flips": 4,
+            "max_abs": {
+              "maximum": 0.3515625,
+              "median": 0.247802734375,
+              "minimum": 0.171875,
+              "n": 8
+            },
+            "nonzero": 8
+          }
+        },
+        "multi_edge": 8,
+        "numeric_changes": {
+          "key_changed": {
+            "maximum": 2710928,
+            "median": 96157.0,
+            "minimum": 14835,
+            "n": 8
+          },
+          "key_max_abs": {
+            "maximum": 17.3125,
+            "median": 1.0,
+            "minimum": 0.5,
+            "n": 8
+          },
+          "value_changed": {
+            "maximum": 2956609,
+            "median": 107629.5,
+            "minimum": 16815,
+            "n": 8
+          },
+          "value_max_abs": {
+            "maximum": 44.25,
+            "median": 3.140625,
+            "minimum": 1.875,
+            "n": 8
+          }
+        },
+        "order_checks": {
+          "batching": {
+            "batching_only": 4,
+            "both": 1,
+            "cached_batching_only": 2,
+            "neither": 1
+          },
+          "cache": {
+            "batch_cache_only": 5,
+            "both": 2,
+            "neither": 0,
+            "singleton_cache_only": 1
+          }
+        },
+        "paths": {
+          "batch": {
+            "fixed_choice": 1,
+            "scalar_choice": 6,
+            "ties": 5,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            }
+          },
+          "fixed": {
+            "fixed_choice": 8,
+            "scalar_choice": 0,
+            "ties": 5,
+            "top_two_gap": {
+              "maximum": 0.25,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            }
+          },
+          "fresh": {
+            "fixed_choice": 3,
+            "scalar_choice": 5,
+            "ties": 6,
+            "top_two_gap": {
+              "maximum": 0.25,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            }
+          },
+          "last": {
+            "fixed_choice": 0,
+            "scalar_choice": 8,
+            "ties": 5,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            }
+          },
+          "padded": {
+            "fixed_choice": 6,
+            "scalar_choice": 2,
+            "ties": 2,
+            "top_two_gap": {
+              "maximum": 0.25,
+              "median": 0.125,
+              "minimum": 0.0,
+              "n": 8
+            }
+          },
+          "scalar": {
+            "fixed_choice": 0,
+            "scalar_choice": 8,
+            "ties": 5,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            }
+          },
+          "single_kv": {
+            "fixed_choice": 5,
+            "scalar_choice": 2,
+            "ties": 4,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 8
+            }
+          },
+          "tight": {
+            "fixed_choice": 1,
+            "scalar_choice": 6,
+            "ties": 5,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            }
+          },
+          "unpadded": {
+            "fixed_choice": 5,
+            "scalar_choice": 0,
+            "ties": 5,
+            "top_two_gap": {
+              "maximum": 0.25,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            }
+          }
+        },
+        "prefill_choices": 0,
+        "prefill_mismatch": 0,
+        "probed": 8,
+        "step": {
+          "maximum": 11,
+          "median": 6.5,
+          "minimum": 3,
+          "n": 8
+        }
+      }
+    },
+    "42-D": {
+      "exploratory": {
+        "by_condition": {
+          "matched": {
+            "diverged": 2,
+            "probed": 2
+          },
+          "swapped": {
+            "diverged": 0,
+            "probed": 0
+          }
+        },
+        "cache": {
+          "key": {
+            "first_layer": {
+              "maximum": 1,
+              "median": 1.0,
+              "minimum": 1,
+              "n": 2
+            },
+            "unchanged": 0
+          },
+          "value": {
+            "first_layer": {
+              "maximum": 1,
+              "median": 1.0,
+              "minimum": 1,
+              "n": 2
+            },
+            "unchanged": 0
+          }
+        },
+        "diverged": 2,
+        "earlier_logit_change": 2,
+        "edges": {
+          "batch_cache": {
+            "flips": 2,
+            "max_abs": {
+              "maximum": 0.1328125,
+              "median": 0.12890625,
+              "minimum": 0.125,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "batching": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.1875,
+              "median": 0.1796875,
+              "minimum": 0.171875,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "cache_only": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 2
+            },
+            "nonzero": 0
+          },
+          "cached_batching": {
+            "flips": 2,
+            "max_abs": {
+              "maximum": 0.15625,
+              "median": 0.15625,
+              "minimum": 0.15625,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "capacity": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.203125,
+              "median": 0.1640625,
+              "minimum": 0.125,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "endpoint": {
+            "flips": 2,
+            "max_abs": {
+              "maximum": 0.2265625,
+              "median": 0.20703125,
+              "minimum": 0.1875,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "incremental": {
+            "flips": 2,
+            "max_abs": {
+              "maximum": 0.1875,
+              "median": 0.1875,
+              "minimum": 0.1875,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "mask": {
+            "flips": 1,
+            "max_abs": {
+              "maximum": 0.267578125,
+              "median": 0.2353515625,
+              "minimum": 0.203125,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "padding": {
+            "flips": 1,
+            "max_abs": {
+              "maximum": 0.26171875,
+              "median": 0.205078125,
+              "minimum": 0.1484375,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "singleton_cache": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.2109375,
+              "median": 0.19921875,
+              "minimum": 0.1875,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "static": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.203125,
+              "median": 0.1640625,
+              "minimum": 0.125,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "wrapper": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.03125,
+              "median": 0.03125,
+              "minimum": 0.03125,
+              "n": 2
+            },
+            "nonzero": 2
+          }
+        },
+        "first_changed_edge": {
+          "batching": 0,
+          "cache_only": 0,
+          "capacity": 0,
+          "incremental": 1,
+          "mask": 1,
+          "padding": 0,
+          "wrapper": 0
+        },
+        "first_logit_step": {
+          "maximum": 1,
+          "median": 1.0,
+          "minimum": 1,
+          "n": 2
+        },
+        "fixed_rows_verified": 256,
+        "flags": {
+          "attention_eager": 0,
+          "attention_sdpa": 2,
+          "fixed_eos": 0,
+          "scalar_eos": 0
+        },
+        "geometry": {
+          "companions": {
+            "checked": 2,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 2
+            },
+            "nonzero": 0
+          },
+          "pad_content": {
+            "checked": 2,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 2
+            },
+            "nonzero": 0
+          },
+          "padded_width": {
+            "checked": 2,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.1875,
+              "median": 0.1796875,
+              "minimum": 0.171875,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "repeat": {
+            "checked": 2,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 2
+            },
+            "nonzero": 0
+          },
+          "row_rotation": {
+            "checked": 2,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 2
+            },
+            "nonzero": 0
+          },
+          "unpadded_width": {
+            "checked": 2,
+            "flips": 2,
+            "max_abs": {
+              "maximum": 0.21875,
+              "median": 0.2119140625,
+              "minimum": 0.205078125,
+              "n": 2
+            },
+            "nonzero": 2
+          }
+        },
+        "multi_edge": 1,
+        "numeric_changes": {
+          "key_changed": {
+            "maximum": 225404,
+            "median": 202785.0,
+            "minimum": 180166,
+            "n": 2
+          },
+          "key_max_abs": {
+            "maximum": 2.0,
+            "median": 1.5,
+            "minimum": 1.0,
+            "n": 2
+          },
+          "value_changed": {
+            "maximum": 250052,
+            "median": 224709.0,
+            "minimum": 199366,
+            "n": 2
+          },
+          "value_max_abs": {
+            "maximum": 2.77734375,
+            "median": 2.701171875,
+            "minimum": 2.625,
+            "n": 2
+          }
+        },
+        "order_checks": {
+          "batching": {
+            "batching_only": 0,
+            "both": 0,
+            "cached_batching_only": 2,
+            "neither": 0
+          },
+          "cache": {
+            "batch_cache_only": 2,
+            "both": 0,
+            "neither": 0,
+            "singleton_cache_only": 0
+          }
+        },
+        "paths": {
+          "batch": {
+            "fixed_choice": 0,
+            "scalar_choice": 2,
+            "ties": 1,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 2
+            }
+          },
+          "fixed": {
+            "fixed_choice": 2,
+            "scalar_choice": 0,
+            "ties": 1,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 2
+            }
+          },
+          "fresh": {
+            "fixed_choice": 0,
+            "scalar_choice": 2,
+            "ties": 1,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 2
+            }
+          },
+          "last": {
+            "fixed_choice": 0,
+            "scalar_choice": 2,
+            "ties": 1,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 2
+            }
+          },
+          "padded": {
+            "fixed_choice": 0,
+            "scalar_choice": 2,
+            "ties": 1,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 2
+            }
+          },
+          "scalar": {
+            "fixed_choice": 0,
+            "scalar_choice": 2,
+            "ties": 1,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 2
+            }
+          },
+          "single_kv": {
+            "fixed_choice": 0,
+            "scalar_choice": 2,
+            "ties": 1,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 2
+            }
+          },
+          "tight": {
+            "fixed_choice": 0,
+            "scalar_choice": 2,
+            "ties": 1,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 2
+            }
+          },
+          "unpadded": {
+            "fixed_choice": 1,
+            "scalar_choice": 1,
+            "ties": 0,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.125,
+              "minimum": 0.125,
+              "n": 2
+            }
+          }
+        },
+        "prefill_choices": 0,
+        "prefill_mismatch": 0,
+        "probed": 2,
+        "step": {
+          "maximum": 11,
+          "median": 9.0,
+          "minimum": 7,
+          "n": 2
+        }
+      },
+      "prefill": {
+        "distinct_media": 4,
+        "intervening_logits_changed": 4,
+        "repeated_keys": 4,
+        "repeated_logits": 4,
+        "repeated_values": 4,
+        "same_sites": 4
+      },
+      "registered": {
+        "by_condition": {
+          "matched": {
+            "diverged": 2,
+            "probed": 4
+          },
+          "swapped": {
+            "diverged": 4,
+            "probed": 4
+          }
+        },
+        "cache": {
+          "key": {
+            "first_layer": {
+              "maximum": 1,
+              "median": 1.0,
+              "minimum": 1,
+              "n": 6
+            },
+            "unchanged": 0
+          },
+          "value": {
+            "first_layer": {
+              "maximum": 1,
+              "median": 1.0,
+              "minimum": 1,
+              "n": 6
+            },
+            "unchanged": 0
+          }
+        },
+        "diverged": 6,
+        "earlier_logit_change": 6,
+        "edges": {
+          "batch_cache": {
+            "flips": 3,
+            "max_abs": {
+              "maximum": 0.25,
+              "median": 0.17578125,
+              "minimum": 0.125,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "batching": {
+            "flips": 4,
+            "max_abs": {
+              "maximum": 0.21875,
+              "median": 0.1640625,
+              "minimum": 0.125,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "cache_only": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            },
+            "nonzero": 0
+          },
+          "cached_batching": {
+            "flips": 3,
+            "max_abs": {
+              "maximum": 0.25,
+              "median": 0.1875,
+              "minimum": 0.1484375,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "capacity": {
+            "flips": 3,
+            "max_abs": {
+              "maximum": 0.1875,
+              "median": 0.1484375,
+              "minimum": 0.125,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "endpoint": {
+            "flips": 6,
+            "max_abs": {
+              "maximum": 0.25390625,
+              "median": 0.189453125,
+              "minimum": 0.125,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "incremental": {
+            "flips": 5,
+            "max_abs": {
+              "maximum": 0.25,
+              "median": 0.125,
+              "minimum": 0.125,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "mask": {
+            "flips": 2,
+            "max_abs": {
+              "maximum": 0.25,
+              "median": 0.16015625,
+              "minimum": 0.0,
+              "n": 6
+            },
+            "nonzero": 5
+          },
+          "padding": {
+            "flips": 3,
+            "max_abs": {
+              "maximum": 0.1875,
+              "median": 0.166015625,
+              "minimum": 0.125,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "singleton_cache": {
+            "flips": 4,
+            "max_abs": {
+              "maximum": 0.25,
+              "median": 0.15625,
+              "minimum": 0.125,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "static": {
+            "flips": 3,
+            "max_abs": {
+              "maximum": 0.1875,
+              "median": 0.1484375,
+              "minimum": 0.125,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "wrapper": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.03125,
+              "n": 6
+            },
+            "nonzero": 6
+          }
+        },
+        "first_changed_edge": {
+          "batching": 1,
+          "cache_only": 0,
+          "capacity": 0,
+          "incremental": 1,
+          "mask": 2,
+          "padding": 2,
+          "wrapper": 0
+        },
+        "first_logit_step": {
+          "maximum": 1,
+          "median": 1.0,
+          "minimum": 1,
+          "n": 6
+        },
+        "fixed_rows_verified": 768,
+        "flags": {
+          "attention_eager": 0,
+          "attention_sdpa": 6,
+          "fixed_eos": 0,
+          "scalar_eos": 0
+        },
+        "geometry": {
+          "companions": {
+            "checked": 6,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            },
+            "nonzero": 0
+          },
+          "pad_content": {
+            "checked": 6,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            },
+            "nonzero": 0
+          },
+          "padded_width": {
+            "checked": 6,
+            "flips": 4,
+            "max_abs": {
+              "maximum": 0.21875,
+              "median": 0.1640625,
+              "minimum": 0.125,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "repeat": {
+            "checked": 6,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            },
+            "nonzero": 0
+          },
+          "row_rotation": {
+            "checked": 6,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            },
+            "nonzero": 0
+          },
+          "unpadded_width": {
+            "checked": 6,
+            "flips": 4,
+            "max_abs": {
+              "maximum": 0.3125,
+              "median": 0.1875,
+              "minimum": 0.125,
+              "n": 6
+            },
+            "nonzero": 6
+          }
+        },
+        "multi_edge": 5,
+        "numeric_changes": {
+          "key_changed": {
+            "maximum": 972163,
+            "median": 647114.0,
+            "minimum": 316435,
+            "n": 6
+          },
+          "key_max_abs": {
+            "maximum": 2.0,
+            "median": 1.75,
+            "minimum": 1.25,
+            "n": 6
+          },
+          "value_changed": {
+            "maximum": 1064019,
+            "median": 708367.5,
+            "minimum": 351402,
+            "n": 6
+          },
+          "value_max_abs": {
+            "maximum": 4.5,
+            "median": 3.8125,
+            "minimum": 2.125,
+            "n": 6
+          }
+        },
+        "order_checks": {
+          "batching": {
+            "batching_only": 3,
+            "both": 1,
+            "cached_batching_only": 2,
+            "neither": 0
+          },
+          "cache": {
+            "batch_cache_only": 2,
+            "both": 1,
+            "neither": 0,
+            "singleton_cache_only": 3
+          }
+        },
+        "paths": {
+          "batch": {
+            "fixed_choice": 3,
+            "scalar_choice": 2,
+            "ties": 4,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            }
+          },
+          "fixed": {
+            "fixed_choice": 6,
+            "scalar_choice": 0,
+            "ties": 5,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            }
+          },
+          "fresh": {
+            "fixed_choice": 1,
+            "scalar_choice": 2,
+            "ties": 4,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            }
+          },
+          "last": {
+            "fixed_choice": 0,
+            "scalar_choice": 6,
+            "ties": 3,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 6
+            }
+          },
+          "padded": {
+            "fixed_choice": 2,
+            "scalar_choice": 3,
+            "ties": 5,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            }
+          },
+          "scalar": {
+            "fixed_choice": 0,
+            "scalar_choice": 6,
+            "ties": 3,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 6
+            }
+          },
+          "single_kv": {
+            "fixed_choice": 3,
+            "scalar_choice": 3,
+            "ties": 3,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 6
+            }
+          },
+          "tight": {
+            "fixed_choice": 3,
+            "scalar_choice": 2,
+            "ties": 4,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            }
+          },
+          "unpadded": {
+            "fixed_choice": 1,
+            "scalar_choice": 4,
+            "ties": 1,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.125,
+              "minimum": 0.0,
+              "n": 6
+            }
+          }
+        },
+        "prefill_choices": 0,
+        "prefill_mismatch": 0,
+        "probed": 8,
+        "step": {
+          "maximum": 16,
+          "median": 9.0,
+          "minimum": 3,
+          "n": 6
+        }
+      }
+    },
+    "43-C": {
+      "exploratory": {
+        "by_condition": {
+          "matched": {
+            "diverged": 0,
+            "probed": 0
+          },
+          "swapped": {
+            "diverged": 2,
+            "probed": 2
+          }
+        },
+        "cache": {
+          "key": {
+            "first_layer": {
+              "maximum": 7,
+              "median": 4.5,
+              "minimum": 2,
+              "n": 2
+            },
+            "unchanged": 0
+          },
+          "value": {
+            "first_layer": {
+              "maximum": 7,
+              "median": 4.5,
+              "minimum": 2,
+              "n": 2
+            },
+            "unchanged": 0
+          }
+        },
+        "diverged": 2,
+        "earlier_logit_change": 2,
+        "edges": {
+          "batch_cache": {
+            "flips": 1,
+            "max_abs": {
+              "maximum": 0.1875,
+              "median": 0.171875,
+              "minimum": 0.15625,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "batching": {
+            "flips": 2,
+            "max_abs": {
+              "maximum": 0.25,
+              "median": 0.25,
+              "minimum": 0.25,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "cache_only": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 2
+            },
+            "nonzero": 0
+          },
+          "cached_batching": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.375,
+              "median": 0.34375,
+              "minimum": 0.3125,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "capacity": {
+            "flips": 1,
+            "max_abs": {
+              "maximum": 0.25,
+              "median": 0.21875,
+              "minimum": 0.1875,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "endpoint": {
+            "flips": 2,
+            "max_abs": {
+              "maximum": 0.375,
+              "median": 0.296875,
+              "minimum": 0.21875,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "incremental": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.15625,
+              "median": 0.140625,
+              "minimum": 0.125,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "mask": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.1953125,
+              "median": 0.19140625,
+              "minimum": 0.1875,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "padding": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.5,
+              "median": 0.34375,
+              "minimum": 0.1875,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "singleton_cache": {
+            "flips": 2,
+            "max_abs": {
+              "maximum": 0.40625,
+              "median": 0.328125,
+              "minimum": 0.25,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "static": {
+            "flips": 1,
+            "max_abs": {
+              "maximum": 0.25,
+              "median": 0.21875,
+              "minimum": 0.1875,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "wrapper": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0625,
+              "median": 0.0625,
+              "minimum": 0.0625,
+              "n": 2
+            },
+            "nonzero": 2
+          }
+        },
+        "first_changed_edge": {
+          "batching": 2,
+          "cache_only": 0,
+          "capacity": 0,
+          "incremental": 0,
+          "mask": 0,
+          "padding": 0,
+          "wrapper": 0
+        },
+        "first_logit_step": {
+          "maximum": 1,
+          "median": 1.0,
+          "minimum": 1,
+          "n": 2
+        },
+        "fixed_rows_verified": 256,
+        "flags": {
+          "attention_eager": 0,
+          "attention_sdpa": 2,
+          "fixed_eos": 0,
+          "scalar_eos": 0
+        },
+        "geometry": {
+          "companions": {
+            "checked": 2,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 2
+            },
+            "nonzero": 0
+          },
+          "pad_content": {
+            "checked": 2,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 2
+            },
+            "nonzero": 0
+          },
+          "padded_width": {
+            "checked": 2,
+            "flips": 2,
+            "max_abs": {
+              "maximum": 0.25,
+              "median": 0.25,
+              "minimum": 0.25,
+              "n": 2
+            },
+            "nonzero": 2
+          },
+          "repeat": {
+            "checked": 2,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 2
+            },
+            "nonzero": 0
+          },
+          "row_rotation": {
+            "checked": 2,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 2
+            },
+            "nonzero": 0
+          },
+          "unpadded_width": {
+            "checked": 2,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.25,
+              "median": 0.25,
+              "minimum": 0.25,
+              "n": 2
+            },
+            "nonzero": 2
+          }
+        },
+        "multi_edge": 1,
+        "numeric_changes": {
+          "key_changed": {
+            "maximum": 24344,
+            "median": 24297.0,
+            "minimum": 24250,
+            "n": 2
+          },
+          "key_max_abs": {
+            "maximum": 0.5,
+            "median": 0.5,
+            "minimum": 0.5,
+            "n": 2
+          },
+          "value_changed": {
+            "maximum": 27406,
+            "median": 27323.5,
+            "minimum": 27241,
+            "n": 2
+          },
+          "value_max_abs": {
+            "maximum": 1.125,
+            "median": 1.0,
+            "minimum": 0.875,
+            "n": 2
+          }
+        },
+        "order_checks": {
+          "batching": {
+            "batching_only": 2,
+            "both": 0,
+            "cached_batching_only": 0,
+            "neither": 0
+          },
+          "cache": {
+            "batch_cache_only": 0,
+            "both": 1,
+            "neither": 0,
+            "singleton_cache_only": 1
+          }
+        },
+        "paths": {
+          "batch": {
+            "fixed_choice": 1,
+            "scalar_choice": 0,
+            "ties": 1,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 2
+            }
+          },
+          "fixed": {
+            "fixed_choice": 2,
+            "scalar_choice": 0,
+            "ties": 2,
+            "top_two_gap": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 2
+            }
+          },
+          "fresh": {
+            "fixed_choice": 2,
+            "scalar_choice": 0,
+            "ties": 2,
+            "top_two_gap": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 2
+            }
+          },
+          "last": {
+            "fixed_choice": 0,
+            "scalar_choice": 2,
+            "ties": 1,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 2
+            }
+          },
+          "padded": {
+            "fixed_choice": 0,
+            "scalar_choice": 2,
+            "ties": 1,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 2
+            }
+          },
+          "scalar": {
+            "fixed_choice": 0,
+            "scalar_choice": 2,
+            "ties": 1,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 2
+            }
+          },
+          "single_kv": {
+            "fixed_choice": 2,
+            "scalar_choice": 0,
+            "ties": 1,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 2
+            }
+          },
+          "tight": {
+            "fixed_choice": 1,
+            "scalar_choice": 0,
+            "ties": 1,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 2
+            }
+          },
+          "unpadded": {
+            "fixed_choice": 0,
+            "scalar_choice": 2,
+            "ties": 1,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 2
+            }
+          }
+        },
+        "prefill_choices": 0,
+        "prefill_mismatch": 0,
+        "probed": 2,
+        "step": {
+          "maximum": 3,
+          "median": 3.0,
+          "minimum": 3,
+          "n": 2
+        }
+      },
+      "registered": {
+        "by_condition": {
+          "matched": {
+            "diverged": 4,
+            "probed": 4
+          },
+          "swapped": {
+            "diverged": 2,
+            "probed": 4
+          }
+        },
+        "cache": {
+          "key": {
+            "first_layer": {
+              "maximum": 2,
+              "median": 2.0,
+              "minimum": 1,
+              "n": 6
+            },
+            "unchanged": 0
+          },
+          "value": {
+            "first_layer": {
+              "maximum": 2,
+              "median": 2.0,
+              "minimum": 1,
+              "n": 6
+            },
+            "unchanged": 0
+          }
+        },
+        "diverged": 6,
+        "earlier_logit_change": 6,
+        "edges": {
+          "batch_cache": {
+            "flips": 5,
+            "max_abs": {
+              "maximum": 0.375,
+              "median": 0.2421875,
+              "minimum": 0.1484375,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "batching": {
+            "flips": 2,
+            "max_abs": {
+              "maximum": 0.375,
+              "median": 0.2265625,
+              "minimum": 0.1875,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "cache_only": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            },
+            "nonzero": 0
+          },
+          "cached_batching": {
+            "flips": 4,
+            "max_abs": {
+              "maximum": 0.4375,
+              "median": 0.263671875,
+              "minimum": 0.21875,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "capacity": {
+            "flips": 2,
+            "max_abs": {
+              "maximum": 0.375,
+              "median": 0.28125,
+              "minimum": 0.1875,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "endpoint": {
+            "flips": 6,
+            "max_abs": {
+              "maximum": 0.3125,
+              "median": 0.25048828125,
+              "minimum": 0.140625,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "incremental": {
+            "flips": 3,
+            "max_abs": {
+              "maximum": 0.375,
+              "median": 0.171875,
+              "minimum": 0.140625,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "mask": {
+            "flips": 1,
+            "max_abs": {
+              "maximum": 0.375,
+              "median": 0.265625,
+              "minimum": 0.1875,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "padding": {
+            "flips": 2,
+            "max_abs": {
+              "maximum": 0.390625,
+              "median": 0.302734375,
+              "minimum": 0.1875,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "singleton_cache": {
+            "flips": 1,
+            "max_abs": {
+              "maximum": 0.375,
+              "median": 0.286865234375,
+              "minimum": 0.1875,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "static": {
+            "flips": 2,
+            "max_abs": {
+              "maximum": 0.375,
+              "median": 0.28125,
+              "minimum": 0.1875,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "wrapper": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.03125,
+              "n": 6
+            },
+            "nonzero": 6
+          }
+        },
+        "first_changed_edge": {
+          "batching": 0,
+          "cache_only": 0,
+          "capacity": 0,
+          "incremental": 3,
+          "mask": 1,
+          "padding": 2,
+          "wrapper": 0
+        },
+        "first_logit_step": {
+          "maximum": 1,
+          "median": 1.0,
+          "minimum": 1,
+          "n": 6
+        },
+        "fixed_rows_verified": 768,
+        "flags": {
+          "attention_eager": 0,
+          "attention_sdpa": 6,
+          "fixed_eos": 0,
+          "scalar_eos": 0
+        },
+        "geometry": {
+          "companions": {
+            "checked": 6,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            },
+            "nonzero": 0
+          },
+          "pad_content": {
+            "checked": 6,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            },
+            "nonzero": 0
+          },
+          "padded_width": {
+            "checked": 6,
+            "flips": 2,
+            "max_abs": {
+              "maximum": 0.375,
+              "median": 0.2265625,
+              "minimum": 0.1875,
+              "n": 6
+            },
+            "nonzero": 6
+          },
+          "repeat": {
+            "checked": 6,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            },
+            "nonzero": 0
+          },
+          "row_rotation": {
+            "checked": 6,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            },
+            "nonzero": 0
+          },
+          "unpadded_width": {
+            "checked": 6,
+            "flips": 1,
+            "max_abs": {
+              "maximum": 0.3125,
+              "median": 0.25,
+              "minimum": 0.15625,
+              "n": 6
+            },
+            "nonzero": 6
+          }
+        },
+        "multi_edge": 2,
+        "numeric_changes": {
+          "key_changed": {
+            "maximum": 2599391,
+            "median": 213875.5,
+            "minimum": 115104,
+            "n": 6
+          },
+          "key_max_abs": {
+            "maximum": 5.25,
+            "median": 1.25,
+            "minimum": 1.0,
+            "n": 6
+          },
+          "value_changed": {
+            "maximum": 2801003,
+            "median": 234844.5,
+            "minimum": 127548,
+            "n": 6
+          },
+          "value_max_abs": {
+            "maximum": 8.140625,
+            "median": 4.1298828125,
+            "minimum": 2.0,
+            "n": 6
+          }
+        },
+        "order_checks": {
+          "batching": {
+            "batching_only": 1,
+            "both": 1,
+            "cached_batching_only": 3,
+            "neither": 1
+          },
+          "cache": {
+            "batch_cache_only": 4,
+            "both": 1,
+            "neither": 1,
+            "singleton_cache_only": 0
+          }
+        },
+        "paths": {
+          "batch": {
+            "fixed_choice": 1,
+            "scalar_choice": 5,
+            "ties": 3,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 6
+            }
+          },
+          "fixed": {
+            "fixed_choice": 6,
+            "scalar_choice": 0,
+            "ties": 2,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.125,
+              "minimum": 0.0,
+              "n": 6
+            }
+          },
+          "fresh": {
+            "fixed_choice": 3,
+            "scalar_choice": 3,
+            "ties": 4,
+            "top_two_gap": {
+              "maximum": 0.25,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            }
+          },
+          "last": {
+            "fixed_choice": 0,
+            "scalar_choice": 6,
+            "ties": 3,
+            "top_two_gap": {
+              "maximum": 0.25,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 6
+            }
+          },
+          "padded": {
+            "fixed_choice": 2,
+            "scalar_choice": 3,
+            "ties": 4,
+            "top_two_gap": {
+              "maximum": 0.25,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            }
+          },
+          "scalar": {
+            "fixed_choice": 0,
+            "scalar_choice": 6,
+            "ties": 3,
+            "top_two_gap": {
+              "maximum": 0.25,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 6
+            }
+          },
+          "single_kv": {
+            "fixed_choice": 2,
+            "scalar_choice": 4,
+            "ties": 5,
+            "top_two_gap": {
+              "maximum": 0.25,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            }
+          },
+          "tight": {
+            "fixed_choice": 1,
+            "scalar_choice": 5,
+            "ties": 3,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 6
+            }
+          },
+          "unpadded": {
+            "fixed_choice": 1,
+            "scalar_choice": 5,
+            "ties": 5,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 6
+            }
+          }
+        },
+        "prefill_choices": 0,
+        "prefill_mismatch": 0,
+        "probed": 8,
+        "step": {
+          "maximum": 12,
+          "median": 7.0,
+          "minimum": 2,
+          "n": 6
+        }
+      }
+    },
+    "43-D": {
+      "exploratory": {
+        "by_condition": {
+          "matched": {
+            "diverged": 0,
+            "probed": 0
+          },
+          "swapped": {
+            "diverged": 0,
+            "probed": 0
+          }
+        },
+        "cache": {
+          "key": {
+            "first_layer": null,
+            "unchanged": 0
+          },
+          "value": {
+            "first_layer": null,
+            "unchanged": 0
+          }
+        },
+        "diverged": 0,
+        "earlier_logit_change": 0,
+        "edges": {
+          "batch_cache": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "batching": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "cache_only": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "cached_batching": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "capacity": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "endpoint": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "incremental": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "mask": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "padding": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "singleton_cache": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "static": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "wrapper": {
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          }
+        },
+        "first_changed_edge": {
+          "batching": 0,
+          "cache_only": 0,
+          "capacity": 0,
+          "incremental": 0,
+          "mask": 0,
+          "padding": 0,
+          "wrapper": 0
+        },
+        "first_logit_step": null,
+        "fixed_rows_verified": 0,
+        "flags": {
+          "attention_eager": 0,
+          "attention_sdpa": 0,
+          "fixed_eos": 0,
+          "scalar_eos": 0
+        },
+        "geometry": {
+          "companions": {
+            "checked": 0,
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "pad_content": {
+            "checked": 0,
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "padded_width": {
+            "checked": 0,
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "repeat": {
+            "checked": 0,
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "row_rotation": {
+            "checked": 0,
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          },
+          "unpadded_width": {
+            "checked": 0,
+            "flips": 0,
+            "max_abs": null,
+            "nonzero": 0
+          }
+        },
+        "multi_edge": 0,
+        "numeric_changes": {
+          "key_changed": null,
+          "key_max_abs": null,
+          "value_changed": null,
+          "value_max_abs": null
+        },
+        "order_checks": {
+          "batching": {
+            "batching_only": 0,
+            "both": 0,
+            "cached_batching_only": 0,
+            "neither": 0
+          },
+          "cache": {
+            "batch_cache_only": 0,
+            "both": 0,
+            "neither": 0,
+            "singleton_cache_only": 0
+          }
+        },
+        "paths": {
+          "batch": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          },
+          "fixed": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          },
+          "fresh": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          },
+          "last": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          },
+          "padded": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          },
+          "scalar": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          },
+          "single_kv": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          },
+          "tight": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          },
+          "unpadded": {
+            "fixed_choice": 0,
+            "scalar_choice": 0,
+            "ties": 0,
+            "top_two_gap": null
+          }
+        },
+        "prefill_choices": 0,
+        "prefill_mismatch": 0,
+        "probed": 0,
+        "step": null
+      },
+      "prefill": {
+        "distinct_media": 4,
+        "intervening_logits_changed": 4,
+        "repeated_keys": 4,
+        "repeated_logits": 4,
+        "repeated_values": 4,
+        "same_sites": 4
+      },
+      "registered": {
+        "by_condition": {
+          "matched": {
+            "diverged": 4,
+            "probed": 4
+          },
+          "swapped": {
+            "diverged": 4,
+            "probed": 4
+          }
+        },
+        "cache": {
+          "key": {
+            "first_layer": {
+              "maximum": 1,
+              "median": 1.0,
+              "minimum": 1,
+              "n": 8
+            },
+            "unchanged": 0
+          },
+          "value": {
+            "first_layer": {
+              "maximum": 1,
+              "median": 1.0,
+              "minimum": 1,
+              "n": 8
+            },
+            "unchanged": 0
+          }
+        },
+        "diverged": 8,
+        "earlier_logit_change": 8,
+        "edges": {
+          "batch_cache": {
+            "flips": 6,
+            "max_abs": {
+              "maximum": 0.25,
+              "median": 0.171875,
+              "minimum": 0.125,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "batching": {
+            "flips": 6,
+            "max_abs": {
+              "maximum": 0.4375,
+              "median": 0.25,
+              "minimum": 0.1510009765625,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "cache_only": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            },
+            "nonzero": 0
+          },
+          "cached_batching": {
+            "flips": 5,
+            "max_abs": {
+              "maximum": 0.4375,
+              "median": 0.2265625,
+              "minimum": 0.109375,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "capacity": {
+            "flips": 4,
+            "max_abs": {
+              "maximum": 0.25,
+              "median": 0.1748046875,
+              "minimum": 0.109375,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "endpoint": {
+            "flips": 8,
+            "max_abs": {
+              "maximum": 0.3125,
+              "median": 0.1796875,
+              "minimum": 0.15625,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "incremental": {
+            "flips": 5,
+            "max_abs": {
+              "maximum": 0.375,
+              "median": 0.203125,
+              "minimum": 0.125,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "mask": {
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.25,
+              "median": 0.171875,
+              "minimum": 0.0,
+              "n": 8
+            },
+            "nonzero": 7
+          },
+          "padding": {
+            "flips": 4,
+            "max_abs": {
+              "maximum": 0.5,
+              "median": 0.203125,
+              "minimum": 0.125,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "singleton_cache": {
+            "flips": 5,
+            "max_abs": {
+              "maximum": 0.34375,
+              "median": 0.15625,
+              "minimum": 0.125,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "static": {
+            "flips": 4,
+            "max_abs": {
+              "maximum": 0.25,
+              "median": 0.1748046875,
+              "minimum": 0.109375,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "wrapper": {
+            "flips": 1,
+            "max_abs": {
+              "maximum": 0.125,
+              "median": 0.03125,
+              "minimum": 0.03125,
+              "n": 8
+            },
+            "nonzero": 8
+          }
+        },
+        "first_changed_edge": {
+          "batching": 1,
+          "cache_only": 0,
+          "capacity": 1,
+          "incremental": 1,
+          "mask": 0,
+          "padding": 4,
+          "wrapper": 1
+        },
+        "first_logit_step": {
+          "maximum": 1,
+          "median": 1.0,
+          "minimum": 1,
+          "n": 8
+        },
+        "fixed_rows_verified": 1024,
+        "flags": {
+          "attention_eager": 0,
+          "attention_sdpa": 8,
+          "fixed_eos": 0,
+          "scalar_eos": 0
+        },
+        "geometry": {
+          "companions": {
+            "checked": 8,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            },
+            "nonzero": 0
+          },
+          "pad_content": {
+            "checked": 8,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            },
+            "nonzero": 0
+          },
+          "padded_width": {
+            "checked": 8,
+            "flips": 6,
+            "max_abs": {
+              "maximum": 0.4375,
+              "median": 0.25,
+              "minimum": 0.1510009765625,
+              "n": 8
+            },
+            "nonzero": 8
+          },
+          "repeat": {
+            "checked": 8,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            },
+            "nonzero": 0
+          },
+          "row_rotation": {
+            "checked": 8,
+            "flips": 0,
+            "max_abs": {
+              "maximum": 0.0,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            },
+            "nonzero": 0
+          },
+          "unpadded_width": {
+            "checked": 8,
+            "flips": 3,
+            "max_abs": {
+              "maximum": 0.375,
+              "median": 0.21484375,
+              "minimum": 0.1640625,
+              "n": 8
+            },
+            "nonzero": 8
+          }
+        },
+        "multi_edge": 6,
+        "numeric_changes": {
+          "key_changed": {
+            "maximum": 999612,
+            "median": 302911.0,
+            "minimum": 133829,
+            "n": 8
+          },
+          "key_max_abs": {
+            "maximum": 6.0,
+            "median": 1.0,
+            "minimum": 1.0,
+            "n": 8
+          },
+          "value_changed": {
+            "maximum": 1083240,
+            "median": 332177.5,
+            "minimum": 148709,
+            "n": 8
+          },
+          "value_max_abs": {
+            "maximum": 31.5,
+            "median": 4.21875,
+            "minimum": 1.75,
+            "n": 8
+          }
+        },
+        "order_checks": {
+          "batching": {
+            "batching_only": 2,
+            "both": 4,
+            "cached_batching_only": 1,
+            "neither": 1
+          },
+          "cache": {
+            "batch_cache_only": 2,
+            "both": 4,
+            "neither": 1,
+            "singleton_cache_only": 1
+          }
+        },
+        "paths": {
+          "batch": {
+            "fixed_choice": 2,
+            "scalar_choice": 4,
+            "ties": 7,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            }
+          },
+          "fixed": {
+            "fixed_choice": 8,
+            "scalar_choice": 0,
+            "ties": 4,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 8
+            }
+          },
+          "fresh": {
+            "fixed_choice": 3,
+            "scalar_choice": 4,
+            "ties": 5,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            }
+          },
+          "last": {
+            "fixed_choice": 0,
+            "scalar_choice": 7,
+            "ties": 5,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            }
+          },
+          "padded": {
+            "fixed_choice": 2,
+            "scalar_choice": 3,
+            "ties": 4,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0625,
+              "minimum": 0.0,
+              "n": 8
+            }
+          },
+          "scalar": {
+            "fixed_choice": 0,
+            "scalar_choice": 8,
+            "ties": 6,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            }
+          },
+          "single_kv": {
+            "fixed_choice": 3,
+            "scalar_choice": 3,
+            "ties": 5,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            }
+          },
+          "tight": {
+            "fixed_choice": 2,
+            "scalar_choice": 4,
+            "ties": 7,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            }
+          },
+          "unpadded": {
+            "fixed_choice": 0,
+            "scalar_choice": 7,
+            "ties": 5,
+            "top_two_gap": {
+              "maximum": 0.125,
+              "median": 0.0,
+              "minimum": 0.0,
+              "n": 8
+            }
+          }
+        },
+        "prefill_choices": 0,
+        "prefill_mismatch": 0,
+        "probed": 8,
+        "step": {
+          "maximum": 12,
+          "median": 7.0,
+          "minimum": 3,
+          "n": 8
+        }
+      }
+    }
+  },
+  "registration_sha256": "c37010dcbdfe833f2482c272a6555e5ecd2d7353ebceb8a1c42842a5ed6230b9",
+  "replay_sha256": "81f0421045786e36031b1b21709ca0394195e298ec09d5e8679a3f1311f915b7",
+  "scope": "Flips on the common prefix at the first changed token. Edge order affects attribution."
+}

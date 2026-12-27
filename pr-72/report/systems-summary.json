@@ -1,0 +1,305 @@
+{
+  "fields": [
+    "relative_seconds",
+    "by_rank_hbm_mxu_duty_pct"
+  ],
+  "fits": {
+    "42-C": {
+      "batches": 81,
+      "end_s": 8786.17766213417,
+      "first_window_s": 501.443993806839,
+      "longest_gap_s": 1.5056979656219482,
+      "median_full_warm_window_s": 428.6704967021942,
+      "paired_judgments": 20272,
+      "paired_per_s": 2.319467642803151,
+      "polls": 5811,
+      "ranks": [
+        {
+          "max_hbm_pct": 37.1,
+          "median_duty_pct": 86.0,
+          "median_hbm_pct": 16.1,
+          "median_mxu_pct": 1.0,
+          "rank": 0
+        },
+        {
+          "max_hbm_pct": 35.3,
+          "median_duty_pct": 86.0,
+          "median_hbm_pct": 16.1,
+          "median_mxu_pct": 1.0,
+          "rank": 1
+        },
+        {
+          "max_hbm_pct": 33.2,
+          "median_duty_pct": 87.0,
+          "median_hbm_pct": 16.1,
+          "median_mxu_pct": 1.0,
+          "rank": 2
+        },
+        {
+          "max_hbm_pct": 36.6,
+          "median_duty_pct": 86.0,
+          "median_hbm_pct": 16.1,
+          "median_mxu_pct": 1.0,
+          "rank": 3
+        }
+      ],
+      "start_s": 46.24112415313721,
+      "window_s": [
+        501.443993806839,
+        426.52199816703796,
+        428.8289999961853,
+        427.7569999694824,
+        425.4769985675812,
+        427.9159998893738,
+        428.59800004959106,
+        430.4189999103546,
+        435.4560000896454,
+        432.28200006484985,
+        427.0019989013672,
+        428.74299335479736,
+        426.9539999961853,
+        427.4979999065399,
+        434.5049982070923,
+        432.4709916114807,
+        436.3180000782013,
+        425.6710000038147,
+        433.489000082016,
+        427.5239999294281,
+        75.0239999294281
+      ]
+    },
+    "42-D": {
+      "batches": 81,
+      "end_s": 27417.76305937767,
+      "first_window_s": 536.1440000534058,
+      "longest_gap_s": 1.5056829452514648,
+      "median_full_warm_window_s": 485.1394999027252,
+      "paired_judgments": 20272,
+      "paired_per_s": 2.0644034983959645,
+      "polls": 6530,
+      "ranks": [
+        {
+          "max_hbm_pct": 34.8,
+          "median_duty_pct": 86.0,
+          "median_hbm_pct": 20.5,
+          "median_mxu_pct": 1.0,
+          "rank": 0
+        },
+        {
+          "max_hbm_pct": 40.7,
+          "median_duty_pct": 87.0,
+          "median_hbm_pct": 20.5,
+          "median_mxu_pct": 1.0,
+          "rank": 1
+        },
+        {
+          "max_hbm_pct": 31.0,
+          "median_duty_pct": 88.0,
+          "median_hbm_pct": 20.5,
+          "median_mxu_pct": 1.0,
+          "rank": 2
+        },
+        {
+          "max_hbm_pct": 34.9,
+          "median_duty_pct": 86.0,
+          "median_hbm_pct": 20.5,
+          "median_mxu_pct": 1.0,
+          "rank": 3
+        }
+      ],
+      "start_s": 17597.977336406708,
+      "window_s": [
+        536.1440000534058,
+        491.57899045944214,
+        490.40899991989136,
+        486.57100009918213,
+        487.8970000743866,
+        487.039999961853,
+        485.1689999103546,
+        486.2019999027252,
+        483.4360001087189,
+        485.1099998950958,
+        479.55699157714844,
+        483.8399999141693,
+        477.6689999103546,
+        485.80200004577637,
+        485.80200004577637,
+        481.09500002861023,
+        482.94400000572205,
+        484.17899990081787,
+        475.9230000972748,
+        482.4409999847412,
+        80.93899989128113
+      ]
+    },
+    "43-C": {
+      "batches": 81,
+      "end_s": 17585.52776646614,
+      "first_window_s": 435.7999999523163,
+      "longest_gap_s": 1.506622076034546,
+      "median_full_warm_window_s": 434.2549999952316,
+      "paired_judgments": 20272,
+      "paired_per_s": 2.3057027314786627,
+      "polls": 5846,
+      "ranks": [
+        {
+          "max_hbm_pct": 37.4,
+          "median_duty_pct": 86.0,
+          "median_hbm_pct": 16.2,
+          "median_mxu_pct": 1.0,
+          "rank": 0
+        },
+        {
+          "max_hbm_pct": 37.5,
+          "median_duty_pct": 86.0,
+          "median_hbm_pct": 16.2,
+          "median_mxu_pct": 1.0,
+          "rank": 1
+        },
+        {
+          "max_hbm_pct": 34.0,
+          "median_duty_pct": 87.0,
+          "median_hbm_pct": 16.3,
+          "median_mxu_pct": 1.0,
+          "rank": 2
+        },
+        {
+          "max_hbm_pct": 37.6,
+          "median_duty_pct": 86.0,
+          "median_hbm_pct": 16.2,
+          "median_mxu_pct": 1.0,
+          "rank": 3
+        }
+      ],
+      "start_s": 8793.414315223694,
+      "window_s": [
+        435.7999999523163,
+        430.33399868011475,
+        434.2119998931885,
+        431.8099980354309,
+        433.7630000114441,
+        433.19600009918213,
+        439.3900001049042,
+        434.2980000972748,
+        432.80399990081787,
+        434.4130001068115,
+        456.31697726249695,
+        429.2519941329956,
+        431.2469992637634,
+        436.8159873485565,
+        442.9210000038147,
+        430.3340001106262,
+        440.9609999656677,
+        437.6499969959259,
+        439.14699602127075,
+        431.00300002098083,
+        76.41300010681152
+      ]
+    },
+    "43-D": {
+      "batches": 81,
+      "end_s": 37125.9504506588,
+      "first_window_s": 491.84800004959106,
+      "longest_gap_s": 1.5056819915771484,
+      "median_full_warm_window_s": 479.09249544143677,
+      "paired_judgments": 20272,
+      "paired_per_s": 2.0907509280499665,
+      "polls": 6447,
+      "ranks": [
+        {
+          "max_hbm_pct": 31.1,
+          "median_duty_pct": 86.0,
+          "median_hbm_pct": 20.6,
+          "median_mxu_pct": 1.0,
+          "rank": 0
+        },
+        {
+          "max_hbm_pct": 34.2,
+          "median_duty_pct": 88.0,
+          "median_hbm_pct": 20.5,
+          "median_mxu_pct": 1.0,
+          "rank": 1
+        },
+        {
+          "max_hbm_pct": 32.6,
+          "median_duty_pct": 88.0,
+          "median_hbm_pct": 20.6,
+          "median_mxu_pct": 1.0,
+          "rank": 2
+        },
+        {
+          "max_hbm_pct": 37.6,
+          "median_duty_pct": 86.0,
+          "median_hbm_pct": 20.5,
+          "median_mxu_pct": 1.0,
+          "rank": 3
+        }
+      ],
+      "start_s": 27429.912664413452,
+      "window_s": [
+        491.84800004959106,
+        482.45300006866455,
+        478.5989909172058,
+        487.0459804534912,
+        482.0769999027252,
+        479.5859999656677,
+        474.05200004577637,
+        478.5439999103546,
+        484.4159998893738,
+        481.864000082016,
+        477.52999997138977,
+        478.1779999732971,
+        477.7339999675751,
+        486.75300002098083,
+        476.1529996395111,
+        480.3159999847412,
+        478.5150001049042,
+        481.885999917984,
+        477.5720000267029,
+        478.3199999332428,
+        82.55999994277954
+      ]
+    }
+  },
+  "log_sha256": "3338aaa7382592154cb38ce7cfd4e3f5ccff17764a88aa2dcd3af0e79867d272",
+  "overall": {
+    "longest_gap_s": 2.465207099914551,
+    "polls": 24697,
+    "ranks": [
+      {
+        "max_hbm_pct": 37.4,
+        "median_duty_pct": 86.0,
+        "median_hbm_pct": 20.4,
+        "median_mxu_pct": 1.0,
+        "rank": 0
+      },
+      {
+        "max_hbm_pct": 40.7,
+        "median_duty_pct": 87.0,
+        "median_hbm_pct": 20.1,
+        "median_mxu_pct": 1.0,
+        "rank": 1
+      },
+      {
+        "max_hbm_pct": 34.0,
+        "median_duty_pct": 87.0,
+        "median_hbm_pct": 20.3,
+        "median_mxu_pct": 1.0,
+        "rank": 2
+      },
+      {
+        "max_hbm_pct": 37.6,
+        "median_duty_pct": 86.0,
+        "median_hbm_pct": 20.3,
+        "median_mxu_pct": 1.0,
+        "rank": 3
+      }
+    ]
+  },
+  "paired_judgments": 81088,
+  "paired_per_s": 2.1831733454176265,
+  "registration": "49ce3fc4d67f50e5d3276bfb93df25ea97d286d374641fbecdd6ad11fd04bcc2",
+  "scope": "Four-chip display samples over the job wall clock. Per-fit windows use file write times and reported elapsed time. Warm windows exclude startup and the last batch of each rank.",
+  "seconds": 37142.263654967996,
+  "source": "c0f3ef1a44ae49b20f1f5c2095412b35a4f425d1"
+}

@@ -1,0 +1,15 @@
+{
+  "boxes": {
+    "count": 87860,
+    "sha256": "be4091030a9efc28433346cf9531c8eefe88b6c3841299b863ff7a14fea4bd41"
+  },
+  "expressions": {
+    "count": 108652,
+    "sha256": "fed5f14efa724195b529317fc770923985f8555ae6d7fb56087a9403df09e247"
+  },
+  "images": {
+    "count": 17978,
+    "sha256": "c65fc2ed37f72a8ccad6b2ef5c9bf97b96712caab29d24d6c371b76ce7dd70fd"
+  },
+  "schema": "refclef-train-commitment-v1"
+}

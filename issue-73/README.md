@@ -71,3 +71,23 @@ cmp "$DATA/clef-replication.json" "$AUDIT/clef-v1.json"
 | Figure | `68dcb952255cf7bd10b8ac4cb7634251d15946ad7ae3de19700f2c35a94ddcf5` |
 | [Audit CLI](tools/audit_refclef_training.py) | `a27e89cbf9f04feccbd333158a5485cec60c0c950940eed6e2b6517bc7dd8d06` |
 | Tests | `be55697fba5b1c804194142514d7059cacf30ac228f1b7738ac50abbb4de5812` |
+
+## Independent training membership check
+
+The [three candidate digests](refclef-identity.json) describe the pinned u-LLaVA training export only. They are not an independent attestation. No images, expressions, per-photo hashes or source records are published here.
+
+A trusted custodian of **an existing training-only UNC projection** can compare its membership without sharing rows. Use decimal image ID matching the SAIAPR file stem. Preserve integer source boxes in zero-based XYWH form and retain repeated rows. Define these three lists before hashing.
+
+1. Images. One single-element array per unique numeric photo ID.
+2. Boxes. One array of image ID, x, y, width and height per target record. Retain repetitions.
+3. Expressions. Append the normalized description to the five box fields for each occurrence. Apply NFC normalization, Unicode case folding and whitespace splitting followed by joining with a single space.
+
+Sort tuples in ascending numerical and then string order. Serialize each as a compact UTF-8 JSON array with no added spaces, no ASCII escaping and a terminating line feed. Concatenate the lines and compute SHA-256 separately for each list. The [reference implementation](tools/commit_refclef_training.py) pins the candidate file before parsing. Six tests cover reordering, identity, repetition, changed descriptions, malformed rows and split labels.
+
+```bash
+PYTHONPATH="$AUDIT" uv run --no-sync python -m pytest -q "$AUDIT/tests/test_commit_refclef_training.py"
+uv run --no-sync python "$AUDIT/tools/commit_refclef_training.py" \
+  --training "$DATA/refclef_train.json" --compare "$INDEPENDENT_TRAIN_RECEIPT"
+```
+
+Use a trusted independent source for the comparison. Comparing against this folder's own JSON would only reproduce its checksum. On discrepancy, investigate annotation conversion or membership without looking at held-out predictions. On agreement, still require exposure checks, image-level duplicate exclusion, review of ambiguous cases, and protected reservations before scoring.

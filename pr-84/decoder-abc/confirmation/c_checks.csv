@@ -1,0 +1,6 @@
+phase,source,fresh,reused,shams,regenerated_anchors,same_layout,likelihoods,elapsed_scalar_s,elapsed_candidate_s,exact,anchors,boxes,decisions,identity,invalid_changed,iou_changed,records,scores,sham,stops,tokens
+anchors,discovery,416,0,32,48,96,832,211.54782873101067,130.6753011920082,1,0,0,0,0,0,0,0,0,0,0,0
+warm,discovery,368,48,32,0,96,832,184.9138895230135,93.06899696300388,1,0,0,0,0,0,0,0,0,0,0,0
+forward,discovery,368,48,32,0,96,832,184.36534961903817,93.4709508070373,1,0,0,0,0,0,0,0,0,0,0,0
+reverse,discovery,368,48,32,0,96,832,177.87326137299533,95.1074240229791,1,0,0,0,0,0,0,0,0,0,0,0
+reserved,independent historical panel,416,0,32,48,96,832,204.11051546499948,124.52957638996304,1,0,0,0,0,0,0,0,0,0,0,0

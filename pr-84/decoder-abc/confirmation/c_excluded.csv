@@ -1,0 +1,9 @@
+schedule,scope,exposed,different,exact_scores,decision_matches,scalar_tied,probe_tied,inputs_verified,first_op,first_term
+screen,group,16,2,0,0,2,2,2,input_layernorm(1) post_attention_layernorm(1),mean(2)
+screen,groups,16,2,0,0,2,2,2,input_layernorm(1) post_attention_layernorm(1),mean(2)
+screen,half,16,2,2,2,2,2,2,input_layernorm(1) post_attention_layernorm(1),mean(2)
+screen,n2,16,2,2,2,2,2,2,input_layernorm(1) post_attention_layernorm(1),mean(2)
+reuse,group,16,2,0,0,2,2,2,input_layernorm(1) post_attention_layernorm(1),mean(2)
+reuse,groups,16,2,0,0,2,2,2,input_layernorm(1) post_attention_layernorm(1),mean(2)
+reuse,half,16,2,2,2,2,2,2,input_layernorm(1) post_attention_layernorm(1),mean(2)
+reuse,n2,16,2,2,2,2,2,2,input_layernorm(1) post_attention_layernorm(1),mean(2)

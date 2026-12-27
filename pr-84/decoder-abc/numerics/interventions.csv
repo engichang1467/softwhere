@@ -1,0 +1,5 @@
+projection,changed_n,unchanged_n,recovers,induces,recovers_both,exact_right,exact_left,negative_control_left_changes,negative_control_right_changes
+gate,27,5,13,11,3,0,0,0,0
+up,27,5,13,12,4,0,0,0,0
+joint,27,5,9,14,3,0,0,0,0
+mlp,27,5,14,10,6,0,0,0,0

@@ -1,0 +1,5 @@
+projection,comparisons,identical_inputs,different_outputs,different,total,one_ulp,max_ulp,maximum_difference
+gate,32,32,32,1236,10045440,1171,32,0.015625
+up,32,32,32,1254,10045440,1191,96,0.00390625
+down,32,0,32,13746,3348480,12090,28722,0.015625
+mlp,32,32,32,13746,3348480,12090,28722,0.015625

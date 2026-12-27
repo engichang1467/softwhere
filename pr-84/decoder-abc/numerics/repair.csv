@@ -1,0 +1,6 @@
+path,inputs,raw_drift,eligible_drift,sequence_changes,steps_compared,score_max
+fullnorm,32,0,0,0,576,0.0
+hidden,32,0,0,0,576,0.0
+means,32,0,0,0,576,0.0
+mlp,32,26,26,4,525,0.5
+post,32,20,20,2,563,0.5

@@ -1,0 +1,376 @@
+{
+  "calibrated_on_historical_data_only": true,
+  "commit": "23ac2fe92668f21489fb3c3ca9dbc2d50d37d2fd",
+  "cpu_rebind_s": 6.963548628002172,
+  "elapsed_s": 6010,
+  "fits": {
+    "42-B": {
+      "release_s": 0.5854854109929875,
+      "restore_s": 11.040005218994338,
+      "rounds": [
+        {
+          "active": 4,
+          "disk_bytes": 168326,
+          "max_commit_s": 201.97578039100335,
+          "max_score_s": 201.9630235710065,
+          "n": 0,
+          "pairs": 16,
+          "wall_s": 201.97878463100642
+        },
+        {
+          "active": 4,
+          "disk_bytes": 170123,
+          "max_commit_s": 193.050436755002,
+          "max_score_s": 193.03799637600605,
+          "n": 51,
+          "pairs": 16,
+          "wall_s": 193.05359841500467
+        },
+        {
+          "active": 4,
+          "disk_bytes": 167834,
+          "max_commit_s": 190.53236728800402,
+          "max_score_s": 190.51921106799273,
+          "n": 98,
+          "pairs": 16,
+          "wall_s": 190.53503360800096
+        },
+        {
+          "active": 4,
+          "disk_bytes": 168674,
+          "max_commit_s": 189.2285995590064,
+          "max_score_s": 189.21461907899356,
+          "n": 155,
+          "pairs": 16,
+          "wall_s": 189.23427513800561
+        },
+        {
+          "active": 4,
+          "disk_bytes": 166980,
+          "max_commit_s": 192.3014579409937,
+          "max_score_s": 192.28864387099748,
+          "n": 205,
+          "pairs": 16,
+          "wall_s": 192.3055521609931
+        },
+        {
+          "active": 4,
+          "disk_bytes": 166048,
+          "max_commit_s": 191.43038539300323,
+          "max_score_s": 191.41711532299814,
+          "n": 227,
+          "pairs": 16,
+          "wall_s": 191.43491280300077
+        },
+        {
+          "active": 4,
+          "disk_bytes": 168689,
+          "max_commit_s": 193.1239949890005,
+          "max_score_s": 193.11167916900013,
+          "n": 274,
+          "pairs": 16,
+          "wall_s": 193.12958540899854
+        },
+        {
+          "active": 3,
+          "disk_bytes": 127357,
+          "max_commit_s": 190.6588925840042,
+          "max_score_s": 190.64668213500408,
+          "n": 312,
+          "pairs": 12,
+          "wall_s": 190.6636959539901
+        },
+        {
+          "active": 1,
+          "disk_bytes": 21645,
+          "max_commit_s": 94.68866898199485,
+          "max_score_s": 94.68121835199418,
+          "n": 322,
+          "pairs": 2,
+          "wall_s": 94.69387827199535
+        }
+      ]
+    },
+    "42-D": {
+      "release_s": 0.5875343320076354,
+      "restore_s": 10.468360088008922,
+      "rounds": [
+        {
+          "active": 4,
+          "disk_bytes": 162604,
+          "max_commit_s": 180.12913753000612,
+          "max_score_s": 180.11810654999863,
+          "n": 0,
+          "pairs": 16,
+          "wall_s": 180.1391929800011
+        },
+        {
+          "active": 4,
+          "disk_bytes": 164124,
+          "max_commit_s": 155.38704624399543,
+          "max_score_s": 155.37509507399227,
+          "n": 51,
+          "pairs": 16,
+          "wall_s": 155.39548706400092
+        },
+        {
+          "active": 4,
+          "disk_bytes": 162265,
+          "max_commit_s": 152.87129018800624,
+          "max_score_s": 152.86013472899504,
+          "n": 98,
+          "pairs": 16,
+          "wall_s": 152.8802998290048
+        },
+        {
+          "active": 4,
+          "disk_bytes": 163390,
+          "max_commit_s": 151.84850809400086,
+          "max_score_s": 151.83719901400036,
+          "n": 155,
+          "pairs": 16,
+          "wall_s": 151.85884386200632
+        },
+        {
+          "active": 4,
+          "disk_bytes": 163716,
+          "max_commit_s": 149.7384609330038,
+          "max_score_s": 149.72683506300382,
+          "n": 205,
+          "pairs": 16,
+          "wall_s": 149.74128702298913
+        },
+        {
+          "active": 4,
+          "disk_bytes": 161824,
+          "max_commit_s": 149.72993249200226,
+          "max_score_s": 149.71921344198927,
+          "n": 227,
+          "pairs": 16,
+          "wall_s": 149.73193553199235
+        },
+        {
+          "active": 4,
+          "disk_bytes": 164489,
+          "max_commit_s": 163.27000000000407,
+          "max_score_s": 163.25861141999485,
+          "n": 274,
+          "pairs": 16,
+          "wall_s": 163.2763300400111
+        },
+        {
+          "active": 3,
+          "disk_bytes": 122517,
+          "max_commit_s": 152.79514008399565,
+          "max_score_s": 152.7837840239954,
+          "n": 312,
+          "pairs": 12,
+          "wall_s": 152.79724853399966
+        },
+        {
+          "active": 1,
+          "disk_bytes": 21404,
+          "max_commit_s": 75.90794264400029,
+          "max_score_s": 75.90076674400188,
+          "n": 322,
+          "pairs": 2,
+          "wall_s": 75.90904023399344
+        }
+      ]
+    },
+    "43-B": {
+      "release_s": 0.5776839409954846,
+      "restore_s": 10.759428233999643,
+      "rounds": [
+        {
+          "active": 4,
+          "disk_bytes": 166844,
+          "max_commit_s": 191.44531858900154,
+          "max_score_s": 191.43273434900038,
+          "n": 0,
+          "pairs": 16,
+          "wall_s": 191.44935407899902
+        },
+        {
+          "active": 4,
+          "disk_bytes": 166340,
+          "max_commit_s": 190.50396366300993,
+          "max_score_s": 190.49171739300073,
+          "n": 51,
+          "pairs": 16,
+          "wall_s": 190.50861650300794
+        },
+        {
+          "active": 4,
+          "disk_bytes": 165194,
+          "max_commit_s": 193.35923787100182,
+          "max_score_s": 193.34690964099718,
+          "n": 98,
+          "pairs": 16,
+          "wall_s": 193.36560236199875
+        },
+        {
+          "active": 4,
+          "disk_bytes": 165110,
+          "max_commit_s": 189.55020663700998,
+          "max_score_s": 189.5379243770003,
+          "n": 155,
+          "pairs": 16,
+          "wall_s": 189.55242702699616
+        },
+        {
+          "active": 4,
+          "disk_bytes": 165101,
+          "max_commit_s": 188.23240626699408,
+          "max_score_s": 188.22017446700193,
+          "n": 205,
+          "pairs": 16,
+          "wall_s": 188.23677228701126
+        },
+        {
+          "active": 4,
+          "disk_bytes": 164158,
+          "max_commit_s": 189.56569540700002,
+          "max_score_s": 189.55310435699357,
+          "n": 227,
+          "pairs": 16,
+          "wall_s": 189.57066602700797
+        },
+        {
+          "active": 4,
+          "disk_bytes": 166111,
+          "max_commit_s": 195.4378638999915,
+          "max_score_s": 195.4255459600099,
+          "n": 274,
+          "pairs": 16,
+          "wall_s": 195.4425820500037
+        },
+        {
+          "active": 3,
+          "disk_bytes": 123512,
+          "max_commit_s": 188.6750514729938,
+          "max_score_s": 188.66299250400334,
+          "n": 312,
+          "pairs": 12,
+          "wall_s": 188.6809712529939
+        },
+        {
+          "active": 1,
+          "disk_bytes": 21168,
+          "max_commit_s": 95.03860994700517,
+          "max_score_s": 95.03102398700139,
+          "n": 322,
+          "pairs": 2,
+          "wall_s": 95.04272926699196
+        }
+      ]
+    },
+    "43-D": {
+      "release_s": 0.5992569319932954,
+      "restore_s": 10.581160336994799,
+      "rounds": [
+        {
+          "active": 4,
+          "disk_bytes": 167240,
+          "max_commit_s": 175.90363851201255,
+          "max_score_s": 175.89258030199562,
+          "n": 0,
+          "pairs": 16,
+          "wall_s": 175.91310324201186
+        },
+        {
+          "active": 4,
+          "disk_bytes": 167387,
+          "max_commit_s": 153.34473343699938,
+          "max_score_s": 153.33332686699578,
+          "n": 51,
+          "pairs": 16,
+          "wall_s": 153.34670180700778
+        },
+        {
+          "active": 4,
+          "disk_bytes": 166819,
+          "max_commit_s": 154.1389474059979,
+          "max_score_s": 154.12782012599928,
+          "n": 98,
+          "pairs": 16,
+          "wall_s": 154.14313628600212
+        },
+        {
+          "active": 4,
+          "disk_bytes": 165255,
+          "max_commit_s": 151.37557363399537,
+          "max_score_s": 151.3641557939991,
+          "n": 155,
+          "pairs": 16,
+          "wall_s": 151.38504751300206
+        },
+        {
+          "active": 4,
+          "disk_bytes": 164692,
+          "max_commit_s": 153.70695015400997,
+          "max_score_s": 153.69544791399676,
+          "n": 205,
+          "pairs": 16,
+          "wall_s": 153.71207900399168
+        },
+        {
+          "active": 4,
+          "disk_bytes": 164459,
+          "max_commit_s": 150.60575692199927,
+          "max_score_s": 150.59439173199644,
+          "n": 227,
+          "pairs": 16,
+          "wall_s": 150.61295671199332
+        },
+        {
+          "active": 4,
+          "disk_bytes": 167816,
+          "max_commit_s": 155.765757717003,
+          "max_score_s": 155.75432965801156,
+          "n": 274,
+          "pairs": 16,
+          "wall_s": 155.76817537700117
+        },
+        {
+          "active": 3,
+          "disk_bytes": 124508,
+          "max_commit_s": 152.3233532479935,
+          "max_score_s": 152.3117155880027,
+          "n": 312,
+          "pairs": 12,
+          "wall_s": 152.32779054700222
+        },
+        {
+          "active": 1,
+          "disk_bytes": 21051,
+          "max_commit_s": 72.78010331299447,
+          "max_score_s": 72.77281540300464,
+          "n": 322,
+          "pairs": 2,
+          "wall_s": 72.78629312200064
+        }
+      ]
+    }
+  },
+  "fresh_panel_scored": false,
+  "full_replay_launched": false,
+  "input_sha256": "6146865125ce91e3a308b6d386e5d6fd1065bc35654a7c4d19f5ea38b93eeaa5",
+  "inspection_s": 0.42239885398885235,
+  "longest_process_s": 5997.300287225997,
+  "protocol": "frozen-timing-only-v1",
+  "receipts": "841c2411768cb78cd38f4928d1cc093731edb7a23a01cb4e4545662132acf0bf",
+  "recheck_s": 14.861878632000298,
+  "registration": "a1815ab053f16236d1c78b815598a5c58f4e8e9023a560b5202104c5f1067299",
+  "setup_s": 26.269352293005795,
+  "shell_started_unix": 1798346826,
+  "smoke_sha256": "6c3eed4248060c10dd4859820eb8d4d7c6eaf8819003561fbc3642cd27122643",
+  "source_sha256": "adc68f2e9ee9bc4ad615e272506f0e9e7fd7a11ef01cc571364d5c39634adc55",
+  "training_updates": 0,
+  "versions": {
+    "libtpu": "0.0.54",
+    "torch": "2.15.0+cpu",
+    "torch-tpu": "0.3.0",
+    "transformers": "5.27.1"
+  }
+}

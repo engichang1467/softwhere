@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="815" viewBox="0 0 1240 815" role="img" aria-labelledby="title desc">
+<title id="title">Projected duration of the historical K72 replay</title><desc id="desc">One four-chip host. Estimated 61.8 hours end to end and 73.2 hours with reserve. Timing only.</desc>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1240" height="815" rx="0" fill="#FFFFFF"/>
+<rect x="0" y="0" width="1240" height="7" rx="0" fill="#036A66"/>
+<text x="45" y="49" font-size="17" font-weight="700" fill="#036A66" text-anchor="start">SOFTWHERE   /   TEXTAWARE     +     ISSUE 74</text>
+<text x="1195" y="49" font-size="16" font-weight="600" fill="#526679" text-anchor="end">TIMING ESTIMATE     ·     06:28 UTC · 27 Dec 2026</text>
+<text x="44" y="109" font-size="45" font-weight="700" fill="#102F45" text-anchor="start">How long would the full K72 replay take?</text>
+<text x="46" y="148" font-size="21" font-weight="400" fill="#526679" text-anchor="start">Four frozen checkpoints on 4 × TPU v6e     ·     1,538 historical photographs     ·     13 conditions</text>
+<rect x="44" y="180" width="1152" height="157" rx="12" fill="#EFF5F7"/>
+<text x="72" y="218" font-size="18" font-weight="600" fill="#526679" text-anchor="start">Replay and verification</text>
+<text x="72" y="277" font-size="51" font-weight="700" fill="#102F45" text-anchor="start">61.8 h</text>
+<text x="72" y="313" font-size="17" font-weight="400" fill="#526679" text-anchor="start">Baseline projection</text>
+<text x="446" y="218" font-size="18" font-weight="600" fill="#526679" text-anchor="start">Planning window</text>
+<text x="446" y="277" font-size="51" font-weight="700" fill="#102F45" text-anchor="start">73.2 h</text>
+<text x="446" y="313" font-size="17" font-weight="400" fill="#526679" text-anchor="start">Includes restart and backup time</text>
+<text x="836" y="218" font-size="18" font-weight="600" fill="#526679" text-anchor="start">VM time remaining</text>
+<text x="836" y="277" font-size="51" font-weight="700" fill="#102F45" text-anchor="start">139.1 h</text>
+<text x="836" y="313" font-size="17" font-weight="400" fill="#526679" text-anchor="start">At the check shown above</text>
+<line x1="418" y1="201" x2="418" y2="315" stroke="#C9D5DE" stroke-width="1"/>
+<line x1="807" y1="201" x2="807" y2="315" stroke="#C9D5DE" stroke-width="1"/>
+<text x="45" y="392" font-size="25" font-weight="700" fill="#102F45" text-anchor="start">Projected scoring hours by checkpoint</text>
+<text x="1194" y="392" font-size="17" font-weight="600" fill="#526679" text-anchor="end">Measured warm round</text>
+<line x1="193" y1="430" x2="193" y2="666" stroke="#C9D5DE" stroke-width="1"/>
+<text x="193" y="699" font-size="17" font-weight="400" fill="#526679" text-anchor="middle">0 h</text>
+<line x1="385.5" y1="430" x2="385.5" y2="666" stroke="#C9D5DE" stroke-width="1"/>
+<text x="385.5" y="699" font-size="17" font-weight="400" fill="#526679" text-anchor="middle">5 h</text>
+<line x1="578" y1="430" x2="578" y2="666" stroke="#C9D5DE" stroke-width="1"/>
+<text x="578" y="699" font-size="17" font-weight="400" fill="#526679" text-anchor="middle">10 h</text>
+<line x1="770.5" y1="430" x2="770.5" y2="666" stroke="#C9D5DE" stroke-width="1"/>
+<text x="770.5" y="699" font-size="17" font-weight="400" fill="#526679" text-anchor="middle">15 h</text>
+<line x1="963" y1="430" x2="963" y2="666" stroke="#C9D5DE" stroke-width="1"/>
+<text x="963" y="699" font-size="17" font-weight="400" fill="#526679" text-anchor="middle">20 h</text>
+<text x="46" y="466" font-size="23" font-weight="700" fill="#102F45" text-anchor="start">B42</text>
+<rect x="193" y="442" width="660.7873721032568" height="31" rx="4" fill="#036A66"/>
+<text x="865.7873721032568" y="465" font-size="21" font-weight="700" fill="#036A66" text-anchor="start">17.2 h</text>
+<text x="1194" y="465" font-size="21" font-weight="600" fill="#102F45" text-anchor="end">191.6 s</text>
+<text x="46" y="524" font-size="23" font-weight="700" fill="#102F45" text-anchor="start">D42</text>
+<rect x="193" y="500" width="530.5910323962129" height="31" rx="4" fill="#305599"/>
+<text x="735.5910323962129" y="523" font-size="21" font-weight="700" fill="#305599" text-anchor="start">13.8 h</text>
+<text x="1194" y="523" font-size="21" font-weight="600" fill="#102F45" text-anchor="end">153.8 s</text>
+<text x="46" y="582" font-size="23" font-weight="700" fill="#102F45" text-anchor="start">D43</text>
+<rect x="193" y="558" width="527.9975085733631" height="31" rx="4" fill="#305599"/>
+<text x="732.9975085733631" y="581" font-size="21" font-weight="700" fill="#305599" text-anchor="start">13.7 h</text>
+<text x="1194" y="581" font-size="21" font-weight="600" fill="#102F45" text-anchor="end">153.2 s</text>
+<text x="46" y="640" font-size="23" font-weight="700" fill="#102F45" text-anchor="start">B43</text>
+<rect x="193" y="616" width="658.9596075144476" height="31" rx="4" fill="#036A66"/>
+<text x="863.9596075144476" y="639" font-size="21" font-weight="700" fill="#036A66" text-anchor="start">17.1 h</text>
+<text x="1194" y="639" font-size="21" font-weight="600" fill="#102F45" text-anchor="end">191.1 s</text>
+<line x1="44" y1="723" x2="1196" y2="723" stroke="#C9D5DE" stroke-width="1"/>
+<text x="45" y="757" font-size="19" font-weight="500" fill="#102F45" text-anchor="start">B uses fresh scalar generations. D reuses verified outputs from PR #72 where permitted.</text>
+<text x="45" y="790" font-size="17" font-weight="400" fill="#526679" text-anchor="start">Bars exclude setup and reporting. The four-chip probe sampled nine rounds per checkpoint. No full replay or training ran.</text>
+</g>
+</svg>

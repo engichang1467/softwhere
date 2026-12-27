@@ -1,0 +1,23 @@
+{
+  "status": "capacity_check_only",
+  "measured_at": "2026-12-27T06:28:28Z",
+  "hardware": "one four-chip TPU v6e host",
+  "provisioning": "FLEX_START",
+  "lifetime_seconds": 604800,
+  "action": "DELETE",
+  "last_start": "2026-12-26T01:36:18Z",
+  "derived_maximum_end": "2027-01-02T01:36:18Z",
+  "probe_end": "2026-12-27T06:27:16Z",
+  "hours_left": 139.13057583333332,
+  "baseline_elapsed_hours": 61.81423108234693,
+  "baseline_finish_if_started_at_check": "2026-12-29T20:17:19Z",
+  "planned_window_hours": 73.23636574469896,
+  "padded_finish_if_started_at_check": "2026-12-30T07:42:38Z",
+  "latest_start_for_planned_window": "2026-12-30T00:22:07Z",
+  "headroom_hours_after_planning_reserve": 65.89421008863437,
+  "headroom_hours_after_stress_reserve": 64.11377029172051,
+  "fits_planned_window": true,
+  "fits_slowest_scenario": true,
+  "full_run_started": false,
+  "training_updates": 0
+}

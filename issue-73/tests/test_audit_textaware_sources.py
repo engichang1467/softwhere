@@ -90,3 +90,12 @@ def test_exclude_quarantine_without_reading_other_partitions(tmp_path, monkeypat
     (tmp_path / "fit.jsonl").write_text("tampered")
     with pytest.raises(ValueError, match="digest"):
         audit.previous(tmp_path)
+
+def test_decimal_boundary_and_true_subpixel_overlap():
+    left = audit.corners([0.1, 0, 0.2, 1])
+    touches = audit.corners([0.3, 0, 0.2, 1])
+    intrudes = audit.corners([0.29999999999999, 0, 0.2, 1])
+    assert audit.disjoint(left, touches)
+    assert not audit.disjoint(left, intrudes)
+    stats, _ = audit.summarize([(1, left, ["a"]), (1, touches, ["b"])], {})
+    assert stats["all"]["nonoverlap_pair_photos"] == 1

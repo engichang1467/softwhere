@@ -6,7 +6,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 base = Path(__file__).parent
-facts = json.loads((base / 'sources-v1.json').read_text())
+facts = json.loads((base / 'sources-v2.json').read_text())
 p, s = facts['refcoco_plus'], facts['refcocos']
 t = s['after_unc_exclusions']
 ink, grey, blue, warm = '#102940','#435d70','#126b75','#93432d'

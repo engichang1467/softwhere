@@ -1,0 +1,74 @@
+{
+  "inputs_sha256": {
+    "plus_train": "96f3874c88d9eee85b5daa5b476d9a6eddc6b4557802d450015a6e3ac3dca1d9",
+    "small_train": "94c703b104154542008b7dadbc72c88b958af6b87d0cdfd401f43abaaf11d250",
+    "unc_audit": "363db62b2077d500db8fd3f08950192fd0b721093b03ddeff7c42e40fdd5b08d"
+  },
+  "next": "audit_refclef_unc_training",
+  "pending": [
+    "independent protected-image exclusions",
+    "byte and near-duplicate audit",
+    "blinded semantic review",
+    "split reservations and registration"
+  ],
+  "pilot_photos_required": 256,
+  "primary_inventory_shortfall": true,
+  "refcoco_plus": {
+    "after_unc_exclusions": {
+      "distinct_boxes": 0,
+      "multi_box_photos": 0,
+      "nonoverlap_pair_photos": 0,
+      "photos": 0,
+      "smaller_box_pair_photos": 0,
+      "two_smaller_box_pair_photos": 0
+    },
+    "all": {
+      "distinct_boxes": 42278,
+      "multi_box_photos": 15794,
+      "nonoverlap_pair_photos": 9262,
+      "photos": 16992,
+      "smaller_box_pair_photos": 0,
+      "two_smaller_box_pair_photos": 0
+    },
+    "expressions": 120191,
+    "invalid_expressions": 0,
+    "prior": {
+      "development": 1699,
+      "engineering": 32,
+      "fit": 15260,
+      "quarantine": 1
+    },
+    "source_rows": 42278
+  },
+  "refcocos": {
+    "after_unc_exclusions": {
+      "distinct_boxes": 41583,
+      "multi_box_photos": 9543,
+      "nonoverlap_pair_photos": 8089,
+      "photos": 25572,
+      "smaller_box_pair_photos": 8083,
+      "two_smaller_box_pair_photos": 7677
+    },
+    "all": {
+      "distinct_boxes": 53350,
+      "multi_box_photos": 12467,
+      "nonoverlap_pair_photos": 10746,
+      "photos": 31958,
+      "smaller_box_pair_photos": 10735,
+      "two_smaller_box_pair_photos": 10229
+    },
+    "expressions": 203831,
+    "invalid_expressions": 0,
+    "prior": {
+      "development": 629,
+      "engineering": 10,
+      "fit": 5747,
+      "quarantine": 0
+    },
+    "source_rows": 203831
+  },
+  "scoring_cleared": false,
+  "shared_candidate_photo_ids_count": 0,
+  "training_cleared": false,
+  "version": "textaware-source-ceilings-v2"
+}

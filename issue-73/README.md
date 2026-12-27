@@ -2,9 +2,11 @@
 
 **The 256-photo primary panel cannot come from RefCOCO+ under the prior-exposure exclusions.** All 16,992 training image identities were assigned to a previous UNC partition or quarantined. This triggered the preregistered RefCLEF UNC inventory check before new model scoring.
 
-[Protocol and dependencies](https://github.com/engichang1467/softwhere/issues/73#issuecomment-8111330163) · [Aggregate output](sources-v1.json)
+[Protocol and dependencies](https://github.com/engichang1467/softwhere/issues/73#issuecomment-8111330163) · [Aggregate output](sources-v2.json)
 
 ![Training inventory and geometry ceiling](inventory.png)
+
+**Use version 2.** Decimal edge contact is treated as zero intersection. The superseded v1 binary addition changed the number of RefCOCO+ photographs with an eligible geometry before exclusions from 9,262 to 9,261. The extra photo is already excluded. The primary decision, stress-test counts and rendered figure agree across versions. All 15 synthetic tests pass, including a subpixel boundary regression.
 
 ## What to count
 
@@ -25,7 +27,7 @@ PYTHONPATH="$AUDIT" uv run --no-sync python -m pytest -q "$AUDIT/tests/test_audi
 uv run --no-sync python "$AUDIT/tools/audit_textaware_sources.py" \
   --unc "$UNC" --plus "$DATA/plus.parquet" --small "$DATA/small.json" \
   --output "$DATA/replication.json"
-cmp "$DATA/replication.json" "$AUDIT/sources-v1.json"
+cmp "$DATA/replication.json" "$AUDIT/sources-v2.json"
 ```
 
 The comparison uses raw XYWH boxes from the RefCOCO+ source, checks their top-level XYXY conversion and uses the published XYWH convention for RefCOCOs. Two distinct boxes must have zero intersection area, and at least two descriptions must differ after normalization. A shared edge is allowed. The area check uses 9,216 original square pixels. No semantic eligibility or reader performance follows from these counts. The geometry screen cannot release scoring or fitting.
@@ -34,10 +36,10 @@ The comparison uses raw XYWH boxes from the RefCOCO+ source, checks their top-le
 
 | File | SHA-256 |
 | --- | --- |
-| Aggregate JSON | `bb20f6cad98ef0796fb75afdb7b5208e18b270317951fc43bef3a100f2a3954e` |
+| Aggregate JSON | `6804a4fc27cdf632f5a5f296b3abade4ad8b4e225e13acefa53e6c0cb4b23f8a` |
 | Figure | `9946a502bbf75e15f14af3be54938f7b1cb27f608d34fb7b5e8ffce4e822e48e` |
-| [Figure source](plot_inventory.py) | `fedf8958e4288121e0c593566c80dcecb5f28c6993309783fb60256c172f3800` |
-| [Audit CLI](tools/audit_textaware_sources.py) | `16a0044320b4b70fd740165aa676dee082feceec955d575c708484ec06fa9fb2` |
-| [Synthetic tests](tests/test_audit_textaware_sources.py) | `9102ee956a847ea9894a67c9e14b313ec2f4d102187d503f77ff90aaac391cd6` |
+| [Figure source](plot_inventory.py) | `3292d3b740389e25622d1327dc799a688bc67df30963ff0410c74a6e9fe23dea` |
+| [Audit CLI](tools/audit_textaware_sources.py) | `f30374ce0ec5c9e48fbed5de347ef2edda7fa9500e5dd49c0d8116538b0ef3d3` |
+| [Synthetic tests](tests/test_audit_textaware_sources.py) | `247cf762fb5129f1e53a7f1bf7f90367639bf398849d423629de093b04748cfa` |
 
 The separate [RefCOCOs split disclosure](https://openaccess.thecvf.com/content/CVPR2026/papers/Jia_Small_Object_Great_Challenge_A_Benchmark_for_Small_Object_Visual_CVPR_2026_paper.pdf#page=5) explains why training membership alone cannot certify disjoint photos. The stress test cannot substitute for the human-annotated primary.

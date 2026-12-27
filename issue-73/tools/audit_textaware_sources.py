@@ -14,6 +14,7 @@ import json
 import math
 import re
 from collections import Counter, defaultdict
+from decimal import Decimal
 from pathlib import Path
 
 PREVIOUS = "363db62b2077d500db8fd3f08950192fd0b721093b03ddeff7c42e40fdd5b08d"
@@ -61,6 +62,8 @@ def corners(box):
     x, y, w, h = box
     if min(x, y) < 0 or min(w, h) <= 0 or not math.isfinite(x + w + y + h):
         raise ValueError("Invalid box extent")
+    # Preserve decimal edge contact (0.1 + 0.2 against 0.3) without an overlap epsilon.
+    x, y, w, h = (Decimal(str(value)) for value in box)
     return x, y, x + w, y + h
 
 
@@ -90,7 +93,8 @@ def plus_rows(path: Path):
                     or meta["file_name"] != f"COCO_train2014_{image:012d}.jpg"
                     or box[2] > meta["width"] + 1e-5 or box[3] > meta["height"] + 1e-5
                     or len(r["bbox"]) != 4
-                    or any(abs(v - t) > 1e-4 for v, t in zip(box, r["bbox"]))):
+                    or any(not math.isfinite(t) or abs(float(v) - t) > 1e-4
+                           for v, t in zip(box, r["bbox"]))):
                 raise ValueError("RefCOCO+ identity or box convention mismatch")
             yield image, box, r["captions"]
 
@@ -158,7 +162,7 @@ def inventory(unc: Path, plus: Path, small: Path):
     s, small_ids = summarize(small_rows(small), assigned)
     shortage = p["after_unc_exclusions"]["nonoverlap_pair_photos"] < PILOT
     return {
-        "version": "textaware-source-ceilings-v1",
+        "version": "textaware-source-ceilings-v2",
         "inputs_sha256": {"unc_audit": PREVIOUS, "plus_train": PLUS, "small_train": SMALL},
         "refcoco_plus": p, "refcocos": s,
         "shared_candidate_photo_ids_count": len(plus_ids & small_ids),

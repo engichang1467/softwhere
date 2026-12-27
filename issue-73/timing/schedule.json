@@ -1,0 +1,153 @@
+{
+  "conditions": 13,
+  "donor_blocks": 769,
+  "fits": {
+    "42-B": {
+      "full": {
+        "batches": 1268,
+        "directed": 10136,
+        "fresh": 131768,
+        "likelihoods": 267501,
+        "outcomes": 131768
+      },
+      "probe": {
+        "batches": 32,
+        "directed": 252,
+        "fresh": 3276,
+        "likelihoods": 6656,
+        "outcomes": 3276
+      },
+      "work_ratios": {
+        "0.04": 0.9981448183349031,
+        "0.06": 0.9973236710997653,
+        "0.09": 0.9962033449504488
+      }
+    },
+    "42-D": {
+      "full": {
+        "batches": 1268,
+        "directed": 10136,
+        "fresh": 101552,
+        "likelihoods": 267501,
+        "outcomes": 131768,
+        "regenerated": 192,
+        "reused": 30216
+      },
+      "probe": {
+        "batches": 32,
+        "directed": 252,
+        "fresh": 2562,
+        "likelihoods": 6656,
+        "outcomes": 3276,
+        "regenerated": 42,
+        "reused": 714
+      },
+      "work_ratios": {
+        "0.04": 0.9996266171795108,
+        "0.06": 0.9984721343566849,
+        "0.09": 0.9969344563763122
+      }
+    },
+    "43-B": {
+      "full": {
+        "batches": 1268,
+        "directed": 10136,
+        "fresh": 131768,
+        "likelihoods": 267501,
+        "outcomes": 131768
+      },
+      "probe": {
+        "batches": 32,
+        "directed": 252,
+        "fresh": 3276,
+        "likelihoods": 6656,
+        "outcomes": 3276
+      },
+      "work_ratios": {
+        "0.04": 0.9981448183349031,
+        "0.06": 0.9973236710997653,
+        "0.09": 0.9962033449504488
+      }
+    },
+    "43-D": {
+      "full": {
+        "batches": 1268,
+        "directed": 10136,
+        "fresh": 101552,
+        "likelihoods": 267501,
+        "outcomes": 131768,
+        "regenerated": 192,
+        "reused": 30216
+      },
+      "probe": {
+        "batches": 32,
+        "directed": 252,
+        "fresh": 2562,
+        "likelihoods": 6656,
+        "outcomes": 3276,
+        "regenerated": 42,
+        "reused": 714
+      },
+      "work_ratios": {
+        "0.04": 0.9996266171795108,
+        "0.06": 0.9984721343566849,
+        "0.09": 0.9969344563763122
+      }
+    }
+  },
+  "full": {
+    "batches": 5072,
+    "directed": 40544,
+    "fresh": 466640,
+    "likelihoods": 1070004,
+    "outcomes": 527072,
+    "regenerated": 384,
+    "reused": 60432
+  },
+  "full_rounds_by_active_ranks": {
+    "1": 6,
+    "2": 1,
+    "3": 4,
+    "4": 312
+  },
+  "k": 72,
+  "pairs": 5068,
+  "photos": 1538,
+  "probe": {
+    "batches": 128,
+    "directed": 1008,
+    "fresh": 11676,
+    "likelihoods": 26624,
+    "outcomes": 13104,
+    "regenerated": 84,
+    "reused": 1428
+  },
+  "rounds": 323,
+  "sample": [
+    0,
+    51,
+    98,
+    155,
+    205,
+    227,
+    274,
+    312,
+    322
+  ],
+  "seeds": [
+    42,
+    43
+  ],
+  "weights": [
+    1,
+    51,
+    52,
+    52,
+    52,
+    52,
+    52,
+    5,
+    11
+  ],
+  "width": 4
+}

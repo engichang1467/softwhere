@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="755" viewBox="0 0 1220 755" role="img" aria-labelledby="title desc">
+<title id="title">Scalar decoding reached 4.7% of its roofline</title>
+<desc id="desc">Program totals reported by XProf. A shared point summarizes the four checkpoints at this scale. Generation only. The reference uses the program ceilings returned by XProf. HBM bandwidth and memory occupancy differ.</desc>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1220" height="755" fill="#FFFFFF" rx="0"/>
+<rect x="0" y="0" width="9" height="755" fill="#00695E" rx="0"/>
+<text x="48" y="49" font-weight="700" font-size="17" text-anchor="start" fill="#00695E">SOFTWHERE    /    TEXTAWARE</text>
+<text x="1170" y="49" font-weight="700" font-size="17" text-anchor="end" fill="#456171">#74   /   compute and bandwidth</text>
+<text x="46" y="107" font-weight="700" font-size="37" text-anchor="start" fill="#102B39">Scalar decoding reached 4.7% of its roofline</text>
+<text x="47" y="145" font-weight="400" font-size="20" text-anchor="start" fill="#456171">Program totals reported by XProf. A shared point summarizes the four checkpoints at this scale.</text>
+<line x1="47" y1="177" x2="1172" y2="177" stroke="#D8E4E8" stroke-width="1"/>
+<text x="49" y="222" font-weight="700" font-size="21" text-anchor="start" fill="#102B39">XProf program envelope</text>
+<text x="50" y="252" font-weight="500" font-size="16" text-anchor="start" fill="#456171">TFLOP/s</text>
+<line x1="113" y1="544.4166666666666" x2="588" y2="544.4166666666666" stroke="#D8E4E8" stroke-width="1"/>
+<text x="99" y="550.4166666666666" font-weight="400" font-size="16" text-anchor="end" fill="#456171">1</text>
+<line x1="113" y1="462.47222222222223" x2="588" y2="462.47222222222223" stroke="#D8E4E8" stroke-width="1"/>
+<text x="99" y="468.47222222222223" font-weight="400" font-size="16" text-anchor="end" fill="#456171">10</text>
+<line x1="113" y1="380.5277777777778" x2="588" y2="380.5277777777778" stroke="#D8E4E8" stroke-width="1"/>
+<text x="99" y="386.5277777777778" font-weight="400" font-size="16" text-anchor="end" fill="#456171">100</text>
+<line x1="113" y1="298.58333333333337" x2="588" y2="298.58333333333337" stroke="#D8E4E8" stroke-width="1"/>
+<text x="99" y="304.58333333333337" font-weight="400" font-size="16" text-anchor="end" fill="#456171">1000</text>
+<line x1="113" y1="298.58333333333337" x2="113" y2="569" stroke="#D8E4E8" stroke-width="1"/>
+<text x="113" y="598" font-weight="400" font-size="16" text-anchor="middle" fill="#456171">1</text>
+<line x1="231.75" y1="298.58333333333337" x2="231.75" y2="569" stroke="#D8E4E8" stroke-width="1"/>
+<text x="231.75" y="598" font-weight="400" font-size="16" text-anchor="middle" fill="#456171">10</text>
+<line x1="350.5" y1="298.58333333333337" x2="350.5" y2="569" stroke="#D8E4E8" stroke-width="1"/>
+<text x="350.5" y="598" font-weight="400" font-size="16" text-anchor="middle" fill="#456171">100</text>
+<line x1="469.25" y1="298.58333333333337" x2="469.25" y2="569" stroke="#D8E4E8" stroke-width="1"/>
+<text x="469.25" y="598" font-weight="400" font-size="16" text-anchor="middle" fill="#456171">1000</text>
+<line x1="588" y1="298.58333333333337" x2="588" y2="569" stroke="#D8E4E8" stroke-width="1"/>
+<text x="588" y="598" font-weight="400" font-size="16" text-anchor="middle" fill="#456171">10000</text>
+<line x1="113" y1="526.8549821778141" x2="440.97566005731744" y2="300.5325968751038" stroke="#00695E" stroke-width="4"/>
+<line x1="440.97566005731744" y1="300.5325968751038" x2="588" y2="300.5325968751038" stroke="#00695E" stroke-width="4"/>
+<line x1="288.97716057011064" y1="405.4204503224161" x2="288.97716057011064" y2="514.0000058931146" stroke="#254D94" stroke-width="2"/>
+<circle cx="288.97716057011064" cy="405.4204503224161" r="6" fill="#00695E"/>
+<circle cx="288.97716057011064" cy="514.0000058931146" r="8" fill="#254D94"/>
+<text x="299.97716057011064" y="415.4204503224161" font-weight="600" font-size="16" text-anchor="start" fill="#00695E">49.7 ceiling</text>
+<text x="304.97716057011064" y="520.0000058931146" font-weight="700" font-size="16" text-anchor="start" fill="#254D94">2.35 observed</text>
+<text x="347" y="640" font-weight="400" font-size="17" text-anchor="middle" fill="#456171">Arithmetic intensity (FLOP/byte, log scales)</text>
+<line x1="638" y1="222" x2="638" y2="650" stroke="#D8E4E8" stroke-width="1"/>
+<text x="673" y="225" font-weight="700" font-size="21" text-anchor="start" fill="#102B39">Measured medians</text>
+<text x="674" y="276" font-weight="600" font-size="17" text-anchor="start" fill="#456171">Fit</text>
+<text x="908" y="276" font-weight="600" font-size="17" text-anchor="end" fill="#456171">HBM GiB/s</text>
+<text x="1159" y="276" font-weight="600" font-size="17" text-anchor="end" fill="#456171">Roofline efficiency</text>
+<line x1="674" y1="296" x2="1160" y2="296" stroke="#D8E4E8" stroke-width="1"/>
+<text x="674" y="333" font-weight="700" font-size="20" text-anchor="start" fill="#102B39">B42</text>
+<text x="908" y="333" font-weight="600" font-size="21" text-anchor="end" fill="#102B39">72.71</text>
+<text x="1159" y="333" font-weight="700" font-size="22" text-anchor="end" fill="#00695E">4.77%</text>
+<line x1="674" y1="361" x2="1160" y2="361" stroke="#D8E4E8" stroke-width="1"/>
+<text x="674" y="398" font-weight="700" font-size="20" text-anchor="start" fill="#102B39">D42</text>
+<text x="908" y="398" font-weight="600" font-size="21" text-anchor="end" fill="#102B39">71.45</text>
+<text x="1159" y="398" font-weight="700" font-size="22" text-anchor="end" fill="#00695E">4.68%</text>
+<line x1="674" y1="426" x2="1160" y2="426" stroke="#D8E4E8" stroke-width="1"/>
+<text x="674" y="463" font-weight="700" font-size="20" text-anchor="start" fill="#102B39">D43</text>
+<text x="908" y="463" font-weight="600" font-size="21" text-anchor="end" fill="#102B39">72.81</text>
+<text x="1159" y="463" font-weight="700" font-size="22" text-anchor="end" fill="#00695E">4.77%</text>
+<line x1="674" y1="491" x2="1160" y2="491" stroke="#D8E4E8" stroke-width="1"/>
+<text x="674" y="528" font-weight="700" font-size="20" text-anchor="start" fill="#102B39">B43</text>
+<text x="908" y="528" font-weight="600" font-size="21" text-anchor="end" fill="#102B39">72.09</text>
+<text x="1159" y="528" font-weight="700" font-size="22" text-anchor="end" fill="#00695E">4.73%</text>
+<rect x="672" y="574" width="499" height="82" fill="#EFF4F7" rx="8"/>
+<text x="687" y="605" font-weight="700" font-size="18" text-anchor="start" fill="#102B39">XProf duty cycle was 9.9–10.1%.</text>
+<text x="687" y="634" font-weight="500" font-size="16" text-anchor="start" fill="#456171">Allocator peak and MXU utilization unavailable.</text>
+<line x1="47" y1="688" x2="1172" y2="688" stroke="#D8E4E8" stroke-width="1"/>
+<text x="48" y="727" font-weight="400" font-size="16" text-anchor="start" fill="#456171">Generation only. The reference uses the program ceilings returned by XProf. HBM bandwidth and memory occupancy differ.</text>
+</g>
+</svg>

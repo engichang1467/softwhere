@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="775" viewBox="0 0 1220 775" role="img" aria-labelledby="title desc">
+<title id="title">Crossed-donor decoding took 1.53–1.57 s per call</title>
+<desc id="desc">Median of four rank medians. Lines span the lowest and highest rank medians per checkpoint. These markers do not measure serving latency. Event coverage is the union of traced TPU intervals inside each marker.</desc>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1220" height="775" fill="#FFFFFF" rx="0"/>
+<rect x="0" y="0" width="9" height="775" fill="#00695E" rx="0"/>
+<text x="48" y="49" font-weight="700" font-size="17" text-anchor="start" fill="#00695E">SOFTWHERE    /    TEXTAWARE</text>
+<text x="1170" y="49" font-weight="700" font-size="17" text-anchor="end" fill="#456171">#74   /   isolated XProf capture</text>
+<text x="46" y="107" font-weight="700" font-size="37" text-anchor="start" fill="#102B39">Crossed-donor decoding took 1.53–1.57 s per call</text>
+<text x="47" y="145" font-weight="400" font-size="20" text-anchor="start" fill="#456171">Median of four rank medians. Lines span the lowest and highest rank medians per checkpoint.</text>
+<line x1="47" y1="177" x2="1172" y2="177" stroke="#D8E4E8" stroke-width="1"/>
+<text x="49" y="232" font-weight="600" font-size="19" text-anchor="start" fill="#456171">Reader</text>
+<text x="160" y="232" font-weight="600" font-size="19" text-anchor="start" fill="#456171">Instrumented time per scalar call (ms)</text>
+<text x="957" y="232" font-weight="600" font-size="18" text-anchor="end" fill="#456171">Median</text>
+<text x="1167" y="232" font-weight="600" font-size="17" text-anchor="end" fill="#456171">TPU event coverage</text>
+<line x1="160" y1="257" x2="160" y2="550" stroke="#D8E4E8" stroke-width="1"/>
+<text x="160" y="584" font-weight="400" font-size="17" text-anchor="middle" fill="#456171">1500</text>
+<line x1="265.8333333333333" y1="257" x2="265.8333333333333" y2="550" stroke="#D8E4E8" stroke-width="1"/>
+<text x="265.8333333333333" y="584" font-weight="400" font-size="17" text-anchor="middle" fill="#456171">1520</text>
+<line x1="371.66666666666663" y1="257" x2="371.66666666666663" y2="550" stroke="#D8E4E8" stroke-width="1"/>
+<text x="371.66666666666663" y="584" font-weight="400" font-size="17" text-anchor="middle" fill="#456171">1540</text>
+<line x1="477.5" y1="257" x2="477.5" y2="550" stroke="#D8E4E8" stroke-width="1"/>
+<text x="477.5" y="584" font-weight="400" font-size="17" text-anchor="middle" fill="#456171">1560</text>
+<line x1="583.3333333333333" y1="257" x2="583.3333333333333" y2="550" stroke="#D8E4E8" stroke-width="1"/>
+<text x="583.3333333333333" y="584" font-weight="400" font-size="17" text-anchor="middle" fill="#456171">1580</text>
+<line x1="689.1666666666666" y1="257" x2="689.1666666666666" y2="550" stroke="#D8E4E8" stroke-width="1"/>
+<text x="689.1666666666666" y="584" font-weight="400" font-size="17" text-anchor="middle" fill="#456171">1600</text>
+<line x1="795" y1="257" x2="795" y2="550" stroke="#D8E4E8" stroke-width="1"/>
+<text x="795" y="584" font-weight="400" font-size="17" text-anchor="middle" fill="#456171">1620</text>
+<text x="50" y="297" font-weight="700" font-size="22" text-anchor="start" fill="#102B39">B42</text>
+<line x1="275.6033374999996" y1="290" x2="455.6492266666661" y2="290" stroke="#00695E" stroke-width="4"/>
+<line x1="275.6033374999996" y1="280" x2="275.6033374999996" y2="300" stroke="#00695E" stroke-width="3"/>
+<line x1="455.6492266666661" y1="280" x2="455.6492266666661" y2="300" stroke="#00695E" stroke-width="3"/>
+<circle cx="442.2708879166661" cy="290" r="9" fill="#00695E"/>
+<text x="957" y="297" font-weight="700" font-size="22" text-anchor="end" fill="#00695E">1553.3</text>
+<text x="1167" y="297" font-weight="600" font-size="21" text-anchor="end" fill="#102B39">10.39%</text>
+<text x="50" y="373" font-weight="700" font-size="22" text-anchor="start" fill="#102B39">D42</text>
+<line x1="291.6040145833333" y1="366" x2="715.7018879166662" y2="366" stroke="#254D94" stroke-width="4"/>
+<line x1="291.6040145833333" y1="356" x2="291.6040145833333" y2="376" stroke="#254D94" stroke-width="3"/>
+<line x1="715.7018879166662" y1="356" x2="715.7018879166662" y2="376" stroke="#254D94" stroke-width="3"/>
+<circle cx="511.18690874999953" cy="366" r="9" fill="#254D94"/>
+<text x="957" y="373" font-weight="700" font-size="22" text-anchor="end" fill="#254D94">1566.4</text>
+<text x="1167" y="373" font-weight="600" font-size="21" text-anchor="end" fill="#102B39">10.20%</text>
+<text x="50" y="449" font-weight="700" font-size="22" text-anchor="start" fill="#102B39">D43</text>
+<line x1="274.8626629166665" y1="442" x2="461.51271083333285" y2="442" stroke="#254D94" stroke-width="4"/>
+<line x1="274.8626629166665" y1="432" x2="274.8626629166665" y2="452" stroke="#254D94" stroke-width="3"/>
+<line x1="461.51271083333285" y1="432" x2="461.51271083333285" y2="452" stroke="#254D94" stroke-width="3"/>
+<circle cx="342.34876958333393" cy="442" r="9" fill="#254D94"/>
+<text x="957" y="449" font-weight="700" font-size="22" text-anchor="end" fill="#254D94">1534.5</text>
+<text x="1167" y="449" font-weight="600" font-size="21" text-anchor="end" fill="#102B39">10.39%</text>
+<text x="50" y="525" font-weight="700" font-size="22" text-anchor="start" fill="#102B39">B43</text>
+<line x1="265.78671374999976" y1="518" x2="620.0033662499998" y2="518" stroke="#00695E" stroke-width="4"/>
+<line x1="265.78671374999976" y1="508" x2="265.78671374999976" y2="528" stroke="#00695E" stroke-width="3"/>
+<line x1="620.0033662499998" y1="508" x2="620.0033662499998" y2="528" stroke="#00695E" stroke-width="3"/>
+<circle cx="454.8973337500003" cy="518" r="9" fill="#00695E"/>
+<text x="957" y="525" font-weight="700" font-size="22" text-anchor="end" fill="#00695E">1555.7</text>
+<text x="1167" y="525" font-weight="600" font-size="21" text-anchor="end" fill="#102B39">10.30%</text>
+<rect x="46" y="617" width="1126" height="73" fill="#EFF4F7" rx="8"/>
+<text x="69" y="646" font-weight="700" font-size="20" text-anchor="start" fill="#102B39">16 accepted captures    /    80 active calls    /    128 exact matches to the sealed smoke outputs</text>
+<text x="69" y="674" font-weight="400" font-size="17" text-anchor="start" fill="#456171">One rank at a time. Includes generation, box parsing and synchronization, with media prepared before capture.</text>
+<line x1="47" y1="708" x2="1172" y2="708" stroke="#D8E4E8" stroke-width="1"/>
+<text x="48" y="747" font-weight="400" font-size="16" text-anchor="start" fill="#456171">These markers do not measure serving latency. Event coverage is the union of traced TPU intervals inside each marker.</text>
+</g>
+</svg>

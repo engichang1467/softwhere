@@ -1,0 +1,93 @@
+{
+  "scope": "Historical K72 donor pixels and prefix at paired recipient sites. Frozen generation only.",
+  "units": "Time in ms. Percentages use 0–100. Ranges span rank medians. Throughput uses XProf program counters.",
+  "training": false,
+  "profiled_conditions": [
+    "wrong_swapped"
+  ],
+  "accepted_ranks": 16,
+  "repetitions": 128,
+  "active": 80,
+  "association_warning_lines": 16,
+  "total_seconds": 1433,
+  "host_tracer_level": 0,
+  "annotations_only": true,
+  "exclusions": [
+    {
+      "reason": "native one-million-event cap at host tracer level 2",
+      "elapsed_s": 188
+    }
+  ],
+  "reported_allocator_peak": null,
+  "mxu_pct": null,
+  "by_fit": [
+    {
+      "checkpoint": "B42",
+      "marker_ms": 1553.34253,
+      "coverage_pct": 10.39052,
+      "duty_pct": 10.1,
+      "roofline_efficiency_pct": 4.76646,
+      "measured_gflops": 2368.3865,
+      "hbm_gib_s": 72.71224,
+      "hbm_flop_per_byte": 30.33283,
+      "program_peak_gflops": 946700,
+      "program_peak_hbm_gib_s": 1525.5,
+      "program_compute_pct": 0.25017,
+      "min_ms": 1521.8463,
+      "max_ms": 1555.87072,
+      "min_events": 460923,
+      "max_events": 463248
+    },
+    {
+      "checkpoint": "D42",
+      "marker_ms": 1566.36603,
+      "coverage_pct": 10.198,
+      "duty_pct": 9.9,
+      "roofline_efficiency_pct": 4.68393,
+      "measured_gflops": 2326.84601,
+      "hbm_gib_s": 71.45333,
+      "hbm_flop_per_byte": 30.33283,
+      "program_peak_gflops": 946700,
+      "program_peak_hbm_gib_s": 1525.5,
+      "program_compute_pct": 0.24578,
+      "min_ms": 1524.87005,
+      "max_ms": 1605.01453,
+      "min_events": 460923,
+      "max_events": 463248
+    },
+    {
+      "checkpoint": "D43",
+      "marker_ms": 1534.45961,
+      "coverage_pct": 10.39165,
+      "duty_pct": 10.1,
+      "roofline_efficiency_pct": 4.77305,
+      "measured_gflops": 2371.34013,
+      "hbm_gib_s": 72.81288,
+      "hbm_flop_per_byte": 30.33283,
+      "program_peak_gflops": 946700,
+      "program_peak_hbm_gib_s": 1525.5,
+      "program_compute_pct": 0.25049,
+      "min_ms": 1521.70633,
+      "max_ms": 1556.97878,
+      "min_events": 460923,
+      "max_events": 463248
+    },
+    {
+      "checkpoint": "B43",
+      "marker_ms": 1555.72863,
+      "coverage_pct": 10.30103,
+      "duty_pct": 10,
+      "roofline_efficiency_pct": 4.72578,
+      "measured_gflops": 2335.9927,
+      "hbm_gib_s": 72.0917,
+      "hbm_flop_per_byte": 30.33283,
+      "program_peak_gflops": 946700,
+      "program_peak_hbm_gib_s": 1525.5,
+      "program_compute_pct": 0.24675,
+      "min_ms": 1519.99119,
+      "max_ms": 1586.92977,
+      "min_events": 460923,
+      "max_events": 463248
+    }
+  ]
+}

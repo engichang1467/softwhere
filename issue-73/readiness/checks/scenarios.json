@@ -1,0 +1,82 @@
+{
+  "alternates_audited": false,
+  "assumed_per_panel_alpha": 0.025,
+  "decision_rule": "zero defects",
+  "design": "sensitivity only",
+  "design_approved": false,
+  "experimental_unit": "photo with both targets",
+  "full_population": 3456,
+  "observations": 0,
+  "scenarios": [
+    {
+      "design_risk_union_bound": 0.04879583403942372,
+      "panels": {
+        "76": {
+          "defect_count": 2,
+          "miss_probability": 0.02389705882352941,
+          "miss_with_one_fewer": 0.025122549019607844,
+          "photos": 256,
+          "sample": 216
+        },
+        "80": {
+          "defect_count": 16,
+          "miss_probability": 0.024898775215894307,
+          "miss_with_one_fewer": 0.025056424762176187,
+          "photos": 3200,
+          "sample": 658
+        }
+      },
+      "rate": 0.005,
+      "total_audited_photos": 874,
+      "two_reviewer_target_checks": 3496
+    },
+    {
+      "design_risk_union_bound": 0.04935812084457794,
+      "panels": {
+        "76": {
+          "defect_count": 3,
+          "miss_probability": 0.0244344169754516,
+          "miss_with_one_fewer": 0.02543857109773043,
+          "photos": 256,
+          "sample": 181
+        },
+        "80": {
+          "defect_count": 32,
+          "miss_probability": 0.024923703869126346,
+          "miss_with_one_fewer": 0.025206325599747198,
+          "photos": 3200,
+          "sample": 347
+        }
+      },
+      "rate": 0.01,
+      "total_audited_photos": 528,
+      "two_reviewer_target_checks": 2112
+    },
+    {
+      "design_risk_union_bound": 0.04907796287702702,
+      "panels": {
+        "76": {
+          "defect_count": 6,
+          "miss_probability": 0.024365946328195755,
+          "miss_with_one_fewer": 0.025456958850353775,
+          "photos": 256,
+          "sample": 117
+        },
+        "80": {
+          "defect_count": 64,
+          "miss_probability": 0.024712016548831272,
+          "miss_with_one_fewer": 0.025246510992604575,
+          "photos": 3200,
+          "sample": 178
+        }
+      },
+      "rate": 0.02,
+      "total_audited_photos": 295,
+      "two_reviewer_target_checks": 1180
+    }
+  ],
+  "scoring_cleared": false,
+  "strata": 2,
+  "training_cleared": false,
+  "without_replacement": true
+}

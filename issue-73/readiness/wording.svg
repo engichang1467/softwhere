@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="746" viewBox="0 0 1220 746" role="img" aria-labelledby="title desc">
+<title id="title">Two text checks agreed on 7,640 of 7,776 labels</title>
+<desc id="desc">Descriptions in the blinded queue, including alternates. Rows show rule A and columns show rule B. The checks recognize words. They cannot determine visual uniqueness or count as human votes.</desc>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1220" height="746" fill="#FFFFFF" rx="0"/>
+<rect x="0" y="0" width="9" height="746" fill="#00695E" rx="0"/>
+<text x="48" y="49" font-weight="700" font-size="17" text-anchor="start" fill="#00695E">SOFTWHERE    /    TEXTAWARE</text>
+<text x="1170" y="49" font-weight="700" font-size="17" text-anchor="end" fill="#456171">RefCLEF   /   wording checks</text>
+<text x="46" y="107" font-weight="700" font-size="37" text-anchor="start" fill="#102B39">Two text checks agreed on 7,640 of 7,776 labels</text>
+<text x="47" y="145" font-weight="400" font-size="20" text-anchor="start" fill="#456171">Descriptions in the blinded queue, including alternates. Rows show rule A and columns show rule B.</text>
+<line x1="47" y1="177" x2="1172" y2="177" stroke="#D8E4E8" stroke-width="1"/>
+<text x="52" y="222" font-weight="700" font-size="18" text-anchor="start" fill="#456171">Descriptions</text>
+<text x="280" y="225" font-weight="700" font-size="17" text-anchor="middle" fill="#102B39">Neither</text>
+<text x="50" y="304" font-weight="700" font-size="17" text-anchor="start" fill="#102B39">Neither</text>
+<rect x="210" y="253" width="138" height="87" fill="#00695E" rx="6"/>
+<text x="279" y="307" font-weight="700" font-size="26" text-anchor="middle" fill="#FFFFFF">2,857</text>
+<rect x="355" y="253" width="138" height="87" fill="#F9E6D7" rx="6"/>
+<text x="424" y="307" font-weight="700" font-size="26" text-anchor="middle" fill="#9F451E">17</text>
+<rect x="500" y="253" width="138" height="87" fill="#F9E6D7" rx="6"/>
+<text x="569" y="307" font-weight="700" font-size="26" text-anchor="middle" fill="#9F451E">44</text>
+<rect x="645" y="253" width="138" height="87" fill="#EFF4F7" rx="6"/>
+<text x="714" y="307" font-weight="700" font-size="26" text-anchor="middle" fill="#456171">0</text>
+<text x="425" y="225" font-weight="700" font-size="17" text-anchor="middle" fill="#102B39">Fine only</text>
+<text x="50" y="398" font-weight="700" font-size="17" text-anchor="start" fill="#102B39">Fine only</text>
+<rect x="210" y="347" width="138" height="87" fill="#F9E6D7" rx="6"/>
+<text x="279" y="401" font-weight="700" font-size="26" text-anchor="middle" fill="#9F451E">9</text>
+<rect x="355" y="347" width="138" height="87" fill="#00695E" rx="6"/>
+<text x="424" y="401" font-weight="700" font-size="26" text-anchor="middle" fill="#FFFFFF">393</text>
+<rect x="500" y="347" width="138" height="87" fill="#EFF4F7" rx="6"/>
+<text x="569" y="401" font-weight="700" font-size="26" text-anchor="middle" fill="#456171">0</text>
+<rect x="645" y="347" width="138" height="87" fill="#F9E6D7" rx="6"/>
+<text x="714" y="401" font-weight="700" font-size="26" text-anchor="middle" fill="#9F451E">9</text>
+<text x="570" y="225" font-weight="700" font-size="17" text-anchor="middle" fill="#102B39">Location only</text>
+<text x="50" y="492" font-weight="700" font-size="17" text-anchor="start" fill="#102B39">Location only</text>
+<rect x="210" y="441" width="138" height="87" fill="#F9E6D7" rx="6"/>
+<text x="279" y="495" font-weight="700" font-size="26" text-anchor="middle" fill="#9F451E">1</text>
+<rect x="355" y="441" width="138" height="87" fill="#EFF4F7" rx="6"/>
+<text x="424" y="495" font-weight="700" font-size="26" text-anchor="middle" fill="#456171">0</text>
+<rect x="500" y="441" width="138" height="87" fill="#00695E" rx="6"/>
+<text x="569" y="495" font-weight="700" font-size="26" text-anchor="middle" fill="#FFFFFF">3,722</text>
+<rect x="645" y="441" width="138" height="87" fill="#F9E6D7" rx="6"/>
+<text x="714" y="495" font-weight="700" font-size="26" text-anchor="middle" fill="#9F451E">42</text>
+<text x="715" y="225" font-weight="700" font-size="17" text-anchor="middle" fill="#102B39">Both</text>
+<text x="50" y="586" font-weight="700" font-size="17" text-anchor="start" fill="#102B39">Both</text>
+<rect x="210" y="535" width="138" height="87" fill="#EFF4F7" rx="6"/>
+<text x="279" y="589" font-weight="700" font-size="26" text-anchor="middle" fill="#456171">0</text>
+<rect x="355" y="535" width="138" height="87" fill="#F9E6D7" rx="6"/>
+<text x="424" y="589" font-weight="700" font-size="26" text-anchor="middle" fill="#9F451E">1</text>
+<rect x="500" y="535" width="138" height="87" fill="#F9E6D7" rx="6"/>
+<text x="569" y="589" font-weight="700" font-size="26" text-anchor="middle" fill="#9F451E">13</text>
+<rect x="645" y="535" width="138" height="87" fill="#00695E" rx="6"/>
+<text x="714" y="589" font-weight="700" font-size="26" text-anchor="middle" fill="#FFFFFF">668</text>
+<line x1="814" y1="217" x2="814" y2="625" stroke="#D8E4E8" stroke-width="1"/>
+<text x="843" y="236" font-weight="600" font-size="18" text-anchor="start" fill="#456171">Four-way agreement</text>
+<text x="841" y="288" font-weight="700" font-size="40" text-anchor="start" fill="#00695E">98.25%</text>
+<text x="843" y="319" font-weight="400" font-size="17" text-anchor="start" fill="#456171">Descriptive κ = 0.972</text>
+<text x="843" y="380" font-weight="600" font-size="18" text-anchor="start" fill="#456171">Different classifications</text>
+<text x="841" y="432" font-weight="700" font-size="40" text-anchor="start" fill="#102B39">136</text>
+<text x="843" y="463" font-weight="400" font-size="17" text-anchor="start" fill="#456171">81 fine and 55 location</text>
+<text x="843" y="524" font-weight="600" font-size="18" text-anchor="start" fill="#456171">Affected photographs</text>
+<text x="841" y="576" font-weight="700" font-size="40" text-anchor="start" fill="#102B39">135</text>
+<text x="843" y="607" font-weight="400" font-size="17" text-anchor="start" fill="#456171">One differs on both targets</text>
+<text x="50" y="653" font-weight="400" font-size="17" text-anchor="start" fill="#456171">Teal marks agreement. Orange marks different labels. Each description contributes once.</text>
+<line x1="47" y1="679" x2="1172" y2="679" stroke="#D8E4E8" stroke-width="1"/>
+<text x="48" y="718" font-weight="400" font-size="16" text-anchor="start" fill="#456171">The checks recognize words. They cannot determine visual uniqueness or count as human votes.</text>
+</g>
+</svg>

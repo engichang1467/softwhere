@@ -1,0 +1,77 @@
+{
+  "protocol": "Blind RefCLEF lexical and mechanical checks only",
+  "mixed_tickets": 3888,
+  "descriptions": 7776,
+  "groups": [
+    "neither",
+    "fine_only",
+    "coarse_only",
+    "both"
+  ],
+  "cross_table_a_rows_b_columns": [
+    [
+      2857,
+      17,
+      44,
+      0
+    ],
+    [
+      9,
+      393,
+      0,
+      9
+    ],
+    [
+      1,
+      0,
+      3722,
+      42
+    ],
+    [
+      0,
+      1,
+      13,
+      668
+    ]
+  ],
+  "totals_a": [
+    2918,
+    411,
+    3765,
+    682
+  ],
+  "totals_b": [
+    2867,
+    411,
+    3779,
+    719
+  ],
+  "exact": {
+    "same": 7640,
+    "different": 136,
+    "agreement_pct": 98.251,
+    "kappa": 0.97158
+  },
+  "fine": {
+    "same": 7695,
+    "different": 81,
+    "agreement_pct": 98.958,
+    "kappa": 0.95749
+  },
+  "coarse": {
+    "same": 7721,
+    "different": 55,
+    "agreement_pct": 99.293,
+    "kappa": 0.98553
+  },
+  "pairs_with_disagreement": 135,
+  "both_targets_differ": 1,
+  "triage_rule_a": {
+    "broad_pairs": 778,
+    "priority_pairs": 39,
+    "spatial_pairs": 3094
+  },
+  "human_complete": false,
+  "any_scoring_authorized": false,
+  "training_authorized": false
+}

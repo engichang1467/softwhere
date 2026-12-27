@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="775" viewBox="0 0 1220 775" role="img" aria-labelledby="title desc">
+<title id="title">How many photographs would a smaller audit need?</title>
+<desc id="desc">The scenarios cover 3,456 primary photos across two panels. They exclude all 432 alternates. Assumes reliable human verification and at most 2.5% miss risk per panel. The full review requirement is unchanged.</desc>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1220" height="775" fill="#FFFFFF" rx="0"/>
+<rect x="0" y="0" width="9" height="775" fill="#00695E" rx="0"/>
+<text x="48" y="49" font-weight="700" font-size="17" text-anchor="start" fill="#00695E">SOFTWHERE    /    TEXTAWARE</text>
+<text x="1170" y="49" font-weight="700" font-size="17" text-anchor="end" fill="#456171">Planning only   /   no sample drawn</text>
+<text x="46" y="107" font-weight="700" font-size="37" text-anchor="start" fill="#102B39">How many photographs would a smaller audit need?</text>
+<text x="47" y="145" font-weight="400" font-size="20" text-anchor="start" fill="#456171">The scenarios cover 3,456 primary photos across two panels. They exclude all 432 alternates.</text>
+<line x1="47" y1="177" x2="1172" y2="177" stroke="#D8E4E8" stroke-width="1"/>
+<text x="49" y="225" font-weight="700" font-size="17" text-anchor="start" fill="#456171">Assumed defect rate</text>
+<rect x="426" y="210" width="19" height="19" fill="#00695E" rx="2"/>
+<text x="456" y="226" font-weight="600" font-size="18" text-anchor="start" fill="#102B39">#80 · 3,200 photos</text>
+<rect x="734" y="210" width="19" height="19" fill="#254D94" rx="2"/>
+<text x="764" y="226" font-weight="600" font-size="18" text-anchor="start" fill="#102B39">#76 · 256 photos</text>
+<text x="53" y="319" font-weight="700" font-size="28" text-anchor="start" fill="#102B39">0.5%</text>
+<rect x="264" y="281" width="565.88" height="57" fill="#00695E" rx="0"/>
+<rect x="829.88" y="281" width="185.76" height="57" fill="#254D94" rx="0"/>
+<text x="546.94" y="318" font-weight="700" font-size="23" text-anchor="middle" fill="white">658</text>
+<text x="922.76" y="318" font-weight="700" font-size="23" text-anchor="middle" fill="white">216</text>
+<text x="1031.6399999999999" y="318" font-weight="700" font-size="21" text-anchor="start" fill="#102B39">874 total</text>
+<text x="53" y="429" font-weight="700" font-size="28" text-anchor="start" fill="#102B39">1%</text>
+<rect x="264" y="391" width="298.42" height="57" fill="#00695E" rx="0"/>
+<rect x="562.4200000000001" y="391" width="155.66" height="57" fill="#254D94" rx="0"/>
+<text x="413.21000000000004" y="428" font-weight="700" font-size="23" text-anchor="middle" fill="white">347</text>
+<text x="640.25" y="428" font-weight="700" font-size="23" text-anchor="middle" fill="white">181</text>
+<text x="734.0799999999999" y="428" font-weight="700" font-size="21" text-anchor="start" fill="#102B39">528 total</text>
+<text x="53" y="539" font-weight="700" font-size="28" text-anchor="start" fill="#102B39">2%</text>
+<rect x="264" y="501" width="153.07999999999998" height="57" fill="#00695E" rx="0"/>
+<rect x="417.08" y="501" width="100.62" height="57" fill="#254D94" rx="0"/>
+<text x="340.53999999999996" y="538" font-weight="700" font-size="23" text-anchor="middle" fill="white">178</text>
+<text x="467.39" y="538" font-weight="700" font-size="23" text-anchor="middle" fill="white">117</text>
+<text x="533.7" y="538" font-weight="700" font-size="21" text-anchor="start" fill="#102B39">295 total</text>
+<rect x="49" y="605" width="1123" height="73" fill="#EFF4F7" rx="6"/>
+<text x="70" y="636" font-weight="700" font-size="18" text-anchor="start" fill="#102B39">Proposed rule for an amended audit</text>
+<text x="70" y="661" font-weight="400" font-size="17" text-anchor="start" fill="#456171">Draw whole photos uniformly without replacement within each panel. Escalate if any audited pair is defective.</text>
+<line x1="47" y1="708" x2="1172" y2="708" stroke="#D8E4E8" stroke-width="1"/>
+<text x="48" y="747" font-weight="400" font-size="16" text-anchor="start" fill="#456171">Assumes reliable human verification and at most 2.5% miss risk per panel. The full review requirement is unchanged.</text>
+</g>
+</svg>

@@ -1,0 +1,79 @@
+{
+  "by_rank": {
+    "42-B": [
+      4,
+      4,
+      4,
+      4
+    ],
+    "42-D": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "43-B": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "43-D": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "conflicts": 0,
+  "elapsed_seconds": 925,
+  "outcomes": 1664,
+  "planned_outcomes": 527072,
+  "prefix_verified": true,
+  "rank_receipts": 16,
+  "receipt_set_sha256": "14ded9474de6cf1df2d97987beca6d4b0327329e111ee21c15466651dd192a7b",
+  "registration_sha256": "a36abf4ec26b42b312fbf081100994a1fb4f16cb6ea871d30c183802cade001c",
+  "requests": 128,
+  "rounds": {
+    "42-B": {
+      "complete_rounds": 4,
+      "last_20_median_gap_s": 188.776,
+      "last_completion_s": 813.72,
+      "median_gap_s": 188.776
+    }
+  },
+  "samples": {
+    "max_gap": 37.01,
+    "median_hbm_max_hbm_median_mxu_median_duty_pct": [
+      [
+        15.5,
+        15.8,
+        1,
+        87
+      ],
+      [
+        15.5,
+        15.8,
+        1,
+        85
+      ],
+      [
+        15.6,
+        15.8,
+        1,
+        86
+      ],
+      [
+        15.6,
+        15.9,
+        1,
+        86
+      ]
+    ],
+    "samples": 178
+  },
+  "snapshot_utc": "2026-12-27T09:27:46Z",
+  "stage": "performance_only",
+  "total_receipts": 5072,
+  "training_updates": 0
+}

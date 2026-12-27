@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="1010" viewBox="0 0 1220 1010" role="img" aria-labelledby="title desc">
+<title id="title">16 of 5,072 receipts verified</title>
+<desc id="desc">1,664 committed condition outcomes     /     128 directed requests     /     0 training updates Progress only. The frozen historical study requires all receipts and a separate CPU verification before accuracy is reported.</desc>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1220" height="1010" fill="#FFFFFF" rx="0"/>
+<rect x="0" y="0" width="9" height="1010" fill="#00695E" rx="0"/>
+<text x="48" y="49" font-weight="700" font-size="17" text-anchor="start" fill="#00695E">SOFTWHERE    /    TEXTAWARE</text>
+<text x="1170" y="49" font-weight="700" font-size="17" text-anchor="end" fill="#456171">K72    /    2026-12-27   09:27 UTC</text>
+<text x="46" y="107" font-weight="700" font-size="37" text-anchor="start" fill="#102B39">16 of 5,072 receipts verified</text>
+<text x="47" y="145" font-weight="400" font-size="20" text-anchor="start" fill="#456171">1,664 committed condition outcomes     /     128 directed requests     /     0 training updates</text>
+<line x1="47" y1="177" x2="1172" y2="177" stroke="#D8E4E8" stroke-width="1"/>
+<text x="51" y="220" font-weight="700" font-size="23" text-anchor="start" fill="#102B39">Cumulative rank receipts</text>
+<text x="1151" y="220" font-weight="700" font-size="19" text-anchor="end" fill="#00695E">0.32% of receipts</text>
+<line x1="115" y1="455" x2="1150" y2="455" stroke="#D8E4E8" stroke-width="1"/>
+<text x="94" y="460" font-weight="500" font-size="16" text-anchor="end" fill="#456171">0</text>
+<line x1="115" y1="408.75" x2="1150" y2="408.75" stroke="#D8E4E8" stroke-width="1"/>
+<text x="94" y="413.75" font-weight="500" font-size="16" text-anchor="end" fill="#456171">4</text>
+<line x1="115" y1="362.5" x2="1150" y2="362.5" stroke="#D8E4E8" stroke-width="1"/>
+<text x="94" y="367.5" font-weight="500" font-size="16" text-anchor="end" fill="#456171">8</text>
+<line x1="115" y1="316.25" x2="1150" y2="316.25" stroke="#D8E4E8" stroke-width="1"/>
+<text x="94" y="321.25" font-weight="500" font-size="16" text-anchor="end" fill="#456171">12</text>
+<line x1="115" y1="270" x2="1150" y2="270" stroke="#D8E4E8" stroke-width="1"/>
+<text x="94" y="275" font-weight="500" font-size="16" text-anchor="end" fill="#456171">16</text>
+<path d=" M182.21 455.00 L249.42 455.00 L316.62 455.00 L383.83 443.44 L451.04 408.75 L518.25 408.75 L585.45 408.75 L652.66 362.50 L719.87 362.50 L787.08 362.50 L854.29 316.25 L921.49 316.25 L988.70 316.25 L1055.91 270.00 L1123.12 270.00 L1150.00 270.00" stroke="#00695E" stroke-width="4" stroke-linejoin="round" fill="none"/>
+<circle cx="1150" cy="270" r="5" fill="#00695E"/>
+<text x="50" y="512" font-weight="700" font-size="23" text-anchor="start" fill="#102B39">Hardware display samples</text>
+<line x1="580" y1="506" x2="605" y2="506" stroke="#00695E" stroke-width="4"/>
+<text x="615" y="512" font-weight="650" font-size="16" text-anchor="start" fill="#102B39">Duty cycle</text>
+<line x1="749" y1="506" x2="774" y2="506" stroke="#254D94" stroke-width="4"/>
+<text x="784" y="512" font-weight="650" font-size="16" text-anchor="start" fill="#102B39">HBM capacity used</text>
+<line x1="1000" y1="506" x2="1025" y2="506" stroke="#9F451E" stroke-width="4"/>
+<text x="1035" y="512" font-weight="650" font-size="16" text-anchor="start" fill="#102B39">MXU usage</text>
+<line x1="115" y1="750" x2="1150" y2="750" stroke="#D8E4E8" stroke-width="1"/>
+<text x="94" y="756" font-weight="500" font-size="16" text-anchor="end" fill="#456171">0%</text>
+<line x1="115" y1="703.5" x2="1150" y2="703.5" stroke="#D8E4E8" stroke-width="1"/>
+<text x="94" y="709.5" font-weight="500" font-size="16" text-anchor="end" fill="#456171">25%</text>
+<line x1="115" y1="657" x2="1150" y2="657" stroke="#D8E4E8" stroke-width="1"/>
+<text x="94" y="663" font-weight="500" font-size="16" text-anchor="end" fill="#456171">50%</text>
+<line x1="115" y1="610.5" x2="1150" y2="610.5" stroke="#D8E4E8" stroke-width="1"/>
+<text x="94" y="616.5" font-weight="500" font-size="16" text-anchor="end" fill="#456171">75%</text>
+<line x1="115" y1="564" x2="1150" y2="564" stroke="#D8E4E8" stroke-width="1"/>
+<text x="94" y="570" font-weight="500" font-size="16" text-anchor="end" fill="#456171">100%</text>
+<path d=" M182.21 746.28 L249.42 591.90 L316.62 590.04 L383.83 590.04 L451.04 590.04 L518.25 590.97 L585.45 591.90 L652.66 588.18 L719.87 590.04 L787.08 590.04 L854.29 588.18 L921.49 588.18 L988.70 588.18 L1055.91 588.18 L1123.12 590.04 L1150.00 590.04" stroke="#00695E" stroke-width="3" stroke-linejoin="round" fill="none"/>
+<path d=" M182.21 726.84 L249.42 721.36 L316.62 721.17 L383.83 721.17 L451.04 721.17 L518.25 721.17 L585.45 721.17 L652.66 721.17 L719.87 720.98 L787.08 720.98 L854.29 720.98 L921.49 720.98 L988.70 720.98 L1055.91 720.98 L1123.12 720.98 L1150.00 720.98" stroke="#254D94" stroke-width="3" stroke-linejoin="round" fill="none"/>
+<path d=" M182.21 750.00 L249.42 748.14 L316.62 748.14 L383.83 748.14 L451.04 748.14 L518.25 748.14 L585.45 748.14 L652.66 748.14 L719.87 748.14 L787.08 748.14 L854.29 748.14 L921.49 748.14 L988.70 748.14 L1055.91 748.14 L1123.12 748.14 L1150.00 748.14" stroke="#9F451E" stroke-width="3" stroke-linejoin="round" fill="none"/>
+<text x="115" y="788" font-weight="450" font-size="16" text-anchor="middle" fill="#456171">0.0</text>
+<text x="322" y="788" font-weight="450" font-size="16" text-anchor="middle" fill="#456171">3.1</text>
+<text x="529" y="788" font-weight="450" font-size="16" text-anchor="middle" fill="#456171">6.2</text>
+<text x="736" y="788" font-weight="450" font-size="16" text-anchor="middle" fill="#456171">9.2</text>
+<text x="943" y="788" font-weight="450" font-size="16" text-anchor="middle" fill="#456171">12.3</text>
+<text x="1150" y="788" font-weight="450" font-size="16" text-anchor="middle" fill="#456171">15.4</text>
+<text x="637" y="826" font-weight="600" font-size="18" text-anchor="middle" fill="#456171">Elapsed time (minutes)</text>
+<rect x="50" y="851" width="1122" height="70" fill="#EFF4F7" rx="6"/>
+<text x="71" y="879" font-weight="600" font-size="18" text-anchor="start" fill="#102B39">Each point summarizes a 1-minute window across four ranks. The final window may be shorter.</text>
+<text x="71" y="905" font-weight="400" font-size="16" text-anchor="start" fill="#456171">Samples come from tpu-top. These values have a different scope from the isolated XProf decoder measurements.</text>
+<line x1="47" y1="943" x2="1172" y2="943" stroke="#D8E4E8" stroke-width="1"/>
+<text x="48" y="982" font-weight="400" font-size="16" text-anchor="start" fill="#456171">Progress only. The frozen historical study requires all receipts and a separate CPU verification before accuracy is reported.</text>
+</g>
+</svg>

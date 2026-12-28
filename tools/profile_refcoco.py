@@ -57,7 +57,7 @@ def prepare(args, ctx):
     _, checkpoint, identity, steps, p = spec
     local = check_protocol(p, args.engineering, digest(args.data_dir / "audit.json"))
     _require(digest(checkpoint) == args.checkpoint_sha256, "Changed checkpoint")
-    model, processor = restore(spec, ctx.device)
+    model, processor = restore(spec, ctx.device, donor_prompt=args.arm == "X")
     _require(digest(checkpoint) == args.checkpoint_sha256, "Checkpoint changed during restore")
     processor.question_aware = True
     trainable = model.configure_trainable_parameters()
@@ -77,6 +77,10 @@ def prepare(args, ctx):
                                  pad_token_id=processor.tokenizer.pad_token_id, length=p["max_seq_len"])
         _require(b["labels"].ne(-100).any(1).all().item() and b["question_mask"].any(1).all().item()
                  and b["input_ids"].eq(model.image_token_id).sum(1).eq(1).all().item(), "Invalid prompt")
+        if args.arm == "X":
+            _require(all(k in b for k in ("selector_input_ids", "selector_question_mask",
+                                          "selector_attention_mask"))
+                     and b["selector_question_mask"].any(1).all().item(), "Missing donor prompt")
         batches.append({k: v.to(ctx.device) if v is not None else None for k, v in b.items()})
     info = dict(arm=args.arm, seed=args.seed, warmup=3, active=5, optimizer_update=args.update,
                 checkpoint_sha256=args.checkpoint_sha256, head_sha256=identity["selector_sha256"],

@@ -131,13 +131,21 @@ def checkpoint_spec(args, seed, arm, teacher_hash, *, update=None):
     return config, checkpoint, identity, steps, protocol
 
 
-def restore(spec, device, *, precision="auto"):
+def restore(spec, device, *, precision="auto", donor_prompt=False):
     """Cold restore without mutating the reusable pretrained-model spec."""
     config, checkpoint, identity, steps, protocol = spec
     # Construction fills text_config; reusing it would initialize an untrained LM.
     config = deepcopy(config)
     config.dtype = get_amp_dtype(device)
-    model = TextAwareForConditionalGeneration(config)
+    # Only the X training replay consumes a separate answer-free donor prompt.
+    # Ordinary inference (including X) still supplies its own selection conditions.
+    if donor_prompt:
+        if identity["arm"] != "X" or protocol.get("dataset") != "refcoco":
+            raise ValueError("Donor prompts require RefCOCO arm X")
+        from textaware.region_model import RegionModel
+        model = RegionModel(config)
+    else:
+        model = TextAwareForConditionalGeneration(config)
     processor = FlamingoProcessor(config)
     model.setup_tokenizer(processor.tokenizer)
     state = load_state_dict_cpu(checkpoint)

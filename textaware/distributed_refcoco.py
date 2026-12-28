@@ -341,7 +341,9 @@ def _register(args, data, decoder):
                                                 "pilot.py", "data.py", "offline.py", "paired_stats.py"))
     source.extend(digest(here.parent/"lookwhere"/name) for name in ("patch_selection.py", "modeling.py",
                                                                    "stage2_model.py", "device_utils.py"))
-    protocol = dict(scalar_shadow=bool(getattr(args, "scalar_shadow", False)),
+    source.append(digest(here / "precision.py"))
+    protocol = dict(reuse_vision=False,
+                    scalar_shadow=bool(getattr(args, "scalar_shadow", False)),
                     parallel_score=bool(getattr(args, "parallel_score", False)))
     reg = dict(**protocol, study=args.study, mode=args.mode, phase=args.profile_phase if args.mode == "profile" else None,
                world_size=RANKS, split=args.split, limit=args.limit, images=len(indices), budget=args.budget,

@@ -173,3 +173,11 @@ def test_rendered_values_match_headers_and_reported_deltas():
     for tag, delta in (("42-D", "−0.18"), ("42-X", "+0.06"), ("43-C", "+0.13")):
         y, = [pos[1] for pos, value in accuracy.items() if value == tag]
         assert accuracy[1002, y] == delta
+
+
+def test_pilot_uses_frozen_reference_after_continuation():
+    assert report.SOURCE.parent.name == report.REPORT_COMMIT[:7]
+    assert hashlib.sha256(report.SOURCE.read_bytes()).hexdigest() == report.REPORT_SHA256
+    current = report.SOURCE.parents[2] / report.SOURCE.name
+    with pytest.raises(ValueError, match="Wrong PR 68 source SHA-256"):
+        report.read_report(current)

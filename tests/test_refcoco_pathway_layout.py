@@ -202,3 +202,25 @@ def test_sidecar_integrity(tmp_path, monkeypatch, bad):
         driver._write(side, dict(pairs=pairs, sha256=driver.fingerprint([anchor, pairs])))
     with pytest.raises(ValueError):
         report.collect([root], saved)
+
+
+@pytest.mark.parametrize("decoder", [None, "batched"])
+def test_driver_registration_and_layout_use_same_source(tmp_path, monkeypatch, decoder):
+    data, _, panel, _ = _setup(tmp_path, monkeypatch)
+    teacher = tmp_path / "teacher"
+    teacher.write_bytes(b"synthetic")
+    root = tmp_path / "run"
+    args = driver.parse([
+        "--output", str(root), "--pilot", "mock", "--data-dir", str(data),
+        "--lookwhere-checkpoint", str(teacher), "--update", "128",
+        "--arms", "D", "--seeds", "42", *(["--decoder", decoder] if decoder else []),
+    ])
+    protocol = dict(dataset="refcoco", manifest=refcoco.digest(data/"audit.json"), engineering=False)
+    monkeypatch.setattr(driver, "checkpoint_spec", lambda *a, **kw: (None, teacher, {}, 21, protocol))
+    reg, _ = driver._register(args, panel, driver._adapter(args))
+    assert layout.design(reg)["reuse_vision"] is False
+    root.mkdir()
+    driver._write(root/"registration.json", reg)
+    actual = layout.build(data, [root], reuse_vision=False)
+    expected = report.layout_from_panel(panel)
+    assert actual == dict(**expected, commitment=layout.binding(expected, [reg]))

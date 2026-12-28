@@ -186,3 +186,9 @@ def test_positive_primary_uses_unrounded_bounds(audit):
     audit["contrasts"]["43/C-A"]["adjusted_pp"][0] = 0.
     with pytest.raises(ValueError):
         report._aggregate(audit)
+
+
+def test_reference_uses_same_frozen_cuda_source_as_pilot():
+    from tools import report_refcoco_pilot
+    assert report.REFERENCE == report_refcoco_pilot.SOURCE
+    assert report.REFERENCE.parent.name == report_refcoco_pilot.REPORT_COMMIT[:7]

@@ -22,7 +22,7 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 
-REFERENCE = Path(__file__).resolve().parents[1] / "docs/textaware-refcoco-pilot.md"
+REFERENCE = Path(__file__).resolve().parents[1] / "docs/snapshots/1296221/textaware-refcoco-pilot.md"
 TABLE_SHA = "b90de9b7f76a267d357c68307d0e38a766f3844f08f2a2fbe32e45a46d7273ec"
 AUDIT = "363db62b2077d500db8fd3f08950192fd0b721093b03ddeff7c42e40fdd5b08d"
 SCOPE = dict(study="independent_tpu_replication", status="verified_full", split="development",

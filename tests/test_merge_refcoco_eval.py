@@ -148,3 +148,66 @@ def test_contrasts_parity_with_evaluate_refcoco():
                 scores[seed, arm, cond] = rng.choice([0.0, 0.5, 1.0], size=20)
     for connector in ("mlp", "gated"):
         assert compute_contrasts(scores, connector) == ref_contrasts(scores, connector)
+
+
+@pytest.mark.parametrize("change", ["missing", "duplicate", "substitute", "wrong_pair",
+                                    "all_conditions_missing", "changed_label", "bad_mean"])
+def test_merge_rejects_corrupt_recipient_inventory(tmp_path, change):
+    _build_fixture(tmp_path, ("A", "C"))
+    shard = tmp_path / "43-C"
+    path = shard / "43-C.jsonl"
+    rows = [json.loads(s) for s in path.read_text().splitlines()]
+    if change == "missing":
+        rows.pop(1)
+    elif change == "duplicate":
+        rows.insert(1, rows[0])
+    elif change == "substitute":
+        for row in rows:
+            if row["sent_id"] == 100:
+                row["sent_id"] = 999
+    elif change == "wrong_pair":
+        for row in rows:
+            if row["image_id"] == 10:
+                row["indices"] = [1, 0]
+    elif change == "all_conditions_missing":
+        rows = [row for row in rows if row["sent_id"] != 100]
+    elif change == "changed_label":
+        rows[0]["correct"] = False
+    else:
+        rep = json.loads((shard / "report.json").read_text())
+        rep["means"]["43-C"]["matched/correct"] = 0.75
+        (shard / "report.json").write_text(json.dumps(rep))
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    with pytest.raises(ValueError, match="Shard 43-C"):
+        merge_reports(tmp_path, update=128)
+
+
+def test_full_eval_weights_by_expression_and_checks_all_rows(tmp_path):
+    scores = {10: {"matched": [True, True]}, 20: {"matched": [False]}}
+    for seed in (42, 43):
+        _write_shard(tmp_path, seed, "A", scores, full=True)
+        folder = tmp_path / f"{seed}-A"
+        path = folder / f"{seed}-A.jsonl"
+        rows = [json.loads(s) for s in path.read_text().splitlines()]
+        for row in rows:
+            row["indices"] = [row["sent_id"] % 10]
+        path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        rep = json.loads((folder / "report.json").read_text())
+        rep["means"][f"{seed}-A"]["matched/correct"] = 2/3
+        rep["matched_by_size"][f"{seed}-A"]["large"] = dict(expressions=3, accuracy=2/3)
+        (folder / "report.json").write_text(json.dumps(rep))
+    assert merge_reports(tmp_path, 128)["status"] == "diagnostic"
+    path.write_text(path.read_text() + json.dumps(rows[0]) + "\n")
+    with pytest.raises(ValueError, match="duplicate"):
+        merge_reports(tmp_path, 128)
+
+
+@pytest.mark.parametrize("count,accuracy", [(9, 1.0), (10, 0.9), (10, 0.99), (10, -1)])
+def test_stale_matched_size_summary_fails(tmp_path, count, accuracy):
+    _build_fixture(tmp_path, ("C",))
+    path = tmp_path / "43-C" / "report.json"
+    rep = json.loads(path.read_text())
+    rep["matched_by_size"]["43-C"]["large"] = dict(expressions=count, accuracy=accuracy)
+    path.write_text(json.dumps(rep))
+    with pytest.raises(ValueError, match="size summary"):
+        merge_reports(tmp_path, 128)

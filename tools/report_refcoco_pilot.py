@@ -3,8 +3,8 @@
 python -m tools.report_refcoco_pilot --output personal/report68
 python -m tools.report_refcoco_pilot --verify personal/report68
 
-If the pilot document advances, pass --source with the original Markdown from
-REPORT_COMMIT. Verification rebuilds the entire release with the same rendering
+The default source is the original Markdown frozen at REPORT_COMMIT.
+Verification rebuilds the entire release with the same rendering
 environment. Only printed numbers are available. Intervals are transcribed,
 never estimated from the rounded means. No network, W&B or model imports.
 """
@@ -26,7 +26,7 @@ from matplotlib.patches import Rectangle
 
 REPORT_COMMIT = "129622197be88a2508ed7be2cde5906f4a9ce914"
 REPORT_SHA256 = "6659edbb678c9b3aec64d94ce33b5c7f9e3d01f03d62be0a7757b29e42e513b0"
-SOURCE = Path(__file__).resolve().parents[1] / "docs" / "textaware-refcoco-pilot.md"
+SOURCE = Path(__file__).resolve().parents[1] / "docs/snapshots/1296221/textaware-refcoco-pilot.md"
 ARMS = ("A", "C", "X", "B", "D")
 SEEDS = (42, 43)
 TAGS = tuple(f"{s}-{a}" for s in SEEDS for a in ARMS)

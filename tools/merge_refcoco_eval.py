@@ -33,6 +33,84 @@ def compute_contrasts(scores: dict[tuple[int, str, str], np.ndarray], connector:
     return results
 
 
+def _read_shard(path: Path, key: str, rep: dict):
+    """Reconstruct the evaluation units before allowing a paired contrast.
+
+    Full evaluation weights expressions. Paired evaluation weights photos.
+    The shard format does not authenticate the panel. For that, compare with
+    the separately pinned manifest in the independent audit.
+    """
+    full = rep["full"]
+    conditions = {"matched"} if full else set(CONDITIONS)
+    groups = defaultdict(set)
+    observed = defaultdict(set)
+    order = []
+    metrics = defaultdict(lambda: defaultdict(list))
+    with path.open() as stream:
+        for line in stream:
+            row = json.loads(line)
+            image, sent, pair = row["image_id"], row["sent_id"], row["indices"]
+            name = row["condition"]
+            if (type(image) is not int or type(sent) is not int or not isinstance(pair, list)
+                    or len(pair) != (1 if full else 2)
+                    or not all(type(i) is int and i >= 0 for i in pair)
+                    or len(set(pair)) != len(pair) or name not in conditions):
+                raise ValueError(f"Shard {key} has invalid recipient or condition")
+            unit = image, tuple(pair), sent
+            if name in observed[unit]:
+                raise ValueError(f"Shard {key} has a duplicate recipient condition")
+            observed[unit].add(name)
+            groups[image, tuple(pair)].add(sent)
+            order.append((*unit, name))
+            if type(row["correct"]) is not bool:
+                raise ValueError(f"Shard {key} requires boolean correctness")
+            overlap = row.get("iou")
+            if (type(overlap) not in (float, int) or not 0 <= overlap <= 1
+                    or row["correct"] != (overlap >= 0.5)):
+                raise ValueError(f"Shard {key} inconsistent box correctness")
+            for field, value in row.items():
+                if field in ("image_id", "sent_id", "indices", "condition"):
+                    continue
+                if type(value) not in (int, float, bool) or not np.isfinite(value):
+                    raise ValueError(f"Shard {key} has a nonfinite or invalid metric")
+                metrics[image][f"{name}/{field}"].append(value)
+    if not order or len(metrics) != rep["images"]:
+        raise ValueError(f"Shard {key} image count mismatch")
+    if (any(labels != conditions for labels in observed.values())
+            or any(len(sents) != len(pair) for (_, pair), sents in groups.items())):
+        raise ValueError(f"Shard {key} missing recipient condition or pair member")
+    # Size strata use expression counts, even in the photo-weighted paired report.
+    if "matched_by_size" in rep:
+        sizes = rep["matched_by_size"].get(key, {})
+        matched = [v for m in metrics.values() for v in m["matched/correct"]]
+        count = hits = 0
+        for name, bucket in sizes.items():
+            n, acc = bucket.get("expressions"), bucket.get("accuracy")
+            if (name not in {"small", "medium", "large"} or type(n) is not int or n < 1
+                    or type(acc) not in (int, float) or not 0 <= acc <= 1
+                    or abs(n * acc - round(n * acc)) > 1e-8):
+                raise ValueError(f"Shard {key} invalid size summary")
+            count += n
+            hits += round(n * acc)
+        if count != len(matched) or hits != sum(matched):
+            raise ValueError(f"Shard {key} mismatched size summary")
+    declared = rep["means"][key]
+    if "matched/correct" not in declared:
+        raise ValueError(f"Shard {key} missing matched accuracy")
+    for label, expected in declared.items():
+        buckets = [per_image.get(label) for per_image in metrics.values()]
+        if not all(buckets):
+            raise ValueError(f"Shard {key} missing reported metric {label}")
+        values = ([v for xs in buckets for v in xs] if full
+                  else [np.mean(xs) for xs in buckets])
+        if (type(expected) not in (int, float) or not np.isfinite(expected)
+                or not np.isclose(np.mean(values), expected, atol=1e-10, rtol=0)):
+            raise ValueError(f"Shard {key} mismatch on {label}")
+    scores = {c: np.array([np.mean(v[f"{c}/correct"]) for v in metrics.values()])
+              for c in conditions}
+    return list(metrics), order, scores
+
+
 def merge_reports(
     input_dir: Path,
     update: int,
@@ -46,6 +124,8 @@ def merge_reports(
     update step, full-vs-paired mode, and image ordering before recomputing
     exact two-seed paired contrasts and controls.
     """
+    if not seeds or len(seeds) != len(set(seeds)) or (arms and len(arms) != len(set(arms))):
+        raise ValueError("Expected unique arms and seeds")
     if arms is None:
         present_arms = [
             arm
@@ -58,7 +138,7 @@ def merge_reports(
         raise ValueError(f"No complete arm outputs found for seeds {seeds} in {input_dir}")
 
     combined: dict | None = None
-    expected_images: list[int] | None = None
+    expected_images = expected_rows = None
     scores: dict[tuple[int, str, str], np.ndarray] = {}
 
     for seed in seeds:
@@ -71,6 +151,8 @@ def merge_reports(
                 raise FileNotFoundError(f"Missing shard outputs for {key} in {shard}")
 
             rep = json.loads(report_path.read_text())
+            if type(rep.get("full")) is not bool:
+                raise ValueError(f"Shard {key} has invalid evaluation mode")
             if rep.get("update") != update:
                 raise ValueError(
                     f"Shard {key} update {rep.get('update')} does not match requested {update}"
@@ -102,43 +184,15 @@ def merge_reports(
             if key in rep.get("matched_by_size", {}):
                 combined["matched_by_size"][key] = rep["matched_by_size"][key]
 
-            if combined["full"]:
-                continue
-
-            by_image: dict[int, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
-            image_order: list[int] = []
-            seen_images: set[int] = set()
-            for line in rows_path.read_text().splitlines():
-                if not line.strip():
-                    continue
-                row = json.loads(line)
-                image_id = row["image_id"]
-                if image_id not in seen_images:
-                    seen_images.add(image_id)
-                    image_order.append(image_id)
-                by_image[image_id][row["condition"]].append(float(row["correct"]))
-
-            if len(image_order) != combined["images"]:
-                raise ValueError(
-                    f"Shard {key} has {len(image_order)} images in JSONL, expected {combined['images']}"
-                )
+            image_order, row_order, shard_scores = _read_shard(rows_path, key, rep)
             if expected_images is None:
-                expected_images = image_order
+                expected_images, expected_rows = image_order, row_order
             elif image_order != expected_images:
                 raise ValueError(f"Shard {key} image order differs from earlier shards")
-
-            for condition in CONDITIONS:
-                vals = [
-                    float(np.mean(by_image[iid][condition]))
-                    for iid in image_order
-                    if condition in by_image[iid]
-                ]
-                if vals:
-                    if len(vals) != len(image_order):
-                        raise ValueError(
-                            f"Shard {key} condition {condition} missing on some images"
-                        )
-                    scores[seed, arm, condition] = np.array(vals, dtype=float)
+            elif row_order != expected_rows:
+                raise ValueError(f"Shard {key} recipient or condition order differs from earlier shards")
+            for name, values in shard_scores.items():
+                scores[seed, arm, name] = values
 
     assert combined is not None
     if not combined["full"] and combined["split"] != "engineering":

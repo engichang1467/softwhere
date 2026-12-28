@@ -2,14 +2,15 @@
 
 ## Outcome
 
-**Hold at update 128 on the paired RefCOCO development panel (0 of 4 primary MLP contrasts positive).**
+**Hold at both update 128 and update 2,000 on the paired RefCOCO development panel (at each horizon, 0 of 4 primary MLP contrasts and 0 of 4 within-model matched-minus-swapped contrasts had positive adjusted lower bounds).**
 
-We executed the two-seed (`42`, `43`), five-arm (`A`, `B`, `C`, `D`, `X`) RefCOCO grounding pilot specified in [the RefCOCO migration plan](textaware-refcoco-plan.md) and [PR #66](https://github.com/engichang1467/softwhere/pull/66) on a two-GPU CUDA host (`2× NVIDIA RTX PRO 5000 72GB Blackwell`, `effective_batch=256`, K72, frozen DINOv2 + Qwen3-1.7B). All ten checkpoints completed update 128 and were scored across all **1,538 paired development images** (**5,068 pairs**, **10,136 recipient expressions**, five conditions per expression = **506,800 scored rows**).
+We executed the two-seed (`42`, `43`), five-arm (`A`, `B`, `C`, `D`, `X`) RefCOCO grounding pilot specified in [the RefCOCO migration plan](textaware-refcoco-plan.md) and [PR #66](https://github.com/engichang1467/softwhere/pull/66) on a two-GPU CUDA host (`2× NVIDIA RTX PRO 5000 72GB Blackwell`, `effective_batch=256`, K72, frozen DINOv2 + Qwen3-1.7B). All ten checkpoints were trained to update 128, continued to the full 2,000-update schedule with [PR #67](https://github.com/engichang1467/softwhere/pull/67) FP32 master weights, and scored at **both** update 128 and update 2,000 across all **1,538 paired development images** (**5,068 pairs**, **10,136 recipient expressions**, five conditions per expression = **506,800 scored rows** per checkpoint horizon) using greedy unpadded scalar decoding (`textaware.evaluate_refcoco`). Official `val`, `testA`, and `testB` remain sealed.
 
-- **Primary MLP family (`contrasts`, decision: `hold`)**: Question-aware `C` trailed image-only `A` in both seeds (`42/C-A = −3.64 pp`, Bonferroni 98.75% CI `[−4.97, −2.36]`; `43/C-A = −1.35 pp`, `[−2.33, −0.38]`). Swapping selected sites between the two expressions in the same image produced no positive effect (`42/C-swap = −0.61 pp`, `[−1.37, +0.20]`; `43/C-swap = +0.13 pp`, `[−0.46, +0.73]`).
-- **Secondary gated family (`gated_contrasts`, confounded)**: Question-aware `D` outperformed image-only `B` (`42/D-B = +5.48 pp`, `[+4.41, +6.57]`; `43/D-B = +3.70 pp`, `[+2.86, +4.59]`), **but the matched-vs-swapped contrast was slightly negative in both seeds** (`42/D-swap = −0.18 pp`, `[−0.71, +0.34]`; `43/D-swap = −0.20 pp`, `[−0.78, +0.38]`), and **text-only accuracy exceeded visual accuracy on all four gated checkpoints** (`42-D`: `12.72%` text-only vs `9.53%` matched; `43-D`: `7.74%` vs `6.23%`; `42-B`: `5.11%` vs `4.06%`; `43-B`: `4.65%` vs `2.53%`). Because `GatedCrossAttentionBlock.forward` applies `self.ff(x) * self.ff_gate.tanh()` even when `media_valid=False` (`textaware/flamingo.py`), the gated blocks act as a ~266M-parameter text-only adapter exploiting RefCOCO positional priors (*left*, *right*, *top*, *bottom*). That `D − B` gap is not evidence of visual routing.
-- **No coverage bottleneck on RefCOCO at K72**: All `10,136` paired development targets fall in the COCO `large` size bin (`≥ 96×96` px). Image-only `A` already hits the target with at least one of its 72 patches on `99.2%` of expressions (`30.2%` of selected patch centers inside the target box) without reading the expression. At update 128, `C` changes 28–40% of sites (`Jaccard 0.716 / 0.602`) while leaving target vs donor patch fraction essentially equal (`~0.301` vs `~0.300`), acting as unaligned perturbation.
-- **Continuation to 2,000 updates (in progress)**: All ten arms are continuing from update 128 to the full 2,000-update schedule with [PR #67](https://github.com/engichang1467/softwhere/pull/67) (FP32 master weights in BF16 autocast). Seed 42 has completed all five arms at 2,000 updates with a reversed training-loss ordering (`C 1.1349 < A 1.1383 < X 1.1431`, `D 1.0672 < B 1.0716`) and gated `attn_gate` values opening past the pre-#67 `0.0625` BF16 stall ceiling (`42-B L24 = 0.0829`, `42-D L24 = 0.0781`). Training CE is descriptive only; full paired `development` evaluation at update 2,000 will be appended once the active run finishes. Official `val`, `testA`, and `testB` remain sealed.
+- **Update-128 readout (`hold`)**: Question-aware MLP `C` trailed image-only `A` in both seeds (`42/C-A = −3.64 pp`, Bonferroni 98.75% CI `[−4.97, −2.36]`; `43/C-A = −1.35 pp`, `[−2.33, −0.38]`) with no swap gain (`42/C-swap = −0.61 pp`, `[−1.37, +0.20]`; `43/C-swap = +0.13 pp`, `[−0.46, +0.73]`). Gated `D` beat `B` (`+5.48 / +3.70 pp`), but `D − swap` was negative in both seeds (`−0.18 / −0.20 pp`) and the separate `text_only` control exceeded `matched` on all four gated checkpoints (`42-D`: `12.72%` vs `9.53%`; `43-D`: `7.74%` vs `6.23%`; `42-B`: `5.11%` vs `4.06%`; `43-B`: `4.65%` vs `2.53%`).
+- **Update-2,000 readout (`hold`)**: After continuing to 2,000 updates with PR #67 FP32 master weights, matched accuracy increased across all arms—MLP `A` reached `27.12% / 29.99%` (`99.5–99.7%` valid, `0.00%` text-only) and gated `B`/`D` reached **`41.02–42.84%`** (`IoU 0.402–0.414`, `99.9–100.0%` valid), outperforming the separate gated `text_only` control (`15.88–18.32%`) by **`+24 to +25 pp`**. **Yet expression-conditioned site selection still failed to improve grounding:**
+  - Primary MLP (`contrasts`): `42/C-A = −0.14 pp` (`98.75% CI [−1.65, +1.33]`), `42/C-swap = −0.05 pp` (`[−1.04, +0.92]`), `43/C-A = −5.58 pp` (`[−7.08, −4.05]`), `43/C-swap = +0.15 pp` (`[−0.74, +1.06]`). Donor-trained `X` matched `A` (`27.14% / 29.66%`) and beat `C` on swap (`C − X swap = −0.35 / −0.34 pp`).
+  - Secondary gated (`gated_contrasts`): `D − B` flipped sign across seeds (`42/D-B = +1.59 pp [+0.19, +2.98]`; `43/D-B = −1.08 pp [−2.42, +0.24]`, tracking the `text_only` seed ordering `18.32% vs 17.34%` and `15.88% vs 17.12%`), while `D − swap` was negative in both seeds (`−0.34 pp [−1.21, +0.50]` and `−0.31 pp [−1.17, +0.54]`).
+- **No coverage bottleneck or learned target steering on RefCOCO at K72**: All `10,136` paired development targets meet the COCO `large` area threshold (`area ≥ 9,216 px²`; `9,196` also have both sides `≥ 96 px`, and `95` move into the medium bin after letterboxing). Image-only `A` already hits the target with at least one of its 72 patches on `99.2%` of expressions at update 128 (`99.6–99.8%` at update 2,000). Even after 2,000 updates (`512,000` training exposures), `C` and `D` still leave `target_fraction ≈ donor_fraction` to three decimal places (`42-C`: `0.257 / 0.257`; `43-C`: `0.270 / 0.270`; `42-D`: `0.263 / 0.262`; `43-D`: `0.258 / 0.258`) while changing `20–24%` of sites (`Jaccard 0.760–0.797`).
 
 ## Protocol, inputs and digests
 
@@ -36,6 +37,18 @@ Update-128 training used `main` at PR #66 (`8ea75f5`, BF16 weights with BF16 aut
 | `C` (Recip MLP) | `94ddaf5daa20fe45aa0b82f0144ddc89e33a023f9ede1e83c6a0d73d36858975` | `b8fec666dbdf6a4a3d84f289dbb48d65cb4766eb9ba17967411cacf8483c1a75` |
 | `D` (Recip Gated) | `e865414843bb9fb11638a62c2ba3c0bf5ae9c056fa760871c061cd68ddd896f5` | `1196d67e7bf362f8f0006f18d32d09edfcf66500f1464757bb4161c8cc32e3b2` |
 | `X` (Donor MLP) | `9ecfc0da5567f3b5abfac037b101dd06ea6422845e54dd6a2ffd0041dc47b3e5` | `1c639aea0a90995ac8ba12bca19776c017db90ec0e969fa5a3775e3bfa84904c` |
+
+### Update-2,000 checkpoint digests
+
+| Arm | Seed 42 (`checkpoint_64000.pt`) | Seed 43 (`checkpoint_64000.pt`) |
+| --- | --- | --- |
+| `A` (Img MLP) | `6ffae2330d3766a805a0a7fa49ae4d220aa22d70e380da4f68d28f3d5f5226c7` | `d07e64f61d0ba1625d38ff31bf5227e70ddc3b0cd26c76cde4f1b709f0858c37` |
+| `B` (Img Gated) | `ed8ee765967ea3ea2d96a4832f7536acd603110f945a44b151a788bc6c445476` | `4795b32832ffff01cec88de22ee275b5d60cb92df66b8de05b9642cff990e13d` |
+| `C` (Recip MLP) | `9bbaa426a59a1cced6dd668cc8ced039edfa0448317019e037cd346cfa94f736` | `9fa87d0ff2e5609d4004e705209bd2ab57821d6a252074eee5ed1ce52a00ac26` |
+| `D` (Recip Gated) | `2c9fb36dc1a95fd3346eba9e7a38c0baa3984097e5846fd28c00339a7e99305d` | `1888143899fa44c0b881418348fb63cd052d3ddd37dc9c7b2209d566e313fdf2` |
+| `X` (Donor MLP) | `768f90e0c4829614b32645ca6a9376cba28800db7a2141c989994ee989696b9a` | `adee59aaaa4d1c992ac5a9239321bc4e0ed4ef74c62fbe564566965443e0c400` |
+
+Merged update-2,000 report SHA-256 (`dev-report-u2000/report.json`): `103a84785e10beb84bdd008e8cf86bc3bbacc07da3e6dfec8f4b6819ff3d6687`.
 
 ## Training summary at update 128
 
@@ -95,42 +108,82 @@ Intervals use 20,000 shared whole-image bootstrap draws (`seed=42`) with a per-c
 | `42` | `+0.06 pp` | `−0.67 pp` | `+0.04 pp` |
 | `43` | `+0.24 pp` | `−0.12 pp` | `−0.37 pp` |
 
+## Continuation to 2,000 updates with FP32 master weights
+
+All ten checkpoints were resumed from update 128 to update 2,000 (`max_steps=2000`, preserving `--check-answer-every 32` and the exact data order) on the same `2× RTX PRO 5000` host with [PR #67](https://github.com/engichang1467/softwhere/pull/67) FP32 master weights enabled (`2026-12-23 15:19 EST` → `2026-12-24 14:33 EST` for training; `2026-12-24 14:33 EST` → `2026-12-25 02:35 EST` for sharded paired `eval@2000`).
+
+### Training summary at update 2,000
+
+Step times and peak memory are measured across the FP32-master-weight continuation (updates 129–2,000). Last-50 CE/KL cover updates 1,951–2,000; clip rates show both the full schedule (u1–2,000) and the final 200 updates (u1,801–2,000).
+
+| Arm | Peak GPU (GiB) | Last-50 CE | Last-50 KL | Clip rate (u1–2k / last 200) | Median step (s) | Throughput (img/s) | Max `\|tanh(attn_gate)\|` (`u128 → u2000`) | Max `\|tanh(ff_gate)\|` (`u2000`) |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | --- | --- |
+| `42-A` | 7.02 | 1.1383 | 0.0670 | 4.8% / 0.5% | 3.21 | 79.7 | — | — |
+| `42-C` | 7.05 | **1.1349** | 0.0683 | 4.0% / 0.5% | 3.21 | 79.8 | — | — |
+| `42-X` | 7.04 | 1.1431 | 0.0678 | 4.5% / 0.5% | 3.24 | 78.9 | — | — |
+| `42-B` | 11.70 | 1.0716 | 0.0714 | 95.0% / 90.5% | 6.10 | 41.9 | `0.0063 → 0.0829` (L24) | `0.0428` (L24) |
+| `42-D` | 11.73 | **1.0672** | 0.0738 | 94.9% / 95.5% | 6.13 | 41.8 | `0.0098 → 0.0781` (L24) | `0.0437` (L24) |
+| `43-A` | 7.02 | **1.1445** | 0.0737 | 6.8% / 0.5% | 3.21 | 79.7 | — | — |
+| `43-C` | 7.05 | 1.1752 | 0.0760 | 8.8% / 0.0% | 3.22 | 79.6 | — | — |
+| `43-X` | 7.04 | 1.1476 | 0.0722 | 6.2% / 0.0% | 3.23 | 79.2 | — | — |
+| `43-B` | 11.70 | **1.0816** | 0.0745 | 95.7% / 93.0% | 6.10 | 41.9 | `0.0060 → 0.0598` (L20) | `0.0371` (L24) |
+| `43-D` | 11.73 | 1.0838 | 0.0773 | 95.1% / 92.5% | 6.13 | 41.7 | `0.0061 → 0.0620` (L20) | `0.0421` (L24) |
+
+- **Gates continued moving under the PR #67 training recipe**: `42-B` (`L24 = 0.0829`) and `42-D` (`L24 = 0.0781`) moved cleanly past the `0.0625` BF16 ULP freeze barrier, while `43-B` (`0.0598`) and `43-D` (`0.0620`) continued opening smoothly through step 2,000. Keeping the ~266M gated parameters in FP32 slowed gated steps from `~3.9 s` to `~6.1 s` (`41.8 img/s`) with unchanged `11.7 GiB` peak memory.
+- **Persistent gated gradient clipping through update 2,000**: While MLP gradient clipping vanished by the end of training (`0.0–0.5%` in updates 1,801–2,000; median norm `0.59–0.71`), all four gated arms remained clipped on **`90.5–95.5%`** of the final 200 updates (median pre-clip norm `3.57–4.15`), extending the update-128 clipping observation in [PR #72](https://github.com/engichang1467/softwhere/pull/72#issuecomment-8092913667) across the full schedule.
+- **Seed-level CE divergence**: In seed 42, question-aware `C` (`1.1349`) and `D` (`1.0672`) finished slightly below `A` (`1.1383`) and `B` (`1.0716`). In seed 43, the ordering reversed on both connectors (`43-A 1.1445 < 43-X 1.1476 < 43-C 1.1752`; `43-B 1.0816 < 43-D 1.0838`).
+
+## Development evaluation at update 2,000
+
+All ten update-2,000 checkpoints (`checkpoint_64000.pt`) were scored on the identical `1,538`-image / `5,068`-pair development panel (`50,680` rows per checkpoint = `506,800` rows total) with greedy unpadded scalar decoding (`textaware.evaluate_refcoco`) and merged with `tools.merge_refcoco_eval` (`dev-report-u2000/report.json`, SHA-256 `103a84785e10beb84bdd008e8cf86bc3bbacc07da3e6dfec8f4b6819ff3d6687`). Decision: **`hold`**.
+
+### Per-arm paired development means at update 2,000 (`1,538` images)
+
+| Arm | Valid | Mean IoU | Matched Acc@0.5 | Swapped Acc@0.5 | Raster M / S | Text-only Acc@0.5 | Hit | Tgt / Don frac | Pad frac | Jaccard | Margin (nats) |
+| --- | ---: | ---: | ---: | ---: | --- | ---: | ---: | --- | ---: | ---: | ---: |
+| `42-A` | 99.5% | 0.326 | **27.12%** | 27.12% | 25.75% / 25.75% | 0.00% | 99.6% | 0.256 / 0.256 | 0.040 | 1.000 | +2.442 |
+| `42-C` | 99.2% | 0.327 | 26.98% | 27.04% | 25.15% / 24.72% | 0.00% | 99.6% | 0.257 / 0.257 | 0.040 | 0.779 | +2.359 |
+| `42-X` | 99.5% | 0.326 | **27.14%** | 26.84% | 25.71% / 25.57% | 0.00% | 99.7% | 0.257 / 0.257 | 0.042 | 0.787 | +2.450 |
+| `42-B` | 100.0% | 0.405 | 41.24% | 41.24% | 40.91% / 40.91% | 17.34% | 99.6% | 0.260 / 0.260 | 0.033 | 1.000 | +3.678 |
+| `42-D` | 99.9% | 0.414 | **42.84%** | 43.18% | 42.81% / 42.74% | 18.32% | 99.7% | 0.263 / 0.262 | 0.032 | 0.760 | +3.780 |
+| `43-A` | 99.7% | 0.343 | **29.99%** | 29.99% | 24.98% / 24.98% | 0.00% | 99.8% | 0.268 / 0.268 | 0.018 | 1.000 | +2.520 |
+| `43-C` | 99.3% | 0.311 | 24.41% | 24.26% | 21.23% / 21.68% | 0.00% | 99.8% | 0.270 / 0.270 | 0.013 | 0.797 | +2.072 |
+| `43-X` | 99.4% | 0.346 | 29.66% | 29.17% | 29.05% / 29.23% | 0.00% | 99.8% | 0.261 / 0.261 | 0.025 | 0.794 | +2.490 |
+| `43-B` | 100.0% | 0.408 | **42.10%** | 42.10% | 42.05% / 42.05% | 17.12% | 99.5% | 0.252 / 0.252 | 0.066 | 1.000 | +3.689 |
+| `43-D` | 100.0% | 0.402 | 41.02% | 41.33% | 41.24% / 40.88% | 15.88% | 99.6% | 0.258 / 0.258 | 0.055 | 0.771 | +3.652 |
+
+### Primary MLP contrasts and secondary gated contrasts at update 2,000
+
+| Family | Contrast | Delta (pp) | Nominal 95% CI (pp) | Adjusted 98.75% CI (pp) | Planned images (5 pp) |
+| --- | --- | ---: | --- | --- | ---: |
+| Primary (`contrasts`) | `42/C-A` | **−0.14** | `[−1.30, +1.02]` | `[−1.65, +1.33]` | 762 |
+| Primary (`contrasts`) | `42/C-swap` | **−0.05** | `[−0.81, +0.71]` | `[−1.04, +0.92]` | 461 |
+| Primary (`contrasts`) | `43/C-A` | **−5.58** | `[−6.79, −4.37]` | `[−7.08, −4.05]` | 828 |
+| Primary (`contrasts`) | `43/C-swap` | **+0.15** | `[−0.55, +0.86]` | `[−0.74, +1.06]` | 422 |
+| Secondary (`gated_contrasts`) | `42/D-B` | +1.59 | `[+0.47, +2.71]` | `[+0.19, +2.98]` | 729 |
+| Secondary (`gated_contrasts`) | `42/D-swap` | −0.34 | `[−1.01, +0.32]` | `[−1.21, +0.50]` | 383 |
+| Secondary (`gated_contrasts`) | `43/D-B` | −1.08 | `[−2.12, −0.04]` | `[−2.42, +0.24]` | 681 |
+| Secondary (`gated_contrasts`) | `43/D-swap` | −0.31 | `[−0.98, +0.36]` | `[−1.17, +0.54]` | 391 |
+
+### Donor (`X`) and raster-order controls at update 2,000
+
+| Seed | `X` swap (`donor_swap_pp`) | `C − X` swap (`C_minus_X_swap_pp`) | `C` raster swap (`C_raster_swap_pp`) |
+| --- | ---: | ---: | ---: |
+| `42` | `+0.30 pp` | `−0.35 pp` | `+0.43 pp` |
+| `43` | `+0.50 pp` | `−0.34 pp` | `−0.45 pp` |
+
 ## Mechanism findings and limitations
 
-1. **Flamingo `ff_gate` text-only shortcut explains the gated `D > B` gap.** In `textaware/flamingo.py` (`GatedCrossAttentionBlock.forward`, lines 273–276), `self.attn` zeroes its output when `media_valid=False`, but the subsequent feed-forward residual `x = x + self.ff(x) * self.ff_gate.tanh()` still executes on pure text hidden states. With ~266M trainable parameters across seven inserted blocks, `B` and `D` can optimize RefCOCO box priors from text alone (*left*, *right*, *front*, *woman in the middle*). At update 128, `text_only` accuracy beats visual `matched` accuracy on every gated checkpoint (`42-D`: `12.72%` vs `9.53%`; `43-D`: `7.74%` vs `6.23%`; `42-B`: `5.11%` vs `4.06%`; `43-B`: `4.65%` vs `2.53%`), while `D` matched minus swapped is `−0.18 pp` and `−0.20 pp`. By contrast, the MLP arms (`A`, `C`, `X`) leave all LLM layers frozen and score `0.00%` text-only valid boxes (100% hit the 24-token decode limit). Visual cross-attention in `B`/`D` at update 128 actually degrades localization relative to the blocks' own text-only predictions.
-2. **No spatial coverage bottleneck on RefCOCO at K72.** All `10,136` recipient expressions in the paired development split have COCO `large` targets (`area ≥ 96²` px). Even without reading the expression, image-only `A` places at least one of its 72 selected patches inside the target box on `99.2%` of expressions, with `30.2%` of all selected patch centers landing inside the target box. Question-aware `C` shifts 28–40% of the patch set (`Jaccard 0.716 / 0.602`), yet `target_fraction` (`0.302 / 0.301`) and `donor_fraction` (`0.300 / 0.300`) remain virtually identical. At 128 updates, the randomly initialized `question_projection` adds selection noise without steering patches toward the referred object.
-3. **Early output-format instability and seed variance.** On seed 43, `43-C` produced only `64.0%` valid boxes (`32.6%` `nonpositive_extent`, rising to `47.7%` under raster reordering), compared to `85.7%` valid for `43-A`. Meanwhile `43-D` drifted toward letterbox padding (`padding_fraction = 0.125`, `Jaccard = 0.287`, `hit = 96.2%`, `KL = 0.1922`). Update 128 covers only 68 steps after the 60-step warmup (`32,768` exposures) and cannot rule out routing emerging later in the 2,000-update schedule.
-
-## Continuation to 2,000 updates with FP32 master weights (in progress)
-
-To test whether expression-conditioned routing emerges over the full schedule—and to verify [PR #67](https://github.com/engichang1467/softwhere/pull/67) live on RefCOCO—all ten checkpoints were resumed from update 128 to update 2,000 (`max_steps=2000`, preserving `--check-answer-every 32` and the exact data order) with FP32 master weights enabled.
-
-Snapshot as of `2026-12-24 09:08 EST` (`6/10` arms completed at `2,000`, `43-B` at `1,807/2,000`, `43-{X,C,A}` queued next, followed automatically by full paired `eval@2000`):
-
-| Arm | Current step | Last-50 CE | Last-50 KL | Max `\|tanh(attn_gate)\|` (`u128 → current`) |
-| --- | ---: | ---: | ---: | --- |
-| `42-A` | 2,000 / 2,000 | 1.1383 | 0.0670 | — |
-| `42-C` | 2,000 / 2,000 | **1.1349** | 0.0683 | — |
-| `42-X` | 2,000 / 2,000 | 1.1431 | 0.0678 | — |
-| `42-B` | 2,000 / 2,000 | 1.0716 | 0.0714 | `0.0063 → 0.0829` (L24) |
-| `42-D` | 2,000 / 2,000 | **1.0672** | 0.0738 | `0.0098 → 0.0781` (L24) |
-| `43-D` | 2,000 / 2,000 | 1.0838 | 0.0773 | `0.0061 → 0.0620` (L20) |
-| `43-B` | 1,807 / 2,000 | 1.0891 | 0.0746 | `0.0060 → 0.0597` (L20) |
-| `43-X` | 128 / 2,000 | — | — | queued |
-| `43-C` | 128 / 2,000 | — | — | queued |
-| `43-A` | 128 / 2,000 | — | — | queued |
-
-Two descriptive observations from the completed seed-42 trajectories:
-
-- **PR #67 unblocked gated training**: Both `42-B` (`L24 = 0.0829`) and `42-D` (`L24 = 0.0781`) moved cleanly past the `0.0625` BF16 ULP freeze barrier that stalled earlier caption runs.
-- **Seed-42 training CE reversed in favor of `C` and `D`**: Across the last 50 updates of seed 42, `C` (`1.1349`) finished below both `A` (`1.1383`) and donor-expression `X` (`1.1431`), and `D` (`1.0672`) finished below `B` (`1.0716`). These training losses do not establish downstream localization gains; the held-out `eval@2000` paired `development` report (including swapped, raster, and text-only controls) will be added once the active run completes.
+1. **Gated accuracy rose during the longer run. The matched-versus-swapped control did not establish useful routing.** At update 128, `GatedCrossAttentionBlock.forward` (`textaware/flamingo.py`, lines 273–276) still executes `x = x + self.ff(x) * self.ff_gate.tanh()` when `media_valid=False`, letting the ~266M gated FFN parameters fit RefCOCO text priors (*left*, *right*, *front*), and the separate `text_only` control scored above `matched` on all four checkpoints. Note that the `text_only` prompt removes the visual marker and shifts token positions (so it does not by itself isolate visual-attention reliance without a fixed-marker wrong-image intervention, as analyzed in [PR #70](https://github.com/engichang1467/softwhere/pull/70) and [PR #72](https://github.com/engichang1467/softwhere/pull/72)). By update 2,000, gated `matched` accuracy climbed to **`41.02–42.84%`** (mean IoU `0.402–0.414`, `99.9–100.0%` valid boxes) versus `15.88–18.32%` `text_only`. Training duration and parameter precision changed together. These comparisons cannot isolate a precision effect or attribute a gain to the selected pixels. Even so, `D − B` flipped sign across seeds (`+1.59 pp` vs `−1.08 pp`, tracking the `text_only` ordering) and `D − swap` was negative in both seeds (`−0.34 / −0.31 pp`).
+2. **No spatial coverage bottleneck or target steering on RefCOCO at K72, even after 2,000 updates.** All `10,136` recipient expressions in the paired development split meet the COCO `large` area threshold (`area ≥ 9,216 px²`; `9,196` also have both sides `≥ 96 px`, and `95` move into the medium bin after letterboxing). Without reading the expression, image-only `A` already hits the target box on `99.2%` of expressions at update 128 and `99.6–99.8%` at update 2,000. Across all 2,000 updates (`512,000` exposures), question-aware `C` and `D` change `20–24%` of sites (`Jaccard 0.760–0.797`), yet `target_fraction` and `donor_fraction` are nearly equal (`42-C`: `0.257 / 0.257`; `43-C`: `0.270 / 0.270`; `42-D`: `0.263 / 0.262`; `43-D`: `0.258 / 0.258`), and donor-trained `X` matches `A` (`27.14% / 29.66%`) while outperforming `C` on swap (`C − X swap = −0.35 / −0.34 pp`).
+3. **Seed variance and output stability.** Early output-format instability at update 128 (`43-C`: `64.0%` valid boxes; `43-D`: `12.5%` padding) fully resolved by update 2,000 (`99.2–100.0%` valid across all ten arms; padding `1.3–6.6%`). However, `43-C` still trailed `43-A` by `−5.58 pp` (`24.41%` vs `29.99%`) with lower log-prob margin (`+2.072` vs `+2.520` nats) and higher training CE (`1.1752` vs `1.1445`), a seed-specific deficit that warrants checking optimization stability.
+4. **Decoder note.** All CUDA evaluations here use `textaware.evaluate_refcoco`'s greedy unpadded scalar decoding (no batched KV cache), matching the scalar reference standardized in [PR #72](https://github.com/engichang1467/softwhere/pull/72).
 
 ## Next steps
 
-1. **Complete `eval@2000` on `development`** (already queued on the running host) and check whether the seed-42 CE reversal translates into positive `C − A` and `C − swap` accuracy and whether `target_fraction` rises above `donor_fraction`.
-2. **Isolate the Flamingo `ff_gate` text-only confound** before drawing any conclusion from gated `D − B`: either gate `self.ff(x)` by `media_valid` (or `text_time > 0`) when evaluating/training visual-only blocks, or compare against a matched text-only adapter control.
-3. **Test a coverage-limited regime** if `eval@2000` still shows `hit ≈ 99%` for image-only `A`: lower patch budget (`K=16` or `K=32`) or evaluate on smaller-target grounding/VQA tasks where image-only selection misses the referred object.
-4. **Targeted selector stabilization** (per [the RefCOCO plan §4.5](textaware-refcoco-plan.md#4-decide-whether-the-selected-patches-help)): zero-initialize `question_projection` so `C` starts identically to `A` rather than injecting step-0 selection noise, and optionally ablate an auxiliary box–patch overlap loss on pre-NMS scores (`textaware/vision.py`, training only, never passed at inference).
+1. **Keep defaults and pause further unconstrained K72 RefCOCO training.** Both update 128 and update 2,000 yield `hold` (zero positive adjusted lower bounds in the four primary MLP and four matched-versus-swapped comparisons), aligning with the gated study plan in [Issue #73](https://github.com/engichang1467/softwhere/issues/73).
+2. **Test a genuinely coverage-limited / hidden-detail regime with a frozen reader** (as structured in [Issue #73](https://github.com/engichang1467/softwhere/issues/73)–[#80](https://github.com/engichang1467/softwhere/issues/80)): isolate whether request-specific patches improve actual box accuracy when image-only selection cannot already cover `>99%` of targets, before launching new selector training.
+3. **Targeted selector stabilization if training resumes later** (per [the RefCOCO plan §4.5](textaware-refcoco-plan.md#4-decide-whether-the-selected-patches-help)): zero-initialize `question_projection` so `C`/`D` start identically to `A`/`B` without injecting step-0 selection noise, address persistent gated gradient clipping (`>90%` clip rate at `max_grad_norm=1.0`), and evaluate explicit selector supervision or smaller-target benchmarks. Official RefCOCO `val`, `testA`, and `testB` remain sealed.
 
 ## Reproduction
 
@@ -144,6 +197,7 @@ make prepare-refcoco REFCOCO_FLAGS="--download --quarantine-cross-split"
 uv run --no-sync python -m tools.verify_refcoco_tokens --data-dir "$REFCOCO_DIR"
 
 # 2. Train both seeds (5 arms, effective batch 256 on 2 GPUs) to update 128, then continue to 2,000
+#    (Update 128 -> 2,000 continuation uses PR #67 FP32 master weights on main >= 418a181.)
 common=(--data-dir "$REFCOCO_DIR" --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt
         --cache-dir personal/hf --output-dir personal/textaware/refcoco
         --batch-size 8 --grad-acc-steps 32 --max-seq-len 128 --fixed-padding
@@ -155,18 +209,26 @@ for seed in 42 43; do
     uv run --no-sync torchrun --nproc_per_node=2 -m textaware.train \
         "${common[@]}" --seed "$seed" --arms "${arms[@]}" --stop-after-updates 128
 done
-
-# 3. Shard per-arm development evaluation across GPUs and merge into the official report.json
 for seed in 42 43; do
-    for arm in A B C D X; do
-        uv run --no-sync python -m textaware.evaluate_refcoco \
-            --data-dir "$REFCOCO_DIR" --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt \
-            --cache-dir personal/hf --pilot personal/textaware/refcoco \
-            --output "personal/textaware/dev-eval-u128/${seed}-${arm}" \
-            --seeds "$seed" --arms "$arm" --update 128
-    done
+    arms=(A C X B D)
+    if [ "$seed" = 43 ]; then arms=(D B X C A); fi
+    uv run --no-sync torchrun --nproc_per_node=2 -m textaware.train \
+        "${common[@]}" --seed "$seed" --arms "${arms[@]}" --save-steps 256
 done
-uv run --no-sync python -m tools.merge_refcoco_eval \
-    --input-dir personal/textaware/dev-eval-u128 --update 128 \
-    --output personal/textaware/dev-report-u128/report.json
+
+# 3. Shard per-arm development evaluation across GPUs and merge into official report.json (u128 or u2000)
+for update in 128 2000; do
+    for seed in 42 43; do
+        for arm in A B C D X; do
+            uv run --no-sync python -m textaware.evaluate_refcoco \
+                --data-dir "$REFCOCO_DIR" --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt \
+                --cache-dir personal/hf --pilot personal/textaware/refcoco \
+                --output "personal/textaware/dev-eval-u${update}/${seed}-${arm}" \
+                --seeds "$seed" --arms "$arm" --update "$update"
+        done
+    done
+    uv run --no-sync python -m tools.merge_refcoco_eval \
+        --input-dir "personal/textaware/dev-eval-u${update}" --update "$update" \
+        --output "personal/textaware/dev-report-u${update}/report.json"
+done
 ```

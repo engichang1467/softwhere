@@ -96,7 +96,6 @@ def parse(argv=None):
         if any(v is None for v in inputs):
             parser.error("Evaluation requires a reader, images, pilot, teacher, cache and output")
         args.interpolation = args.interpolation or "bilinear"
-        args.device = args.device or "cpu"
     if (not SHA.fullmatch(args.manifest_sha256) or not SHA.fullmatch(args.eligibility_sha256)
             or not 1 <= args.expected_count <= 256 or not 0 <= args.menu_seed < 2**63):
         parser.error("Expected both SHA-256 pins, a registered photo count and a nonnegative menu seed")

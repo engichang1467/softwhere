@@ -11,7 +11,9 @@ from PIL import Image
 
 from textaware.refcoco import digest
 from tools import run_refcoco_menu as run
-from test_refcoco_menu import synthetic  # noqa: F401
+import test_refcoco_menu as menu_tests
+
+synthetic = menu_tests.synthetic  # Expose the shared pytest fixture in this module.
 
 
 @pytest.fixture
@@ -483,3 +485,27 @@ def test_tpu_version_pins_and_resume(tmp_path, monkeypatch):
             with run._workspace(args, ctx, {"runtime": run._versions("tpu")}, driver):
                 pytest.fail("Resumed on a changed TPU stack")
         pins[name] = previous
+
+
+@pytest.mark.parametrize("explicit", [None, "cpu", "tpu", "cuda:1"])
+def test_device_selection_reaches_shared_resolver(tmp_path, monkeypatch, explicit):
+    import device_utils
+
+    argv = fixture_args(tmp_path)
+    assert argv[-2:] == ["--device", "cpu"]
+    argv = argv[:-2] + (["--device", explicit] if explicit else [])
+    monkeypatch.setenv("SOFTWHERE_BACKEND", "tpu")
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    monkeypatch.setenv("TRANSFORMERS_OFFLINE", "1")
+    monkeypatch.setenv("WANDB_MODE", "disabled")
+    calls = []
+
+    def init(device):
+        calls.append(device)
+        return SimpleNamespace(is_main=False)
+
+    monkeypatch.setattr(device_utils, "init_distributed", init)
+    monkeypatch.setattr(device_utils, "cleanup_distributed", lambda: calls.append("cleanup"))
+    monkeypatch.setattr(run, "run", lambda args, ctx: calls.append(args.device))
+    run.main(argv)
+    assert calls == [explicit, explicit, "cleanup"]

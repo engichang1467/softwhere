@@ -1,0 +1,9 @@
+fit,path,anchor_tests,disagreement_directions,earliest,errors,identity_checks,live_records,logical,mask_changes,max_delta,near,pairs,positions,post_eligible,post_ties,pre_eligible,pre_winners,protected_copies,raw,record_anchors,record_boxes,record_decisions,record_identity,record_invalid_changed,record_iou_changed,record_records,record_scores,record_sham,record_stops,record_tokens,scalar_failure,score_changes_from_natural,stops,ties,tokens
+B42,one,0,3,81,0,192,416,416,356,0.75,2777,32,5816,36,1725,36,0,0,36,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1775,0
+B42,six,0,3,81,0,192,416,416,356,0.75,2777,32,5816,36,1725,36,0,0,36,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1775,0
+B43,one,0,3,81,0,192,416,416,356,1.5625,2323,32,5816,36,1320,36,0,0,36,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1363,0
+B43,six,0,3,81,0,192,416,416,356,1.5625,2323,32,5816,36,1320,36,0,0,36,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1363,0
+D42,one,24,3,81,0,0,496,520,426,0.8125,2829,40,6656,36,1661,36,0,24,36,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1694,0
+D42,six,24,3,81,0,0,496,520,426,0.8125,2829,40,6656,36,1661,36,0,24,36,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1694,0
+D43,one,24,3,81,0,0,496,520,432,0.5625,2914,40,6656,34,1570,34,0,24,34,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1614,0
+D43,six,24,3,81,0,0,496,520,432,0.5625,2914,40,6656,34,1570,34,0,24,34,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1614,0

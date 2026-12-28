@@ -1,0 +1,10 @@
+policy,max_delta,positions,post_eligible,pre_winners,raw,record_changes,sequences,stop_error,token_changes
+compare_w2,0.0,768,0,0,0,0,32,0,0
+compare_w4,0.0,768,0,0,0,0,32,0,0
+compare_w8_again,0.0,768,0,0,0,0,32,0,0
+compare_w8_each,0.0,768,0,0,0,0,32,0,0
+w2,0.625,768,56,0,56,0,32,0,0
+w4,0.625,768,56,0,56,0,32,0,0
+w8,0.625,768,56,0,56,0,32,0,0
+w8_again,0.625,768,56,0,56,0,32,0,0
+w8_each,0.625,768,56,0,56,0,32,0,0

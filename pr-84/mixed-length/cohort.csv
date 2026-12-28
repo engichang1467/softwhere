@@ -1,0 +1,11 @@
+schedule,path,anchor_tests,disagreement_directions,earliest,errors,identity_checks,live_records,logical,mask_changes,max_delta,near,pairs,positions,post_eligible,post_ties,pre_eligible,pre_winners,protected_copies,raw,record_anchors,record_boxes,record_decisions,record_identity,record_invalid_changed,record_iou_changed,record_records,record_scores,record_sham,record_stops,record_tokens,scalar_failure,score_changes_from_natural,stops,ties,tokens
+early,one,0,0,0,0,96,416,416,416,0.0,732,32,1952,0,374,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,424,0
+early,six,0,0,0,0,96,416,416,416,0.0,732,32,1952,0,374,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,424,0
+late,one,0,12,81,0,96,416,416,577,1.5625,3428,32,8544,142,2037,142,0,0,142,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2031,0
+late,six,0,12,81,0,96,416,416,577,1.5625,3428,32,8544,142,2037,142,0,0,142,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2031,0
+middle,one,0,0,0,0,96,416,416,416,0.0,2607,32,5280,0,1454,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1574,0
+middle,six,0,0,0,0,96,416,416,416,0.0,2607,32,5280,0,1454,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1574,0
+natural,one,48,0,0,0,96,416,416,0,0.0,3374,32,7488,0,2016,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2016,0
+natural,six,48,0,0,0,96,416,416,0,0.0,3374,32,7488,0,2016,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2016,0
+reuse,one,0,0,0,0,0,160,208,161,0.0,702,16,1680,0,395,0,0,48,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,401,0
+reuse,six,0,0,0,0,0,160,208,161,0.0,702,16,1680,0,395,0,0,48,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,401,0

@@ -1,0 +1,9 @@
+stratum,schedule,anchors,anchors_tested,bin_moderate,bin_small,bin_tie,bin_wide,both_paths_exact,boxes,category_available,changed_positions,checks,comparisons,copies,decisions,delta_moderate,delta_small,delta_tie,delta_wide,failed_directions,foil_changes,fresh,fresh_drift,identity,invalid_changed,iou_changed,likelihood_calls,packed_post,packed_through,positions,raw_positions,records,same_foil_changes,same_pairs,scalar_anchors_changed,scalar_length,scalar_post,scalar_through,schedule_changes,scores,sham,shams,stops,tied_changed,tied_positions,tokens,true_changes,unresolved
+hard,fresh,0,144,1244,4508,5804,10908,96,0,1248,0,1248,96,0,0,0,0,0,0,0,0,1248,0,0,0,0,2496,0,22464,22464,0,0,0,288,0,22464,0,22464,0,0,0,96,0,0,5804,0,0,0
+hard,reuse,0,0,512,1732,2100,4296,48,0,624,0,624,48,144,0,0,0,0,0,0,0,480,0,0,0,0,1248,0,8640,8640,0,0,0,0,0,8640,0,8640,0,0,0,48,0,0,2100,0,0,0
+long,fresh,0,192,1740,5461,7434,15317,128,0,1664,0,1664,128,0,0,0,0,0,0,0,0,1664,0,0,0,0,3432,0,29952,29952,0,0,0,384,0,29952,0,29952,0,0,0,128,0,0,7434,0,0,0
+long,reuse,0,0,673,2167,2657,6023,64,0,832,0,832,64,192,0,0,0,0,0,0,0,640,0,0,0,0,1716,0,11520,11520,0,0,0,0,0,11520,0,11520,0,0,0,64,0,0,2657,0,0,0
+random,fresh,0,1536,13023,44565,62684,119344,1024,0,13208,0,13312,1024,0,0,0,0,0,0,0,0,13312,0,0,0,0,26832,0,239616,239616,0,0,0,3072,0,239616,0,239616,0,0,0,1024,0,0,62684,0,0,0
+random,reuse,0,0,5175,17480,22951,46554,512,0,6604,0,6656,512,1536,0,0,0,0,0,0,0,5120,0,0,0,0,13416,0,92160,92160,0,0,0,0,0,92160,0,92160,0,0,0,512,0,0,22951,0,0,0
+short,fresh,0,48,424,1480,2036,3548,32,0,416,0,416,32,0,0,0,0,0,0,0,0,416,0,0,0,0,832,0,7488,7488,0,0,0,96,0,7488,0,7488,0,0,0,32,0,0,2036,0,0,0
+short,reuse,0,0,166,572,761,1381,16,0,208,0,208,16,48,0,0,0,0,0,0,0,160,0,0,0,0,416,0,2880,2880,0,0,0,0,0,2880,0,2880,0,0,0,16,0,0,761,0,0,0

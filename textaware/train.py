@@ -21,6 +21,7 @@ from torch.utils.data import DataLoader
 from torch.utils.data.distributed import DistributedSampler
 
 import textaware  # noqa: F401  (puts lookwhere/ on sys.path)
+from textaware.precision import checkpoint_metadata, prepare_stack
 from device_utils import (
     all_reduce_sum,
     amp_autocast,
@@ -44,6 +45,8 @@ def parse_args(argv=None):
     p.add_argument("--engineering", action="store_true", help="Fit only the RefCOCO smoke partition")
     p.add_argument("--output-dir", default="personal/textaware")
     p.add_argument("--resume", default=None, help="run id under --output-dir to resume")
+    p.add_argument("--trainable-precision", choices=("fp32",), default=argparse.SUPPRESS,
+                   help="Initialize the alignment stack directly in FP32 and version its master checkpoints")
     p.add_argument("--device", default=None, help="tpu | cuda | cpu (default: softwhere_config)")
     p.add_argument("--llm", choices=tuple(LLM_NAMES), default=DEFAULT_LLM)
     p.add_argument("--cache-dir", help="Hugging Face cache for pretrained models and tokenizers")
@@ -149,6 +152,7 @@ def build_model_config(args):
 
     return TextAwareConfig(
         llm_model_name=LLM_NAMES[args.llm],
+        **({"trainable_precision": args.trainable_precision} if hasattr(args, "trainable_precision") else {}),
         cache_dir=args.cache_dir,
         lookwhere_checkpoint=args.lookwhere_checkpoint,
         selector_head=args.selector_head,
@@ -307,6 +311,7 @@ def save_trainable(path, model, optimizer, lr_scheduler, step: int, *,
         {
             "step": step,
             "grad_acc_steps": grad_acc_steps,
+            **checkpoint_metadata(raw, optimizer),
             **({"schedule": schedule} if schedule is not None else {}),
             "scaler": scaler.state_dict() if scaler is not None else None,
             "pilot": getattr(raw, "pilot", None),
@@ -323,11 +328,11 @@ def save_trainable(path, model, optimizer, lr_scheduler, step: int, *,
     temp.replace(path)
 
 
-def load_trainable(model, ckpt: dict) -> None:
-    """Restore the trainable stack in place.
+def load_trainable(model, ckpt: dict, *, precision="auto", optimizer=None) -> None:
+    """Restore the trainable stack, retaining the wrapped decoder references.
 
-    In-place loads stay visible through the decoder wrappers, which hold
-    unregistered references to the xattn blocks.
+    Cold loads may change parameter storage before wrapping or constructing
+    an optimizer. Pass the optimizer and precision="fp32" for a restart.
     """
     raw = _unwrap(model)
     if getattr(raw, "pilot", None) is not None and ckpt.get("pilot") != raw.pilot:
@@ -338,6 +343,9 @@ def load_trainable(model, ckpt: dict) -> None:
         raw.config.llm_model_name, raw.config.llm_revision
     ):
         raise ValueError("Checkpoint language model or revision differs from the requested backbone")
+    raw.restored_precision = prepare_stack(
+        raw, ckpt, precision, optimizer=optimizer, wrapped=isinstance(model, DDP),
+    )
     raw.resampler.load_state_dict(ckpt["resampler"])
     raw.xattn_blocks.load_state_dict(ckpt["xattn_blocks"])
     delta = ckpt.get("media_marker_delta")
@@ -514,15 +522,21 @@ def run_alignment(args, dist_ctx, *, regions=None):
             if ckpt_path.name != f"checkpoint_{step}.pt":
                 raise ValueError("Pilot checkpoint filename and microbatch count disagree")
             check_pilot_update(ckpt["optimizer"], ckpt["lr_scheduler"], step // args.grad_acc_steps)
-        load_trainable(model, ckpt)
+        load_trainable(model, ckpt, precision="fp32", optimizer=optimizer)
+        # AdamW promotes each previously validated moment to its FP32
+        # parameter, without resetting the step or changing parameter order.
         optimizer.load_state_dict(ckpt["optimizer"])
+        for p, state in optimizer.state.items():
+            if any(state[k].dtype != p.dtype for k in ("exp_avg", "exp_avg_sq")):
+                raise ValueError("AdamW failed to restore FP32 moments")
         lr_scheduler.load_state_dict(ckpt["lr_scheduler"])
         if pinned_schedule and lr_scheduler.last_epoch != step // args.grad_acc_steps:
             raise ValueError("Checkpoint scheduler and optimizer boundary disagree")
         if scaler.is_enabled() and ckpt.get("scaler"):
             scaler.load_state_dict(ckpt["scaler"])
+        del ckpt
         if dist_ctx.is_main:
-            print(f"resumed {ckpt_path} at micro-step {step}")
+            print(f"resumed {ckpt_path} at micro-step {step}, master origin {raw._master_origin}")
 
     metrics_path = run_dir / "metrics.jsonl"
     if args.arm and dist_ctx.is_main:

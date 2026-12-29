@@ -45,7 +45,10 @@ def test_restore_localized_uses_verified_steps_and_real_protocol(verified_inputs
     monkeypatch.setattr(evaluate, "TextAwareForConditionalGeneration", lambda cfg: model)
     monkeypatch.setattr(evaluate, "FlamingoProcessor", lambda cfg: SimpleNamespace(tokenizer=None))
     monkeypatch.setattr(evaluate, "load_state_dict_cpu", lambda ckpt: {"step": 8192})
-    monkeypatch.setattr(evaluate, "load_trainable", lambda model, state: None)
+    def check_precision(model, state, *, precision):
+        assert precision == "auto" and state["step"] == 8192
+
+    monkeypatch.setattr(evaluate, "load_trainable", check_precision)
     device = torch.device("cpu")
     restored, _ = replay.restore_localized(settings, path, report, device)
     assert restored.pilot == report["pilot"] and not restored.training

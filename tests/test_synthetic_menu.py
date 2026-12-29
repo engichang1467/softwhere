@@ -315,3 +315,34 @@ def test_resealed_saturated_collision_rejects_internally_consistent_changes(chan
     row.update(change)
     with pytest.raises(ValueError, match="identical inputs"):
         sm.validate_photo(photo, menu.fingerprint(photo))
+
+
+@pytest.mark.parametrize("change", ["row", "photo", "relabeled", "control", "seed"])
+def test_do_not_pool_outcomes_across_fixture_sessions(change):
+    expected = "one_reader_failure"
+    photo = sm.synthetic_photo("B43", 20, fixture=expected)
+    other = sm.synthetic_photo("B43", 20, fixture="positive")
+    if change == "photo":
+        photo = other
+    elif change == "relabeled":
+        photo = dict(other, fixture=expected)
+    elif change == "control":
+        photo["controls"]["random"][0] = other["controls"]["random"][0]
+    else:
+        if change == "seed":
+            other = sm.synthetic_photo("B43", 20, fixture=expected, seed=43)
+        photo["payloads"]["H"][0]["recipients"][0] = other["payloads"]["H"][0]["recipients"][0]
+    with pytest.raises(ValueError, match="fixture|identity"):
+        sm.validate_photo(photo, menu.fingerprint(photo), reader="B43", index=20, fixture=expected)
+
+
+def test_evaluator_checks_expected_fixture_instead_of_trusting_photo(monkeypatch):
+    original = sm.synthetic_photo
+
+    def swapped(reader, index, *, fixture, seed):
+        injected = "positive" if index < 8 else fixture
+        return original(reader, index, fixture=injected, seed=seed)
+
+    monkeypatch.setattr(sm, "synthetic_photo", swapped)
+    with pytest.raises(ValueError, match="fixture"):
+        sm._reader("B43", "one_reader_failure", 42, 32)

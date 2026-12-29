@@ -57,6 +57,7 @@ class Coverage(TypedDict):
 
 
 class Photo(TypedDict):
+    fixture: Fixture
     reader: Reader
     index: int
     seed: int
@@ -67,11 +68,12 @@ class Photo(TypedDict):
     coverage: list[Coverage]
 
 
-def _input_keys(reader: Reader, index: int, layout: dict, coverage: list[Coverage]) -> dict[str, list[str]]:
+def _input_keys(reader: Reader, index: int, layout: dict, coverage: list[Coverage], *,
+                fixture: Fixture, seed: int) -> dict[str, list[str]]:
     """Bind each scripted request to its visual inputs. Slot names never enter the key."""
     def key(side: int, image: int, sites: list[int], preview: tuple[int, ...] | list[int] = ()) -> str:
         # The source supplies both the prefix and the pixels. The receiving request stays fixed.
-        return menu.fingerprint([reader, index, side, image, sites, preview])
+        return menu.fingerprint([fixture, seed, reader, index, side, image, sites, preview])
 
     keys = {}
     for j, sites in enumerate(layout["layouts"]):
@@ -108,11 +110,12 @@ def _check_identity(reader: Reader, index: int, seed: int) -> None:
 
 
 def validate_photo(photo: Photo, digest: str | None = None, *, reader: Reader | None = None,
-                   index: int | None = None, seed: int = 42) -> None:
+                   index: int | None = None, seed: int = 42, fixture: Fixture = "positive") -> None:
     """Check the expected panel slot and recompute geometry even for resealed observations."""
     if digest is not None:
         menu.require(menu.fingerprint(photo) == digest, "Changed synthetic photo")
     menu.require(set(photo) == Photo.__required_keys__, "Incomplete synthetic photo")
+    menu.require(fixture in FIXTURES and photo["fixture"] == fixture, "Changed fixture")
     _check_identity(photo["reader"], photo["index"], photo["seed"])
     reader = photo["reader"] if reader is None else reader
     index = photo["index"] if index is None else index
@@ -130,7 +133,7 @@ def validate_photo(photo: Photo, digest: str | None = None, *, reader: Reader | 
                  and set(photo["controls"]) == {"mismatched", "targeted", "random"},
                  "Incomplete payloads or controls")
 
-    keys = _input_keys(reader, index, layout, coverage)
+    keys = _input_keys(reader, index, layout, coverage, fixture=fixture, seed=seed)
     observed: dict[str, Outcome] = {}
 
     def check_rows(rows: list[Outcome], source: str) -> None:
@@ -189,7 +192,7 @@ def synthetic_photo(reader: Reader, index: int, *, fixture: Fixture = "positive"
         masks = (2 if masks[0] else 0, 6 if masks[1] else 0)
 
     layout, coverage = deepcopy(_geometry(index, seed))
-    keys = _input_keys(reader, index, layout, coverage)
+    keys = _input_keys(reader, index, layout, coverage, fixture=fixture, seed=seed)
     observed: dict[str, Outcome] = {}
 
     def record(slot: str, side: int, hit: bool, invalid: bool, margin: float) -> Outcome:
@@ -221,7 +224,8 @@ def synthetic_photo(reader: Reader, index: int, *, fixture: Fixture = "positive"
     for name in ("targeted", "random"):
         controls[name] = [record(name, side, c["core"] + c[name] > 0, index % 7 == 0, float(c[name]))
                           for side, c in enumerate(coverage)]
-    return Photo(reader=reader, index=index, seed=seed, menu=layout, answer_lengths=[9, 9 + index % 2],
+    return Photo(fixture=fixture, reader=reader, index=index, seed=seed, menu=layout,
+                 answer_lengths=[9, 9 + index % 2],
                  payloads=payloads, controls=controls, coverage=coverage)
 
 
@@ -315,7 +319,7 @@ def _aggregate(photos: list[Photo]) -> dict:
 def _reader(reader: Reader, fixture: Fixture, seed: int, draws: int) -> dict:
     photos = [synthetic_photo(reader, i, fixture=fixture, seed=seed) for i in range(PHOTOS)]
     for i, photo in enumerate(photos):
-        validate_photo(photo, reader=reader, index=i, seed=seed)
+        validate_photo(photo, reader=reader, index=i, seed=seed, fixture=fixture)
     summary = _aggregate(photos)
     summary["diagnostics"] = _diagnostics(photos)
     summary["option_contrasts"] = {f"{a}-{b}": _contrast(photos, a, b) for a, b in PAIRS}

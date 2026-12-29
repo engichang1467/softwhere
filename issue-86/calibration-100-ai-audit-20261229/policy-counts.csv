@@ -1,0 +1,7 @@
+workflow,total,accepted,withheld,valid_retained_of_140,valid_rejected_of_140,swapped_accepted_of_20,ambiguous_accepted_of_20,absent_accepted_of_20,invalid_accepted_of_60,errors_of_200,distinct_error_photos_of_100,accepted_assigned_without_unique_primary_point,accepted_assigned_off_box_primary_point
+luna_verify,200,161,39,135,5,5,19,2,26,31,30,0,1
+targeted_verify,200,143,57,136,4,2,4,1,7,11,11,0,1
+luna_unique,200,144,56,135,5,5,3,1,9,14,14,0,1
+targeted_unique,200,142,58,136,4,2,3,1,6,10,10,0,1
+three_way_unique,200,136,64,136,4,0,0,0,0,4,4,0,1
+three_way_unique_describe,200,119,81,119,21,0,0,0,0,21,19,0,1

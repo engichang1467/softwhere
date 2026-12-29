@@ -1,0 +1,2118 @@
+{
+  "agent_effort_priced": false,
+  "analysis_sha256": {
+    "concordance.py": "d578094d1d9b423885702c90f9379dbaa806c78ba75e237124473c13cf734831",
+    "ensemble.py": "f8e92966eac7f8d708204b8b19107d614df7bae2036023d66535af1b547ada53",
+    "frozen.py": "f2972d7c2e3724ac6160abf5ea5749b678172872f544283bccae02bec5dd2095",
+    "integrate.py": "92921fbd25f347c5c6a835ee429ab89bf941f6d5be3d2763781d0bc9226b20e1",
+    "supplementary.py": "7757d389b00829524fc8faeae9385d5dc455ea2d83de814622a9fe2d1025fc87",
+    "test_concordance.py": "081d7467d8b2bddbbe05d6e1f9469fc0c1d4a5d744d7ee105c3948b20435aff0",
+    "test_ensemble.py": "3a2e12c02b811d1f5ec1c18ad965f61ca867446d71c740b47aa11114a5f935c1",
+    "test_supplementary.py": "d56c7c0f22de74e630c5e374c6972b0840904a5df07e3109e3058d3f987d6caa",
+    "test_transition.py": "01d725a56e16318bb7b088830be0fc451feea90de5976530d763bdeeb02e73f2",
+    "transition.py": "cf07ea1cfb7695d68e4bf1135eb4512d2a33a817a0cccb8cd52c94f5cef75dcb"
+  },
+  "conflicts_digest": "f39314311e0058aab15450479d99a170996276f77334314abf3b53783d030b92",
+  "ensemble": {
+    "agent_agreement": {
+      "agree": {
+        "describe": 192,
+        "locate": 200,
+        "verify": 186
+      },
+      "both_unique_diagonal_distance": {
+        "identical": 2,
+        "mean": 0.01195583148202446,
+        "median": 0.006338522031906388,
+        "n": 158,
+        "p95": 0.03644254325375611
+      },
+      "n": 200
+    },
+    "agent_photo_counts": [
+      66,
+      67,
+      67
+    ],
+    "bootstrap": {
+      "draws": 20000,
+      "intervals": "shared rates and agents minus model",
+      "method": "paired percentile 95%",
+      "seed": 42,
+      "strata": [
+        "ordinary",
+        "challenge"
+      ],
+      "unit": "photo"
+    },
+    "comparisons": {
+      "astra_routed": {
+        "agreement_rate": {
+          "describe": 0.9329896907216495,
+          "locate": 0.9896907216494846,
+          "verify": 0.865979381443299
+        },
+        "photos": 75,
+        "prompts": 97,
+        "rates": {
+          "absent_false_unique": {
+            "agents": 0.0,
+            "agents_minus_model": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "model": 0.0,
+            "photos": 16,
+            "prompts": 16,
+            "valid_draws": 20000
+          },
+          "ambiguous_false_unique": {
+            "agents": 0.0,
+            "agents_minus_model": -0.05555555555555555,
+            "ci95": [
+              -0.1875,
+              0.0
+            ],
+            "model": 0.05555555555555555,
+            "photos": 18,
+            "prompts": 18,
+            "valid_draws": 20000
+          },
+          "assigned_reject": {
+            "agents": 0.01818181818181818,
+            "agents_minus_model": -0.01818181818181818,
+            "ci95": [
+              -0.061224489795918366,
+              0.0
+            ],
+            "model": 0.03636363636363636,
+            "photos": 51,
+            "prompts": 55,
+            "valid_draws": 20000
+          },
+          "false_unique": {
+            "agents": 0.0,
+            "agents_minus_model": -0.029411764705882353,
+            "ci95": [
+              -0.0967741935483871,
+              0.0
+            ],
+            "model": 0.029411764705882353,
+            "photos": 34,
+            "prompts": 34,
+            "valid_draws": 20000
+          },
+          "positive_hit": {
+            "agents": 0.9841269841269841,
+            "agents_minus_model": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "model": 0.9841269841269841,
+            "photos": 57,
+            "prompts": 63,
+            "valid_draws": 20000
+          },
+          "swapped_accept": {
+            "agents": 0.0,
+            "agents_minus_model": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "model": 0.0,
+            "photos": 8,
+            "prompts": 8,
+            "valid_draws": 19996
+          }
+        }
+      },
+      "luna": {
+        "agreement_rate": {
+          "describe": 0.7775,
+          "locate": 0.95,
+          "verify": 0.78
+        },
+        "photos": 100,
+        "prompts": 200,
+        "rates": {
+          "absent_false_unique": {
+            "agents": 0.0,
+            "agents_minus_model": -0.3,
+            "ci95": [
+              -0.5185185185185185,
+              -0.10526315789473684
+            ],
+            "model": 0.3,
+            "photos": 20,
+            "prompts": 20,
+            "valid_draws": 20000
+          },
+          "ambiguous_false_unique": {
+            "agents": 0.0,
+            "agents_minus_model": -0.15,
+            "ci95": [
+              -0.32,
+              0.0
+            ],
+            "model": 0.15,
+            "photos": 20,
+            "prompts": 20,
+            "valid_draws": 20000
+          },
+          "assigned_reject": {
+            "agents": 0.007142857142857143,
+            "agents_minus_model": -0.02857142857142857,
+            "ci95": [
+              -0.058394160583941604,
+              -0.006944444444444444
+            ],
+            "model": 0.03571428571428571,
+            "photos": 100,
+            "prompts": 140,
+            "valid_draws": 20000
+          },
+          "false_unique": {
+            "agents": 0.0,
+            "agents_minus_model": -0.225,
+            "ci95": [
+              -0.358974358974359,
+              -0.10256410256410256
+            ],
+            "model": 0.225,
+            "photos": 40,
+            "prompts": 40,
+            "valid_draws": 20000
+          },
+          "positive_hit": {
+            "agents": 0.9875,
+            "agents_minus_model": 0.00625,
+            "ci95": [
+              0.0,
+              0.019230769230769232
+            ],
+            "model": 0.98125,
+            "photos": 100,
+            "prompts": 160,
+            "valid_draws": 20000
+          },
+          "swapped_accept": {
+            "agents": 0.0,
+            "agents_minus_model": -0.25,
+            "ci95": [
+              -0.45454545454545453,
+              -0.06666666666666667
+            ],
+            "model": 0.25,
+            "photos": 20,
+            "prompts": 20,
+            "valid_draws": 20000
+          }
+        }
+      }
+    },
+    "exploratory": true,
+    "limitations": [
+      "Provisional boxes and prompt types can bias apparent errors. Verify tests box disposition.",
+      "Correlated agents may share systematic errors. Resampling keeps assignments fixed.",
+      "Balanced strata and deliberate probes need not reflect deployment prevalence.",
+      "Intervals describe photo sampling variability. No model confidence is estimated.",
+      "Selection for uncertainty can bias Astra comparisons. They cover only the supplied routed subset.",
+      "Routing and stage locks require upstream checks.",
+      "Intervals are descriptive and unadjusted. Sparse subsets can give degenerate intervals."
+    ],
+    "photos": 100,
+    "prompts": 200,
+    "released": false,
+    "shared_errors": {
+      "absent_false_unique": {
+        "photos": {
+          "both": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "count": 0,
+            "rate": 0.0,
+            "valid_draws": 20000
+          },
+          "both_and_luna": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "count": 0,
+            "rate": 0.0,
+            "valid_draws": 20000
+          },
+          "luna_count": 6,
+          "n": 20
+        },
+        "prompts": {
+          "both": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "count": 0,
+            "rate": 0.0,
+            "valid_draws": 20000
+          },
+          "both_and_luna": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "count": 0,
+            "rate": 0.0,
+            "valid_draws": 20000
+          },
+          "luna_count": 6,
+          "n": 20
+        }
+      },
+      "ambiguous_false_unique": {
+        "photos": {
+          "both": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "count": 0,
+            "rate": 0.0,
+            "valid_draws": 20000
+          },
+          "both_and_luna": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "count": 0,
+            "rate": 0.0,
+            "valid_draws": 20000
+          },
+          "luna_count": 3,
+          "n": 20
+        },
+        "prompts": {
+          "both": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "count": 0,
+            "rate": 0.0,
+            "valid_draws": 20000
+          },
+          "both_and_luna": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "count": 0,
+            "rate": 0.0,
+            "valid_draws": 20000
+          },
+          "luna_count": 3,
+          "n": 20
+        }
+      },
+      "assigned_reject": {
+        "photos": {
+          "both": {
+            "ci95": [
+              0.0,
+              0.03
+            ],
+            "count": 1,
+            "rate": 0.01,
+            "valid_draws": 20000
+          },
+          "both_and_luna": {
+            "ci95": [
+              0.0,
+              0.03
+            ],
+            "count": 1,
+            "rate": 0.01,
+            "valid_draws": 20000
+          },
+          "luna_count": 5,
+          "n": 100
+        },
+        "prompts": {
+          "both": {
+            "ci95": [
+              0.0,
+              0.021897810218978103
+            ],
+            "count": 1,
+            "rate": 0.007142857142857143,
+            "valid_draws": 20000
+          },
+          "both_and_luna": {
+            "ci95": [
+              0.0,
+              0.021897810218978103
+            ],
+            "count": 1,
+            "rate": 0.007142857142857143,
+            "valid_draws": 20000
+          },
+          "luna_count": 5,
+          "n": 140
+        }
+      },
+      "false_unique": {
+        "photos": {
+          "both": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "count": 0,
+            "rate": 0.0,
+            "valid_draws": 20000
+          },
+          "both_and_luna": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "count": 0,
+            "rate": 0.0,
+            "valid_draws": 20000
+          },
+          "luna_count": 9,
+          "n": 40
+        },
+        "prompts": {
+          "both": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "count": 0,
+            "rate": 0.0,
+            "valid_draws": 20000
+          },
+          "both_and_luna": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "count": 0,
+            "rate": 0.0,
+            "valid_draws": 20000
+          },
+          "luna_count": 9,
+          "n": 40
+        }
+      },
+      "positive_miss": {
+        "photos": {
+          "both": {
+            "ci95": [
+              0.0,
+              0.05
+            ],
+            "count": 2,
+            "rate": 0.02,
+            "valid_draws": 20000
+          },
+          "both_and_luna": {
+            "ci95": [
+              0.0,
+              0.05
+            ],
+            "count": 2,
+            "rate": 0.02,
+            "valid_draws": 20000
+          },
+          "luna_count": 3,
+          "n": 100
+        },
+        "prompts": {
+          "both": {
+            "ci95": [
+              0.0,
+              0.031446540880503145
+            ],
+            "count": 2,
+            "rate": 0.0125,
+            "valid_draws": 20000
+          },
+          "both_and_luna": {
+            "ci95": [
+              0.0,
+              0.031446540880503145
+            ],
+            "count": 2,
+            "rate": 0.0125,
+            "valid_draws": 20000
+          },
+          "luna_count": 3,
+          "n": 160
+        }
+      },
+      "swapped_accept": {
+        "photos": {
+          "both": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "count": 0,
+            "rate": 0.0,
+            "valid_draws": 20000
+          },
+          "both_and_luna": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "count": 0,
+            "rate": 0.0,
+            "valid_draws": 20000
+          },
+          "luna_count": 5,
+          "n": 20
+        },
+        "prompts": {
+          "both": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "count": 0,
+            "rate": 0.0,
+            "valid_draws": 20000
+          },
+          "both_and_luna": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "count": 0,
+            "rate": 0.0,
+            "valid_draws": 20000
+          },
+          "luna_count": 5,
+          "n": 20
+        }
+      }
+    }
+  },
+  "experiment_sha256": "7d9d011909d55583efa485cd2df20b3de530231daaadc65eb86bbd18b1dfb579",
+  "extra_provider_calls": 0,
+  "human_validation": false,
+  "locks": {
+    "api_calls_reissued": 0,
+    "clean_and_marked_bytes_checked": 800,
+    "eligible": 1200,
+    "human_judgments_used": 0,
+    "locks": {
+      "D": {
+        "digest": "af82ecdedb3f002628d2e4b1b3e73da07c9a12e3fd56100c5cc8ddabd45ea301",
+        "n": 400,
+        "origin": "codex_agent",
+        "stage": "D"
+      },
+      "L": {
+        "digest": "632c6b835587e352fc12c105ec9a0c58f2e98baf3f7d32c6257e30711aaa911a",
+        "n": 400,
+        "origin": "codex_agent",
+        "stage": "L"
+      },
+      "V": {
+        "digest": "e73f9c654a484ec6cf94fff1f34d0805a8891b52e4906ec50572f5d16f8b16f6",
+        "n": 400,
+        "origin": "codex_agent",
+        "stage": "V"
+      }
+    },
+    "ordered_merged_digest": "ab00911a7ac7691e938cf0c31bc733f83ff275b488e81aaef0058b1b2ecac0ce",
+    "receipt_digest": "384fd6f29f4c5a5d97449d23999b3b38fcf70c2d9ee328405b70ff9f8ca8c40a",
+    "stage_order_verified": true,
+    "valid": 1200
+  },
+  "original_receipts": 891,
+  "panel_sha256": "68938af1554e6fcc6da96650dc1bacbb885f8d39cb769182f592d5d8a16b1714",
+  "policy": {
+    "ai_only": true,
+    "experimental": true,
+    "photos": 100,
+    "released": false,
+    "targets": 200,
+    "workflows": {
+      "luna_unique": {
+        "accepted": 144,
+        "accepted_photos": 95,
+        "assigned_positive_any_judge_off_box": {
+          "photos": 1,
+          "targets": 1
+        },
+        "assigned_positive_no_point": {
+          "photos": 0,
+          "targets": 0
+        },
+        "assigned_positive_off_box": {
+          "photos": 1,
+          "targets": 1
+        },
+        "assigned_positive_with_point": {
+          "photos": 95,
+          "targets": 135
+        },
+        "assigned_positive_withheld": {
+          "photos": 5,
+          "targets": 5
+        },
+        "by_group": {
+          "absent": {
+            "accepted": 1,
+            "accepted_photos": 1,
+            "total": 20
+          },
+          "ambiguous": {
+            "accepted": 3,
+            "accepted_photos": 3,
+            "total": 20
+          },
+          "assigned_positive": {
+            "accepted": 135,
+            "accepted_photos": 95,
+            "total": 140
+          },
+          "wrong_box": {
+            "accepted": 5,
+            "accepted_photos": 5,
+            "total": 20
+          }
+        },
+        "proxy_false_acceptance": {
+          "denominator": 144,
+          "per_accepted": 0.0625,
+          "photos": 9,
+          "targets": 9
+        },
+        "withheld": 56
+      },
+      "luna_verify": {
+        "accepted": 161,
+        "accepted_photos": 96,
+        "assigned_positive_any_judge_off_box": {
+          "photos": 1,
+          "targets": 1
+        },
+        "assigned_positive_no_point": {
+          "photos": 0,
+          "targets": 0
+        },
+        "assigned_positive_off_box": {
+          "photos": 1,
+          "targets": 1
+        },
+        "assigned_positive_with_point": {
+          "photos": 95,
+          "targets": 135
+        },
+        "assigned_positive_withheld": {
+          "photos": 5,
+          "targets": 5
+        },
+        "by_group": {
+          "absent": {
+            "accepted": 2,
+            "accepted_photos": 2,
+            "total": 20
+          },
+          "ambiguous": {
+            "accepted": 19,
+            "accepted_photos": 19,
+            "total": 20
+          },
+          "assigned_positive": {
+            "accepted": 135,
+            "accepted_photos": 95,
+            "total": 140
+          },
+          "wrong_box": {
+            "accepted": 5,
+            "accepted_photos": 5,
+            "total": 20
+          }
+        },
+        "proxy_false_acceptance": {
+          "denominator": 161,
+          "per_accepted": 0.16149068322981366,
+          "photos": 26,
+          "targets": 26
+        },
+        "withheld": 39
+      },
+      "targeted_unique": {
+        "accepted": 142,
+        "accepted_photos": 97,
+        "assigned_positive_any_judge_off_box": {
+          "photos": 1,
+          "targets": 1
+        },
+        "assigned_positive_no_point": {
+          "photos": 0,
+          "targets": 0
+        },
+        "assigned_positive_off_box": {
+          "photos": 1,
+          "targets": 1
+        },
+        "assigned_positive_with_point": {
+          "photos": 97,
+          "targets": 136
+        },
+        "assigned_positive_withheld": {
+          "photos": 4,
+          "targets": 4
+        },
+        "by_group": {
+          "absent": {
+            "accepted": 1,
+            "accepted_photos": 1,
+            "total": 20
+          },
+          "ambiguous": {
+            "accepted": 3,
+            "accepted_photos": 3,
+            "total": 20
+          },
+          "assigned_positive": {
+            "accepted": 136,
+            "accepted_photos": 97,
+            "total": 140
+          },
+          "wrong_box": {
+            "accepted": 2,
+            "accepted_photos": 2,
+            "total": 20
+          }
+        },
+        "proxy_false_acceptance": {
+          "denominator": 142,
+          "per_accepted": 0.04225352112676056,
+          "photos": 6,
+          "targets": 6
+        },
+        "withheld": 58
+      },
+      "targeted_verify": {
+        "accepted": 143,
+        "accepted_photos": 97,
+        "assigned_positive_any_judge_off_box": {
+          "photos": 1,
+          "targets": 1
+        },
+        "assigned_positive_no_point": {
+          "photos": 0,
+          "targets": 0
+        },
+        "assigned_positive_off_box": {
+          "photos": 1,
+          "targets": 1
+        },
+        "assigned_positive_with_point": {
+          "photos": 97,
+          "targets": 136
+        },
+        "assigned_positive_withheld": {
+          "photos": 4,
+          "targets": 4
+        },
+        "by_group": {
+          "absent": {
+            "accepted": 1,
+            "accepted_photos": 1,
+            "total": 20
+          },
+          "ambiguous": {
+            "accepted": 4,
+            "accepted_photos": 4,
+            "total": 20
+          },
+          "assigned_positive": {
+            "accepted": 136,
+            "accepted_photos": 97,
+            "total": 140
+          },
+          "wrong_box": {
+            "accepted": 2,
+            "accepted_photos": 2,
+            "total": 20
+          }
+        },
+        "proxy_false_acceptance": {
+          "denominator": 143,
+          "per_accepted": 0.04895104895104895,
+          "photos": 7,
+          "targets": 7
+        },
+        "withheld": 57
+      },
+      "three_way_unique": {
+        "accepted": 136,
+        "accepted_photos": 97,
+        "assigned_positive_any_judge_off_box": {
+          "photos": 1,
+          "targets": 1
+        },
+        "assigned_positive_no_point": {
+          "photos": 0,
+          "targets": 0
+        },
+        "assigned_positive_off_box": {
+          "photos": 1,
+          "targets": 1
+        },
+        "assigned_positive_with_point": {
+          "photos": 97,
+          "targets": 136
+        },
+        "assigned_positive_withheld": {
+          "photos": 4,
+          "targets": 4
+        },
+        "by_group": {
+          "absent": {
+            "accepted": 0,
+            "accepted_photos": 0,
+            "total": 20
+          },
+          "ambiguous": {
+            "accepted": 0,
+            "accepted_photos": 0,
+            "total": 20
+          },
+          "assigned_positive": {
+            "accepted": 136,
+            "accepted_photos": 97,
+            "total": 140
+          },
+          "wrong_box": {
+            "accepted": 0,
+            "accepted_photos": 0,
+            "total": 20
+          }
+        },
+        "proxy_false_acceptance": {
+          "denominator": 136,
+          "per_accepted": 0.0,
+          "photos": 0,
+          "targets": 0
+        },
+        "withheld": 64
+      },
+      "three_way_unique_describe": {
+        "accepted": 119,
+        "accepted_photos": 89,
+        "assigned_positive_any_judge_off_box": {
+          "photos": 1,
+          "targets": 1
+        },
+        "assigned_positive_no_point": {
+          "photos": 0,
+          "targets": 0
+        },
+        "assigned_positive_off_box": {
+          "photos": 1,
+          "targets": 1
+        },
+        "assigned_positive_with_point": {
+          "photos": 89,
+          "targets": 119
+        },
+        "assigned_positive_withheld": {
+          "photos": 19,
+          "targets": 21
+        },
+        "by_group": {
+          "absent": {
+            "accepted": 0,
+            "accepted_photos": 0,
+            "total": 20
+          },
+          "ambiguous": {
+            "accepted": 0,
+            "accepted_photos": 0,
+            "total": 20
+          },
+          "assigned_positive": {
+            "accepted": 119,
+            "accepted_photos": 89,
+            "total": 140
+          },
+          "wrong_box": {
+            "accepted": 0,
+            "accepted_photos": 0,
+            "total": 20
+          }
+        },
+        "proxy_false_acceptance": {
+          "denominator": 119,
+          "per_accepted": 0.0,
+          "photos": 0,
+          "targets": 0
+        },
+        "withheld": 81
+      }
+    }
+  },
+  "scientific_release": false,
+  "source_revision": "fba54e375b5e185841b84ed880ac890ad7ad97eb",
+  "status": "exploratory_model_audit",
+  "study_cost_nano": 1174333300,
+  "study_sha256": "d49c84a41326254e6f88362a06a572a1a5e576833b188e19aeeaa88d2034bf35",
+  "supplementary": {
+    "agreement": {
+      "all": {
+        "all_three_stages_agree_but_error": 0,
+        "any_disagreement": 51,
+        "codex_agree": {
+          "describe": 192,
+          "locate": 200,
+          "verify": 186
+        },
+        "error_breakdown": {
+          "locate_positive": 1
+        },
+        "flagged_photos": 43,
+        "n": 200,
+        "same_locate_error": 1,
+        "same_verify_error": 0,
+        "shared_error_union": 1,
+        "three_agree": {
+          "describe": 176,
+          "locate": 192,
+          "verify": 171
+        },
+        "total_flagged": 51
+      },
+      "routed": {
+        "all_three_stages_agree_but_error": 0,
+        "any_disagreement": 29,
+        "codex_agree": {
+          "describe": 90,
+          "locate": 97,
+          "verify": 85
+        },
+        "error_breakdown": {
+          "locate_positive": 1
+        },
+        "flagged_photos": 28,
+        "n": 97,
+        "same_locate_error": 1,
+        "same_verify_error": 0,
+        "shared_error_union": 1,
+        "three_agree": {
+          "describe": 87,
+          "locate": 96,
+          "verify": 78
+        },
+        "total_flagged": 29
+      },
+      "unrouted": {
+        "all_three_stages_agree_but_error": 0,
+        "any_disagreement": 22,
+        "codex_agree": {
+          "describe": 102,
+          "locate": 103,
+          "verify": 101
+        },
+        "error_breakdown": {},
+        "flagged_photos": 19,
+        "n": 103,
+        "same_locate_error": 0,
+        "same_verify_error": 0,
+        "shared_error_union": 0,
+        "three_agree": {
+          "describe": 89,
+          "locate": 96,
+          "verify": 93
+        },
+        "total_flagged": 22
+      }
+    },
+    "controlled_draws": 20000,
+    "decisions": {
+      "luna_unique": {
+        "accepted": 144,
+        "accepted_assigned_no_point": 0,
+        "accepted_assigned_off_box_click": 1,
+        "correct": 135,
+        "error_photos": 14,
+        "errors": 14,
+        "false_accepted": 9,
+        "missed": 5
+      },
+      "luna_verify": {
+        "accepted": 161,
+        "accepted_assigned_no_point": 0,
+        "accepted_assigned_off_box_click": 1,
+        "correct": 135,
+        "error_photos": 30,
+        "errors": 31,
+        "false_accepted": 26,
+        "missed": 5
+      },
+      "targeted_unique": {
+        "accepted": 142,
+        "accepted_assigned_no_point": 0,
+        "accepted_assigned_off_box_click": 1,
+        "correct": 136,
+        "error_photos": 10,
+        "errors": 10,
+        "false_accepted": 6,
+        "missed": 4
+      },
+      "targeted_verify": {
+        "accepted": 143,
+        "accepted_assigned_no_point": 0,
+        "accepted_assigned_off_box_click": 1,
+        "correct": 136,
+        "error_photos": 11,
+        "errors": 11,
+        "false_accepted": 7,
+        "missed": 4
+      },
+      "three_way_unique": {
+        "accepted": 136,
+        "accepted_assigned_no_point": 0,
+        "accepted_assigned_off_box_click": 1,
+        "correct": 136,
+        "error_photos": 4,
+        "errors": 4,
+        "false_accepted": 0,
+        "missed": 4
+      },
+      "three_way_unique_describe": {
+        "accepted": 119,
+        "accepted_assigned_no_point": 0,
+        "accepted_assigned_off_box_click": 1,
+        "correct": 119,
+        "error_photos": 19,
+        "errors": 21,
+        "false_accepted": 0,
+        "missed": 21
+      }
+    },
+    "effects": {
+      "luna_unique_minus_luna_verify": {
+        "assigned_retained": {
+          "a": 135,
+          "b": 135,
+          "delta_pp": 0.0,
+          "interval_pp": [
+            0.0,
+            0.0
+          ],
+          "n": 140,
+          "photos": 100,
+          "valid_draws": 20000
+        },
+        "false_accepted": {
+          "a": 26,
+          "b": 9,
+          "delta_pp": -28.333333333333332,
+          "interval_pp": [
+            -40.0,
+            -17.24137931034483
+          ],
+          "n": 60,
+          "photos": 60,
+          "valid_draws": 20000
+        },
+        "verify_errors": {
+          "a": 31,
+          "b": 14,
+          "delta_pp": -8.5,
+          "interval_pp": [
+            -12.0,
+            -5.5
+          ],
+          "n": 200,
+          "photos": 100,
+          "valid_draws": 20000
+        }
+      },
+      "targeted_unique_minus_luna_unique": {
+        "assigned_retained": {
+          "a": 135,
+          "b": 136,
+          "delta_pp": 0.7142857142857143,
+          "interval_pp": [
+            -1.4492753623188406,
+            2.9629629629629632
+          ],
+          "n": 140,
+          "photos": 100,
+          "valid_draws": 20000
+        },
+        "false_accepted": {
+          "a": 9,
+          "b": 6,
+          "delta_pp": -5.0,
+          "interval_pp": [
+            -11.29032258064516,
+            0.0
+          ],
+          "n": 60,
+          "photos": 60,
+          "valid_draws": 20000
+        },
+        "verify_errors": {
+          "a": 14,
+          "b": 10,
+          "delta_pp": -2.0,
+          "interval_pp": [
+            -4.5,
+            0.0
+          ],
+          "n": 200,
+          "photos": 100,
+          "valid_draws": 20000
+        }
+      },
+      "targeted_unique_minus_targeted_verify": {
+        "assigned_retained": {
+          "a": 136,
+          "b": 136,
+          "delta_pp": 0.0,
+          "interval_pp": [
+            0.0,
+            0.0
+          ],
+          "n": 140,
+          "photos": 100,
+          "valid_draws": 20000
+        },
+        "false_accepted": {
+          "a": 7,
+          "b": 6,
+          "delta_pp": -1.6666666666666667,
+          "interval_pp": [
+            -5.263157894736842,
+            0.0
+          ],
+          "n": 60,
+          "photos": 60,
+          "valid_draws": 20000
+        },
+        "verify_errors": {
+          "a": 11,
+          "b": 10,
+          "delta_pp": -0.5,
+          "interval_pp": [
+            -1.5,
+            0.0
+          ],
+          "n": 200,
+          "photos": 100,
+          "valid_draws": 20000
+        }
+      },
+      "targeted_verify_minus_luna_verify": {
+        "assigned_retained": {
+          "a": 135,
+          "b": 136,
+          "delta_pp": 0.7142857142857143,
+          "interval_pp": [
+            -1.4492753623188406,
+            2.9629629629629632
+          ],
+          "n": 140,
+          "photos": 100,
+          "valid_draws": 20000
+        },
+        "false_accepted": {
+          "a": 26,
+          "b": 7,
+          "delta_pp": -31.666666666666668,
+          "interval_pp": [
+            -43.859649122807014,
+            -20.33898305084746
+          ],
+          "n": 60,
+          "photos": 60,
+          "valid_draws": 20000
+        },
+        "verify_errors": {
+          "a": 31,
+          "b": 11,
+          "delta_pp": -10.0,
+          "interval_pp": [
+            -14.000000000000002,
+            -6.0
+          ],
+          "n": 200,
+          "photos": 100,
+          "valid_draws": 20000
+        }
+      },
+      "three_way_unique_describe_minus_three_way_unique": {
+        "assigned_retained": {
+          "a": 136,
+          "b": 119,
+          "delta_pp": -12.142857142857142,
+          "interval_pp": [
+            -17.985611510791365,
+            -7.042253521126761
+          ],
+          "n": 140,
+          "photos": 100,
+          "valid_draws": 20000
+        },
+        "false_accepted": {
+          "a": 0,
+          "b": 0,
+          "delta_pp": 0.0,
+          "interval_pp": [
+            0.0,
+            0.0
+          ],
+          "n": 60,
+          "photos": 60,
+          "valid_draws": 20000
+        },
+        "verify_errors": {
+          "a": 4,
+          "b": 21,
+          "delta_pp": 8.5,
+          "interval_pp": [
+            5.0,
+            12.5
+          ],
+          "n": 200,
+          "photos": 100,
+          "valid_draws": 20000
+        }
+      },
+      "three_way_unique_minus_targeted_unique": {
+        "assigned_retained": {
+          "a": 136,
+          "b": 136,
+          "delta_pp": 0.0,
+          "interval_pp": [
+            0.0,
+            0.0
+          ],
+          "n": 140,
+          "photos": 100,
+          "valid_draws": 20000
+        },
+        "false_accepted": {
+          "a": 6,
+          "b": 0,
+          "delta_pp": -10.0,
+          "interval_pp": [
+            -18.461538461538463,
+            -3.278688524590164
+          ],
+          "n": 60,
+          "photos": 60,
+          "valid_draws": 20000
+        },
+        "verify_errors": {
+          "a": 10,
+          "b": 4,
+          "delta_pp": -3.0,
+          "interval_pp": [
+            -5.5,
+            -1.0
+          ],
+          "n": 200,
+          "photos": 100,
+          "valid_draws": 20000
+        }
+      }
+    },
+    "on_luna_abstentions": {
+      "agents": 0,
+      "astra": 1,
+      "luna": 17,
+      "n": 32,
+      "photos": 31
+    },
+    "protocol": "post-hoc, descriptive only",
+    "seed": 42,
+    "stages": {
+      "astra_flagged": {
+        "checks": {
+          "absent": {
+            "abstain": 16,
+            "accept": 0,
+            "accept_after_abstain": 0,
+            "missed_with_point": 0,
+            "n": 16,
+            "unique": 0
+          },
+          "all": {
+            "abstain": 34,
+            "accept": 55,
+            "accept_after_abstain": 1,
+            "missed_with_point": 0,
+            "n": 97,
+            "unique": 63
+          },
+          "ambiguous": {
+            "abstain": 17,
+            "accept": 2,
+            "accept_after_abstain": 1,
+            "missed_with_point": 0,
+            "n": 18,
+            "unique": 1
+          },
+          "assigned": {
+            "abstain": 1,
+            "accept": 53,
+            "accept_after_abstain": 0,
+            "missed_with_point": 0,
+            "n": 55,
+            "unique": 54
+          },
+          "swapped": {
+            "abstain": 0,
+            "accept": 0,
+            "accept_after_abstain": 0,
+            "missed_with_point": 0,
+            "n": 8,
+            "unique": 8
+          }
+        },
+        "distribution": {
+          "describe": {
+            "b": 73,
+            "f": 7,
+            "l": 17
+          },
+          "locate": {
+            "m": 17,
+            "p": 63,
+            "u": 17
+          },
+          "verify": {
+            "a": 55,
+            "m": 16,
+            "u": 3,
+            "x": 23
+          }
+        }
+      },
+      "codex": {
+        "checks": {
+          "absent": {
+            "abstain": 40,
+            "accept": 0,
+            "accept_after_abstain": 0,
+            "missed_with_point": 0,
+            "n": 40,
+            "unique": 0
+          },
+          "all": {
+            "abstain": 84,
+            "accept": 278,
+            "accept_after_abstain": 0,
+            "missed_with_point": 0,
+            "n": 400,
+            "unique": 316
+          },
+          "ambiguous": {
+            "abstain": 40,
+            "accept": 0,
+            "accept_after_abstain": 0,
+            "missed_with_point": 0,
+            "n": 40,
+            "unique": 0
+          },
+          "assigned": {
+            "abstain": 2,
+            "accept": 278,
+            "accept_after_abstain": 0,
+            "missed_with_point": 0,
+            "n": 280,
+            "unique": 278
+          },
+          "swapped": {
+            "abstain": 2,
+            "accept": 0,
+            "accept_after_abstain": 0,
+            "missed_with_point": 0,
+            "n": 40,
+            "unique": 38
+          }
+        },
+        "distribution": {
+          "describe": {
+            "b": 282,
+            "f": 53,
+            "l": 63,
+            "n": 2
+          },
+          "locate": {
+            "m": 42,
+            "p": 316,
+            "u": 42
+          },
+          "verify": {
+            "a": 278,
+            "m": 42,
+            "u": 28,
+            "x": 52
+          }
+        }
+      },
+      "codex_flagged": {
+        "checks": {
+          "absent": {
+            "abstain": 32,
+            "accept": 0,
+            "accept_after_abstain": 0,
+            "missed_with_point": 0,
+            "n": 32,
+            "unique": 0
+          },
+          "all": {
+            "abstain": 70,
+            "accept": 108,
+            "accept_after_abstain": 0,
+            "missed_with_point": 0,
+            "n": 194,
+            "unique": 124
+          },
+          "ambiguous": {
+            "abstain": 36,
+            "accept": 0,
+            "accept_after_abstain": 0,
+            "missed_with_point": 0,
+            "n": 36,
+            "unique": 0
+          },
+          "assigned": {
+            "abstain": 2,
+            "accept": 108,
+            "accept_after_abstain": 0,
+            "missed_with_point": 0,
+            "n": 110,
+            "unique": 108
+          },
+          "swapped": {
+            "abstain": 0,
+            "accept": 0,
+            "accept_after_abstain": 0,
+            "missed_with_point": 0,
+            "n": 16,
+            "unique": 16
+          }
+        },
+        "distribution": {
+          "describe": {
+            "b": 145,
+            "f": 19,
+            "l": 30
+          },
+          "locate": {
+            "m": 36,
+            "p": 124,
+            "u": 34
+          },
+          "verify": {
+            "a": 108,
+            "m": 36,
+            "u": 22,
+            "x": 28
+          }
+        }
+      },
+      "luna": {
+        "checks": {
+          "absent": {
+            "abstain": 14,
+            "accept": 2,
+            "accept_after_abstain": 1,
+            "missed_with_point": 0,
+            "n": 20,
+            "unique": 6
+          },
+          "all": {
+            "abstain": 32,
+            "accept": 161,
+            "accept_after_abstain": 17,
+            "missed_with_point": 2,
+            "n": 200,
+            "unique": 168
+          },
+          "ambiguous": {
+            "abstain": 17,
+            "accept": 19,
+            "accept_after_abstain": 16,
+            "missed_with_point": 0,
+            "n": 20,
+            "unique": 3
+          },
+          "assigned": {
+            "abstain": 1,
+            "accept": 135,
+            "accept_after_abstain": 0,
+            "missed_with_point": 1,
+            "n": 140,
+            "unique": 139
+          },
+          "swapped": {
+            "abstain": 0,
+            "accept": 5,
+            "accept_after_abstain": 0,
+            "missed_with_point": 1,
+            "n": 20,
+            "unique": 20
+          }
+        },
+        "distribution": {
+          "describe": {
+            "b": 115,
+            "f": 18,
+            "l": 64,
+            "n": 3
+          },
+          "locate": {
+            "m": 17,
+            "p": 168,
+            "u": 15
+          },
+          "verify": {
+            "a": 161,
+            "x": 39
+          }
+        }
+      },
+      "luna_flagged": {
+        "checks": {
+          "absent": {
+            "abstain": 14,
+            "accept": 1,
+            "accept_after_abstain": 1,
+            "missed_with_point": 0,
+            "n": 16,
+            "unique": 2
+          },
+          "all": {
+            "abstain": 32,
+            "accept": 73,
+            "accept_after_abstain": 17,
+            "missed_with_point": 0,
+            "n": 97,
+            "unique": 65
+          },
+          "ambiguous": {
+            "abstain": 17,
+            "accept": 17,
+            "accept_after_abstain": 16,
+            "missed_with_point": 0,
+            "n": 18,
+            "unique": 1
+          },
+          "assigned": {
+            "abstain": 1,
+            "accept": 52,
+            "accept_after_abstain": 0,
+            "missed_with_point": 0,
+            "n": 55,
+            "unique": 54
+          },
+          "swapped": {
+            "abstain": 0,
+            "accept": 3,
+            "accept_after_abstain": 0,
+            "missed_with_point": 0,
+            "n": 8,
+            "unique": 8
+          }
+        },
+        "distribution": {
+          "describe": {
+            "b": 57,
+            "f": 2,
+            "l": 36,
+            "n": 2
+          },
+          "locate": {
+            "m": 17,
+            "p": 65,
+            "u": 15
+          },
+          "verify": {
+            "a": 73,
+            "x": 24
+          }
+        }
+      },
+      "targeted": {
+        "checks": {
+          "absent": {
+            "abstain": 16,
+            "accept": 1,
+            "accept_after_abstain": 0,
+            "missed_with_point": 0,
+            "n": 20,
+            "unique": 4
+          },
+          "all": {
+            "abstain": 34,
+            "accept": 143,
+            "accept_after_abstain": 1,
+            "missed_with_point": 2,
+            "n": 200,
+            "unique": 166
+          },
+          "ambiguous": {
+            "abstain": 17,
+            "accept": 4,
+            "accept_after_abstain": 1,
+            "missed_with_point": 0,
+            "n": 20,
+            "unique": 3
+          },
+          "assigned": {
+            "abstain": 1,
+            "accept": 136,
+            "accept_after_abstain": 0,
+            "missed_with_point": 1,
+            "n": 140,
+            "unique": 139
+          },
+          "swapped": {
+            "abstain": 0,
+            "accept": 2,
+            "accept_after_abstain": 0,
+            "missed_with_point": 1,
+            "n": 20,
+            "unique": 20
+          }
+        },
+        "distribution": {
+          "describe": {
+            "b": 131,
+            "f": 23,
+            "l": 45,
+            "n": 1
+          },
+          "locate": {
+            "m": 17,
+            "p": 166,
+            "u": 17
+          },
+          "verify": {
+            "a": 143,
+            "m": 16,
+            "u": 3,
+            "x": 38
+          }
+        }
+      }
+    },
+    "unit": "whole photograph, stratified"
+  },
+  "training_launched": false,
+  "transitions": {
+    "astra_vs_codex_routed": {
+      "describe": {
+        "agree": 181,
+        "classes": [
+          "neither",
+          "fine",
+          "spatial",
+          "both"
+        ],
+        "disagree": 13,
+        "matrix": [
+          [
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            14,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            28,
+            6
+          ],
+          [
+            0,
+            5,
+            2,
+            139
+          ]
+        ]
+      },
+      "locate": {
+        "agree": 192,
+        "classes": [
+          "point",
+          "multiple",
+          "unidentifiable",
+          "invalid"
+        ],
+        "disagree": 2,
+        "matrix": [
+          [
+            124,
+            2,
+            0,
+            0
+          ],
+          [
+            0,
+            34,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            34,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "n": 194,
+      "verify": {
+        "agree": 168,
+        "classes": [
+          "accept",
+          "multiple",
+          "unidentifiable",
+          "mismatch",
+          "invalid"
+        ],
+        "disagree": 26,
+        "matrix": [
+          [
+            106,
+            4,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            32,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            4,
+            2,
+            0
+          ],
+          [
+            2,
+            0,
+            18,
+            26,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      }
+    },
+    "luna_vs_astra_routed": {
+      "describe": {
+        "agree": 64,
+        "classes": [
+          "neither",
+          "fine",
+          "spatial",
+          "both"
+        ],
+        "disagree": 33,
+        "matrix": [
+          [
+            0,
+            1,
+            0,
+            1
+          ],
+          [
+            0,
+            2,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            12,
+            22
+          ],
+          [
+            0,
+            2,
+            5,
+            50
+          ]
+        ]
+      },
+      "locate": {
+        "agree": 95,
+        "classes": [
+          "point",
+          "multiple",
+          "unidentifiable",
+          "invalid"
+        ],
+        "disagree": 2,
+        "matrix": [
+          [
+            63,
+            0,
+            2,
+            0
+          ],
+          [
+            0,
+            17,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            15,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "n": 97,
+      "verify": {
+        "agree": 72,
+        "classes": [
+          "accept",
+          "multiple",
+          "unidentifiable",
+          "mismatch",
+          "invalid"
+        ],
+        "disagree": 25,
+        "matrix": [
+          [
+            53,
+            15,
+            1,
+            4,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            1,
+            2,
+            19,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      }
+    },
+    "luna_vs_codex": {
+      "describe": {
+        "agree": 311,
+        "classes": [
+          "neither",
+          "fine",
+          "spatial",
+          "both"
+        ],
+        "disagree": 89,
+        "matrix": [
+          [
+            2,
+            4,
+            0,
+            0
+          ],
+          [
+            0,
+            36,
+            0,
+            0
+          ],
+          [
+            0,
+            9,
+            55,
+            64
+          ],
+          [
+            0,
+            4,
+            8,
+            218
+          ]
+        ]
+      },
+      "locate": {
+        "agree": 380,
+        "classes": [
+          "point",
+          "multiple",
+          "unidentifiable",
+          "invalid"
+        ],
+        "disagree": 20,
+        "matrix": [
+          [
+            316,
+            8,
+            12,
+            0
+          ],
+          [
+            0,
+            34,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            30,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "n": 400,
+      "verify": {
+        "agree": 312,
+        "classes": [
+          "accept",
+          "multiple",
+          "unidentifiable",
+          "mismatch",
+          "invalid"
+        ],
+        "disagree": 88,
+        "matrix": [
+          [
+            270,
+            40,
+            2,
+            10,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            8,
+            2,
+            26,
+            42,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      }
+    },
+    "targeted_vs_codex": {
+      "describe": {
+        "agree": 360,
+        "classes": [
+          "neither",
+          "fine",
+          "spatial",
+          "both"
+        ],
+        "disagree": 40,
+        "matrix": [
+          [
+            2,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            46,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            59,
+            29
+          ],
+          [
+            0,
+            5,
+            4,
+            253
+          ]
+        ]
+      },
+      "locate": {
+        "agree": 384,
+        "classes": [
+          "point",
+          "multiple",
+          "unidentifiable",
+          "invalid"
+        ],
+        "disagree": 16,
+        "matrix": [
+          [
+            316,
+            8,
+            8,
+            0
+          ],
+          [
+            0,
+            34,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            34,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "n": 400,
+      "verify": {
+        "agree": 355,
+        "classes": [
+          "accept",
+          "multiple",
+          "unidentifiable",
+          "mismatch",
+          "invalid"
+        ],
+        "disagree": 45,
+        "matrix": [
+          [
+            272,
+            10,
+            1,
+            3,
+            0
+          ],
+          [
+            0,
+            32,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            4,
+            2,
+            0
+          ],
+          [
+            6,
+            0,
+            23,
+            47,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      }
+    }
+  }
+}

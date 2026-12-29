@@ -1,0 +1,5 @@
+model,policy,offers,assigned,kept,withheld,probes,accepted_probes,errors,photos_with_error
+astra,verify_raw,256,96,94,2,160,3,5,5
+astra,verify_unique,256,96,90,6,160,0,6,5
+luna,verify_raw,256,96,94,2,160,50,52,34
+luna,verify_unique,256,96,94,2,160,25,27,20

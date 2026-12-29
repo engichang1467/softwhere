@@ -92,7 +92,7 @@ def physical_budget(model, budget):
         resampler.num_media_tokens = previous
 
 
-def _select(model, image, inputs, budget=72):
+def _select(model, image, inputs, budget=72, *, audit=False):
     pooled = None
     if model.config.selection_mode == "question_aware":
         pooled = model._pool_questions(inputs["input_ids"], inputs["question_mask"], inputs["attention_mask"],
@@ -100,7 +100,11 @@ def _select(model, image, inputs, budget=72):
     prefix, maps, _, _ = model.resampler.selection_maps(image, model.vision_encoder, pooled)
     if not torch.isfinite(maps).all().item():
         raise ValueError("Nonfinite selector maps")
-    ids = model.resampler.select(maps, budget)
+    if audit:
+        from textaware.refcoco_budget import select
+        ids = select(model.resampler, maps, budget)
+    else:
+        ids = model.resampler.select(maps, budget)
     if ids.shape != (1, budget):
         raise ValueError("Wrong physical selection width")
     check_sites(ids[0].tolist(), budget)
@@ -127,7 +131,7 @@ def evaluate_native_pair(model, processor, image, row, refs, *, wrong_image=None
         return _evaluate(model, processor, image, row, refs, None, budget, parity, NATIVE)
 
 
-def prepare_pair(model, processor, image, row, refs, wrong_image, budget, parity, conditions):
+def prepare_pair(model, processor, image, row, refs, wrong_image, budget, parity, conditions, *, audit=False):
     """Private replay inputs shared by the reference and fixed-width decoders."""
     if model.training or conditions is CONDITIONS and model.config.connector_type != "gated":
         raise ValueError("Expected a frozen checkpoint compatible with the requested conditions")
@@ -148,7 +152,12 @@ def prepare_pair(model, processor, image, row, refs, wrong_image, budget, parity
     resampler, encoder = model.resampler, model.vision_encoder
     prompts = [prompt(processor, r["text"], visual=True) for r in refs]
     inputs = [{k: v[None].to(image.device) for k, v in cpu.items()} for cpu in prompts]
-    selections = [_select(model, image, item, budget) for item in inputs]
+    if audit:
+        if (model.config.softwhere_topk_patches != 72 or model.num_media_tokens != budget
+                or resampler.grid != 37 or resampler.distance != 2):
+            raise ValueError("Expected a K72 checkpoint and fresh D2 selections on a 37x37 grid")
+        from textaware.refcoco_budget import extract
+    selections = [_select(model, image, item, budget, audit=audit) for item in inputs]
     if not torch.equal(selections[0][0], selections[1][0]):
         raise ValueError("Recipient prefix changed between questions")
     if mode == "image_only" and not torch.equal(selections[0][1], selections[1][1]):
@@ -169,8 +178,12 @@ def prepare_pair(model, processor, image, row, refs, wrong_image, budget, parity
         item = inputs[i]
         prefix, ids = selections[i]
         other_ids = selections[1-i][1]
-        own = resampler.extract_sites(image, encoder, prefix, ids)
-        other = resampler.extract_sites(image, encoder, prefix, other_ids)
+        if audit:
+            own = extract(model, image, prefix, ids)
+            other = extract(model, image, prefix, other_ids)
+        else:
+            own = resampler.extract_sites(image, encoder, prefix, ids)
+            other = resampler.extract_sites(image, encoder, prefix, other_ids)
         media = dict(own=own, none=None, other=other)
         if gated:
             media["wrong"] = resampler.extract_sites(wrong_image, encoder, wrong_prefix, ids)
@@ -194,6 +207,8 @@ def prepare_pair(model, processor, image, row, refs, wrong_image, budget, parity
                             foil=frame.encode(refs[1-i]["box"]), same=torch.equal(ids, other_ids),
                             item=item, cpu=prompts[i], text=prompt(processor, ref["text"], visual=False),
                             media=media))
+        if audit:
+            results[-1]["sites"] = ids[0].tolist()
     return results
 
 

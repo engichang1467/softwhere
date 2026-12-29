@@ -1,0 +1,4 @@
+route,rechecks,astra_calls,astra_usd,luna_usd,workflow_usd
+guard,22,66,0.338384,0.3259677,0.6643517
+random,22,66,0.335048,0.3259677,0.6610157
+uncertainty,22,66,0.332584,0.3259677,0.6585517

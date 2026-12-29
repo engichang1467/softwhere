@@ -1,0 +1,7 @@
+test,passed
+capacity,True
+ci_negative,False
+e_at_least_40,False
+improved_11_or_more,False
+zero_lost_supported,True
+zero_probe_additions,True

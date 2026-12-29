@@ -1,0 +1,238 @@
+{
+  "protocol": "cc0-two-workflows-10",
+  "population": "purposive development cohort only",
+  "source": "verified aggregate receipts",
+  "human_reference_labels": false,
+  "usage": {
+    "aggregates": {
+      "all": {
+        "agree": [
+          18,
+          20,
+          19
+        ],
+        "astra": {
+          "accepted_nonhit": 0,
+          "box": 19,
+          "n": 20,
+          "poly": 19,
+          "unique": 20,
+          "verify_accept": 19
+        },
+        "discordant": [
+          1,
+          0
+        ],
+        "luna": {
+          "accepted_nonhit": 0,
+          "box": 20,
+          "n": 20,
+          "poly": 19,
+          "unique": 20,
+          "verify_accept": 20
+        }
+      },
+      "challenge": {
+        "agree": [
+          9,
+          10,
+          10
+        ],
+        "astra": {
+          "accepted_nonhit": 0,
+          "box": 10,
+          "n": 10,
+          "poly": 10,
+          "unique": 10,
+          "verify_accept": 10
+        },
+        "discordant": [
+          0,
+          0
+        ],
+        "luna": {
+          "accepted_nonhit": 0,
+          "box": 10,
+          "n": 10,
+          "poly": 10,
+          "unique": 10,
+          "verify_accept": 10
+        }
+      },
+      "ordinary": {
+        "agree": [
+          9,
+          10,
+          9
+        ],
+        "astra": {
+          "accepted_nonhit": 0,
+          "box": 9,
+          "n": 10,
+          "poly": 9,
+          "unique": 10,
+          "verify_accept": 9
+        },
+        "discordant": [
+          1,
+          0
+        ],
+        "luna": {
+          "accepted_nonhit": 0,
+          "box": 10,
+          "n": 10,
+          "poly": 9,
+          "unique": 10,
+          "verify_accept": 10
+        }
+      }
+    },
+    "costs": {
+      "astra/describe": {
+        "calls": 20,
+        "inputs": 2283,
+        "nano": 30544000,
+        "outputs": 307,
+        "reasoning": 59,
+        "uncertain": 0
+      },
+      "astra/locate": {
+        "calls": 20,
+        "inputs": 11627,
+        "nano": 111016000,
+        "outputs": 450,
+        "reasoning": 28,
+        "uncertain": 0
+      },
+      "astra/verify": {
+        "calls": 20,
+        "inputs": 11307,
+        "nano": 100056000,
+        "outputs": 240,
+        "reasoning": 0,
+        "uncertain": 0
+      },
+      "luna/describe": {
+        "calls": 20,
+        "inputs": 3603,
+        "nano": 360300,
+        "outputs": 0,
+        "reasoning": 0,
+        "uncertain": 0
+      },
+      "luna/locate": {
+        "calls": 20,
+        "inputs": 11627,
+        "nano": 2052200,
+        "outputs": 1779,
+        "reasoning": 1319,
+        "uncertain": 0
+      },
+      "luna/verify": {
+        "calls": 20,
+        "inputs": 11403,
+        "nano": 1140300,
+        "outputs": 0,
+        "reasoning": 0,
+        "uncertain": 0
+      }
+    },
+    "estimated_usd": 0.2451688,
+    "human_votes": 0,
+    "latency_ms": {
+      "astra": 115997,
+      "luna": 35602
+    },
+    "paired_ci": [
+      -0.15,
+      0
+    ],
+    "paired_diff": -0.05,
+    "receipt_count": 120,
+    "study": "cc0-independent-10",
+    "training_updates": 0,
+    "verified": true,
+    "wall_seconds": 179
+  },
+  "diagnostics": {
+    "counts_both_luna_astra_neither": [
+      [
+        19,
+        1,
+        0,
+        0
+      ],
+      [
+        18,
+        1,
+        1,
+        0
+      ]
+    ],
+    "normalized_median_distance": 0.00853102428939067,
+    "review": {
+      "astra": {
+        "accept_off_polygon": 0,
+        "choices": {
+          "describe": {
+            "both": 13,
+            "fine": 2,
+            "location": 5
+          },
+          "locate": {
+            "unique": 20
+          },
+          "verify": {
+            "accept": 19,
+            "multiple": 1
+          }
+        },
+        "locate_bounds_ok": 20
+      },
+      "luna": {
+        "accept_off_polygon": 1,
+        "choices": {
+          "describe": {
+            "both": 11,
+            "fine": 2,
+            "location": 7
+          },
+          "locate": {
+            "unique": 20
+          },
+          "verify": {
+            "accept": 20
+          }
+        },
+        "locate_bounds_ok": 20
+      }
+    },
+    "same_xy": 0,
+    "stage_p50_p90_ms": {
+      "astra/describe": [
+        1893.5,
+        2527.4
+      ],
+      "astra/locate": [
+        1963.5,
+        2354.0000000000005
+      ],
+      "astra/verify": [
+        1759,
+        2000.1
+      ],
+      "luna/describe": [
+        147.5,
+        241.8
+      ],
+      "luna/locate": [
+        1155.5,
+        1644.5000000000007
+      ],
+      "luna/verify": [
+        328,
+        395
+      ]
+    }
+  }
+}

@@ -1318,7 +1318,18 @@ class XProfCapture:
         start_step: int | None = None,
         active_steps: int | None = None,
         profile_dir: str | Path | None = None,
+        *,
+        tpu_host_tracer_level: int = 2,
+        tpu_annotations_only: bool = False,
     ) -> None:
+        # Long decoder profiles can exhaust the host event buffer. Level 0
+        # preserves device tracing, but allocators may be unavailable.
+        if type(tpu_host_tracer_level) is not int or tpu_host_tracer_level not in (0, 1, 2):
+            raise ValueError("Expected a TPU host tracer level of 0, 1 or 2")
+        if type(tpu_annotations_only) is not bool:
+            raise ValueError("Expected a boolean for the Kineto CPU activity filter")
+        self.tpu_annotations_only = tpu_annotations_only
+        self.tpu_host_tracer_level = tpu_host_tracer_level
         self.device = torch.device(device)
         self.run_name = run_name
         self.total_steps = max(1, int(total_steps))
@@ -1365,6 +1376,10 @@ class XProfCapture:
             activities = [torch.profiler.ProfilerActivity.CPU]
             kwargs: dict[str, Any] = {}
             if self.device.type == "tpu":
+                if self.tpu_annotations_only:
+                    # Keep explicit step markers and TPU kernels. Omitting routine
+                    # CPU operators here is separate from XProf's host tracer.
+                    activities = [{torch.profiler.ProfilerActivity.CPU: ["USER_ANNOTATION"]}]
                 tpu_act = getattr(torch.profiler.ProfilerActivity, "TPU", None)
                 if tpu_act is not None:
                     activities.append(tpu_act)
@@ -1372,7 +1387,7 @@ class XProfCapture:
                 tpu_cfg_cls = getattr(tpu_prof_mod, "TpuProfilerConfig", None)
                 if tpu_cfg_cls is not None:
                     tpu_cfg_kwargs: dict[str, Any] = {
-                        "host_tracer_level": 2,
+                        "host_tracer_level": self.tpu_host_tracer_level,
                         "device_tracer_level": 1,
                         "python_tracer_level": 0,
                         "run_dir": self.profile_dir,

@@ -1,0 +1,2045 @@
+{
+  "amendment": "https://github.com/engichang1467/softwhere/issues/86#issuecomment-8182419180",
+  "forecast": {
+    "astra_per_recheck_usd": 0.0120808,
+    "currency": "USD",
+    "high_fraction": 0.5,
+    "limit_nano": 8000000000,
+    "low_fraction": 0.2,
+    "luna_all_usd": 0.035528
+  },
+  "measured": {
+    "cleared": false,
+    "completed": 891,
+    "counts": {
+      "close_clicks": 0,
+      "low_confidence": 74,
+      "low_margin": 24,
+      "nonunique": 32
+    },
+    "human_metrics": null,
+    "models": {
+      "astra/v1/responses": "gpt-6.3-astra",
+      "luna/v1/decisions": "gpt-6-luna",
+      "luna/v1/responses": "gpt-6-luna"
+    },
+    "panel_sha256": "68938af1554e6fcc6da96650dc1bacbb885f8d39cb769182f592d5d8a16b1714",
+    "protocol": "cc0-luna-uncertainty-v2",
+    "receipts": {
+      "costs": {
+        "astra/describe": {
+          "cache_writes": 0,
+          "cached": 0,
+          "calls": 97,
+          "elapsed_ms": 184675,
+          "inputs": 10991,
+          "nano": 152168000,
+          "outputs": 1606,
+          "reasoning": 400,
+          "uncertain": 0
+        },
+        "astra/locate": {
+          "cache_writes": 0,
+          "cached": 0,
+          "calls": 97,
+          "elapsed_ms": 186305,
+          "inputs": 54135,
+          "nano": 515920000,
+          "outputs": 2071,
+          "reasoning": 0,
+          "uncertain": 0
+        },
+        "astra/verify": {
+          "cache_writes": 0,
+          "cached": 0,
+          "calls": 97,
+          "elapsed_ms": 169069,
+          "inputs": 52617,
+          "nano": 469936000,
+          "outputs": 1225,
+          "reasoning": 28,
+          "uncertain": 0
+        },
+        "luna/describe": {
+          "cache_writes": 0,
+          "cached": 0,
+          "calls": 200,
+          "elapsed_ms": 38629,
+          "inputs": 35904,
+          "nano": 3590400,
+          "outputs": 0,
+          "reasoning": 0,
+          "uncertain": 0
+        },
+        "luna/locate": {
+          "cache_writes": 0,
+          "cached": 0,
+          "calls": 200,
+          "elapsed_ms": 271203,
+          "inputs": 110480,
+          "nano": 21797500,
+          "outputs": 21499,
+          "reasoning": 16871,
+          "uncertain": 0
+        },
+        "luna/verify": {
+          "cache_writes": 0,
+          "cached": 0,
+          "calls": 200,
+          "elapsed_ms": 63252,
+          "inputs": 109214,
+          "nano": 10921400,
+          "outputs": 0,
+          "reasoning": 0,
+          "uncertain": 0
+        }
+      },
+      "latency_ms": {
+        "astra": 540049,
+        "luna": 373084
+      },
+      "peak_nano": 1292277300,
+      "receipt_count": 891,
+      "reserved_nano": 0,
+      "spent_nano": 1174333300,
+      "verified": true
+    },
+    "spent_nano": 1174333300,
+    "stats": {
+      "by_kind": {
+        "absent": {
+          "luna": {
+            "abstention": {
+              "denominator": 20,
+              "numerator": 14,
+              "rate": 0.7
+            },
+            "coverage": {
+              "denominator": 20,
+              "numerator": 6,
+              "rate": 0.3
+            },
+            "false_unique": {
+              "denominator": 20,
+              "numerator": 6,
+              "rate": 0.3
+            },
+            "nonpositive_acceptance": {
+              "denominator": 20,
+              "numerator": 2,
+              "rate": 0.1
+            },
+            "positive_box_hit": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "positive_box_hit_given_unique": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "targets": 20,
+            "true_box_accept_after_miss": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "true_box_reject_after_hit": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "true_box_rejection": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "verify_accept_after_abstention": {
+              "denominator": 14,
+              "numerator": 1,
+              "rate": 0.07142857142857142
+            },
+            "wrong_box_acceptance": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            }
+          },
+          "photos": 20,
+          "routed": {
+            "astra": {
+              "abstention": {
+                "denominator": 16,
+                "numerator": 16,
+                "rate": 1.0
+              },
+              "coverage": {
+                "denominator": 16,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "false_unique": {
+                "denominator": 16,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "nonpositive_acceptance": {
+                "denominator": 16,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "positive_box_hit": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "positive_box_hit_given_unique": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "targets": 16,
+              "true_box_accept_after_miss": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "true_box_reject_after_hit": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "true_box_rejection": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "verify_accept_after_abstention": {
+                "denominator": 16,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "wrong_box_acceptance": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              }
+            },
+            "choice_agreement": {
+              "describe": {
+                "denominator": 16,
+                "numerator": 14,
+                "rate": 0.875
+              },
+              "locate": {
+                "denominator": 16,
+                "numerator": 14,
+                "rate": 0.875
+              },
+              "verify": {
+                "denominator": 16,
+                "numerator": 13,
+                "rate": 0.8125
+              }
+            },
+            "luna": {
+              "abstention": {
+                "denominator": 16,
+                "numerator": 14,
+                "rate": 0.875
+              },
+              "coverage": {
+                "denominator": 16,
+                "numerator": 2,
+                "rate": 0.125
+              },
+              "false_unique": {
+                "denominator": 16,
+                "numerator": 2,
+                "rate": 0.125
+              },
+              "nonpositive_acceptance": {
+                "denominator": 16,
+                "numerator": 1,
+                "rate": 0.0625
+              },
+              "positive_box_hit": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "positive_box_hit_given_unique": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "targets": 16,
+              "true_box_accept_after_miss": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "true_box_reject_after_hit": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "true_box_rejection": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "verify_accept_after_abstention": {
+                "denominator": 14,
+                "numerator": 1,
+                "rate": 0.07142857142857142
+              },
+              "wrong_box_acceptance": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              }
+            },
+            "nonpositive_abstention": {
+              "harms": {
+                "denominator": 14,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "paired": 16,
+              "repairs": {
+                "denominator": 2,
+                "numerator": 2,
+                "rate": 1.0
+              }
+            },
+            "photos": 16,
+            "positive_box_hit": {
+              "harms": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "paired": 0,
+              "repairs": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              }
+            },
+            "status": "descriptive",
+            "true_box_acceptance": {
+              "harms": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "paired": 0,
+              "repairs": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              }
+            },
+            "wrong_box_rejection": {
+              "harms": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "paired": 0,
+              "repairs": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              }
+            }
+          },
+          "routing": {
+            "denominator": 20,
+            "numerator": 16,
+            "rate": 0.8
+          },
+          "targets": 20
+        },
+        "ambiguous": {
+          "luna": {
+            "abstention": {
+              "denominator": 20,
+              "numerator": 17,
+              "rate": 0.85
+            },
+            "coverage": {
+              "denominator": 20,
+              "numerator": 3,
+              "rate": 0.15
+            },
+            "false_unique": {
+              "denominator": 20,
+              "numerator": 3,
+              "rate": 0.15
+            },
+            "nonpositive_acceptance": {
+              "denominator": 20,
+              "numerator": 19,
+              "rate": 0.95
+            },
+            "positive_box_hit": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "positive_box_hit_given_unique": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "targets": 20,
+            "true_box_accept_after_miss": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "true_box_reject_after_hit": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "true_box_rejection": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "verify_accept_after_abstention": {
+              "denominator": 17,
+              "numerator": 16,
+              "rate": 0.9411764705882353
+            },
+            "wrong_box_acceptance": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            }
+          },
+          "photos": 20,
+          "routed": {
+            "astra": {
+              "abstention": {
+                "denominator": 18,
+                "numerator": 17,
+                "rate": 0.9444444444444444
+              },
+              "coverage": {
+                "denominator": 18,
+                "numerator": 1,
+                "rate": 0.05555555555555555
+              },
+              "false_unique": {
+                "denominator": 18,
+                "numerator": 1,
+                "rate": 0.05555555555555555
+              },
+              "nonpositive_acceptance": {
+                "denominator": 18,
+                "numerator": 2,
+                "rate": 0.1111111111111111
+              },
+              "positive_box_hit": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "positive_box_hit_given_unique": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "targets": 18,
+              "true_box_accept_after_miss": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "true_box_reject_after_hit": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "true_box_rejection": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "verify_accept_after_abstention": {
+                "denominator": 17,
+                "numerator": 1,
+                "rate": 0.058823529411764705
+              },
+              "wrong_box_acceptance": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              }
+            },
+            "choice_agreement": {
+              "describe": {
+                "denominator": 18,
+                "numerator": 11,
+                "rate": 0.6111111111111112
+              },
+              "locate": {
+                "denominator": 18,
+                "numerator": 18,
+                "rate": 1.0
+              },
+              "verify": {
+                "denominator": 18,
+                "numerator": 2,
+                "rate": 0.1111111111111111
+              }
+            },
+            "luna": {
+              "abstention": {
+                "denominator": 18,
+                "numerator": 17,
+                "rate": 0.9444444444444444
+              },
+              "coverage": {
+                "denominator": 18,
+                "numerator": 1,
+                "rate": 0.05555555555555555
+              },
+              "false_unique": {
+                "denominator": 18,
+                "numerator": 1,
+                "rate": 0.05555555555555555
+              },
+              "nonpositive_acceptance": {
+                "denominator": 18,
+                "numerator": 17,
+                "rate": 0.9444444444444444
+              },
+              "positive_box_hit": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "positive_box_hit_given_unique": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "targets": 18,
+              "true_box_accept_after_miss": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "true_box_reject_after_hit": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "true_box_rejection": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "verify_accept_after_abstention": {
+                "denominator": 17,
+                "numerator": 16,
+                "rate": 0.9411764705882353
+              },
+              "wrong_box_acceptance": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              }
+            },
+            "nonpositive_abstention": {
+              "harms": {
+                "denominator": 17,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "paired": 18,
+              "repairs": {
+                "denominator": 1,
+                "numerator": 0,
+                "rate": 0.0
+              }
+            },
+            "photos": 18,
+            "positive_box_hit": {
+              "harms": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "paired": 0,
+              "repairs": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              }
+            },
+            "status": "descriptive",
+            "true_box_acceptance": {
+              "harms": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "paired": 0,
+              "repairs": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              }
+            },
+            "wrong_box_rejection": {
+              "harms": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "paired": 0,
+              "repairs": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              }
+            }
+          },
+          "routing": {
+            "denominator": 20,
+            "numerator": 18,
+            "rate": 0.9
+          },
+          "targets": 20
+        },
+        "positive": {
+          "luna": {
+            "abstention": {
+              "denominator": 160,
+              "numerator": 1,
+              "rate": 0.00625
+            },
+            "coverage": {
+              "denominator": 160,
+              "numerator": 159,
+              "rate": 0.99375
+            },
+            "false_unique": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "nonpositive_acceptance": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "positive_box_hit": {
+              "denominator": 160,
+              "numerator": 157,
+              "rate": 0.98125
+            },
+            "positive_box_hit_given_unique": {
+              "denominator": 159,
+              "numerator": 157,
+              "rate": 0.9874213836477987
+            },
+            "targets": 160,
+            "true_box_accept_after_miss": {
+              "denominator": 1,
+              "numerator": 1,
+              "rate": 1.0
+            },
+            "true_box_reject_after_hit": {
+              "denominator": 138,
+              "numerator": 4,
+              "rate": 0.028985507246376812
+            },
+            "true_box_rejection": {
+              "denominator": 140,
+              "numerator": 5,
+              "rate": 0.03571428571428571
+            },
+            "verify_accept_after_abstention": {
+              "denominator": 1,
+              "numerator": 0,
+              "rate": 0.0
+            },
+            "wrong_box_acceptance": {
+              "denominator": 20,
+              "numerator": 5,
+              "rate": 0.25
+            }
+          },
+          "photos": 100,
+          "routed": {
+            "astra": {
+              "abstention": {
+                "denominator": 63,
+                "numerator": 1,
+                "rate": 0.015873015873015872
+              },
+              "coverage": {
+                "denominator": 63,
+                "numerator": 62,
+                "rate": 0.9841269841269841
+              },
+              "false_unique": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "nonpositive_acceptance": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "positive_box_hit": {
+                "denominator": 63,
+                "numerator": 62,
+                "rate": 0.9841269841269841
+              },
+              "positive_box_hit_given_unique": {
+                "denominator": 62,
+                "numerator": 62,
+                "rate": 1.0
+              },
+              "targets": 63,
+              "true_box_accept_after_miss": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "true_box_reject_after_hit": {
+                "denominator": 54,
+                "numerator": 1,
+                "rate": 0.018518518518518517
+              },
+              "true_box_rejection": {
+                "denominator": 55,
+                "numerator": 2,
+                "rate": 0.03636363636363636
+              },
+              "verify_accept_after_abstention": {
+                "denominator": 1,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "wrong_box_acceptance": {
+                "denominator": 8,
+                "numerator": 0,
+                "rate": 0.0
+              }
+            },
+            "choice_agreement": {
+              "describe": {
+                "denominator": 63,
+                "numerator": 39,
+                "rate": 0.6190476190476191
+              },
+              "locate": {
+                "denominator": 63,
+                "numerator": 63,
+                "rate": 1.0
+              },
+              "verify": {
+                "denominator": 63,
+                "numerator": 57,
+                "rate": 0.9047619047619048
+              }
+            },
+            "luna": {
+              "abstention": {
+                "denominator": 63,
+                "numerator": 1,
+                "rate": 0.015873015873015872
+              },
+              "coverage": {
+                "denominator": 63,
+                "numerator": 62,
+                "rate": 0.9841269841269841
+              },
+              "false_unique": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "nonpositive_acceptance": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "positive_box_hit": {
+                "denominator": 63,
+                "numerator": 62,
+                "rate": 0.9841269841269841
+              },
+              "positive_box_hit_given_unique": {
+                "denominator": 62,
+                "numerator": 62,
+                "rate": 1.0
+              },
+              "targets": 63,
+              "true_box_accept_after_miss": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "true_box_reject_after_hit": {
+                "denominator": 54,
+                "numerator": 2,
+                "rate": 0.037037037037037035
+              },
+              "true_box_rejection": {
+                "denominator": 55,
+                "numerator": 3,
+                "rate": 0.05454545454545454
+              },
+              "verify_accept_after_abstention": {
+                "denominator": 1,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "wrong_box_acceptance": {
+                "denominator": 8,
+                "numerator": 3,
+                "rate": 0.375
+              }
+            },
+            "nonpositive_abstention": {
+              "harms": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "paired": 0,
+              "repairs": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              }
+            },
+            "photos": 57,
+            "positive_box_hit": {
+              "harms": {
+                "denominator": 62,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "paired": 63,
+              "repairs": {
+                "denominator": 1,
+                "numerator": 0,
+                "rate": 0.0
+              }
+            },
+            "status": "descriptive",
+            "true_box_acceptance": {
+              "harms": {
+                "denominator": 52,
+                "numerator": 1,
+                "rate": 0.019230769230769232
+              },
+              "paired": 55,
+              "repairs": {
+                "denominator": 3,
+                "numerator": 2,
+                "rate": 0.6666666666666666
+              }
+            },
+            "wrong_box_rejection": {
+              "harms": {
+                "denominator": 5,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "paired": 8,
+              "repairs": {
+                "denominator": 3,
+                "numerator": 3,
+                "rate": 1.0
+              }
+            }
+          },
+          "routing": {
+            "denominator": 160,
+            "numerator": 63,
+            "rate": 0.39375
+          },
+          "targets": 160
+        }
+      },
+      "by_stratum": {
+        "challenge": {
+          "luna": {
+            "abstention": {
+              "denominator": 100,
+              "numerator": 32,
+              "rate": 0.32
+            },
+            "coverage": {
+              "denominator": 100,
+              "numerator": 68,
+              "rate": 0.68
+            },
+            "false_unique": {
+              "denominator": 40,
+              "numerator": 9,
+              "rate": 0.225
+            },
+            "nonpositive_acceptance": {
+              "denominator": 40,
+              "numerator": 21,
+              "rate": 0.525
+            },
+            "positive_box_hit": {
+              "denominator": 60,
+              "numerator": 57,
+              "rate": 0.95
+            },
+            "positive_box_hit_given_unique": {
+              "denominator": 59,
+              "numerator": 57,
+              "rate": 0.9661016949152542
+            },
+            "targets": 100,
+            "true_box_accept_after_miss": {
+              "denominator": 1,
+              "numerator": 1,
+              "rate": 1.0
+            },
+            "true_box_reject_after_hit": {
+              "denominator": 48,
+              "numerator": 3,
+              "rate": 0.0625
+            },
+            "true_box_rejection": {
+              "denominator": 50,
+              "numerator": 4,
+              "rate": 0.08
+            },
+            "verify_accept_after_abstention": {
+              "denominator": 32,
+              "numerator": 17,
+              "rate": 0.53125
+            },
+            "wrong_box_acceptance": {
+              "denominator": 10,
+              "numerator": 3,
+              "rate": 0.3
+            }
+          },
+          "photos": 50,
+          "routed": {
+            "astra": {
+              "abstention": {
+                "denominator": 57,
+                "numerator": 34,
+                "rate": 0.5964912280701754
+              },
+              "coverage": {
+                "denominator": 57,
+                "numerator": 23,
+                "rate": 0.40350877192982454
+              },
+              "false_unique": {
+                "denominator": 34,
+                "numerator": 1,
+                "rate": 0.029411764705882353
+              },
+              "nonpositive_acceptance": {
+                "denominator": 34,
+                "numerator": 2,
+                "rate": 0.058823529411764705
+              },
+              "positive_box_hit": {
+                "denominator": 23,
+                "numerator": 22,
+                "rate": 0.9565217391304348
+              },
+              "positive_box_hit_given_unique": {
+                "denominator": 22,
+                "numerator": 22,
+                "rate": 1.0
+              },
+              "targets": 57,
+              "true_box_accept_after_miss": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "true_box_reject_after_hit": {
+                "denominator": 18,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "true_box_rejection": {
+                "denominator": 19,
+                "numerator": 1,
+                "rate": 0.05263157894736842
+              },
+              "verify_accept_after_abstention": {
+                "denominator": 34,
+                "numerator": 1,
+                "rate": 0.029411764705882353
+              },
+              "wrong_box_acceptance": {
+                "denominator": 4,
+                "numerator": 0,
+                "rate": 0.0
+              }
+            },
+            "choice_agreement": {
+              "describe": {
+                "denominator": 57,
+                "numerator": 39,
+                "rate": 0.6842105263157895
+              },
+              "locate": {
+                "denominator": 57,
+                "numerator": 55,
+                "rate": 0.9649122807017544
+              },
+              "verify": {
+                "denominator": 57,
+                "numerator": 34,
+                "rate": 0.5964912280701754
+              }
+            },
+            "luna": {
+              "abstention": {
+                "denominator": 57,
+                "numerator": 32,
+                "rate": 0.5614035087719298
+              },
+              "coverage": {
+                "denominator": 57,
+                "numerator": 25,
+                "rate": 0.43859649122807015
+              },
+              "false_unique": {
+                "denominator": 34,
+                "numerator": 3,
+                "rate": 0.08823529411764706
+              },
+              "nonpositive_acceptance": {
+                "denominator": 34,
+                "numerator": 18,
+                "rate": 0.5294117647058824
+              },
+              "positive_box_hit": {
+                "denominator": 23,
+                "numerator": 22,
+                "rate": 0.9565217391304348
+              },
+              "positive_box_hit_given_unique": {
+                "denominator": 22,
+                "numerator": 22,
+                "rate": 1.0
+              },
+              "targets": 57,
+              "true_box_accept_after_miss": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "true_box_reject_after_hit": {
+                "denominator": 18,
+                "numerator": 2,
+                "rate": 0.1111111111111111
+              },
+              "true_box_rejection": {
+                "denominator": 19,
+                "numerator": 3,
+                "rate": 0.15789473684210525
+              },
+              "verify_accept_after_abstention": {
+                "denominator": 32,
+                "numerator": 17,
+                "rate": 0.53125
+              },
+              "wrong_box_acceptance": {
+                "denominator": 4,
+                "numerator": 2,
+                "rate": 0.5
+              }
+            },
+            "nonpositive_abstention": {
+              "harms": {
+                "denominator": 31,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "paired": 34,
+              "repairs": {
+                "denominator": 3,
+                "numerator": 2,
+                "rate": 0.6666666666666666
+              }
+            },
+            "photos": 40,
+            "positive_box_hit": {
+              "harms": {
+                "denominator": 22,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "paired": 23,
+              "repairs": {
+                "denominator": 1,
+                "numerator": 0,
+                "rate": 0.0
+              }
+            },
+            "status": "descriptive",
+            "true_box_acceptance": {
+              "harms": {
+                "denominator": 16,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "paired": 19,
+              "repairs": {
+                "denominator": 3,
+                "numerator": 2,
+                "rate": 0.6666666666666666
+              }
+            },
+            "wrong_box_rejection": {
+              "harms": {
+                "denominator": 2,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "paired": 4,
+              "repairs": {
+                "denominator": 2,
+                "numerator": 2,
+                "rate": 1.0
+              }
+            }
+          },
+          "routing": {
+            "denominator": 100,
+            "numerator": 57,
+            "rate": 0.57
+          },
+          "targets": 100
+        },
+        "ordinary": {
+          "luna": {
+            "abstention": {
+              "denominator": 100,
+              "numerator": 0,
+              "rate": 0.0
+            },
+            "coverage": {
+              "denominator": 100,
+              "numerator": 100,
+              "rate": 1.0
+            },
+            "false_unique": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "nonpositive_acceptance": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "positive_box_hit": {
+              "denominator": 100,
+              "numerator": 100,
+              "rate": 1.0
+            },
+            "positive_box_hit_given_unique": {
+              "denominator": 100,
+              "numerator": 100,
+              "rate": 1.0
+            },
+            "targets": 100,
+            "true_box_accept_after_miss": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "true_box_reject_after_hit": {
+              "denominator": 90,
+              "numerator": 1,
+              "rate": 0.011111111111111112
+            },
+            "true_box_rejection": {
+              "denominator": 90,
+              "numerator": 1,
+              "rate": 0.011111111111111112
+            },
+            "verify_accept_after_abstention": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "wrong_box_acceptance": {
+              "denominator": 10,
+              "numerator": 2,
+              "rate": 0.2
+            }
+          },
+          "photos": 50,
+          "routed": {
+            "astra": {
+              "abstention": {
+                "denominator": 40,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "coverage": {
+                "denominator": 40,
+                "numerator": 40,
+                "rate": 1.0
+              },
+              "false_unique": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "nonpositive_acceptance": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "positive_box_hit": {
+                "denominator": 40,
+                "numerator": 40,
+                "rate": 1.0
+              },
+              "positive_box_hit_given_unique": {
+                "denominator": 40,
+                "numerator": 40,
+                "rate": 1.0
+              },
+              "targets": 40,
+              "true_box_accept_after_miss": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "true_box_reject_after_hit": {
+                "denominator": 36,
+                "numerator": 1,
+                "rate": 0.027777777777777776
+              },
+              "true_box_rejection": {
+                "denominator": 36,
+                "numerator": 1,
+                "rate": 0.027777777777777776
+              },
+              "verify_accept_after_abstention": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "wrong_box_acceptance": {
+                "denominator": 4,
+                "numerator": 0,
+                "rate": 0.0
+              }
+            },
+            "choice_agreement": {
+              "describe": {
+                "denominator": 40,
+                "numerator": 25,
+                "rate": 0.625
+              },
+              "locate": {
+                "denominator": 40,
+                "numerator": 40,
+                "rate": 1.0
+              },
+              "verify": {
+                "denominator": 40,
+                "numerator": 38,
+                "rate": 0.95
+              }
+            },
+            "luna": {
+              "abstention": {
+                "denominator": 40,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "coverage": {
+                "denominator": 40,
+                "numerator": 40,
+                "rate": 1.0
+              },
+              "false_unique": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "nonpositive_acceptance": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "positive_box_hit": {
+                "denominator": 40,
+                "numerator": 40,
+                "rate": 1.0
+              },
+              "positive_box_hit_given_unique": {
+                "denominator": 40,
+                "numerator": 40,
+                "rate": 1.0
+              },
+              "targets": 40,
+              "true_box_accept_after_miss": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "true_box_reject_after_hit": {
+                "denominator": 36,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "true_box_rejection": {
+                "denominator": 36,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "verify_accept_after_abstention": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "wrong_box_acceptance": {
+                "denominator": 4,
+                "numerator": 1,
+                "rate": 0.25
+              }
+            },
+            "nonpositive_abstention": {
+              "harms": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              },
+              "paired": 0,
+              "repairs": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              }
+            },
+            "photos": 35,
+            "positive_box_hit": {
+              "harms": {
+                "denominator": 40,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "paired": 40,
+              "repairs": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              }
+            },
+            "status": "descriptive",
+            "true_box_acceptance": {
+              "harms": {
+                "denominator": 36,
+                "numerator": 1,
+                "rate": 0.027777777777777776
+              },
+              "paired": 36,
+              "repairs": {
+                "denominator": 0,
+                "numerator": 0,
+                "rate": null
+              }
+            },
+            "wrong_box_rejection": {
+              "harms": {
+                "denominator": 3,
+                "numerator": 0,
+                "rate": 0.0
+              },
+              "paired": 4,
+              "repairs": {
+                "denominator": 1,
+                "numerator": 1,
+                "rate": 1.0
+              }
+            }
+          },
+          "routing": {
+            "denominator": 100,
+            "numerator": 40,
+            "rate": 0.4
+          },
+          "targets": 100
+        }
+      },
+      "descriptive_only": true,
+      "human_metrics": null,
+      "overall": {
+        "luna": {
+          "abstention": {
+            "denominator": 200,
+            "numerator": 32,
+            "rate": 0.16
+          },
+          "coverage": {
+            "denominator": 200,
+            "numerator": 168,
+            "rate": 0.84
+          },
+          "false_unique": {
+            "denominator": 40,
+            "numerator": 9,
+            "rate": 0.225
+          },
+          "nonpositive_acceptance": {
+            "denominator": 40,
+            "numerator": 21,
+            "rate": 0.525
+          },
+          "positive_box_hit": {
+            "denominator": 160,
+            "numerator": 157,
+            "rate": 0.98125
+          },
+          "positive_box_hit_given_unique": {
+            "denominator": 159,
+            "numerator": 157,
+            "rate": 0.9874213836477987
+          },
+          "targets": 200,
+          "true_box_accept_after_miss": {
+            "denominator": 1,
+            "numerator": 1,
+            "rate": 1.0
+          },
+          "true_box_reject_after_hit": {
+            "denominator": 138,
+            "numerator": 4,
+            "rate": 0.028985507246376812
+          },
+          "true_box_rejection": {
+            "denominator": 140,
+            "numerator": 5,
+            "rate": 0.03571428571428571
+          },
+          "verify_accept_after_abstention": {
+            "denominator": 32,
+            "numerator": 17,
+            "rate": 0.53125
+          },
+          "wrong_box_acceptance": {
+            "denominator": 20,
+            "numerator": 5,
+            "rate": 0.25
+          }
+        },
+        "photos": 100,
+        "routed": {
+          "astra": {
+            "abstention": {
+              "denominator": 97,
+              "numerator": 34,
+              "rate": 0.35051546391752575
+            },
+            "coverage": {
+              "denominator": 97,
+              "numerator": 63,
+              "rate": 0.6494845360824743
+            },
+            "false_unique": {
+              "denominator": 34,
+              "numerator": 1,
+              "rate": 0.029411764705882353
+            },
+            "nonpositive_acceptance": {
+              "denominator": 34,
+              "numerator": 2,
+              "rate": 0.058823529411764705
+            },
+            "positive_box_hit": {
+              "denominator": 63,
+              "numerator": 62,
+              "rate": 0.9841269841269841
+            },
+            "positive_box_hit_given_unique": {
+              "denominator": 62,
+              "numerator": 62,
+              "rate": 1.0
+            },
+            "targets": 97,
+            "true_box_accept_after_miss": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "true_box_reject_after_hit": {
+              "denominator": 54,
+              "numerator": 1,
+              "rate": 0.018518518518518517
+            },
+            "true_box_rejection": {
+              "denominator": 55,
+              "numerator": 2,
+              "rate": 0.03636363636363636
+            },
+            "verify_accept_after_abstention": {
+              "denominator": 34,
+              "numerator": 1,
+              "rate": 0.029411764705882353
+            },
+            "wrong_box_acceptance": {
+              "denominator": 8,
+              "numerator": 0,
+              "rate": 0.0
+            }
+          },
+          "choice_agreement": {
+            "describe": {
+              "denominator": 97,
+              "numerator": 64,
+              "rate": 0.6597938144329897
+            },
+            "locate": {
+              "denominator": 97,
+              "numerator": 95,
+              "rate": 0.979381443298969
+            },
+            "verify": {
+              "denominator": 97,
+              "numerator": 72,
+              "rate": 0.7422680412371134
+            }
+          },
+          "luna": {
+            "abstention": {
+              "denominator": 97,
+              "numerator": 32,
+              "rate": 0.32989690721649484
+            },
+            "coverage": {
+              "denominator": 97,
+              "numerator": 65,
+              "rate": 0.6701030927835051
+            },
+            "false_unique": {
+              "denominator": 34,
+              "numerator": 3,
+              "rate": 0.08823529411764706
+            },
+            "nonpositive_acceptance": {
+              "denominator": 34,
+              "numerator": 18,
+              "rate": 0.5294117647058824
+            },
+            "positive_box_hit": {
+              "denominator": 63,
+              "numerator": 62,
+              "rate": 0.9841269841269841
+            },
+            "positive_box_hit_given_unique": {
+              "denominator": 62,
+              "numerator": 62,
+              "rate": 1.0
+            },
+            "targets": 97,
+            "true_box_accept_after_miss": {
+              "denominator": 0,
+              "numerator": 0,
+              "rate": null
+            },
+            "true_box_reject_after_hit": {
+              "denominator": 54,
+              "numerator": 2,
+              "rate": 0.037037037037037035
+            },
+            "true_box_rejection": {
+              "denominator": 55,
+              "numerator": 3,
+              "rate": 0.05454545454545454
+            },
+            "verify_accept_after_abstention": {
+              "denominator": 32,
+              "numerator": 17,
+              "rate": 0.53125
+            },
+            "wrong_box_acceptance": {
+              "denominator": 8,
+              "numerator": 3,
+              "rate": 0.375
+            }
+          },
+          "nonpositive_abstention": {
+            "harms": {
+              "denominator": 31,
+              "numerator": 0,
+              "rate": 0.0
+            },
+            "paired": 34,
+            "repairs": {
+              "denominator": 3,
+              "numerator": 2,
+              "rate": 0.6666666666666666
+            }
+          },
+          "photos": 75,
+          "positive_box_hit": {
+            "harms": {
+              "denominator": 62,
+              "numerator": 0,
+              "rate": 0.0
+            },
+            "paired": 63,
+            "repairs": {
+              "denominator": 1,
+              "numerator": 0,
+              "rate": 0.0
+            }
+          },
+          "status": "descriptive",
+          "true_box_acceptance": {
+            "harms": {
+              "denominator": 52,
+              "numerator": 1,
+              "rate": 0.019230769230769232
+            },
+            "paired": 55,
+            "repairs": {
+              "denominator": 3,
+              "numerator": 2,
+              "rate": 0.6666666666666666
+            }
+          },
+          "wrong_box_rejection": {
+            "harms": {
+              "denominator": 5,
+              "numerator": 0,
+              "rate": 0.0
+            },
+            "paired": 8,
+            "repairs": {
+              "denominator": 3,
+              "numerator": 3,
+              "rate": 1.0
+            }
+          }
+        },
+        "routing": {
+          "denominator": 200,
+          "numerator": 97,
+          "rate": 0.485
+        },
+        "targets": 200
+      },
+      "reference": "provisional_agent_boxes",
+      "released": false,
+      "replacement": {
+        "all_positive": {
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "difference": 0.0,
+          "luna": {
+            "denominator": 160,
+            "numerator": 157,
+            "rate": 0.98125
+          },
+          "photos": 100,
+          "replacement": {
+            "denominator": 160,
+            "numerator": 157,
+            "rate": 0.98125
+          },
+          "status": "descriptive",
+          "undefined_draws": 0
+        },
+        "draws": 20000,
+        "routed_positive": {
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "difference": 0.0,
+          "luna": {
+            "denominator": 63,
+            "numerator": 62,
+            "rate": 0.9841269841269841
+          },
+          "photos": 57,
+          "replacement": {
+            "denominator": 63,
+            "numerator": 62,
+            "rate": 0.9841269841269841
+          },
+          "status": "descriptive",
+          "undefined_draws": 0
+        },
+        "seed": 42,
+        "stratified": true,
+        "unit": "photo"
+      },
+      "status": "complete"
+    },
+    "study_sha256": "d49c84a41326254e6f88362a06a572a1a5e576833b188e19aeeaa88d2034bf35",
+    "uncertain": 97
+  },
+  "panel": {
+    "absent": 20,
+    "ambiguous": 20,
+    "challenge": 50,
+    "expressions": 200,
+    "ordinary": 50,
+    "photos": 100,
+    "positive": 160,
+    "positive_wrong_box": 20
+  },
+  "private_revision": "fba54e375b5e185841b84ed880ac890ad7ad97eb",
+  "registration": "https://github.com/engichang1467/softwhere/issues/86#issuecomment-8181941584",
+  "routing": {
+    "all_nonunique": true,
+    "confidence_strict_lt": 0.8,
+    "diagonal_fraction_lte": 0.03,
+    "probability_margin_strict_lt": 0.25
+  },
+  "secondary_diagnostics": {
+    "blind_end": 594,
+    "counts": {
+      "absent": {
+        "luna": {
+          "accept": 2,
+          "hit": 0,
+          "n": 20,
+          "unique": 6
+        },
+        "n": 20,
+        "replacement": {
+          "accept": 1,
+          "hit": 0,
+          "n": 20,
+          "unique": 4
+        },
+        "routed": 16
+      },
+      "all": {
+        "luna": {
+          "accept": 161,
+          "hit": 157,
+          "n": 200,
+          "unique": 168
+        },
+        "n": 200,
+        "replacement": {
+          "accept": 143,
+          "hit": 157,
+          "n": 200,
+          "unique": 166
+        },
+        "routed": 97
+      },
+      "ambiguous": {
+        "luna": {
+          "accept": 19,
+          "hit": 0,
+          "n": 20,
+          "unique": 3
+        },
+        "n": 20,
+        "replacement": {
+          "accept": 4,
+          "hit": 0,
+          "n": 20,
+          "unique": 3
+        },
+        "routed": 18
+      },
+      "positive": {
+        "luna": {
+          "accept": 140,
+          "hit": 157,
+          "n": 160,
+          "unique": 159
+        },
+        "n": 160,
+        "replacement": {
+          "accept": 138,
+          "hit": 157,
+          "n": 160,
+          "unique": 159
+        },
+        "routed": 63
+      },
+      "routed": {
+        "luna": {
+          "accept": 73,
+          "hit": 62,
+          "n": 97,
+          "unique": 65
+        },
+        "n": 97,
+        "replacement": {
+          "accept": 55,
+          "hit": 62,
+          "n": 97,
+          "unique": 63
+        },
+        "routed": 97
+      },
+      "routed_positive": {
+        "luna": {
+          "accept": 55,
+          "hit": 62,
+          "n": 63,
+          "unique": 62
+        },
+        "n": 63,
+        "replacement": {
+          "accept": 53,
+          "hit": 62,
+          "n": 63,
+          "unique": 62
+        },
+        "routed": 63
+      },
+      "true_reference": {
+        "luna": {
+          "accept": 135,
+          "hit": 138,
+          "n": 140,
+          "unique": 139
+        },
+        "n": 140,
+        "replacement": {
+          "accept": 136,
+          "hit": 138,
+          "n": 140,
+          "unique": 139
+        },
+        "routed": 55
+      },
+      "unrouted": {
+        "luna": {
+          "accept": 88,
+          "hit": 95,
+          "n": 103,
+          "unique": 103
+        },
+        "n": 103,
+        "replacement": {
+          "accept": 88,
+          "hit": 95,
+          "n": 103,
+          "unique": 103
+        },
+        "routed": 0
+      },
+      "unrouted_positive": {
+        "luna": {
+          "accept": 85,
+          "hit": 95,
+          "n": 97,
+          "unique": 97
+        },
+        "n": 97,
+        "replacement": {
+          "accept": 85,
+          "hit": 95,
+          "n": 97,
+          "unique": 97
+        },
+        "routed": 0
+      },
+      "wrong_reference": {
+        "luna": {
+          "accept": 5,
+          "hit": 19,
+          "n": 20,
+          "unique": 20
+        },
+        "n": 20,
+        "replacement": {
+          "accept": 2,
+          "hit": 19,
+          "n": 20,
+          "unique": 20
+        },
+        "routed": 8
+      }
+    },
+    "duration_seconds": 1060,
+    "private_receipt_digest": "384fd6f29f4c5a5d97449d23999b3b38fcf70c2d9ee328405b70ff9f8ca8c40a",
+    "route_audit": {
+      "any_locate_or_verify_error": {
+        "n": 37,
+        "routed": 26
+      },
+      "nonpositive_unique": {
+        "n": 9,
+        "routed": 3
+      },
+      "positive_miss": {
+        "n": 3,
+        "routed": 1
+      },
+      "verify_error": {
+        "n": 31,
+        "routed": 24
+      },
+      "wrong_accepted": {
+        "n": 5,
+        "routed": 3
+      }
+    },
+    "route_combinations": {
+      "low_confidence": 43,
+      "low_confidence + low_margin": 22,
+      "low_confidence + low_margin + nonunique": 2,
+      "low_confidence + nonunique": 7,
+      "no_flag": 103,
+      "nonunique": 23
+    },
+    "stages": {
+      "astra": {
+        "describe": {
+          "cache_write": 0,
+          "cached": 0,
+          "charge_nano": 152168000,
+          "dispositions": {
+            "both": 73,
+            "fine": 7,
+            "location": 17,
+            "neither": 0
+          },
+          "inputs": 10991,
+          "median_ms": 1719,
+          "n": 97,
+          "outputs": 1606,
+          "p95_ms": 3035,
+          "reasoning": 400,
+          "seconds": 184.675
+        },
+        "locate": {
+          "cache_write": 0,
+          "cached": 0,
+          "charge_nano": 515920000,
+          "dispositions": {
+            "invalid": 0,
+            "multiple": 17,
+            "unidentifiable": 17,
+            "unique": 63
+          },
+          "inputs": 54135,
+          "median_ms": 1794,
+          "n": 97,
+          "outputs": 2071,
+          "p95_ms": 3043,
+          "reasoning": 0,
+          "seconds": 186.305
+        },
+        "verify": {
+          "cache_write": 0,
+          "cached": 0,
+          "charge_nano": 469936000,
+          "dispositions": {
+            "accept": 55,
+            "invalid": 0,
+            "mismatch": 23,
+            "multiple": 16,
+            "unidentifiable": 3
+          },
+          "inputs": 52617,
+          "median_ms": 1671,
+          "n": 97,
+          "outputs": 1225,
+          "p95_ms": 2210,
+          "reasoning": 28,
+          "seconds": 169.069
+        }
+      },
+      "luna": {
+        "describe": {
+          "cache_write": 0,
+          "cached": 0,
+          "charge_nano": 3590400,
+          "dispositions": {
+            "both": 115,
+            "fine": 18,
+            "location": 64,
+            "neither": 3
+          },
+          "inputs": 35904,
+          "median_ms": 176.5,
+          "n": 200,
+          "outputs": 0,
+          "p95_ms": 261,
+          "reasoning": 0,
+          "seconds": 38.629
+        },
+        "locate": {
+          "cache_write": 0,
+          "cached": 0,
+          "charge_nano": 21797500,
+          "dispositions": {
+            "invalid": 0,
+            "multiple": 17,
+            "unidentifiable": 15,
+            "unique": 168
+          },
+          "inputs": 110480,
+          "median_ms": 1159.0,
+          "n": 200,
+          "outputs": 21499,
+          "p95_ms": 2839,
+          "reasoning": 16871,
+          "seconds": 271.203
+        },
+        "verify": {
+          "cache_write": 0,
+          "cached": 0,
+          "charge_nano": 10921400,
+          "dispositions": {
+            "accept": 161,
+            "invalid": 0,
+            "mismatch": 39,
+            "multiple": 0,
+            "unidentifiable": 0
+          },
+          "inputs": 109214,
+          "median_ms": 326.5,
+          "n": 200,
+          "outputs": 0,
+          "p95_ms": 475,
+          "reasoning": 0,
+          "seconds": 63.252
+        }
+      }
+    },
+    "success": true
+  },
+  "study": "Issue 86 | CC0-100 Luna-first blinded routing | 29 December 2026",
+  "type": "Aggregate development calibration. Agent references. No human ratings, subjects, keys, links, image IDs or per-item predictions.",
+  "use": {
+    "ai_only": true,
+    "independent_human_validation": "not_part_of_amended_study",
+    "original_review_restarted": false,
+    "scientific_release": false,
+    "training_permitted": false
+  }
+}

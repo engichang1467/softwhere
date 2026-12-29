@@ -59,10 +59,11 @@ The custodian calls `Journal.next_card(seat, stage)`. In Describe the only field
 
 ## Issue #86 · Coordinates, resumption and adjudication
 
-Store the actual display point, display dimensions and explicit clockwise rotation. Pixel coordinates are zero-based with a top-left origin. Normalize the displayed pixel center, undo the rotation and use the original stored dimensions. The synthetic masks exactly fill half-open boxes. The transform assumes a complete view with no crop, pan offset, padding or browser chrome. A production UI must remove those offsets first. Never clip an out-of-bounds click.
+Store the actual display point, display dimensions and explicit clockwise rotation. Pixel coordinates are zero-based with a top-left origin. Normalize each displayed pixel center as `(2p + 1) / (2d)`, where `p` is the coordinate and `d` the display dimension. Undo the rotation before multiplying by the original dimensions and flooring once. A reflected coordinate uses `1 - u` while the normalized value is still exact. The synthetic masks exactly fill half-open boxes. The transform assumes a complete view with no crop, pan offset, padding or browser chrome. A production UI must remove those offsets first. Never clip an out-of-bounds click.
 
 - On a 24 × 12 display, (6, 4) maps to (3, 2) in the original 12 × 6 image. An x-coordinate of 24 must fail.
 - On a 12 × 24 display rotated 90° clockwise, (6, 6) also maps to (3, 2). The right cup occupies x in [7, 10) and y in [1, 4). The reference can be correct even when the original point was wrong.
+- On a 6 × 3 display rotated 180°, (2, 1) maps to (7, 3) on the included left edge of the right cup. Flooring before undoing rotation would yield (6, 2) and incorrectly flag a miss.
 
 Each accepted vote binds the schema, source, opaque ticket, seat, stage, response and transform. The immutable event ID binds the manifest and the ticket/seat/stage key. A duplicate with the same content is a no-op, including after a disconnect. A conflicting write or stale new submission fails. Leave the original records locked for a separate blinded adjudicator.
 
@@ -112,9 +113,30 @@ uv run --no-sync --no-env-file python -m tools.textaware_queue --live \
 
 Use a single coordinator. The CLI selects and records a task. It does not execute instructions fetched from GitHub, launch a daemon or independently assess whether a report is true. The default ledger is `personal/textaware-run.json`. It is file-locked and atomically replaced. The ledger stores the note digest. Retain the note separately. Never publish or commit the ledger.
 
-- `checked` means the bounded review was completed, including a valid negative result. `blocked` skips dependent work. `retry` generates one fresh attempt and revision. Old notes cannot satisfy a different attempt.
+### Issue #86 · Evidence note format
+
+Write a new UTF-8 Markdown file per assignment. Use the exact `next.key`, a single space and `next.revision` on the first nonblank line. Use each of the seven fields below once, one line per field, with no extra headings. Copy `next.url`, `next.commit` and `next.action` exactly. The tutorial and its PR use the discovered head commit when available. Other assignments use the inventoried main commit. Verify the appropriate checkout before running code. Give concrete expected and observed results and state the limitations. Each of those three fields needs at least two distinct words of two or more letters or digits. The validator ignores the filler words `TODO`, `TBD` and `placeholder`. The disposition must match the CLI outcome.
+
+This example uses an illustrative revision and the original tutorial commit. Replace them with the returned values and supply your own observations.
+
+```text
+issue:86 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+Source: https://github.com/engichang1467/softwhere/issues/86
+Commit: d59a72ecb7958f52cffd8cd4e931c24ca0898252
+Action: Run the synthetic CLI twice and the two focused test files. Compare receipts.
+Expected: Both seed-42 hashes match and Verify stays locked at seven Locate responses.
+Observed: Both hashes matched in two runs. All 60 original tests passed. Early reads and writes failed.
+Limitations: Artificial scenes only. No human review or release decision.
+Disposition: checked
+```
+
+### Issue #86 · Refresh and resumption
+
+- `checked` records a completed bounded review, including a valid negative result. `blocked` holds dependent work. The first `retry` grants one more attempt. A second `retry` exhausts that input version. Returning to earlier inputs preserves their retry count and any block. A successful check does not spend a retry.
 - A task must fit its estimated time plus a 20-minute handoff reserve. Finish an issued task within the original deadline, even inside the reserve. Check the time before every action. The CLI cannot terminate a running subprocess.
-- If a source changes, keep the old note. Refresh without `--record` and use the new revision. An inventory change invalidates the Issue #73 review. A changed tutorial implementation, PR head or base invalidates its related checks. Treat a changed base as requiring fresh review. Check the actual checkout against the reported branch and commit before running code.
+- Issue #73 covers the entire returned open inventory, including issue updates, additions and closures, and PR branch names, commits, draft status and update times. Fork PRs count toward status. Only the repository's own tutorial branch can supply the tutorial PR. Older rehearsal snapshots with just the four PR branch fields track only that supplied metadata.
+- Any observed change to a task's inputs, disappearance or loss of a prerequisite invalidates its assignment and check. This includes a change observed during a rejected report. A return to identical inputs requires fresh evidence with a new revision. Unrelated assignments continue. Changes between observations cannot be detected.
+- Keep the old note. Refresh without `--record` and use the new revision. A changed tutorial implementation, PR head or base invalidates the related checks. Treat a changed main commit as a fresh review of all tasks. A ledger from before continuity tracking retains its deadline and history. Its earlier checks need fresh evidence.
 - If GitHub is unavailable, return a handoff. For an explicitly separate offline rehearsal, substitute `--snapshot personal/snapshot.json --state personal/rehearsal.json` for `--live`. See `example()` in `tests/test_textaware_queue.py` for the synthetic schema. Rehearsals never count as GitHub verification.
 
 ## PR #84 · Integrated research baseline and remaining holds

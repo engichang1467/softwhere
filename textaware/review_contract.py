@@ -19,7 +19,8 @@ def digest(value):
     return sha256(encoded.encode()).hexdigest()
 
 
-def original_pixel(point, display, source, *, clockwise):
+def original_pixel(point: tuple[int, int], display: tuple[int, int], source: tuple[int, int],
+                   *, clockwise: int) -> tuple[int, int]:
     """Invert an uncropped, scaled clockwise display using integer pixel centers."""
     for pair in (point, display, source):
         if type(pair) is not tuple or len(pair) != 2 or any(type(v) is not int for v in pair):
@@ -28,11 +29,15 @@ def original_pixel(point, display, source, *, clockwise):
         raise ValueError("outside canvas")
     if type(clockwise) is not int or clockwise not in (0, 90, 180, 270):
         raise ValueError("explicit clockwise rotation required")
-    w, h = source
-    view = (h, w) if clockwise in (90, 270) else source
-    x, y = ((2 * p + 1) * s // (2 * d) for p, d, s in zip(point, display, view))
-    return {0: (x, y), 90: (y, h - 1 - x), 180: (w - 1 - x, h - 1 - y),
-            270: (w - 1 - y, x)}[clockwise]
+    # Undo the rotation on pixel centers before flooring. Reflecting a
+    # floored source index assigns exact boundaries to the wrong pixel.
+    x, y = point
+    width, height = display
+    for _ in range(clockwise // 90):
+        x, y = y, width - 1 - x
+        width, height = height, width
+    return ((2 * x + 1) * source[0] // (2 * width),
+            (2 * y + 1) * source[1] // (2 * height))
 
 
 @dataclass(frozen=True)

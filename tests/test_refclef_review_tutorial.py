@@ -1,6 +1,7 @@
 """Synthetic blinding, retry, geometry and restart checks for Issue #86."""
 
 from dataclasses import replace
+from fractions import Fraction
 import json
 import socket
 import subprocess
@@ -146,6 +147,35 @@ def test_reveal_never_upgrades_abstentions_or_changes_a_click():
 ])
 def test_display_maps_to_stored_pixel(rotation, display, point):
     assert original_pixel(point, display, (12, 6), clockwise=rotation) == (3, 2)
+
+
+@pytest.mark.parametrize("angle", [0, 90, 180, 270])
+def test_normalized_center_inverse_before_flooring(angle):
+    # Independent continuous-coordinate reference, including exact grid lines.
+    for width, height in ((6, 3), (3, 6), (9, 4), (1, 1), (13, 7)):
+        for x in range(width):
+            for y in range(height):
+                u = Fraction(2 * x + 1, 2 * width)
+                v = Fraction(2 * y + 1, 2 * height)
+                a, b = {0: (u, v), 90: (v, 1 - u), 180: (1 - u, 1 - v), 270: (1 - v, u)}[angle]
+                expected = (int(a * 12), int(b * 6))
+                assert original_pixel((x, y), (width, height), (12, 6), clockwise=angle) == expected
+
+
+def test_boundary_click_stays_in_right_mask_after_restore():
+    j = described()
+    for seat in SEATS:
+        for i in range(4):
+            point = (4, 2) if i < 2 else (2, 1)
+            accept(j, vote(j, seat, "locate", "unique", point=point, display=(6, 3), clockwise=180))
+    saved = json.loads(json.dumps(j.snapshot()))
+    j = Journal.restore(42, saved, digest(saved))
+    for seat in SEATS:
+        for i in range(4):
+            card = j.next_card(seat, "verify")
+            assert card["original_click"] == ((3, 1) if i < 2 else (7, 3))
+            accept(j, vote(j, seat, "verify", "accept"))
+    assert j.reconciliation()["accepted_clicks_outside"] == 0
 
 
 @pytest.mark.parametrize("angle,corner", [(0, (0, 0)), (90, (0, 5)), (180, (11, 5)), (270, (11, 0))])

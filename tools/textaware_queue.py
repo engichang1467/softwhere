@@ -17,6 +17,9 @@ BRANCH = "codex/textaware-review-contract"
 BASE = "f7d60e9ab2071e934c50e1a998d3ace7d34b1ac2"
 ROOT = Path(__file__).resolve().parents[1]
 RESERVE = 20 * 60
+PR_CODE = ("head", "base", "head_sha", "base_sha")
+PR_STATUS = ("updated", "draft", "same_repo")
+TIMESTAMP = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"
 FILES = (
     "textaware/review_contract.py", "tools/refclef_review_tutorial.py",
     "tests/test_refclef_review_tutorial.py", "tools/textaware_queue.py",
@@ -67,7 +70,7 @@ def _get(endpoint):
         return json.load(response)
 
 
-def public_inventory():
+def public_inventory() -> dict:
     """Only public reads. Do not accept a URL or executable task from GitHub text."""
     items = {}
     for row in _get("issues?state=open&per_page=100"):
@@ -81,13 +84,17 @@ def public_inventory():
         n = row["number"]
         require(row["state"] == "open" and row["html_url"] == f"https://github.com/{REPO}/pull/{n}",
                 "wrong PR source")
-        if (row["head"]["repo"] or {}).get("full_name") == REPO:
-            items[f"pr:{n}"] = {p + suffix: row[p][field] for p in ("head", "base")
-                                for suffix, field in (("", "ref"), ("_sha", "sha"))}
+        # Include forks in the status review, never as the tutorial branch.
+        items[f"pr:{n}"] = dict(
+            head=row["head"]["ref"], head_sha=row["head"]["sha"],
+            base=row["base"]["ref"], base_sha=row["base"]["sha"],
+            updated=row["updated_at"], draft=row["draft"],
+            same_repo=(row["head"]["repo"] or {}).get("full_name") == REPO,
+        )
     return dict(repository=REPO, main=_get("branches/main")["commit"]["sha"], items=items)
 
 
-def validate(snapshot):
+def validate(snapshot: dict) -> str | None:
     require(snapshot["repository"] == REPO and type(snapshot["items"]) is dict, "wrong project")
     require(re.fullmatch("[0-9a-f]{40}", snapshot["main"]), "invalid main commit")
     seen, matches = set(), []
@@ -96,31 +103,43 @@ def validate(snapshot):
         require(match and match[2] not in seen, "ambiguous ID")
         seen.add(match[2])
         if match[1] == "issue":
-            require(set(meta) == {"updated"} and re.fullmatch(
-                r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", meta["updated"]), "bad issue timestamp")
+            require(set(meta) == {"updated"} and re.fullmatch(TIMESTAMP, meta["updated"]),
+                    "bad issue timestamp")
         else:
-            require(set(meta) == {"head", "base", "head_sha", "base_sha"}, "bad PR metadata")
+            # Original offline snapshots carry just the four branch fields.
+            if set(meta) != set(PR_CODE):
+                require(set(meta) == set(PR_CODE + PR_STATUS)
+                        and re.fullmatch(TIMESTAMP, meta["updated"])
+                        and type(meta["draft"]) is bool and type(meta["same_repo"]) is bool,
+                        "bad PR metadata")
             for side in ("head", "base"):
                 require(isinstance(meta[side], str) and meta[side]
                         and re.fullmatch("[0-9a-f]{40}", meta[side + "_sha"]), "bad branch")
-            if meta["head"] == BRANCH:
+            if meta["head"] == BRANCH and meta.get("same_repo", True):
                 matches.append(key)
     require(len(matches) <= 1, "ambiguous tutorial PR")
     return matches[0] if matches else None
 
 
-def start(now, hours):
+def start(now: int, hours: int) -> dict:
     require(type(hours) is int and 1 <= hours <= 10, "choose 1–10 hours")
     return dict(session=secrets.token_hex(16), repository=REPO, start=now, last=now,
                 deadline=now + 3600 * hours, records={}, issued=None)
 
 
-def queue(state, snapshot, now):
+def queue(state: dict, snapshot: dict, now: int) -> dict:
+    """Observe current eligibility and compute the next bounded assignment."""
     require(state["repository"] == REPO and state["start"] <= state["last"] <= now
             and 0 < state["deadline"] - state["start"] <= 36000, "invalid clock or state")
     tutorial = validate(snapshot)
     items = snapshot["items"]
-    prs = {k: v for k, v in items.items() if k.startswith("pr:")}
+    # A version identifies inputs for the retry budget. A generation identifies
+    # one uninterrupted period with these inputs and all prerequisites met.
+    # Legacy ledgers keep their deadline and records. Without an observed
+    # generation a historical check cannot establish uninterrupted validity.
+    prior = state.get("observed", {})
+    serial = state.get("serial", 0)
+    observed = {}
     work = [(f"issue:{n}", code, minutes, tuple(f"issue:{d}" for d in deps), action)
             for n, code, minutes, deps, action in TASKS]
     if tutorial:
@@ -140,29 +159,46 @@ def queue(state, snapshot, now):
         if not all(d in checked for d in needs):
             waiting[key] = "needs " + ", ".join(needs)
             continue
-        extra = prs if key == "issue:73" else None
+        extra = items if key == "issue:73" else None
         if key == "issue:86":
-            extra = [sources(), items.get(tutorial)]
+            code_refs = {k: items[tutorial][k] for k in PR_CODE} if tutorial else None
+            extra = [sources(), tutorial, code_refs]
         version = digest([BASE, snapshot["main"], key, meta, action, extra, [checked[d] for d in needs]])
+        if key in prior and prior[key]["version"] == version:
+            generation = prior[key]["generation"]
+        else:
+            serial += 1
+            generation = serial
+        observed[key] = dict(version=version, generation=generation)
         records = [r for r in state["records"].get(key, []) if r["version"] == version]
-        if records and records[-1]["outcome"] == "checked":
+        if (records and records[-1].get("generation") == generation
+                and records[-1]["outcome"] == "checked"):
             checked[key] = version
             continue
-        if records and (records[-1]["outcome"] == "blocked" or len(records) >= 2):
+        retries = sum(r["outcome"] == "retry" for r in records)
+        if retries >= 2 or any(r["outcome"] == "blocked" for r in records):
             waiting[key] = "blocked or retry exhausted"
             continue
-        attempt = len(records) + 1
-        revision = digest([state["session"], version, attempt])
+        attempt = retries + 1
+        revision = digest([state["session"], version, generation, attempt])
         kind, number = key.split(":")
         label = ("Issue" if kind == "issue" else "PR") + " #" + number
+        route = "issues" if kind == "issue" else "pull"
+        commit = (items[tutorial]["head_sha"] if tutorial and key in ("issue:86", tutorial)
+                  else snapshot["main"])
         task = dict(key=key, label=label, order=code, action=action, minutes=minutes,
-                    version=version, revision=revision, attempt=attempt, source=meta)
-        if previous and previous["revision"] == revision and remaining:
+                    version=version, generation=generation, revision=revision, attempt=attempt,
+                    source=meta, url=f"https://github.com/{REPO}/{route}/{number}", commit=commit)
+        if (previous and previous.get("generation") == generation
+                and previous["revision"] == revision and remaining):
             active = task
         elif remaining >= minutes * 60 + RESERVE:
             candidates.append(task)
         else:
             waiting[key] = "insufficient time for work and handoff"
+    # Missing tasks and tasks that lost a dependency drop out here. On
+    # restoration they receive a new generation even if the bytes match.
+    state.update(observed=observed, serial=serial)
     if active:
         candidates.insert(0, active)
     return dict(next=candidates[0] if candidates else None, continuing=bool(active),
@@ -172,29 +208,55 @@ def queue(state, snapshot, now):
                 scientific_holds=HOLDS, forbidden=FORBIDDEN)
 
 
-def transition(state, snapshot, now, report=None):
+class ReportError(ValueError):
+    """The inventory was valid, but no evidence could be recorded."""
+
+
+def validate_evidence(job: dict, outcome: str, content: bytes) -> None:
+    lines = [line for line in content.decode("utf-8").splitlines() if line.strip()]
+    require(lines and lines[0] == f"{job['key']} {job['revision']}",
+            "bind evidence to key and attempt on its own line")
+    fields = {}
+    for line in lines[1:]:
+        name, sep, value = line.partition(": ")
+        require(sep and name not in fields and value.strip(), "missing or duplicate evidence field")
+        fields[name] = value.strip()
+    required = {"Source", "Commit", "Action", "Expected", "Observed", "Limitations", "Disposition"}
+    require(set(fields) == required, "incomplete or unknown evidence fields")
+    require(fields["Source"] == job["url"] and fields["Commit"] == job["commit"]
+            and fields["Action"] == job["action"] and fields["Disposition"] == outcome,
+            "evidence does not match source, commit, action or disposition")
+    for name in ("Expected", "Observed", "Limitations"):
+        words = re.findall(r"[^\W_]{2,}", fields[name].casefold())
+        require(len(set(words) - {"todo", "tbd", "placeholder"}) >= 2,
+                f"describe {name} in the evidence note")
+
+
+def transition(state: dict, snapshot: dict, now: int,
+               report: tuple[str, str, str, bytes] | None = None) -> dict:
     """Return the existing assignment until recorded, stale or expired."""
     result = queue(state, snapshot, now)
+    state["last"] = now
     if report is not None:
         key, revision, outcome, content = report
         job = result["next"]
-        require(now < state["deadline"] and result["continuing"] and job["key"] == key
-                and job["revision"] == revision, "expired or stale assignment")
-        require(outcome in {"checked", "blocked", "retry"}, "invalid outcome")
-        parts = content.split()
-        require(key.encode() in parts and revision.encode() in parts and len(parts) > 2,
-                "bind evidence to key and attempt")
+        try:
+            require(now < state["deadline"] and result["continuing"] and job["key"] == key
+                    and job["revision"] == revision, "expired or stale assignment")
+            require(outcome in {"checked", "blocked", "retry"}, "invalid outcome")
+            validate_evidence(job, outcome, content)
+        except ValueError as exc:
+            raise ReportError(str(exc)) from exc
         state["records"].setdefault(key, []).append(dict(
-            version=job["version"], revision=revision, outcome=outcome, timestamp=now,
-            evidence=sha256(content).hexdigest()))
+            version=job["version"], generation=job["generation"], revision=revision,
+            outcome=outcome, timestamp=now, evidence=sha256(content).hexdigest()))
         state["issued"] = None
         result = queue(state, snapshot, now)
-    state["last"] = now
     state["issued"] = result["next"]
     return result
 
 
-def run(args):
+def run(args: argparse.Namespace) -> dict:
     root = Path.cwd() / "personal"
     path = args.state
     require(not root.is_symlink() and path.resolve().parent == root
@@ -204,12 +266,8 @@ def run(args):
     require(not lock.is_symlink(), "invalid lock")
     with lock.open("a") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        snapshot = public_inventory() if args.live else json.loads(args.snapshot.read_text())
-        now = int(time.time())
         if args.start:
             require(not path.exists() and not args.record, "cannot overwrite or preload a session")
-            state = start(now, args.hours)
-            state["live"] = args.live
         else:
             doc = json.loads(path.read_text())
             state = doc["state"]
@@ -222,7 +280,18 @@ def run(args):
             require(note.resolve().parent == root and not note.is_symlink() and note.suffix == ".md",
                     "keep evidence inside personal/")
             report = (key, revision, outcome, note.read_bytes())
-        result = transition(state, snapshot, now, report)
+        snapshot = public_inventory() if args.live else json.loads(args.snapshot.read_text())
+        now = int(time.time())
+        if args.start:
+            state = start(now, args.hours)
+            state["live"] = args.live
+        # A rejected --record can be the only observation of an intervening
+        # source change. Persist it without accepting a note or issuing work.
+        error = None
+        try:
+            result = transition(state, snapshot, now, report)
+        except ReportError as exc:
+            error = exc
         with tempfile.NamedTemporaryFile("w", dir=root, delete=False) as tmp:
             pending = Path(tmp.name)
             try:
@@ -232,6 +301,8 @@ def run(args):
                 os.replace(pending, path)
             finally:
                 pending.unlink(missing_ok=True)
+        if error:
+            raise error
         return result
 
 

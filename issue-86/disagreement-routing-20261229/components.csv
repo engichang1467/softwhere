@@ -1,0 +1,17 @@
+method,list,group,astra_nano,expressions,harms,net,new_probes,new_supported_losses,removed_probes,repairs,restored,supported_gains
+guard,conflict,filler,119568000,8,0,0,0,0,0,0,0,0
+guard,conflict,trigger,365344000,24,0,-4,0,0,0,4,4,4
+guard,fixed,filler,403920000,27,0,0,0,0,0,0,0,0
+guard,fixed,trigger,75976000,5,0,-1,0,0,0,1,1,1
+guard,hybrid,filler,119496000,8,0,0,0,0,0,0,0,0
+guard,hybrid,trigger,365344000,24,0,-4,0,0,0,4,4,4
+guard,uncertainty,filler,369624000,25,0,0,0,0,0,0,0,0
+guard,uncertainty,trigger,106744000,7,0,-1,0,0,0,1,1,1
+replace,conflict,filler,119568000,8,1,1,0,1,0,0,0,0
+replace,conflict,trigger,365344000,24,1,-6,0,1,2,7,4,5
+replace,fixed,filler,403920000,27,1,1,0,1,0,0,0,0
+replace,fixed,trigger,75976000,5,1,0,0,1,0,1,1,1
+replace,hybrid,filler,119496000,8,0,0,0,0,0,0,0,0
+replace,hybrid,trigger,365344000,24,1,-6,0,1,2,7,4,5
+replace,uncertainty,filler,369624000,25,0,0,0,0,0,0,0,0
+replace,uncertainty,trigger,106744000,7,1,-1,0,1,1,2,1,1

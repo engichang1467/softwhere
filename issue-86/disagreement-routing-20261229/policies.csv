@@ -1,0 +1,9 @@
+method,list,absent,affected_photos,affected_prompts,ambiguous,correct_pairs,distractor,dual,error_pct,errors,missed,probes,supported,triggers,fillers
+guard,conflict,0,4,4,2,124,0,0,1.5625,4,2,2,94,24,8
+guard,fixed,0,7,7,2,121,0,0,2.734375,7,5,2,91,5,27
+guard,hybrid,0,4,4,2,124,0,0,1.5625,4,2,2,94,24,8
+guard,uncertainty,0,7,7,2,121,0,0,2.734375,7,5,2,91,7,25
+replace,conflict,0,3,3,0,125,0,0,1.171875,3,3,0,93,24,8
+replace,fixed,0,9,9,2,119,0,0,3.515625,9,7,2,89,5,27
+replace,hybrid,0,2,2,0,126,0,0,0.78125,2,2,0,94,24,8
+replace,uncertainty,0,7,7,1,121,0,0,2.734375,7,6,1,90,7,25

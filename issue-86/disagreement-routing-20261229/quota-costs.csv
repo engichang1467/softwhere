@@ -1,0 +1,9 @@
+policy,expressions,astra_requests,astra_nano,total_nano
+conflict,32,96,484912000,530410200
+fixed,32,96,479896000,525394200
+hybrid,32,96,484840000,530338200
+uncertainty,32,96,476368000,521866200
+luna_only,0,0,0,45498200
+uniform_expectation,32,96,482708000,528206200
+flag_only_diagnostic,24,72,365344000,410842200
+guard_eligibility_post_hoc,7,21,109232000,154730200

@@ -1,0 +1,17 @@
+method,list,baseline,harms,net,new_probes,new_supported_losses,removed_probes,repairs,restored,safety,stable_correct,stable_errors,supported_gains,photos_better,photos_both,photos_changed,photos_equal,photos_worse,prompts_better,prompts_both,prompts_changed,prompts_equal,prompts_worse
+guard,conflict,inside,0,-4,0,0,0,4,4,True,248,4,4,4,0,4,60,0,4,0,4,124,0
+guard,conflict,unique,0,-23,0,0,23,23,4,True,229,4,0,19,0,19,45,0,22,0,22,106,0
+guard,fixed,inside,0,-1,0,0,0,1,1,False,248,7,1,1,0,1,63,0,1,0,1,127,0
+guard,fixed,unique,3,-20,0,3,23,23,1,False,226,4,0,17,2,20,46,1,20,2,23,107,1
+guard,hybrid,inside,0,-4,0,0,0,4,4,True,248,4,4,4,0,4,60,0,4,0,4,124,0
+guard,hybrid,unique,0,-23,0,0,23,23,4,True,229,4,0,19,0,19,45,0,22,0,22,106,0
+guard,uncertainty,inside,0,-1,0,0,0,1,1,False,248,7,1,1,0,1,63,0,1,0,1,127,0
+guard,uncertainty,unique,3,-20,0,3,23,23,1,False,226,4,0,17,3,19,47,0,20,2,23,107,1
+replace,conflict,inside,2,-5,0,2,2,7,4,False,246,1,5,7,0,9,55,2,7,0,9,119,2
+replace,conflict,unique,2,-24,0,2,25,26,4,False,227,1,1,18,1,20,45,1,21,1,23,106,1
+replace,fixed,inside,2,1,0,2,0,1,1,False,246,7,1,1,0,3,61,2,1,0,3,125,2
+replace,fixed,unique,5,-18,0,5,23,23,1,False,224,4,0,16,3,21,46,2,19,3,24,107,2
+replace,hybrid,inside,1,-6,0,1,2,7,4,False,247,1,5,7,0,8,56,1,7,0,8,120,1
+replace,hybrid,unique,1,-25,0,1,25,26,4,False,228,1,1,18,1,19,46,0,21,1,22,107,0
+replace,uncertainty,inside,1,-1,0,1,1,2,1,False,247,6,1,2,0,3,61,1,2,0,3,125,1
+replace,uncertainty,unique,4,-20,0,4,24,24,1,False,225,3,0,16,4,19,48,0,19,3,23,108,1

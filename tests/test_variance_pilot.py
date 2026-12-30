@@ -159,7 +159,9 @@ def test_reject_uncommitted_or_conflicting_reader(tmp_path):
     path = tmp_path/"reader.json"
     with pytest.raises(FileNotFoundError):
         restore_summary(path, "a")
-    data = dict(registration="a", scales={}, layouts="l", integrity=commit(["a", {}, "l"]))
+    s = {"content": dict(upper_pp=20, sd_band_pp=[8, 10]),
+         "additions": dict(upper_pp=24, sd_band_pp=[12, 14])}
+    data = dict(registration="a", scales=s, layouts="l", integrity=commit(["a", s, "l"]))
     commit_once(path, data)
     commit_once(path, data)
     assert restore_summary(path, "a") == data
@@ -186,3 +188,57 @@ def test_physical_pixels_prefix_and_order():
 def test_smallest_disclosable_inputs_are_conservative():
     assert release_scale([1]*10+[0]*190, 25)["upper_pp"] == 18
     assert release_scale([1]*10+[0]*390, 50)["upper_pp"] == 20
+
+
+def test_readback_with_unsuppressed_tuple_bands(tmp_path):
+    from tools.refclef_variance_stats import reader_scales, combine
+    from tools.refclef_variance_cohort import canonical
+    raw = reader_scales([[(-1)**i, 1, -1] for i in range(200)])
+    assert all(isinstance(x["sd_band_pp"], tuple) for x in raw.values())
+    before = dict(registration="r", scales=raw, layouts="s", integrity=commit(["r", raw, "s"]))
+    path = tmp_path/"validated.json"
+    commit_once(path, before)
+    after = restore_summary(path, "r")
+    assert canonical(before) == canonical(after)
+    assert combine({t: raw for t in READERS}) == combine({t: after["scales"] for t in READERS})
+
+
+@pytest.mark.parametrize("change", [{"mean": 0}, {"upper_pp": 17}, {"upper_pp": True},
+                                   {"sd_band_pp": [0, 4]}, {"sd_band_pp": [20, 23]}])
+def test_reject_unknown_or_overprecise_fields(change):
+    from tools.refclef_variance_stats import checked_scales
+    safe = {"sd_band_pp": [12, 14], "upper_pp": 20}
+    with pytest.raises(ValueError):
+        checked_scales({"content": safe, "additions": {**safe, **change}})
+
+
+def test_technical_readback_cannot_inject_outputs(tmp_path):
+    from tools.refclef_variance_stats import reader_scales
+    raw = reader_scales([[(-1)**i, 1, -1] for i in range(200)])
+    raw["content"]["effect"] = 0
+    record = dict(registration="r", scales=raw, layouts="s", integrity=commit(["r",raw,"s"]))
+    path = tmp_path/"invalid.json"
+    commit_once(path, record)
+    with pytest.raises(ValueError):
+        restore_summary(path, "r")
+
+
+def test_separate_aggregate_readback(tmp_path):
+    import json
+    from tools.audit_variance_output import verified_summaries, technical_check
+    from tools.refclef_variance_stats import reader_scales
+    pin = {tag: commit(tag) for tag in READERS}
+    marker = commit("both")
+    for tag in READERS:
+        s = reader_scales([[(-1)**i, 1, -1] for i in range(200)])
+        p = tmp_path/(tag+"-validated.json")
+        commit_once(p, dict(registration=pin[tag], scales=s, layouts=marker,
+                            integrity=commit([pin[tag], s, marker])))
+    assert not verified_summaries(tmp_path, pin)["training"]
+    with pytest.raises(ValueError):
+        verified_summaries(tmp_path, {tag: commit("wrong") for tag in READERS})
+    lines = [json.dumps(dict(rank=r, reader=t, blocks=k, elapsed=10.1))
+             for r in range(4) for t in READERS for k in range(1,51)]
+    assert technical_check("".join(lines)) == 400
+    with pytest.raises(ValueError):
+        technical_check("".join(lines[:-1]+lines[:1]))

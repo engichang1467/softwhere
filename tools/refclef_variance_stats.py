@@ -117,13 +117,29 @@ def reader_scales(rows):
     return result
 
 
+def checked_scales(scales):
+    """Reconstruct from an exact allowlist. Never forward arbitrary nested fields."""
+    check(type(scales) is dict and set(scales) == set(TARGETS), "unexpected scale")
+    safe = {}
+    for name, minimum in zip(TARGETS, (18, 20), strict=True):
+        x = scales[name]
+        check(type(x) is dict and set(x) == {"upper_pp", "sd_band_pp"}, "unknown field")
+        u, a = x["upper_pp"], x["sd_band_pp"]
+        check(type(u) is int and minimum <= u <= 100 and u % 2 == 0, "invalid limit")
+        if a is not None:
+            check(type(a) in (tuple, list) and len(a) == 2 and
+                  all(type(v) is int and v % 2 == 0 for v in a)
+                  and 0 <= a[0] <= u and a[1] == a[0]+2, "invalid band")
+        safe[name] = dict(upper_pp=u, sd_band_pp=None if a is None else list(a))
+    return safe
+
+
 def combine(records):
     check(set(records) == set(READERS), "reader mismatch")
     result, marginals = {}, []
     normal = NormalDist()
     for reader in READERS:
-        scales = {k: dict(v) for k, v in records[reader].items()}
-        check(set(scales) == set(TARGETS), "unexpected scale")
+        scales = checked_scales(records[reader])
         for endpoint, n in zip(TARGETS, (1600, 3200), strict=True):
             u = scales[endpoint]["upper_pp"]
             p = normal.cdf(math.sqrt(n)/u - normal.inv_cdf(.95))

@@ -16,7 +16,7 @@ import re
 from tools.refclef_variance_cohort import (
     BLOCKS, DECISION, PROTOCOL, canonical, commit, disjoint, validate_geometry,
 )
-from tools.refclef_variance_stats import READERS, check, combine, reader_scales
+from tools.refclef_variance_stats import READERS, check, combine, reader_scales, checked_scales
 from textaware.refcoco import digest
 
 SELECTORS = {
@@ -138,6 +138,7 @@ def restore_summary(path, reg):
     check(not path.is_symlink() and set(item) == {"registration", "scales", "layouts", "integrity"}
           and item["registration"] == reg and item["integrity"] ==
           commit([reg, item["scales"], item["layouts"]]), "invalid postflight receipt")
+    item["scales"] = checked_scales(item["scales"])
     return item
 
 
@@ -185,7 +186,7 @@ def score_reader(args, ctx, tag, pairs):
         check(before == weights(model, d), "parameter mutation")
         check(set(local) == set(range(rank, BLOCKS, 4)), "block missing")
     with driver._together(d, "dispersion"):
-        scales = memory_reduce(local, ctx)
+        scales = checked_scales(memory_reduce(local, ctx))
         local.clear()
     driver._consensus(scales, ctx)
     # Each rank contributes one fingerprint of ordered layouts only.
@@ -237,8 +238,9 @@ def main():
             if ctx.is_main:
                 check(len({z["layouts"] for z in regs.values()}) == 1, "reader layout drift")
                 for tag in READERS:
-                    check(restore_summary(args.output/(tag+"-validated.json"),
-                                          regs[tag]["registration"]) == regs[tag], "readback mismatch")
+                    check(canonical(restore_summary(args.output/(tag+"-validated.json"),
+                                                    regs[tag]["registration"])) == canonical(regs[tag]),
+                          "readback mismatch")
                 report = combine({k: v["scales"] for k, v in regs.items()})
                 commit_once(args.output/"dispersion.json", report)
     finally:

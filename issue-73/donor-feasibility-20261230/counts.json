@@ -1,0 +1,42 @@
+{
+  "76": {
+    "ceiling": {
+      "arithmetic": 69,
+      "exact": 67,
+      "original": 33,
+      "qualified": 139,
+      "rebuild": 67,
+      "site_support": 67,
+      "unmatched_exact": 5
+    },
+    "primary": {
+      "arithmetic": 59,
+      "exact": 58,
+      "original": 26,
+      "qualified": 119,
+      "rebuild": 58,
+      "site_support": 58,
+      "unmatched_exact": 3
+    }
+  },
+  "80": {
+    "ceiling": {
+      "arithmetic": 826,
+      "exact": 824,
+      "original": 371,
+      "qualified": 1654,
+      "rebuild": 824,
+      "site_support": 824,
+      "unmatched_exact": 6
+    },
+    "primary": {
+      "arithmetic": 735,
+      "exact": 734,
+      "original": 329,
+      "qualified": 1471,
+      "rebuild": 734,
+      "site_support": 734,
+      "unmatched_exact": 3
+    }
+  }
+}

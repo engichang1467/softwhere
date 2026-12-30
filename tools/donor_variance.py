@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from hashlib import sha256
 from pathlib import Path
 import math
 import numpy as np
@@ -109,8 +110,31 @@ def variance_analysis(counts):
     return out
 
 
+PUBLIC_COUNTS_SHA = "73998c49bba7ef463e76c4b1077171afba877ebe009a9cb400d6d6a6f6977cde"
+
+
+def read_counts(path, expected=PUBLIC_COUNTS_SHA):
+    """Public runs consume only the independently reproduced, pinned cohort."""
+    data = path.read_bytes()
+    if sha256(data).hexdigest() != expected:
+        raise ValueError("unrecognized capacity digest")
+    result = json.loads(data)
+    if set(result) != {"80", "76"}:
+        raise ValueError("unknown cohorts")
+    for study, expected_n in (("80", (1471, 1654)), ("76", (119, 139))):
+        for cohort, n in zip(("primary", "ceiling"), expected_n, strict=True):
+            row = result[study][cohort]
+            if (any(type(t) is not int or t < 0 for t in row.values())
+                    or row["qualified"] != n
+                    or not row["original"] <= row["exact"] <= row["site_support"]
+                    <= row["arithmetic"] <= n//2 or row["rebuild"] > row["arithmetic"]
+                    or row["unmatched_exact"] + 2*row["exact"] != n):
+                raise ValueError("invalid cohort counts")
+    return result
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("counts", type=Path)
-    print(json.dumps(variance_analysis(json.loads(parser.parse_args().counts.read_bytes())),
+    print(json.dumps(variance_analysis(read_counts(parser.parse_args().counts)),
                      allow_nan=False, sort_keys=True, indent=2))

@@ -41,3 +41,9 @@ uv run --no-sync python -m tools.donor_variance counts.json > reproduced-varianc
 ```
 
 Use the released `counts.json` and compare the output with the published variance file. The separate figure and report scripts use only the public JSON files. The original preregistration is retained in `docs/refclef-donor-feasibility.md`. No change to defaults, authorization or panel membership is implied.
+
+### Verification boundary
+
+The public variance command requires the published aggregate count file with SHA-256 `73998c49bba7ef463e76c4b1077171afba877ebe009a9cb400d6d6a6f6977cde`. A different dataset must be declared separately. Changing a capacity cell silently invalidates the comparison. The synthetic tests include a same-geometry tie, input order invariance, separate role handling and a full calculation from screening counts to power.
+
+The new-cohort forecast requires geometry frequencies from controlled records. We publish the simulated probabilities, Monte Carlo limits and formula checks without exposing the geometry inventory. For an additional, exploratory intact-yield sensitivity, keep the Issue #80 existing-only reserve-inclusive deficit fixed at 776. With 8,000 fresh candidates, evaluate the binomial probability of at least 776 intact pairs among 4,000. At 20% survival it is 83.35%, compared with 97.28% at the observed 371/1,800 yield. The simulated thresholds do not account for distribution shift, novel image shapes, reviewer drift or the need to reserve data for other studies.

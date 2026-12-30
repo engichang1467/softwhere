@@ -40,24 +40,32 @@ def support(w, h):
     return sites
 
 
-def pair_count(photos, kind):
-    """Check the adjacent matching against the exact class-parity maximum."""
+def _adjacent(photos, kind):
+    """In-memory pairing only. No roster or persistent partner mapping."""
     buckets = defaultdict(list)
     identity = set()
     for item in photos:
         require(item.group not in identity, "repeated component")
         identity.add(item.group)
         buckets[item.geometry(kind)].append(item)
-    partner = {}
     for options in buckets.values():
         ordered = sorted(options, key=Photo.order)
         for left, right in zip(ordered[::2], ordered[1::2]):
             require(left.group != right.group and left.geometry("support") == right.geometry("support"),
                     "incompatible pair")
-            partner[left.group], partner[right.group] = right.group, left.group
+            yield left.group, right.group
+
+
+def pair_count(photos, kind):
+    """Cross-check adjacent matching with exact class-parity capacity."""
+    partner = {}
+    for left, right in _adjacent(photos, kind):
+        require(left not in partner and right not in partner, "endpoint reuse")
+        partner[left], partner[right] = right, left
     require(all(partner[b] == a for a, b in partner.items()), "non-reciprocal edge")
-    odd = sum(len(group) % 2 for group in buckets.values())
-    require(len(partner) == len(identity) - odd, "unmatched count")
+    occupancy = Counter(item.geometry(kind) for item in photos)
+    odd = sum(size % 2 for size in occupancy.values())
+    require(len(partner) == len(photos) - odd, "unmatched count")
     return len(partner) // 2
 
 

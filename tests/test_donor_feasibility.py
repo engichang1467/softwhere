@@ -156,3 +156,48 @@ def test_uncertainty_and_invalid_scales():
         pilot_units(1.)
     with pytest.raises(ValueError):
         precision(1)
+
+
+def test_hash_ties_and_class_order_are_repeatable():
+    from tools.donor_feasibility import _adjacent
+    photos = sample([A, C, C, A, A, A, C])
+    def edges(items):
+        return {frozenset(x) for x in _adjacent(items, "layout")}
+    assert edges(photos) == edges(photos[3:]+photos[:3]) == edges(list(reversed(photos)))
+    assert len(edges(photos)) == 3
+
+
+def test_reserves_never_join_primary_even_with_same_geometry():
+    roles = [sample([A, A]) for _ in range(4)]
+    assert sum(one_role(group, [1, 0], [2, 1])[0]["exact"] for group in roles) == 0
+    assert pair_count(sample([A]*4), "layout") == 2
+
+
+def test_pinned_variance_readback(tmp_path):
+    from hashlib import sha256
+    import json
+    from tools.donor_variance import read_counts
+    f = tmp_path / "counts.json"
+    counts = {}
+    for issue, sample_sizes in (("80", (1471, 1654)), ("76", (119, 139))):
+        counts[issue] = {}
+        for key, n in zip(("primary", "ceiling"), sample_sizes, strict=True):
+            counts[issue][key] = dict(original=1, exact=2, site_support=2, rebuild=2,
+                                      arithmetic=n//2, qualified=n, unmatched_exact=n-4)
+    f.write_text(json.dumps(counts))
+    pin = sha256(f.read_bytes()).hexdigest()
+    assert read_counts(f, pin) == counts
+    counts["76"]["ceiling"]["exact"] = 9
+    f.write_text(json.dumps(counts))
+    with pytest.raises(ValueError, match="digest"):
+        read_counts(f, pin)
+    with pytest.raises(ValueError, match="invalid cohort"):
+        read_counts(f, sha256(f.read_bytes()).hexdigest())
+
+
+def test_integration_from_screened_to_power():
+    photos = sample([A]*8)
+    results, _ = one_role(photos, [1,0,3,2,5,4,7,6], [2,2,2,1,2,0,1,0])
+    assert results["qualified"] == 4 and results["exact"] == 2
+    assert gate80(results["exact"], results["qualified"], (12,16), 1.)["donor"] > (
+        gate80(results["original"], results["qualified"], (12,16), 1.)["donor"])

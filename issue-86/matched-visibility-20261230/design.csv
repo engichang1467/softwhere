@@ -1,0 +1,13 @@
+axis,shown_first,photos,kind,prompts,hidden,shown,first_subject
+0,0,8,true,16,32,32,16
+0,0,8,reversed,16,32,32,16
+0,0,8,object,16,32,32,16
+0,1,8,true,16,32,32,16
+0,1,8,reversed,16,32,32,16
+0,1,8,object,16,32,32,16
+1,0,8,true,16,32,32,16
+1,0,8,reversed,16,32,32,16
+1,0,8,object,16,32,32,16
+1,1,8,true,16,32,32,16
+1,1,8,reversed,16,32,32,16
+1,1,8,object,16,32,32,16

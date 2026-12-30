@@ -1,0 +1,14 @@
+requirement,met
+delta_upper_negative,True
+margin_e40,True
+practical_photo_min,True
+zero_added_probes,True
+zero_lost_supported,True
+cap,True
+complete_coverage,True
+operational_complete,True
+pins,True
+routes,True
+settled,True
+all_receipts_observed,False
+preregistered_pass,False

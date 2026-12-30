@@ -118,6 +118,7 @@ def verify_log(filename, expected, total_prompts=7776):
     conn = sqlite3.connect(filename.resolve().as_uri() + "?mode=ro", uri=True)
     pending, paid, peak, chain = {}, 0, 0, ""
     losses, reserve_pins, permanent = {}, {}, 0
+    refusal_counts = Counter()
     actions, expense, inputs, outputs, revisions = Counter(), Counter(), Counter(), Counter(), {}
     timeline, blind, finish, seen, serial = [], 0, 0, set(), 0
     for n, data, head in conn.execute("SELECT n,data,chain FROM events ORDER BY n"):
@@ -145,7 +146,19 @@ def verify_log(filename, expected, total_prompts=7776):
                 finish = len(seen)
             continue
         key = v["key"]
-        if event == "transport_loss":
+        if event == "verify_refusal":
+            if (set(pending) != {key} or not blind or key in losses or key in seen
+                    or v["reservation"] != reserve_pins[key] or v["previous"] != previous
+                    or v["authorization"] != 8226154198 or v["cause"] != "RefusalError"):
+                raise ValueError("invalid Verify refusal")
+            r, s, _, hold, _ = pending.pop(key)
+            if s != "verify":
+                raise ValueError("blind exception")
+            permanent += hold
+            seen.add(key)
+            actions[r+"_verify"] += 1
+            refusal_counts[r+"_verify"] += 1
+        elif event == "transport_loss":
             if (set(pending) != {key} or v["previous"] != previous or key in losses
                     or v["reservation"] != reserve_pins[key] or len(losses) >= 10
                     or v["authorization"] != 8224683877):
@@ -199,7 +212,7 @@ def verify_log(filename, expected, total_prompts=7776):
     if pending or chain != expected or not serial:
         raise ValueError("ledger shortfall")
     timeline.append([len(seen), paid, peak])
-    return dict(permanent_nano=permanent, lost=len(losses), replaced=len(set(losses)&seen), counts=actions, costs=expense, inputs=inputs, outputs=outputs, models=revisions,
+    return dict(refusals=dict(refusal_counts), permanent_nano=permanent, lost=len(losses), replaced=len(set(losses)&seen), counts=actions, costs=expense, inputs=inputs, outputs=outputs, models=revisions,
                 settled_nano=paid, peak_nano=peak, curve=timeline, locked=blind, finished=finish)
 
 
@@ -217,6 +230,9 @@ def audit(panel, review, ledger):
     report = verify_log(ledger, book.chain, n)
     _require((book.prices, book.peak) == (report["settled_nano"], report["peak_nano"]),
              "inconsistent ledger totals")
+    _require(report["permanent_nano"] == getattr(book, "permanent", 0)
+             and sum(report["refusals"].values()) == len(getattr(book, "refusals", [])),
+             "uncertain debit mismatch")
     if report["counts"]["luna_locate"] != n:
         return report
     pairs = []
@@ -280,7 +296,8 @@ def audit(panel, review, ledger):
                 errors[role + "_marked_without_hit"] += 1
         if i in routes:
             for s in ("describe", "locate", "verify"):
-                agreements[s] += answers[i, "luna", s]["choice"] == answers[i, "astra", s]["choice"]
+                agreements[s] += (answers[i, "luna", s]["choice"] == answers[i, "astra", s]["choice"]
+                                  and answers[i, "luna", s]["choice"] != "withheld_refusal")
             agreements["eligibility"] += eligibility["luna"] == eligibility["astra"]
             patterns["/".join("pass" if eligibility[k] else "hold" for k in assigned)] += 1
         take = all(eligibility.values())
@@ -365,6 +382,11 @@ def exposure_only(ledger):
                     holds[key] = 122880000
                 else:
                     holds[key] = 1536000 if row["stage"] == "locate" else 8192000
+            elif event == "verify_refusal":
+                key = row["key"]
+                if key in lost or row["authorization"] != 8226154198:
+                    raise ValueError("invalid refusal")
+                permanent += holds.pop(key)
             elif event == "transport_loss":
                 key = row["key"]
                 if key in lost or len(lost) >= 10 or row["authorization"] != 8224683877:

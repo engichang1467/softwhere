@@ -266,3 +266,68 @@ def test_reject_false_tie_resolution(choice):
     validate_normalized("luna", "verify", v)
     with pytest.raises(ValueError):
         validate_normalized("luna", "verify", {**v, "choice": choice})
+
+
+def test_verify_refusal_withhold_never_retry(tmp_path, monkeypatch):
+    import numpy as np
+    import sys
+    from types import SimpleNamespace
+    from tools.audit_machine_review import audit
+    from textaware.machine_review import Review, identity
+    from textaware.review_wire import RefusalError
+    from textaware.review_transport_loss import journal
+
+    p, f = Tiny(), Fake()
+    left = np.zeros((60, 100), dtype="uint8")
+    left[1:8, 0:4] = 1
+    right = np.zeros_like(left)
+    right[1:6, 9:13] = 1
+    for row in p.rows:
+        row["masks"] = [left, right]
+    monkeypatch.setitem(sys.modules, "pycocotools",
+                        SimpleNamespace(mask=SimpleNamespace(decode=lambda m: m.copy())))
+    monkeypatch.setattr("textaware.review_panel.foreground", lambda row, side: row["masks"][side])
+    folder = tmp_path / "run"
+    with journal(folder, identity(p), create=True) as b:
+        r = Review(p, b, f)
+        r.blind(1, silent)
+        seal = b.seal
+        orig = f.post
+
+        def decline(endpoint, body):
+            raw = orig(endpoint, body)
+            raw["answers"] = [dict(type="refusal")]
+            return raw
+
+        f.post = decline
+        with pytest.raises(RefusalError):
+            r.submit((0, "luna", "verify"))
+        head = b.chain
+        f.post = orig
+    with pytest.raises(ValueError), journal(folder, identity(p), cause="RefusalError",
+                                           expected_head=head, expected_seal="invalid"):
+        pass
+    with journal(folder, identity(p), cause="RefusalError",
+                 expected_head=head, expected_seal=seal) as b:
+        assert not b.outstanding() and len(b.refusals) == 1
+        r = Review(p, b, f)
+        r.verify(2, silent)
+        assert len(f.calls) == 24 and b.permanent == reservation_nano("luna", "verify")
+    with journal(folder, identity(p)) as b:
+        r = Review(p, b)
+        assert r.book.seal == seal
+        result = audit(p, r, folder/"machine.sqlite")
+        assert result["refusals"] == {"luna_verify": 1}
+        assert result["stages"]["luna_verify"]["withheld_refusal"] == 1
+        assert not list(r.decisions())[0]["luna"][-1]
+        assert result["finished"] == 24
+
+
+def test_blind_refusal_cannot_close_a_slot(tmp_path):
+    from textaware.review_transport_loss import journal
+    folder = tmp_path / "run"
+    with journal(folder, "test", create=True) as b:
+        b.start("x", "luna", "locate", "/v1/responses", "original", 42)
+        head = b.chain
+    with pytest.raises(ValueError), journal(folder, "test", cause="RefusalError", expected_head=head):
+        pass

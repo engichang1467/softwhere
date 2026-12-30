@@ -42,10 +42,17 @@ def run():
     ap.add_argument("--blind-seal")
     ap.add_argument("--journal-head")
     ap.add_argument("--loss-cause", choices=INCIDENTS)
+    ap.add_argument("--refusal-log", type=Path)
     ap.add_argument("--aggregate", type=Path)
     args = ap.parse_args()
     action = args.action
     _require(args.aggregate is None or action in {"readback", "report"}, "aggregates offline only")
+    if args.refusal_log:
+        _require(action == "certify" and not args.loss_cause and args.blind_seal,
+                 "offline Verify refusal only")
+        last = args.refusal_log.read_bytes().splitlines()[-1]
+        _require(json.loads(last) == {"hold": "RefusalError"}, "missing refusal evidence")
+        args.loss_cause = "RefusalError"
     _require((action == "certify") == bool(args.loss_cause), "wrong loss operation")
     live = action in {"canary", "primary", "blind", "verify", "replace"}
     _require(1 <= args.workers <= 32, "worker count")
@@ -81,8 +88,11 @@ def run():
         return
     _require(args.study == study, "wrong run pin")
     with journal(args.journal, study, create=action == "initialize",
-                 cause=args.loss_cause, expected_head=args.journal_head) as book:
+                 cause=args.loss_cause, expected_head=args.journal_head,
+                 expected_seal=args.blind_seal) as book:
         review = Review(panel, book)
+        if args.refusal_log:
+            _require(review.checked and book.seal == args.blind_seal, "check blind seal")
         if live:
             _require(args.journal_head == book.chain, "reconcile previous journal first")
             _require((action == "replace") == bool(book.outstanding()), "isolated recovery required")
@@ -114,6 +124,8 @@ def run():
         summary = review.health()
         if action != "initialize":
             summary.update(book.health())
+            summary["slots"] = summary["receipts"]
+            summary["receipts"] -= len(book.refusals)
         if action == "report":
             keep = [all(a[-1] for a in item.values()) for item in review.decisions()]
             summary.update(accepted=sum(keep), withheld=len(keep)-sum(keep),

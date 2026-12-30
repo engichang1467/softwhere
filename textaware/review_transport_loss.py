@@ -23,6 +23,7 @@ INCIDENTS = ("ConnectionResetError", "RemoteDisconnected", "TimeoutError",
 class TransportBook(Book):
     def __init__(self, db, study):
         self.lost = {}
+        self.refusals = set()
         self.permanent = 0
         self.attempts = set()
         super().__init__(db, study, False)
@@ -37,6 +38,24 @@ class TransportBook(Book):
 
     def apply(self, v):
         event, key = v["event"], v.get("key")
+        if event == "verify_refusal":
+            _require(self.seal is not None and not self.done and set(self.pending) == {key}
+                     and key not in self.lost and key not in self.refusals
+                     and key not in self.history and not self.outstanding(),
+                     "ambiguous refusal or failed replacement")
+            entry = self.pending[key]
+            _require(entry["stage"] == "verify" and v["authorization"] == 8226154198
+                     and v["cause"] == "RefusalError" and v["previous"] == self.chain
+                     and v["reservation"] == _digest(entry), "invalid refusal certificate")
+            # An operator exception, never a provider answer. Keep the original
+            # full exposure. No token usage or response identity is inferred.
+            amount = reservation_nano(entry["role"], entry["stage"])
+            self.permanent += amount
+            self.refusals.add(key)
+            self.history[key] = {**entry, **v, "nano": amount,
+                                 "answer": {"choice": "withheld_refusal"}}
+            del self.pending[key]
+            return
         if event == "transport_loss":
             _require(not self.done and set(self.pending) == {key} and key not in self.lost
                      and len(self.lost) < 10 and not self.outstanding(),
@@ -67,32 +86,38 @@ class TransportBook(Book):
 
     def health(self):
         return dict(uncertain_attempts=len(self.lost), permanent_nano=self.permanent,
+                    terminal_refusals=len(self.refusals),
                     replacements=len(self.lost) - len(self.outstanding()))
 
 
-def certify(db, study, expected_head, cause):
+def certify(db, study, expected_head, cause, expected_seal=None):
     """Run offline on one checked, externally archived, quiescent journal only."""
-    _require(cause in INCIDENTS, "transport failures only")
+    _require(cause in INCIDENTS + ("RefusalError",), "unsupported incident")
     pending = {}
     for n, raw, tip in db.execute("SELECT n,data,chain FROM events ORDER BY n"):
         item = json.loads(raw)
         if item["event"] == "reserve":
             pending[item["key"]] = item
-        if item["event"] in ("receipt", "transport_loss"):
+        if item["event"] in ("receipt", "transport_loss", "verify_refusal"):
             del pending[item["key"]]
     _require(len(pending) == 1 and expected_head == tip, "missing external pin or ambiguous loss")
     key, previous = next(iter(pending.items()))
-    loss = dict(event="transport_loss", authorization=AMENDMENT, cause=cause,
+    refusal = cause == "RefusalError"
+    loss = dict(event="verify_refusal" if refusal else "transport_loss",
+                authorization=8226154198 if refusal else AMENDMENT, cause=cause,
                 key=key, previous=tip, reservation=_digest(previous))
     with db:
         db.execute("INSERT INTO events VALUES(?,?,?)",
                    (n+1, _bytes(loss), _digest([n+1, tip, loss])))
         # Any invalid state, including a second loss for one slot, rolls back the insert.
-        return TransportBook(db, study)
+        verified = TransportBook(db, study)
+        if refusal:
+            _require(verified.seal == expected_seal, "wrong blind pin")
+        return verified
 
 
 @contextmanager
-def journal(directory: Path, study, *, create=False, cause=None, expected_head=None):
+def journal(directory: Path, study, *, create=False, cause=None, expected_head=None, expected_seal=None):
     if create:
         _require(not cause, "cannot replace on creation")
         with original_journal(directory, study, create=True) as book:
@@ -111,7 +136,7 @@ def journal(directory: Path, study, *, create=False, cause=None, expected_head=N
             db.execute("PRAGMA synchronous=FULL")
             _require(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], "bad journal")
             if cause:
-                yield certify(db, study, expected_head, cause)
+                yield certify(db, study, expected_head, cause, expected_seal)
             else:
                 yield TransportBook(db, study)
         finally:

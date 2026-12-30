@@ -118,16 +118,22 @@ use those rows as training or evaluation samples.
 #### Bounded two-backbone smoke test
 
 Run this independent check from a fresh Bash session at the repository root.
-Use Python 3.12, `uv sync --frozen --extra cpu --extra textaware`, a private
-Hugging Face cache with both checkpoints and tokenizers, and the real
-[LookWhere checkpoint](lookwhere/README.md). Keep the default Qwen3-1.7B
-control. RefCOCO also accepts `--llm qwen35-2b` for
-[Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc)
-(Apache-2.0, revision `15852e8c16360a2fea060d615a32b45270f8a8fc`).
-Transformers 5.27.1 loads the frozen [text decoder and tied LM head](https://huggingface.co/docs/transformers/model_doc/qwen3_5)
-with 24 hybrid layers and hidden size 2048. Only LookWhere processes
-images. The non-thinking chat template uses a single `<image>` marker
-(248077), padding 248044 and stops 248046 or 248044 for Qwen3.5.
+Use Python 3.12 and `uv sync --frozen --extra cpu --extra textaware`.
+Before starting, confirm access under the Llama 3.2 Community License
+and cache both frozen checkpoints and tokenizers in a private authenticated
+Hugging Face cache. Use the real [LookWhere checkpoint](lookwhere/README.md)
+and check RAM and disk for one loaded model, activations and all checkpoints.
+Run `HF_HUB_OFFLINE=1 .venv/bin/python -m pytest -q tests/test_textaware_smoke.py tests/test_textaware_llama32.py`
+first. The schedule test checks the Bash commands with stubbed launchers.
+If access is missing, stop after the offline tests and report acceptance pending.
+
+The default control is [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B/tree/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e).
+The second decoder is [Llama-3.2-3B-Instruct](https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct/tree/0cb88a4f764b7a12671c53f0838cd831a0843b95)
+(`--llm llama32-3b-instruct`, RefCOCO only). Both are text-only.
+LookWhere supplies all image features. The MLP arms A, C and X use
+image-only, recipient and same-image donor selection respectively.
+The gated arms B and D use image-only and recipient selection.
+Every decoder receives the recipient expression.
 
 Each backbone gets two shared distillation updates. Each of the five K72
 arms stops at update one and resumes to update two. Run one paired replay
@@ -135,14 +141,16 @@ per backbone on one engineering image. Keep all outputs private.
 
 ```bash
 set -euo pipefail
-export REFCOCO_DIR="$PWD/personal/refcoco-engineering-91"
+umask 077
+[[ ${WORLD_SIZE:-1} == 1 && -z ${LOCAL_RANK+x} && -z ${RANK+x} ]] || exit 1
+export REFCOCO_DIR="$PWD/personal/refcoco-engineering-llama32"
 export COCO_TRAIN2014_DIR="$REFCOCO_DIR/train2014"
-root="$PWD/personal/textaware/issue91-smoke"
-[[ ! -e "$root" && ! -e "$REFCOCO_DIR" ]] || { echo "Choose fresh smoke paths"; exit 1; }
+root="$PWD/personal/textaware/llama32-smoke"
+[[ ! -e "$root" && ! -L "$root" && ! -e "$REFCOCO_DIR" && ! -L "$REFCOCO_DIR" ]] || { echo "Choose fresh smoke paths"; exit 1; }
 make prepare-refcoco REFCOCO_FLAGS="--download --engineering-only"
 common=(--data-dir "$REFCOCO_DIR" --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt
         --device cpu --arms A B C D X)
-for llm in qwen3 qwen35-2b; do
+for llm in qwen3 llama32-3b-instruct; do
   out="$root/$llm"
   train=("${common[@]}" --llm "$llm" --engineering --output-dir "$out" --seed 42
          --distill-steps 2 --max-steps 2 --batch-size 1 --grad-acc-steps 1
@@ -156,7 +164,7 @@ done
 ```
 
 Stop here for the engineering check, including on failure. The report
-records invalid boxes, thinking tags and 24-token cutoffs. These results
+records invalid boxes, early stops and 24-token cutoffs. These results
 cannot establish accuracy or generalization.
 
 #### Separate memorization and pilot experiments

@@ -11,7 +11,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-from textaware.config import DEFAULT_LLM, QWEN35, decoder_identity
+from textaware.config import DEFAULT_LLM, REFCOCO_LLMS, decoder_identity
 from textaware.data import FlamingoProcessor
 from textaware.localized import fingerprint, normalize, read_pairs
 from textaware.model import TextAwareForConditionalGeneration
@@ -113,8 +113,10 @@ def checkpoint_spec(args, seed, arm, teacher_hash, *, update=None):
     if (protocol["seed"] != seed or protocol["teacher"] != teacher_hash or settings["seed"] != seed
             or settings["arm"] != arm or settings["head_digest"] != head_hash
             or settings["selection_mode"] != mode or settings["connector_type"] != connector
-            or settings["llm"] not in (DEFAULT_LLM, QWEN35)
-            or (settings["llm"] == QWEN35 and protocol.get("dataset") != "refcoco")):
+            or (protocol.get("dataset") == "refcoco" and (
+                settings.get("dataset") != "refcoco" or settings.get("engineering") != protocol["engineering"]))
+            or settings["llm"] not in REFCOCO_LLMS
+            or (settings["llm"] != DEFAULT_LLM and protocol.get("dataset") != "refcoco")):
         raise ValueError("Mismatched arm, seed, teacher or shared selector")
     # Different head counts can have identical weight shapes.
     if any(settings[k] != protocol[k] for k in ("xattn_heads", "xattn_head_dim", "cross_attn_every_n_layers")
@@ -147,6 +149,10 @@ def restore(spec, device, *, precision="auto", donor_prompt=False):
     if state["step"] != steps:
         raise ValueError("Incomplete pilot checkpoint")
     if protocol.get("dataset") == "refcoco":
+        if (state.get("llm_model_name"), state.get("llm_revision")) != (config.llm_model_name, config.llm_revision):
+            raise ValueError("Checkpoint language model or revision differs from the requested backbone")
+        if state.get("pilot") != identity:
+            raise ValueError("Checkpoint arm or shared selector differs")
         schedule = state["schedule"]
         if (any(schedule.get(k) != protocol.get(k) for k in ("llm_model_name", "tokenizer"))
                 or schedule.get("dataset") != "refcoco" or schedule["audit"] != protocol["manifest"]
@@ -165,6 +171,9 @@ def restore(spec, device, *, precision="auto", donor_prompt=False):
         model = TextAwareForConditionalGeneration(config)
     processor = FlamingoProcessor(config)
     model.setup_tokenizer(processor.tokenizer)
+    if protocol.get("tokenizer") and decoder_identity(config, processor.tokenizer, model.generation_config).get(
+            "tokenizer") != protocol["tokenizer"]:
+        raise ValueError("Restored tokenizer differs from protocol")
     model.pilot = identity
     load_trainable(model, state, precision=precision)
     return model.to(device).eval(), processor

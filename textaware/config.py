@@ -1,4 +1,4 @@
-"""Model config for the TextAware Flamingo VLM (Qwen3 by default, optional Tiny Aya).
+"""Model config for the TextAware Flamingo VLM (Qwen3 by default, optional Llama and Tiny Aya).
 
 Merges expedition-tayavision's ``TinyAyaVisionConfig`` and
 ``TinyAyaFlamingoConfig`` and keeps only the fields the Flamingo path reads.
@@ -7,36 +7,77 @@ The LLaVA connector and MoonViT fields are dropped.
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 from transformers import CONFIG_MAPPING, PretrainedConfig
 
 DEFAULT_LLM = "qwen3"
 QWEN3_REVISION = "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
-QWEN35 = "qwen35-2b"
-QWEN35_REVISION = "15852e8c16360a2fea060d615a32b45270f8a8fc"
+LLAMA32 = "llama32-3b-instruct"
+LLAMA32_REVISION = "0cb88a4f764b7a12671c53f0838cd831a0843b95"
+REFCOCO_LLMS = (DEFAULT_LLM, LLAMA32)
 LLM_NAMES = {
     DEFAULT_LLM: "Qwen/Qwen3-1.7B",
-    QWEN35: "Qwen/Qwen3.5-2B",
+    LLAMA32: "meta-llama/Llama-3.2-3B-Instruct",
     "base": "CohereLabs/tiny-aya-base",
     "global": "CohereLabs/tiny-aya-global",
 }
 
 
-QWEN_REVISIONS = {LLM_NAMES[DEFAULT_LLM]: QWEN3_REVISION, LLM_NAMES[QWEN35]: QWEN35_REVISION}
-QWEN_STOPS = {LLM_NAMES[DEFAULT_LLM]: (151645, 151643), LLM_NAMES[QWEN35]: (248046, 248044)}
-QWEN35_MARKER = 248077
-QWEN35_TEMPLATE_SHA256 = "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80"
+LLM_REVISIONS = {LLM_NAMES[DEFAULT_LLM]: QWEN3_REVISION, LLM_NAMES[LLAMA32]: LLAMA32_REVISION}
+QWEN3_STOPS = (151645, 151643)
+
+LLAMA32_TEMPLATE_SHA256 = "5816fce10444e03c2e9ee1ef8a4a1ea61ae7e69e438613f3b17b69d0426223a4"
+# The Llama template otherwise consults the wall clock at every render.
+LLAMA_CHAT_OPTIONS = {"date_string": "26 Jul 2024"}
 
 
-def decoder_identity(config):
-    if config.llm_model_name != LLM_NAMES[QWEN35]:
-        return {}
-    return dict(llm_model_name=config.llm_model_name, tokenizer=dict(
-        name=config.llm_model_name, revision=config.llm_revision, image_token=config.image_token,
-        image_token_id=QWEN35_MARKER, template_sha256=QWEN35_TEMPLATE_SHA256,
-        enable_thinking=False, stop_ids=list(QWEN_STOPS[config.llm_model_name]),
-    ))
+def _llama_tokens(config, tokenizer, generation):
+    """Read the pinned tokenizer, setting up its marker and padding before use."""
+    from transformers import AutoTokenizer, GenerationConfig
+
+    if config.llm_revision != LLAMA32_REVISION or config.image_token != "<image>":
+        raise ValueError("Expected the pinned Llama revision and <image> marker")
+    options = dict(revision=config.llm_revision, cache_dir=config.cache_dir)
+    if tokenizer is None:
+        tokenizer = AutoTokenizer.from_pretrained(config.llm_model_name, **options)
+    if generation is None:
+        generation = GenerationConfig.from_pretrained(config.llm_model_name, **options)
+    if (not isinstance(tokenizer.chat_template, str)
+            or hashlib.sha256(tokenizer.chat_template.encode()).hexdigest() != LLAMA32_TEMPLATE_SHA256):
+        raise ValueError("Unexpected Llama chat template")
+    vocab = tokenizer.get_vocab()
+    eot = vocab.get("<|eot_id|>")
+    stops = generation.eos_token_id
+    if isinstance(stops, int):
+        stops = [stops]
+    if (not stops or eot is None or eot not in stops or tokenizer.eos_token_id != eot
+            or any(type(t) is not int or not 0 <= t < len(tokenizer) for t in stops)):
+        raise ValueError("Invalid Llama generation stops or missing end-of-turn")
+    if tokenizer.pad_token_id is None:
+        if generation.pad_token_id is not None:
+            tokenizer.pad_token = tokenizer.convert_ids_to_tokens(generation.pad_token_id)
+        elif "<|finetune_right_pad_id|>" in vocab:
+            tokenizer.pad_token = "<|finetune_right_pad_id|>"
+    tokenizer.add_special_tokens({"extra_special_tokens": [config.image_token]}, replace_extra_special_tokens=False)
+    marker = tokenizer.convert_tokens_to_ids(config.image_token)
+    pad = tokenizer.pad_token_id
+    if (pad is None or pad in stops or generation.pad_token_id not in (None, pad)
+            or marker in (*stops, pad, tokenizer.bos_token_id) or marker not in tokenizer.all_special_ids
+            or tokenizer.encode(config.image_token, add_special_tokens=False) != [marker]):
+        raise ValueError("Invalid Llama padding or image marker")
+    return dict(name=config.llm_model_name, revision=config.llm_revision,
+                template_sha256=LLAMA32_TEMPLATE_SHA256,
+                chat_options=dict(LLAMA_CHAT_OPTIONS), image_token=config.image_token, image_token_id=marker,
+                bos_token_id=tokenizer.bos_token_id, eos_token_id=tokenizer.eos_token_id,
+                pad_token_id=pad, eot_token_id=eot, stop_ids=list(stops))
+
+
+def decoder_identity(config, tokenizer=None, generation=None):
+    if config.llm_model_name == LLM_NAMES[LLAMA32]:
+        return dict(llm_model_name=config.llm_model_name, tokenizer=_llama_tokens(config, tokenizer, generation))
+    return {}
 
 
 class TextAwareConfig(PretrainedConfig):
@@ -107,7 +148,9 @@ class TextAwareConfig(PretrainedConfig):
         self.vision_feature_layer = vision_feature_layer
         self.llm_model_name = llm_model_name
         if llm_revision is None:
-            llm_revision = QWEN_REVISIONS.get(llm_model_name)
+            llm_revision = LLM_REVISIONS.get(llm_model_name)
+        if llm_model_name == LLM_NAMES[LLAMA32] and llm_revision != LLAMA32_REVISION:
+            raise ValueError("Expected the pinned Llama revision")
         self.llm_revision = llm_revision
         self.llm_hidden_size = text_config["hidden_size"] if text_config else llm_hidden_size
         self.image_token = image_token

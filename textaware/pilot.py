@@ -226,6 +226,8 @@ def run_pilot(args, ctx):
         settings.update(arm=arm, selection_mode=mode, connector_type=connector, selector_head=str(head),
                         head_digest=head_digest, output_dir=str(folder), resume=f"{folder.name}-{arm}",
                         wandb_id=f"{study_id}-{arm}")
+        if "tokenizer" in protocol:
+            settings["pilot_tokenizer"] = protocol["tokenizer"]
         run_alignment(Namespace(**settings), ctx)
         barrier(ctx)
         gc.collect()

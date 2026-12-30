@@ -16,7 +16,7 @@ from transformers import AutoImageProcessor, AutoTokenizer
 
 
 class FlamingoProcessor:
-    """LookWhere or SigLIP2 image processor + Qwen3 or Tiny Aya tokenizer.
+    """LookWhere or SigLIP2 image processor + a language model tokenizer.
 
     The ``<image>`` token is registered by
     ``TextAwareForConditionalGeneration.setup_tokenizer``, which also resizes
@@ -25,9 +25,11 @@ class FlamingoProcessor:
     """
 
     def __init__(self, config):
-        from textaware.config import QWEN_REVISIONS
+        from textaware.config import DEFAULT_LLM, LLAMA32, LLAMA_CHAT_OPTIONS, LLM_NAMES
 
-        self.chat_options = {"enable_thinking": False} if config.llm_model_name in QWEN_REVISIONS else {}
+        self.chat_options = {"enable_thinking": False} if config.llm_model_name == LLM_NAMES[DEFAULT_LLM] else {}
+        if config.llm_model_name == LLM_NAMES[LLAMA32]:
+            self.chat_options = dict(LLAMA_CHAT_OPTIONS)
         self.question_aware = config.selection_mode == "question_aware"
         self.lookwhere_transform = None
         if config.lookwhere_checkpoint:

@@ -53,6 +53,11 @@ def decode(model, tokenizer, inputs, visual, frame, target, *, diagnostic=False,
                   bad_syntax=error == "syntax", bad_extent=error == "nonpositive_extent",
                   outside_image=error == "outside_image")
     if track_thinking:
+        if hasattr(model, "generation_config"):
+            stops = model.generation_config.eos_token_id
+            stopped = int(new[-1]) in (stops if isinstance(stops, list) else [stops])
+            result.update(generated_tokens=len(new), early_stop=stopped and len(new) < limit,
+                          token_cutoff=not stopped and len(new) == limit)
         raw_text = tokenizer.decode(new, skip_special_tokens=False)
         result["thinking_tag"] = "<think>" in raw_text or "</think>" in raw_text
     if diagnostic:

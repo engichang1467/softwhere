@@ -37,17 +37,19 @@ def test_profile_routes_donor_only_during_x_training(tmp_path, monkeypatch, arm)
     pytest.importorskip("transformers")
     pytest.importorskip("datasets")
     from textaware import evaluate, refcoco
+    from textaware.config import LLM_NAMES, QWEN3_REVISION
     from textaware.model import TextAwareForConditionalGeneration as Base
     from textaware.region_model import RegionModel
     from tools.profile_refcoco import prepare
 
     p = dict(dataset="refcoco", manifest="x", teacher="x", engineering=True, world_size=4,
              device_type="tpu", max_seq_len=8, batch_size=4, grad_acc_steps=1,
-             effective_batch=4, llm_revision="tiny")
+             effective_batch=4, llm_revision=QWEN3_REVISION)
     identity = dict(arm=arm, selector_sha256="head")
     schedule = dict(dataset="refcoco", audit="x", teacher="x", engineering=True,
                     arm=arm, head="head", grad_acc_steps=1)
-    spec = (SimpleNamespace(selection_mode="question_aware", connector_type="mlp"),
+    spec = (SimpleNamespace(selection_mode="question_aware", connector_type="mlp",
+                            llm_model_name=LLM_NAMES["qwen3"], llm_revision=QWEN3_REVISION),
             tmp_path/"model", identity, 1, p)
     args = SimpleNamespace(seed=42, arm=arm, lookwhere_checkpoint=tmp_path/"teacher",
                            update=1, data_dir=tmp_path, engineering=True, checkpoint_sha256="x")

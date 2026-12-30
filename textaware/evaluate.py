@@ -11,7 +11,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-from textaware.config import DEFAULT_LLM, decoder_identity, reject_retired
+from textaware.config import DEFAULT_LLM, NEMOTRON, decoder_identity, reject_retired
 from textaware.data import FlamingoProcessor
 from textaware.localized import fingerprint, normalize, read_pairs
 from textaware.model import TextAwareForConditionalGeneration
@@ -115,7 +115,8 @@ def checkpoint_spec(args, seed, arm, teacher_hash, *, update=None):
     if (protocol["seed"] != seed or protocol["teacher"] != teacher_hash or settings["seed"] != seed
             or settings["arm"] != arm or settings["head_digest"] != head_hash
             or settings["selection_mode"] != mode or settings["connector_type"] != connector
-            or settings["llm"] != DEFAULT_LLM):
+            or settings["llm"] not in (DEFAULT_LLM, NEMOTRON)
+            or (settings["llm"] == NEMOTRON and protocol.get("dataset") != "refcoco")):
         raise ValueError("Mismatched arm, seed, teacher or shared selector")
     # Different head counts can have identical weight shapes.
     if any(settings[k] != protocol[k] for k in ("xattn_heads", "xattn_head_dim", "cross_attn_every_n_layers")
@@ -128,7 +129,8 @@ def checkpoint_spec(args, seed, arm, teacher_hash, *, update=None):
     settings.update(lookwhere_checkpoint=str(args.lookwhere_checkpoint), selector_head=None, cache_dir=args.cache_dir)
     config = build_model_config(argparse.Namespace(**settings))
     identity = decoder_identity(config)
-    if any(protocol.get(k) != identity.get(k) for k in ("llm_model_name", "tokenizer")):
+    if (any(protocol.get(k) != identity.get(k) for k in ("llm_model_name", "tokenizer", *identity))
+            or identity and settings.get("trainable_precision") != identity["trainable_precision"]):
         raise ValueError("Mismatched model or tokenizer protocol")
     if (config.llm_revision != protocol["llm_revision"] or config.num_foveal_tokens != 4
             or config.softwhere_nms_min_dist != 2 or config.softwhere_topk_patches != 72):
@@ -149,7 +151,17 @@ def restore(spec, device, *, precision="auto", donor_prompt=False):
         raise ValueError("Incomplete pilot checkpoint")
     if protocol.get("dataset") == "refcoco":
         schedule = state["schedule"]
-        if (any(schedule.get(k) != protocol.get(k) for k in ("llm_model_name", "tokenizer"))
+        expected = decoder_identity(config)
+        if expected:
+            expected.update({k: protocol[k] for k in (
+                "seed", "batch_size", "world_size", "max_seq_len", "sites", "maps", "distance", "variant",
+                "aggregation", "xattn_heads", "xattn_head_dim", "cross_attn_every_n_layers",
+            )})
+            expected.update(updates=protocol["max_steps"], fixed_padding=True, connector=config.connector_type,
+                            selection=config.selection_mode,
+                            dtype=str(get_amp_dtype(protocol["device_type"])))
+        if (any(schedule.get(k) != v for k, v in expected.items())
+                or any(schedule.get(k) != protocol.get(k) for k in ("llm_model_name", "tokenizer"))
                 or schedule.get("dataset") != "refcoco" or schedule["audit"] != protocol["manifest"]
                 or schedule["teacher"] != protocol["teacher"] or schedule["engineering"] != protocol["engineering"]
                 or schedule["arm"] != identity["arm"] or schedule["head"] != identity["selector_sha256"]

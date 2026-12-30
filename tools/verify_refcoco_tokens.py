@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from textaware.config import DEFAULT_LLM, LLM_NAMES, QWEN35, QWEN_STOPS, TextAwareConfig, decoder_identity
+from textaware.config import DEFAULT_LLM, LLM_NAMES, QWEN_STOPS, TextAwareConfig
 from textaware.data import FlamingoProcessor
 from textaware.refcoco import Alignment, Frame, digest
 from textaware.train import _fixed_collate
@@ -15,7 +15,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--engineering", action="store_true")
-    parser.add_argument("--llm", choices=(DEFAULT_LLM, QWEN35), default=DEFAULT_LLM)
+    parser.add_argument("--llm", choices=(DEFAULT_LLM,), default=DEFAULT_LLM)
     parser.add_argument("--cache-dir")
     parser.add_argument("--max-seq-len", type=int, default=128)
     args = parser.parse_args(argv)
@@ -27,9 +27,6 @@ def main(argv=None):
     marker = tok.convert_tokens_to_ids(config.image_token)
     stops = QWEN_STOPS[config.llm_model_name]
     template_sha256 = hashlib.sha256(tok.chat_template.encode()).hexdigest()
-    expected = decoder_identity(config).get("tokenizer")
-    if expected and (marker != expected["image_token_id"] or template_sha256 != expected["template_sha256"]):
-        raise ValueError("Unexpected Qwen3.5 image marker or chat template")
     if ((tok.eos_token_id, tok.pad_token_id) != stops or marker in stops
             or marker not in tok.all_special_ids or processor.chat_options != {"enable_thinking": False}):
         raise ValueError("Unexpected Qwen special tokens or thinking mode")

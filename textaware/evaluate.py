@@ -11,7 +11,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-from textaware.config import DEFAULT_LLM, QWEN35, decoder_identity
+from textaware.config import DEFAULT_LLM, decoder_identity, reject_retired
 from textaware.data import FlamingoProcessor
 from textaware.localized import fingerprint, normalize, read_pairs
 from textaware.model import TextAwareForConditionalGeneration
@@ -108,13 +108,14 @@ def checkpoint_spec(args, seed, arm, teacher_hash, *, update=None):
     protocol = json.loads((folder / "protocol.json").read_text())
     run = folder / f"seed-{seed}-{arm}"
     settings = json.loads((run / "config.json").read_text())["args"]
+    reject_retired(settings["llm"])
+    reject_retired(protocol.get("llm_model_name"))
     mode, connector = ARMS[arm]
     head_hash = digest(folder / "selector.pt")
     if (protocol["seed"] != seed or protocol["teacher"] != teacher_hash or settings["seed"] != seed
             or settings["arm"] != arm or settings["head_digest"] != head_hash
             or settings["selection_mode"] != mode or settings["connector_type"] != connector
-            or settings["llm"] not in (DEFAULT_LLM, QWEN35)
-            or (settings["llm"] == QWEN35 and protocol.get("dataset") != "refcoco")):
+            or settings["llm"] != DEFAULT_LLM):
         raise ValueError("Mismatched arm, seed, teacher or shared selector")
     # Different head counts can have identical weight shapes.
     if any(settings[k] != protocol[k] for k in ("xattn_heads", "xattn_head_dim", "cross_attn_every_n_layers")

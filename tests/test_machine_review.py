@@ -187,3 +187,82 @@ def test_malformed_point_and_probability_tie():
     response["answers"][0]["probabilities"][0]["probability"] = .65
     with pytest.raises(ValueError):
         parse_answer("luna", "describe", response, **args)
+
+
+def test_cancel_token_count_before_retry(monkeypatch):
+    import threading
+
+    from tools.refclef_machine_review import GuardedTransport
+    from textaware.review_provider import count_input, PilotHold
+
+    stop = threading.Event()
+    class Transient:
+        attempts = 0
+
+        def post(self, path, body):
+            self.attempts += 1
+            raise PilotHold("provider HTTP status 503")
+
+    client = Transient()
+    monkeypatch.setattr("textaware.review_provider.time.sleep", lambda _: stop.set())
+    body = dict.fromkeys(["model", "instructions", "input", "reasoning", "text"])
+    with pytest.raises(PilotHold, match="cancelled"):
+        count_input(GuardedTransport(client, stop), body)
+    assert client.attempts == 1
+
+
+def test_independent_review_and_placement(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    import numpy as np
+    from tools.audit_machine_review import audit, exposure_only
+
+    p = Tiny()
+    left = np.zeros((60, 100), dtype="uint8")
+    left[1:8, 0:4] = 1
+    left[2, 1] = 0
+    right = np.zeros_like(left)
+    right[1:6, 9:13] = 1
+    for row in p.rows:
+        row["masks"] = [left, right]
+    monkeypatch.setitem(sys.modules, "pycocotools",
+                        SimpleNamespace(mask=SimpleNamespace(decode=lambda mask: mask.copy())))
+    monkeypatch.setattr("textaware.review_panel.foreground", lambda row, side: row["masks"][side])
+    directory = tmp_path / "study"
+    with log.journal(directory, identity(p), create=True) as book:
+        r = Review(p, book, Fake())
+        r.blind(2, silent)
+        r.verify(2, silent)
+        ledger = directory / "machine.sqlite"
+        result = audit(p, r, ledger)
+        assert result["finished"] == 24 and result["locked"] == 16
+        assert result["stages"]["luna_placement"]["neither"] == 4
+        assert result["stages"]["astra_placement"] == {"companion": 2, "own": 2}
+        assert result["accepted"] == 0 and result["photo_passes"] == {"0": 2}
+        assert exposure_only(ledger)["maximum_nano"] == book.prices
+        left[2, 1] = 1
+        for d, v in (("tie", "accept"), ("fine", "tie")):
+            assert outcome(p.rows[0], 0, {"choice": d}, dict(choice="unique", x=1, y=2),
+                           {"choice": v}) == ("own", False)
+
+
+def test_pending_diagnostic_never_resumes(tmp_path):
+    from tools.audit_machine_review import exposure_only
+    with log.journal(tmp_path / "study", "s", create=True) as book:
+        book.start("slot", "astra", "locate", "/v1/responses", "fingerprint", 30)
+    report = exposure_only(tmp_path / "study" / "machine.sqlite")
+    assert report["pending"] == 1
+    assert report["maximum_nano"] == report["max_unsettled_nano"] == 122880000
+    with pytest.raises(ValueError), log.journal(tmp_path / "study", "s"):
+        pass
+
+
+@pytest.mark.parametrize("choice", ["multiple", "accept"])
+def test_reject_false_tie_resolution(choice):
+    from tools.audit_machine_review import validate_normalized
+    v = dict(choice="tie", x=None, y=None, confidence=.5,
+             probabilities={"accept": .5, "multiple": .5, "unidentifiable": 0,
+                            "mismatch": 0, "invalid": 0})
+    validate_normalized("luna", "verify", v)
+    with pytest.raises(ValueError):
+        validate_normalized("luna", "verify", {**v, "choice": choice})

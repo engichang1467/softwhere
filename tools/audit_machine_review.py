@@ -156,6 +156,7 @@ def verify_log(filename, expected, total_prompts=7776):
             if v["request"] != payload or revisions.setdefault(r+endpoint, v["model"]) != v["model"]:
                 raise ValueError("request or revision drift")
             seen.add(key)
+            validate_normalized(r, s, v["answer"])
             u = v["usage"]
             a = u["input_tokens"]
             extra = u["input_tokens_details"]
@@ -283,3 +284,80 @@ def audit(panel, review, ledger):
                   paired=patterns, flags=errors, qualified=breakdown, words=wording,
                   sizes=size, accepted=sum(kept), withheld=n-sum(kept), photo_passes=photos)
     return report
+
+
+
+def validate_normalized(role, stage, answer):
+    """Check the stored fields independently of the live parser."""
+    from fractions import Fraction
+
+    labels = {
+        "describe": ("neither", "fine", "location", "both"),
+        "locate": ("unique", "multiple", "unidentifiable", "invalid"),
+        "verify": ("accept", "multiple", "unidentifiable", "mismatch", "invalid"),
+    }[stage]
+    if set(answer) != {"choice", "probabilities", "confidence", "x", "y"}:
+        raise ValueError("unknown fields")
+    choice = answer["choice"]
+    if role == "luna" and stage != "locate":
+        values = answer["probabilities"]
+        if set(values) != set(labels):
+            raise ValueError("wrong choices")
+        confidence = answer["confidence"]
+        if any(type(v) not in (int, float) or not 0 <= v <= 1
+               for v in [confidence, *values.values()]):
+            raise ValueError("invalid distribution")
+        if abs(sum(Fraction(str(v)) for v in values.values()) - 1) > Fraction(1, 100000):
+            raise ValueError("bad probability mass")
+        top = [k for k in values if values[k] == max(values.values())]
+        if choice != (top[0] if len(top) == 1 else "tie"):
+            raise ValueError("non-maximal choice")
+    elif choice not in labels or answer["confidence"] is not None or answer["probabilities"] is not None:
+        raise ValueError("unknown response")
+    if choice == "unique":
+        if any(type(answer[t]) is not int or answer[t] < 0 for t in ("x", "y")):
+            raise ValueError("missing click")
+    elif answer["x"] is not None or answer["y"] is not None:
+        raise ValueError("unexpected click")
+
+
+def exposure_only(ledger):
+    """Read a consistent snapshot even after interruption. No recovery authority."""
+    conn = sqlite3.connect(ledger.resolve().as_uri() + "?mode=ro", uri=True)
+    holds = {}
+    settled = 0
+    seen = set()
+    prev = ""
+    total = 0
+    try:
+        for n, raw, tip in conn.execute("SELECT n,data,chain FROM events ORDER BY n"):
+            total += 1
+            row = json.loads(raw)
+            wire = json.dumps([n, prev, row], allow_nan=False, sort_keys=True, separators=(",", ":"))
+            if n != total or hashlib.sha256(wire.encode()).hexdigest() != tip:
+                raise ValueError("invalid prefix")
+            prev = tip
+            event = row["event"]
+            if event == "reserve":
+                key = row["key"]
+                if key in seen:
+                    raise ValueError("duplicate")
+                seen.add(key)
+                if row["role"] == "astra":
+                    holds[key] = 122880000
+                else:
+                    holds[key] = 1536000 if row["stage"] == "locate" else 8192000
+            elif event == "receipt":
+                amount = row["nano"]
+                if type(amount) is not int or not 0 < amount <= holds.pop(row["key"]):
+                    raise ValueError("invalid debit")
+                settled += amount
+            elif event not in ("init", "blind", "done"):
+                raise ValueError("unknown event")
+            check_exposure(settled, 0, sum(holds.values()))
+    finally:
+        conn.close()
+    if not total:
+        raise ValueError("missing journal")
+    return dict(reservations=len(seen), pending=len(holds), settled_nano=settled,
+                max_unsettled_nano=sum(holds.values()), maximum_nano=settled+sum(holds.values()))

@@ -17,6 +17,17 @@ def emit(data):
     print(json.dumps(data, sort_keys=True), flush=True)
 
 
+class GuardedTransport:
+    """Block new submissions and token-count retries once any worker stops."""
+
+    def __init__(self, client, stop):
+        self.client, self.stop = client, stop
+
+    def post(self, endpoint, body):
+        _require(not self.stop.is_set(), "dispatch cancelled")
+        return self.client.post(endpoint, body)
+
+
 def run():
     os.umask(0o077)
     ap = argparse.ArgumentParser(__doc__)
@@ -30,8 +41,10 @@ def run():
     ap.add_argument("--study")
     ap.add_argument("--blind-seal")
     ap.add_argument("--journal-head")
+    ap.add_argument("--aggregate", type=Path)
     args = ap.parse_args()
     action = args.action
+    _require(args.aggregate is None or action in {"readback", "report"}, "aggregates offline only")
     live = action in {"canary", "primary", "blind", "verify"}
     _require(1 <= args.workers <= 32, "worker count")
     _require(args.journal.resolve() != args.source.resolve(), "separate journal required")
@@ -77,7 +90,7 @@ def run():
             # Verify all completed request digests offline before extending the journal.
             if book.history:
                 review.readback(args.workers)
-            review.transport = OpenAI(args.private_env)
+            review.transport = GuardedTransport(OpenAI(args.private_env), book.stop)
             if action == "verify":
                 review.verify(args.workers, emit)
             else:
@@ -85,6 +98,11 @@ def run():
                              primary=action == "primary")
         elif action in {"readback", "report"}:
             review.readback(args.workers)
+            from tools.audit_machine_review import audit
+            verified = audit(panel, review, args.journal / "machine.sqlite")
+            if args.aggregate is not None:
+                with args.aggregate.open("x") as out:
+                    json.dump(verified, out, sort_keys=True, indent=2)
         summary = review.health()
         if action == "report":
             keep = [all(a[-1] for a in item.values()) for item in review.decisions()]

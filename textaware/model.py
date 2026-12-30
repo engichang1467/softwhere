@@ -6,7 +6,6 @@ The LLaVA MLP replaces each sample's single image marker with its sparse sites.
 
 from __future__ import annotations
 
-import hashlib
 from copy import deepcopy
 from dataclasses import dataclass
 
@@ -23,7 +22,7 @@ from transformers import (
 )
 from transformers.modeling_outputs import ModelOutput
 
-from textaware.config import LLM_NAMES, QWEN35, QWEN_STOPS, TextAwareConfig, decoder_identity
+from textaware.config import TextAwareConfig
 from textaware.flamingo import (
     FlamingoLayer,
     add_gated_cross_attention,
@@ -114,16 +113,6 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
             text_config_cls = CONFIG_MAPPING[config.text_config["model_type"]]
             text_cfg = text_config_cls.from_dict(config.text_config)
             self.language_model = AutoModelForCausalLM.from_config(text_cfg)
-        elif config.llm_model_name == LLM_NAMES[QWEN35]:
-            from transformers import Qwen3_5ForCausalLM
-
-            self.language_model, diagnostics = Qwen3_5ForCausalLM.from_pretrained(
-                config.llm_model_name, dtype=config.dtype, revision=config.llm_revision,
-                cache_dir=config.cache_dir, output_loading_info=True,
-            )
-            if any(diagnostics.values()):
-                raise ValueError(f"Incomplete Qwen3.5 text weights: {diagnostics}")
-            print(f"Qwen3.5 text loading: {diagnostics}")
         else:
             self.language_model = AutoModelForCausalLM.from_pretrained(
                 config.llm_model_name,
@@ -180,7 +169,7 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         )
 
         self.generation_config = deepcopy(self.language_model.generation_config)
-        if self.language_model.config.model_type in ("qwen3", "qwen3_5_text"):
+        if self.language_model.config.model_type == "qwen3":
             # Keep the pinned stop IDs but disable the checkpoint's sampling defaults.
             self.generation_config.do_sample = False
             self.generation_config.num_beams = 1
@@ -220,16 +209,6 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
             {"additional_special_tokens": [self.config.image_token]}
         )
         self._image_token_id = tokenizer.convert_tokens_to_ids(self.config.image_token)
-        if self.config.llm_model_name == LLM_NAMES[QWEN35]:
-            stops = QWEN_STOPS[self.config.llm_model_name]
-            expected = decoder_identity(self.config)["tokenizer"]
-            if (self._image_token_id != expected["image_token_id"]
-                    or hashlib.sha256(tokenizer.chat_template.encode()).hexdigest() != expected["template_sha256"]
-                    or (tokenizer.eos_token_id, tokenizer.pad_token_id) != stops
-                    or self._image_token_id in stops or len(tokenizer) > self.get_input_embeddings().num_embeddings):
-                raise ValueError("Unexpected Qwen3.5 special tokens or vocabulary")
-            self.generation_config.eos_token_id = list(stops)
-            self.generation_config.pad_token_id = tokenizer.pad_token_id
         self.config.image_token_id = self._image_token_id
 
         if num_added > 0 and len(tokenizer) > self.get_input_embeddings().num_embeddings:
@@ -560,8 +539,7 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
             )
         finally:
             clear_layer_conditioning(self.language_model)
-        if not verified_single_image and (has_markers or is_decode_step) and (
-                getattr(outputs, "cache", None) is not None or self.language_model.config.model_type != "qwen3_5_text"):
+        if not verified_single_image and (has_markers or is_decode_step):
             self._media_state = state
 
         return TextAwareOutput(

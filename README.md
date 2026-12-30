@@ -115,49 +115,11 @@ has no training partition. Its val rows overlap UNC train. To audit local copies
 add `--lmms-val path/to/val-*.parquet` to `REFCOCO_FLAGS`. The audit does not
 use those rows as training or evaluation samples.
 
-#### Bounded two-backbone smoke test
+#### Bounded Qwen3 smoke test
 
-Run this independent check from a fresh Bash session at the repository root.
-Use Python 3.12, `uv sync --frozen --extra cpu --extra textaware`, a private
-Hugging Face cache with both checkpoints and tokenizers, and the real
-[LookWhere checkpoint](lookwhere/README.md). Keep the default Qwen3-1.7B
-control. RefCOCO also accepts `--llm qwen35-2b` for
-[Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc)
-(Apache-2.0, revision `15852e8c16360a2fea060d615a32b45270f8a8fc`).
-Transformers 5.27.1 loads the frozen [text decoder and tied LM head](https://huggingface.co/docs/transformers/model_doc/qwen3_5)
-with 24 hybrid layers and hidden size 2048. Only LookWhere processes
-images. The non-thinking chat template uses a single `<image>` marker
-(248077), padding 248044 and stops 248046 or 248044 for Qwen3.5.
-
-Each backbone gets two shared distillation updates. Each of the five K72
-arms stops at update one and resumes to update two. Run one paired replay
-per backbone on one engineering image. Keep all outputs private.
-
-```bash
-set -euo pipefail
-export REFCOCO_DIR="$PWD/personal/refcoco-engineering-91"
-export COCO_TRAIN2014_DIR="$REFCOCO_DIR/train2014"
-root="$PWD/personal/textaware/issue91-smoke"
-[[ ! -e "$root" && ! -e "$REFCOCO_DIR" ]] || { echo "Choose fresh smoke paths"; exit 1; }
-make prepare-refcoco REFCOCO_FLAGS="--download --engineering-only"
-common=(--data-dir "$REFCOCO_DIR" --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt
-        --device cpu --arms A B C D X)
-for llm in qwen3 qwen35-2b; do
-  out="$root/$llm"
-  train=("${common[@]}" --llm "$llm" --engineering --output-dir "$out" --seed 42
-         --distill-steps 2 --max-steps 2 --batch-size 1 --grad-acc-steps 1
-         --num-workers 0 --wandb-mode disabled --max-seq-len 128)
-  uv run --no-sync python -m tools.verify_refcoco_tokens --data-dir "$REFCOCO_DIR" --engineering --llm "$llm"
-  uv run --no-sync python -m textaware.train "${train[@]}" --stop-after-updates 1
-  uv run --no-sync python -m textaware.train "${train[@]}"
-  uv run --no-sync python -m textaware.evaluate_refcoco "${common[@]}" \
-    --pilot "$out" --output "$out-report" --seeds 42 --update 2 --split engineering --limit 1
-done
-```
-
-Stop here for the engineering check, including on failure. The report
-records invalid boxes, thinking tags and 24-token cutoffs. These results
-cannot establish accuracy or generalization.
+Use the pinned default Qwen3-1.7B decoder for the engineering control.
+Limit the five K72 arms to two updates with a shared distilled head.
+Stop after one update and resume to two. Evaluate one engineering image.
 
 #### Separate memorization and pilot experiments
 

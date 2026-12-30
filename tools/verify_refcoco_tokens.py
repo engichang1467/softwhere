@@ -5,9 +5,10 @@ import hashlib
 import json
 from pathlib import Path
 
-from textaware.config import DEFAULT_LLM, LLM_NAMES, QWEN35, QWEN_STOPS, TextAwareConfig, decoder_identity
+from textaware.config import (DEFAULT_LLM, LLM_NAMES, QWEN4B, QWEN_STOPS, REFCOCO_LLMS,
+                              TextAwareConfig, decoder_identity)
 from textaware.data import FlamingoProcessor
-from textaware.refcoco import Alignment, Frame, digest
+from textaware.refcoco import Alignment, Frame, INSTRUCTION, digest, prompt
 from textaware.train import _fixed_collate
 
 
@@ -15,7 +16,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--engineering", action="store_true")
-    parser.add_argument("--llm", choices=(DEFAULT_LLM, QWEN35), default=DEFAULT_LLM)
+    parser.add_argument("--llm", choices=REFCOCO_LLMS, default=DEFAULT_LLM)
     parser.add_argument("--cache-dir")
     parser.add_argument("--max-seq-len", type=int, default=128)
     args = parser.parse_args(argv)
@@ -28,10 +29,16 @@ def main(argv=None):
     stops = QWEN_STOPS[config.llm_model_name]
     template_sha256 = hashlib.sha256(tok.chat_template.encode()).hexdigest()
     expected = decoder_identity(config).get("tokenizer")
-    if expected and (marker != expected["image_token_id"] or template_sha256 != expected["template_sha256"]):
-        raise ValueError("Unexpected Qwen3.5 image marker or chat template")
+    if args.llm == DEFAULT_LLM:
+        # Preserve the legacy control checkpoint payload while auditing its actual tokenizer.
+        expected = dict(image_token_id=151669,
+                        template_sha256="a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8")
+    if (marker != expected["image_token_id"] or template_sha256 != expected["template_sha256"]):
+        raise ValueError("Unexpected Qwen image marker or chat template")
+    instruct = args.llm == QWEN4B
+    options = {} if instruct else {"enable_thinking": False}
     if ((tok.eos_token_id, tok.pad_token_id) != stops or marker in stops
-            or marker not in tok.all_special_ids or processor.chat_options != {"enable_thinking": False}):
+            or marker not in tok.all_special_ids or processor.chat_options != options):
         raise ValueError("Unexpected Qwen special tokens or thinking mode")
     split = "engineering" if args.engineering else "fit"
     data = Alignment(processor, args.data_dir, args.max_seq_len, split=split)
@@ -50,9 +57,20 @@ def main(argv=None):
         supervised = labels.ne(-100)
         target = labels[supervised].tolist()
         question = tok.decode(ids[batch["question_mask"][0]])
-        prefix = tok.decode(ids[:int(supervised.long().argmax())])
+        prefix = tok.apply_chat_template(
+            [{"role": "user", "content": "<image>\n" + INSTRUCTION + ref["text"]}],
+            tokenize=False, add_generation_prompt=True, **processor.chat_options,
+        )
+        if ids[:int(supervised.long().argmax())].tolist() != tok(prefix, add_special_tokens=False)["input_ids"]:
+            raise ValueError(f"Unexpected decoder prefix at index {i}")
+        if len(target) > 24:
+            raise ValueError("Answer exceeds the evaluation generation budget")
+        if instruct:
+            valid_prefix = prefix.endswith("<|im_start|>assistant\n") and "<think>" not in prefix and "</think>" not in prefix
+        else:
+            valid_prefix = prefix.endswith("<think>\n\n</think>\n\n")
         if ("".join(question.split()) != "".join(ref["text"].split()) or answer in prefix or ids.eq(marker).sum() != 1
-                or not prefix.endswith("<think>\n\n</think>\n\n")
+                or not valid_prefix
                 or not labels[supervised].equal(ids[supervised])
                 or target != tok(answer + "<|im_end|>\n", add_special_tokens=False)["input_ids"]
                 or stops[0] not in target or tok.decode(target, skip_special_tokens=True).strip() != answer
@@ -60,9 +78,25 @@ def main(argv=None):
             raise ValueError(f"Inconsistent RefCOCO token or box contract at index {i}")
         maximum = max(maximum, len(tokens["input_ids"]))
         answer_max = max(answer_max, int(tokens["labels"].ne(-100).sum()))
-    if answer_max > 24:
-        raise ValueError("Answer exceeds the evaluation generation budget")
-    print(json.dumps(dict(split=split, expressions=len(data), max_length=maximum, max_answer_length=answer_max,
+    donors = Alignment(processor, args.data_dir, args.max_seq_len, arm="X", split=split)
+    for i, (row_index, recipient, donor) in enumerate(donors.indices):
+        row = donors.images.rows[row_index]
+        ref, other = (row["expressions"][index] for index in (recipient, donor))
+        tokens = donors.tokens(i)
+        answer = Frame(*row["size"]).encode(ref["box"])
+        recipient_tokens = prompt(processor, ref["text"], answer=answer)
+        selector = prompt(processor, other["text"])
+        batch = _fixed_collate([dict(tokens, pixel_values=None)], pad_token_id=tok.pad_token_id,
+                               length=args.max_seq_len)
+        ids = batch["selector_input_ids"][0]
+        mask = batch["selector_question_mask"][0]
+        used = batch["selector_attention_mask"][0].bool()
+        if (ref["text"] == other["text"] or ids.eq(marker).sum() != 1 or (mask & ~used).any()
+                or "".join(tok.decode(ids[mask]).split()) != "".join(other["text"].split())
+                or any(not tokens[k].equal(v) for k, v in recipient_tokens.items())
+                or any(not tokens["selector_"+k].equal(v) for k, v in selector.items())):
+            raise ValueError(f"Inconsistent donor isolation at index {i}")
+    print(json.dumps(dict(split=split, expressions=len(data), donor_checks=len(donors), max_length=maximum, max_answer_length=answer_max,
                           model=config.llm_model_name, tokenizer=config.llm_revision,
                           template_sha256=template_sha256,
                           marker=marker, pad=tok.pad_token_id, stop_ids=stops, audit=digest(args.data_dir/"audit.json"))))

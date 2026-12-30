@@ -37,7 +37,7 @@ from wandb_xprof import StepPerfTracker, init_wandb_run, private_wandb_session
 
 
 def parse_args(argv=None):
-    from textaware.config import DEFAULT_LLM, LLM_NAMES, QWEN35
+    from textaware.config import DEFAULT_LLM, LLM_NAMES, REFCOCO_LLMS
 
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dataset", choices=("refcoco", "llava-pretrain"), default="refcoco")
@@ -123,21 +123,21 @@ def parse_args(argv=None):
         args.diversity_loss_weight = 0.0 if args.lookwhere_checkpoint else 0.1
     args.arm = None
     if grounding:
-        if not args.lookwhere_checkpoint or args.llm not in (DEFAULT_LLM, QWEN35) or args.resampler != "softwhere":
-            p.error("RefCOCO requires --lookwhere-checkpoint, Qwen3 or Qwen3.5 and SoftWhere")
+        if not args.lookwhere_checkpoint or args.llm not in REFCOCO_LLMS or args.resampler != "softwhere":
+            p.error("RefCOCO requires --lookwhere-checkpoint, Qwen3 and SoftWhere")
         args.fixed_padding = True
         if args.max_seq_len < 1:
             p.error("RefCOCO needs positive --max-seq-len")
         if args.output_dir == "personal/textaware":
             args.output_dir = "personal/textaware/refcoco"
-    elif args.llm == QWEN35:
-        p.error("Qwen3.5 requires RefCOCO")
+    elif args.llm in REFCOCO_LLMS and args.llm != DEFAULT_LLM:
+        p.error(f"{args.llm} requires RefCOCO")
     elif "X" in (args.arms or ()) or args.engineering:
         p.error("Arm X and --engineering require RefCOCO")
     args.connector_type = "mlp" if grounding else "gated"
     if args.arms or args.distill_only:
-        if not args.lookwhere_checkpoint or args.llm not in (DEFAULT_LLM, QWEN35) or args.resampler != "softwhere":
-            p.error("The controlled pilot requires --lookwhere-checkpoint, Qwen3 or Qwen3.5 and SoftWhere")
+        if not args.lookwhere_checkpoint or args.llm not in REFCOCO_LLMS or args.resampler != "softwhere":
+            p.error("The controlled pilot requires --lookwhere-checkpoint, Qwen3 and SoftWhere")
         if args.selector_head or args.resume or args.diversity_loss_weight or args.epochs != 1:
             p.error("Pilot runs manage their own shared head, resume, epoch count and CE + KL objective")
         args.arms = args.arms or []
@@ -339,7 +339,7 @@ def load_trainable(model, ckpt: dict, *, precision="auto", optimizer=None) -> No
     raw = _unwrap(model)
     if getattr(raw, "pilot", None) is not None and ckpt.get("pilot") != raw.pilot:
         raise ValueError("Checkpoint arm or shared selector differs")
-    if "llm_model_name" not in ckpt and raw.language_model.config.model_type in ("qwen3", "qwen3_5_text"):
+    if "llm_model_name" not in ckpt and raw.language_model.config.model_type == "qwen3":
         raise ValueError("Legacy checkpoints predate Qwen3. Specify the original Tiny Aya --llm base or global.")
     if "llm_model_name" in ckpt and (ckpt["llm_model_name"], ckpt.get("llm_revision")) != (
         raw.config.llm_model_name, raw.config.llm_revision

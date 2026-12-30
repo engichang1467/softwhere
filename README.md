@@ -115,11 +115,66 @@ has no training partition. Its val rows overlap UNC train. To audit local copies
 add `--lmms-val path/to/val-*.parquet` to `REFCOCO_FLAGS`. The audit does not
 use those rows as training or evaluation samples.
 
-#### Bounded Qwen3 smoke test
+#### Bounded two-backbone smoke test
 
-Use the pinned default Qwen3-1.7B decoder for the engineering control.
-Limit the five K72 arms to two updates with a shared distilled head.
-Stop after one update and resume to two. Evaluate one engineering image.
+Run from the repository root in a fresh Bash session with Python 3.12.
+First run the offline fixtures with `uv sync --frozen --extra cpu --extra textaware`
+and `uv run --no-sync pytest tests/test_textaware_*.py`. Use the real
+[LookWhere checkpoint](lookwhere/README.md) as the only image encoder.
+Privately cache both frozen models, including their weights, configs,
+generation settings and tokenizers at the linked revisions.
+
+* [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B/tree/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e)
+  (`qwen3`, Apache-2.0) remains the default and control.
+* [NVIDIA Nemotron 3 Nano 30B-A3B BF16](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16/tree/bf77c3174f68ad409e1c2aa60daeb46e32d1c606)
+  (`nemotron3-nano-30b-a3b-bf16`, NVIDIA Nemotron Open Model License)
+  is for RefCOCO only. Transformers 5.27.1 provides the native 52-layer
+  Mamba, attention and MoE decoder with width 2688 and an untied output
+  head. Use non-thinking prompts, one `<image>` marker (131072), pad 0
+  and stops 2 and 11.
+
+For the real check run `uv sync --frozen --extra cuda --extra textaware`.
+Select one BF16-capable GPU. Check free GPU memory, host RAM and disk before
+each backbone. Allow about 68 GB of disk for both models plus space for data
+and checkpoints. Nemotron alone needs about 63 GB for BF16 weights, plus
+visual modules, FP32 trainables, optimizer state, activations and loading
+overhead. Stop if resources are insufficient. Keep all experts resident on
+one GPU and use the exact checkpoints without quantization or offloading.
+
+Each backbone gets two shared distillation updates. All five arms use
+K72 and four maps in the same engineering pair order. A and B select from
+the image alone, C and D use the recipient expression, and X uses the
+same-image donor expression. Only the recipient reaches the decoder.
+A/C/X use the MLP and B/D use gated cross-attention. Stop at update one
+and resume to update two, then replay one engineering image per backbone.
+Keep all outputs private.
+
+```bash
+set -euo pipefail
+export USE_HUB_KERNELS=0  # Use native Transformers operations without downloading extra kernels.
+export REFCOCO_DIR="$PWD/personal/refcoco-engineering-nemotron3-nano-bf16"
+export COCO_TRAIN2014_DIR="$REFCOCO_DIR/train2014"
+root="$PWD/personal/textaware/nemotron3-nano-bf16-smoke"
+[[ ! -e "$root" && ! -e "$REFCOCO_DIR" ]] || { echo "Choose fresh smoke paths"; exit 1; }
+make prepare-refcoco REFCOCO_FLAGS="--download --engineering-only"
+common=(--data-dir "$REFCOCO_DIR" --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt
+        --device cuda --arms A B C D X)
+for llm in qwen3 nemotron3-nano-30b-a3b-bf16; do
+  out="$root/$llm"
+  train=("${common[@]}" --llm "$llm" --engineering --output-dir "$out" --seed 42
+         --distill-steps 2 --max-steps 2 --batch-size 1 --grad-acc-steps 1
+         --num-workers 0 --wandb-mode disabled --max-seq-len 128)
+  uv run --no-sync python -m tools.verify_refcoco_tokens --data-dir "$REFCOCO_DIR" --engineering --llm "$llm"
+  uv run --no-sync python -m textaware.train "${train[@]}" --stop-after-updates 1
+  uv run --no-sync python -m textaware.train "${train[@]}"
+  uv run --no-sync python -m textaware.evaluate_refcoco "${common[@]}" \
+    --pilot "$out" --output "$out-report" --seeds 42 --update 2 --split engineering --limit 1
+done
+```
+
+Stop here for the engineering check, including on failure. The report
+records invalid boxes, thinking tags and 24-token cutoffs. These results
+cannot establish accuracy or generalization.
 
 #### Separate memorization and pilot experiments
 

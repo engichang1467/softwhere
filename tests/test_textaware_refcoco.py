@@ -82,9 +82,10 @@ def test_leaks_and_tampering(tmp_path, prepared):
         load_manifest(prepared, "fit")
 
 
-def tokenizer(*args, **kwargs):
+def tokenizer(*args, vocab_size=10, **kwargs):
     vocab = ["[PAD]", "[UNK]", "user", "assistant", "red", "bus", "blue", "car",
              "[000,250,375,749]", "[624,250,999,749]"]
+    vocab.extend(f"unused_{i}" for i in range(len(vocab), vocab_size))
     backend = Tokenizer(models.WordLevel(dict(zip(vocab, range(len(vocab)))), unk_token="[UNK]"))
     backend.pre_tokenizer = pre_tokenizers.WhitespaceSplit()
     tok = PreTrainedTokenizerFast(tokenizer_object=backend, unk_token="[UNK]", pad_token="[PAD]")

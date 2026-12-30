@@ -54,6 +54,8 @@ def decode(model, tokenizer, inputs, visual, frame, target, *, diagnostic=False,
                   outside_image=error == "outside_image")
     if track_thinking:
         raw_text = tokenizer.decode(new, skip_special_tokens=False)
+        result["early_stop"] = len(new) < limit
+        result["generated_tokens"] = len(new)
         result["thinking_tag"] = "<think>" in raw_text or "</think>" in raw_text
     if diagnostic:
         prompt_tokens = inputs["input_ids"].size(1)
@@ -224,6 +226,18 @@ def main(argv=None):
             if (protocol.get("dataset") != "refcoco" or protocol["manifest"] != audit
                     or protocol["engineering"] != (args.split == "engineering")):
                 raise ValueError("RefCOCO dataset or split differs from training protocol")
+            if "gated_layout" in protocol:
+                if (args.split != "engineering" or args.limit != 1 or args.full or diagnostic
+                        or args.seeds != [42] or sorted(args.arms) != list("ABCDX") or args.update != 2):
+                    p.error("Nemotron requires one engineering image and all five arms at update 2")
+                report.update(code_revision=protocol["code_revision"],
+                              trainable_precision=protocol["trainable_precision"])
+                report.setdefault("layouts", {})[arm] = (
+                    protocol["gated_layout"] if config.connector_type == "gated" else [])
+            if args.split == "engineering":
+                selector = spec[2]["selector_sha256"]
+                if report.setdefault("selector_sha256", {}).setdefault(str(seed), selector) != selector:
+                    raise ValueError("Inconsistent engineering selector across arms")
             settings = (config.llm_model_name, config.llm_revision,
                         {k: v for k, v in protocol.items() if k not in ("seed", "study_id")})
             if common is not None and settings != common:

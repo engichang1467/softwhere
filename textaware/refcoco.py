@@ -140,6 +140,8 @@ def prompt(processor, expression, *, visual=True, answer=None):
         target = tok(answer, add_special_tokens=False)["input_ids"]
         if not target or full_ids[:len(ids)+len(target)] != ids + target:
             raise ValueError("Inconsistent answer boundary")
+        if len(full_ids) - len(ids) > 24:
+            raise ValueError("RefCOCO answer exceeds the 24-token generation budget")
         result["labels"] = torch.tensor([-100]*len(ids) + full_ids[len(ids):])
         mask += [False]*(len(full_ids)-len(ids))
         ids = full_ids

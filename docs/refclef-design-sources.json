@@ -1,0 +1,42 @@
+{
+  "sources-v2.json": {
+    "commit": "c4eec9227de1812d3eae8861c306c01d1f0d7b7c",
+    "path": "issue-73/sources-v2.json",
+    "sha256": "6804a4fc27cdf632f5a5f296b3abade4ad8b4e225e13acefa53e6c0cb4b23f8a"
+  },
+  "refclef-identity.json": {
+    "commit": "316ebe4abdfb34944a8ea72097e8ebd8cb89bb8e",
+    "path": "issue-73/refclef-identity.json",
+    "sha256": "55fe345fd53cd65397ef6a80a7e9019af60188e95ff39d351d8eaeea120b78ae"
+  },
+  "capacity.json": {
+    "commit": "b7e5a5cff4b5e8587314161d5080144e11e5fda1",
+    "path": "issue-73/refclef-power-20261230/capacity.json",
+    "sha256": "6e32a02d919c2d7f883bf92911770023398a7279c3dbd1738172872431a7d32f"
+  },
+  "counts.json": {
+    "commit": "524129a89fb3dece24fd0a266cf984e2f8a99952",
+    "path": "issue-73/donor-feasibility-20261230/counts.json",
+    "sha256": "73998c49bba7ef463e76c4b1077171afba877ebe009a9cb400d6d6a6f6977cde"
+  },
+  "cohort.json": {
+    "commit": "5dd1fe397ccf5c24bf7c0157222ee503c88ed026",
+    "path": "issue-73/variance-pilot-20261230/cohort.json",
+    "sha256": "5b7a75ecf02e2b89dc29341e59ad5d894b377a35319a2a91a1430cd323f2b10e"
+  },
+  "dispersion.json": {
+    "commit": "5dd1fe397ccf5c24bf7c0157222ee503c88ed026",
+    "path": "issue-73/variance-pilot-20261230/dispersion.json",
+    "sha256": "0d0d38a61feef9907bb35d42f7bd181ceaa431b8cc53b32179f0ab1f890d3e74"
+  },
+  "screen.json": {
+    "commit": "bc356b5836ab86ae4eb93d5a7332b660dea6ba44",
+    "path": "issue-73/panels/screen.json",
+    "sha256": "26bad560f5fb129e2d8b17fe1876674676e39a26b0f01a7116f5df4e767cd848"
+  },
+  "aggregate.json": {
+    "commit": "bc356b5836ab86ae4eb93d5a7332b660dea6ba44",
+    "path": "issue-73/panels/aggregate.json",
+    "sha256": "b72d1e8632b2b0f22f53cbaa0e4182ed09d7f3df017dfedddeae3a1a5475a293"
+  }
+}

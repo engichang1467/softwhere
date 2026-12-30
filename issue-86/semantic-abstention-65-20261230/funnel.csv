@@ -1,0 +1,6 @@
+reason,prompts,photos,approved,right,wrong,supported,supported_approved,ambiguous,ambiguous_approved,absent,absent_approved,contradiction,contradiction_approved
+unique,4390,2040,3736,3621,115,4055,3629,176,83,81,8,78,16
+multiple,1232,1224,44,8,36,30,8,1159,35,43,1,0,0
+unidentifiable,511,507,21,2,19,6,2,7,0,185,5,313,14
+invalid,4,4,0,0,0,0,0,0,0,0,0,4,0
+unavailable,1,1,0,0,0,1,0,0,0,0,0,0,0

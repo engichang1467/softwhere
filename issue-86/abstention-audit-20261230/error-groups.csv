@@ -1,0 +1,878 @@
+origin,field,level,rule,right,wrong,unsupported,wrong_alt,F,L
+A,all,all,A1,3631,170,162,8,61,28
+A,all,all,A2,3631,170,162,8,85,553
+A,all,all,A3,3631,170,162,8,100,2091
+A,all,all,A4,3631,170,162,8,143,2305
+A,clean,outside,A1,0,0,0,0,0,0
+A,clean,outside,A2,0,0,0,0,0,0
+A,clean,outside,A3,0,0,0,0,0,0
+A,clean,outside,A4,0,0,0,0,0,0
+A,clean,rival,A1,0,0,0,0,0,0
+A,clean,rival,A2,0,0,0,0,0,0
+A,clean,rival,A3,0,0,0,0,0,0
+A,clean,rival,A4,0,0,0,0,0,0
+A,clean,same,A1,3631,170,162,8,61,28
+A,clean,same,A2,3631,170,162,8,85,553
+A,clean,same,A3,3631,170,162,8,100,2091
+A,clean,same,A4,3631,170,162,8,143,2305
+A,cohort,edge,A1,1299,53,50,3,23,12
+A,cohort,edge,A2,1299,53,50,3,15,188
+A,cohort,edge,A3,1299,53,50,3,34,859
+A,cohort,edge,A4,1299,53,50,3,44,915
+A,cohort,interior,A1,2332,117,112,5,38,16
+A,cohort,interior,A2,2332,117,112,5,70,365
+A,cohort,interior,A3,2332,117,112,5,66,1232
+A,cohort,interior,A4,2332,117,112,5,99,1390
+A,joint,no unique / same,A1,10,55,55,0,55,10
+A,joint,no unique / same,A2,10,55,55,0,31,1
+A,joint,no unique / same,A3,10,55,55,0,32,8
+A,joint,no unique / same,A4,10,55,55,0,55,10
+A,joint,outside / same,A1,17,2,2,0,2,17
+A,joint,outside / same,A2,17,2,2,0,2,4
+A,joint,outside / same,A3,17,2,2,0,2,13
+A,joint,outside / same,A4,17,2,2,0,2,17
+A,joint,rival / same,A1,1,4,3,1,4,1
+A,joint,rival / same,A2,1,4,3,1,2,1
+A,joint,rival / same,A3,1,4,3,1,3,1
+A,joint,rival / same,A4,1,4,3,1,4,1
+A,joint,same / same,A1,3603,109,102,7,0,0
+A,joint,same / same,A2,3603,109,102,7,50,547
+A,joint,same / same,A3,3603,109,102,7,63,2069
+A,joint,same / same,A4,3603,109,102,7,82,2277
+A,judgment,accept / accept,A1,498,80,77,3,34,6
+A,judgment,accept / accept,A2,498,80,77,3,80,498
+A,judgment,accept / accept,A3,498,80,77,3,49,307
+A,judgment,accept / accept,A4,498,80,77,3,80,498
+A,judgment,accept / invalid,A1,14,1,1,0,0,0
+A,judgment,accept / invalid,A2,14,1,1,0,1,14
+A,judgment,accept / invalid,A3,14,1,1,0,1,8
+A,judgment,accept / invalid,A4,14,1,1,0,1,14
+A,judgment,accept / mismatch,A1,3078,85,81,4,26,22
+A,judgment,accept / mismatch,A2,3078,85,81,4,0,0
+A,judgment,accept / mismatch,A3,3078,85,81,4,48,1747
+A,judgment,accept / mismatch,A4,3078,85,81,4,58,1752
+A,judgment,accept / unidentifiable,A1,13,0,0,0,0,0
+A,judgment,accept / unidentifiable,A2,13,0,0,0,0,13
+A,judgment,accept / unidentifiable,A3,13,0,0,0,0,9
+A,judgment,accept / unidentifiable,A4,13,0,0,0,0,13
+A,judgment,accept / unresolved,A1,28,4,3,1,1,0
+A,judgment,accept / unresolved,A2,28,4,3,1,4,28
+A,judgment,accept / unresolved,A3,28,4,3,1,2,20
+A,judgment,accept / unresolved,A4,28,4,3,1,4,28
+A,kind,absent,A1,0,14,14,0,8,0
+A,kind,absent,A2,0,14,14,0,9,0
+A,kind,absent,A3,0,14,14,0,14,0
+A,kind,absent,A4,0,14,14,0,14,0
+A,kind,ambiguous,A1,0,118,118,0,38,0
+A,kind,ambiguous,A2,0,118,118,0,67,0
+A,kind,ambiguous,A3,0,118,118,0,58,0
+A,kind,ambiguous,A4,0,118,118,0,96,0
+A,kind,category,A1,690,4,0,4,0,10
+A,kind,category,A2,690,4,0,4,3,83
+A,kind,category,A3,690,4,0,4,2,326
+A,kind,category,A4,690,4,0,4,3,376
+A,kind,contradiction,A1,0,30,30,0,14,0
+A,kind,contradiction,A2,0,30,30,0,5,0
+A,kind,contradiction,A3,0,30,30,0,22,0
+A,kind,contradiction,A4,0,30,30,0,26,0
+A,kind,horizontal,A1,2495,3,0,3,1,14
+A,kind,horizontal,A2,2495,3,0,3,0,317
+A,kind,horizontal,A3,2495,3,0,3,3,1486
+A,kind,horizontal,A4,2495,3,0,3,3,1601
+A,kind,narrative,A1,6,0,0,0,0,0
+A,kind,narrative,A2,6,0,0,0,0,0
+A,kind,narrative,A3,6,0,0,0,0,3
+A,kind,narrative,A4,6,0,0,0,0,3
+A,kind,size,A1,88,1,0,1,0,1
+A,kind,size,A2,88,1,0,1,1,52
+A,kind,size,A3,88,1,0,1,1,61
+A,kind,size,A4,88,1,0,1,1,74
+A,kind,vertical,A1,352,0,0,0,0,3
+A,kind,vertical,A2,352,0,0,0,0,101
+A,kind,vertical,A3,352,0,0,0,0,215
+A,kind,vertical,A4,352,0,0,0,0,251
+A,mode,diff,A1,695,34,30,4,14,10
+A,mode,diff,A2,695,34,30,4,8,83
+A,mode,diff,A3,695,34,30,4,24,329
+A,mode,diff,A4,695,34,30,4,29,379
+A,mode,extreme,A1,1220,37,35,2,15,12
+A,mode,extreme,A2,1220,37,35,2,20,157
+A,mode,extreme,A3,1220,37,35,2,26,843
+A,mode,extreme,A4,1220,37,35,2,33,887
+A,mode,pair,A1,1716,99,97,2,32,6
+A,mode,pair,A2,1716,99,97,2,57,313
+A,mode,pair,A3,1716,99,97,2,50,919
+A,mode,pair,A4,1716,99,97,2,81,1039
+A,occlusion,False,A1,1800,106,99,7,37,17
+A,occlusion,False,A2,1800,106,99,7,51,314
+A,occlusion,False,A3,1800,106,99,7,60,961
+A,occlusion,False,A4,1800,106,99,7,89,1088
+A,occlusion,True,A1,1831,64,63,1,24,11
+A,occlusion,True,A2,1831,64,63,1,34,239
+A,occlusion,True,A3,1831,64,63,1,40,1130
+A,occlusion,True,A4,1831,64,63,1,54,1217
+A,part,test,A1,347,18,18,0,5,4
+A,part,test,A2,347,18,18,0,7,49
+A,part,test,A3,347,18,18,0,13,209
+A,part,test,A4,347,18,18,0,15,228
+A,part,train,A1,3174,146,138,8,55,24
+A,part,train,A2,3174,146,138,8,77,487
+A,part,train,A3,3174,146,138,8,82,1807
+A,part,train,A4,3174,146,138,8,123,1995
+A,part,validation,A1,110,6,6,0,1,0
+A,part,validation,A2,110,6,6,0,1,17
+A,part,validation,A3,110,6,6,0,5,75
+A,part,validation,A4,110,6,6,0,5,82
+A,prior,no unique,A1,10,55,55,0,55,10
+A,prior,no unique,A2,10,55,55,0,31,1
+A,prior,no unique,A3,10,55,55,0,32,8
+A,prior,no unique,A4,10,55,55,0,55,10
+A,prior,outside,A1,17,2,2,0,2,17
+A,prior,outside,A2,17,2,2,0,2,4
+A,prior,outside,A3,17,2,2,0,2,13
+A,prior,outside,A4,17,2,2,0,2,17
+A,prior,rival,A1,1,4,3,1,4,1
+A,prior,rival,A2,1,4,3,1,2,1
+A,prior,rival,A3,1,4,3,1,3,1
+A,prior,rival,A4,1,4,3,1,4,1
+A,prior,same,A1,3603,109,102,7,0,0
+A,prior,same,A2,3603,109,102,7,50,547
+A,prior,same,A3,3603,109,102,7,63,2069
+A,prior,same,A4,3603,109,102,7,82,2277
+A,returning,False,A1,1298,55,51,4,19,10
+A,returning,False,A2,1298,55,51,4,29,214
+A,returning,False,A3,1298,55,51,4,31,734
+A,returning,False,A4,1298,55,51,4,46,819
+A,returning,True,A1,2333,115,111,4,42,18
+A,returning,True,A2,2333,115,111,4,56,339
+A,returning,True,A3,2333,115,111,4,69,1357
+A,returning,True,A4,2333,115,111,4,97,1486
+A,size,large,A1,3429,158,151,7,58,24
+A,size,large,A2,3429,158,151,7,75,512
+A,size,large,A3,3429,158,151,7,92,1980
+A,size,large,A4,3429,158,151,7,132,2179
+A,size,small,A1,202,12,11,1,3,4
+A,size,small,A2,202,12,11,1,10,41
+A,size,small,A3,202,12,11,1,8,111
+A,size,small,A4,202,12,11,1,11,126
+A,source_type,manual,A1,1845,87,83,4,30,14
+A,source_type,manual,A2,1845,87,83,4,43,267
+A,source_type,manual,A3,1845,87,83,4,61,1139
+A,source_type,manual,A4,1845,87,83,4,77,1236
+A,source_type,mixed,A1,1630,75,72,3,29,14
+A,source_type,mixed,A2,1630,75,72,3,40,263
+A,source_type,mixed,A3,1630,75,72,3,33,894
+A,source_type,mixed,A4,1630,75,72,3,58,998
+A,source_type,verified,A1,156,8,7,1,2,0
+A,source_type,verified,A2,156,8,7,1,2,23
+A,source_type,verified,A3,156,8,7,1,6,58
+A,source_type,verified,A4,156,8,7,1,8,71
+A,support,supported,A1,3631,8,0,8,1,28
+A,support,supported,A2,3631,8,0,8,4,553
+A,support,supported,A3,3631,8,0,8,6,2091
+A,support,supported,A4,3631,8,0,8,7,2305
+A,support,unsupported,A1,0,162,162,0,60,0
+A,support,unsupported,A2,0,162,162,0,81,0
+A,support,unsupported,A3,0,162,162,0,94,0
+A,support,unsupported,A4,0,162,162,0,136,0
+A,unknown,False,A1,2863,139,131,8,47,19
+A,unknown,False,A2,2863,139,131,8,69,429
+A,unknown,False,A3,2863,139,131,8,77,1658
+A,unknown,False,A4,2863,139,131,8,115,1826
+A,unknown,True,A1,768,31,31,0,14,9
+A,unknown,True,A2,768,31,31,0,16,124
+A,unknown,True,A3,768,31,31,0,23,433
+A,unknown,True,A4,768,31,31,0,28,479
+A,visibility,Luna prior,A1,3631,170,162,8,61,28
+A,visibility,Luna prior,A2,3631,170,162,8,85,553
+A,visibility,Luna prior,A3,3631,170,162,8,100,2091
+A,visibility,Luna prior,A4,3631,170,162,8,143,2305
+B,all,all,B3,42,6,5,1,2,18
+B,all,all,B25,42,6,5,1,0,4
+B,all,all,B10,42,6,5,1,2,4
+B,all,all,BV,42,6,5,1,0,1
+B,all,all,B0,42,6,5,1,6,42
+B,clean,outside,B3,0,0,0,0,0,0
+B,clean,outside,B25,0,0,0,0,0,0
+B,clean,outside,B10,0,0,0,0,0,0
+B,clean,outside,BV,0,0,0,0,0,0
+B,clean,outside,B0,0,0,0,0,0,0
+B,clean,rival,B3,0,0,0,0,0,0
+B,clean,rival,B25,0,0,0,0,0,0
+B,clean,rival,B10,0,0,0,0,0,0
+B,clean,rival,BV,0,0,0,0,0,0
+B,clean,rival,B0,0,0,0,0,0,0
+B,clean,same,B3,42,6,5,1,2,18
+B,clean,same,B25,42,6,5,1,0,4
+B,clean,same,B10,42,6,5,1,2,4
+B,clean,same,BV,42,6,5,1,0,1
+B,clean,same,B0,42,6,5,1,6,42
+B,cohort,edge,B3,22,3,2,1,2,11
+B,cohort,edge,B25,22,3,2,1,0,2
+B,cohort,edge,B10,22,3,2,1,1,4
+B,cohort,edge,BV,22,3,2,1,0,0
+B,cohort,edge,B0,22,3,2,1,3,22
+B,cohort,interior,B3,20,3,3,0,0,7
+B,cohort,interior,B25,20,3,3,0,0,2
+B,cohort,interior,B10,20,3,3,0,1,0
+B,cohort,interior,BV,20,3,3,0,0,1
+B,cohort,interior,B0,20,3,3,0,3,20
+B,joint,same / same,B3,42,6,5,1,2,18
+B,joint,same / same,B25,42,6,5,1,0,4
+B,joint,same / same,B10,42,6,5,1,2,4
+B,joint,same / same,BV,42,6,5,1,0,1
+B,joint,same / same,B0,42,6,5,1,6,42
+B,judgment,mismatch / accept,B3,42,6,5,1,2,18
+B,judgment,mismatch / accept,B25,42,6,5,1,0,4
+B,judgment,mismatch / accept,B10,42,6,5,1,2,4
+B,judgment,mismatch / accept,BV,42,6,5,1,0,1
+B,judgment,mismatch / accept,B0,42,6,5,1,6,42
+B,kind,absent,B3,0,2,2,0,1,0
+B,kind,absent,B25,0,2,2,0,0,0
+B,kind,absent,B10,0,2,2,0,1,0
+B,kind,absent,BV,0,2,2,0,0,0
+B,kind,absent,B0,0,2,2,0,2,0
+B,kind,ambiguous,B3,0,2,2,0,0,0
+B,kind,ambiguous,B25,0,2,2,0,0,0
+B,kind,ambiguous,B10,0,2,2,0,1,0
+B,kind,ambiguous,BV,0,2,2,0,0,0
+B,kind,ambiguous,B0,0,2,2,0,2,0
+B,kind,category,B3,4,0,0,0,0,2
+B,kind,category,B25,4,0,0,0,0,1
+B,kind,category,B10,4,0,0,0,0,0
+B,kind,category,BV,4,0,0,0,0,0
+B,kind,category,B0,4,0,0,0,0,4
+B,kind,contradiction,B3,0,1,1,0,0,0
+B,kind,contradiction,B25,0,1,1,0,0,0
+B,kind,contradiction,B10,0,1,1,0,0,0
+B,kind,contradiction,BV,0,1,1,0,0,0
+B,kind,contradiction,B0,0,1,1,0,1,0
+B,kind,horizontal,B3,28,0,0,0,0,11
+B,kind,horizontal,B25,28,0,0,0,0,2
+B,kind,horizontal,B10,28,0,0,0,0,3
+B,kind,horizontal,BV,28,0,0,0,0,1
+B,kind,horizontal,B0,28,0,0,0,0,28
+B,kind,narrative,B3,0,0,0,0,0,0
+B,kind,narrative,B25,0,0,0,0,0,0
+B,kind,narrative,B10,0,0,0,0,0,0
+B,kind,narrative,BV,0,0,0,0,0,0
+B,kind,narrative,B0,0,0,0,0,0,0
+B,kind,size,B3,2,1,0,1,1,1
+B,kind,size,B25,2,1,0,1,0,0
+B,kind,size,B10,2,1,0,1,0,0
+B,kind,size,BV,2,1,0,1,0,0
+B,kind,size,B0,2,1,0,1,1,2
+B,kind,vertical,B3,8,0,0,0,0,4
+B,kind,vertical,B25,8,0,0,0,0,1
+B,kind,vertical,B10,8,0,0,0,0,1
+B,kind,vertical,BV,8,0,0,0,0,0
+B,kind,vertical,B0,8,0,0,0,0,8
+B,mode,diff,B3,4,1,1,0,0,2
+B,mode,diff,B25,4,1,1,0,0,1
+B,mode,diff,B10,4,1,1,0,0,0
+B,mode,diff,BV,4,1,1,0,0,0
+B,mode,diff,B0,4,1,1,0,1,4
+B,mode,extreme,B3,15,2,2,0,0,11
+B,mode,extreme,B25,15,2,2,0,0,2
+B,mode,extreme,B10,15,2,2,0,1,4
+B,mode,extreme,BV,15,2,2,0,0,0
+B,mode,extreme,B0,15,2,2,0,2,15
+B,mode,pair,B3,23,3,2,1,2,5
+B,mode,pair,B25,23,3,2,1,0,1
+B,mode,pair,B10,23,3,2,1,1,0
+B,mode,pair,BV,23,3,2,1,0,1
+B,mode,pair,B0,23,3,2,1,3,23
+B,occlusion,False,B3,20,2,1,1,1,8
+B,occlusion,False,B25,20,2,1,1,0,2
+B,occlusion,False,B10,20,2,1,1,0,0
+B,occlusion,False,BV,20,2,1,1,0,0
+B,occlusion,False,B0,20,2,1,1,2,20
+B,occlusion,True,B3,22,4,4,0,1,10
+B,occlusion,True,B25,22,4,4,0,0,2
+B,occlusion,True,B10,22,4,4,0,2,4
+B,occlusion,True,BV,22,4,4,0,0,1
+B,occlusion,True,B0,22,4,4,0,4,22
+B,part,test,B3,2,0,0,0,0,1
+B,part,test,B25,2,0,0,0,0,0
+B,part,test,B10,2,0,0,0,0,0
+B,part,test,BV,2,0,0,0,0,0
+B,part,test,B0,2,0,0,0,0,2
+B,part,train,B3,38,5,4,1,2,16
+B,part,train,B25,38,5,4,1,0,3
+B,part,train,B10,38,5,4,1,1,4
+B,part,train,BV,38,5,4,1,0,1
+B,part,train,B0,38,5,4,1,5,38
+B,part,validation,B3,2,1,1,0,0,1
+B,part,validation,B25,2,1,1,0,0,1
+B,part,validation,B10,2,1,1,0,1,0
+B,part,validation,BV,2,1,1,0,0,0
+B,part,validation,B0,2,1,1,0,1,2
+B,prior,no unique,B3,0,0,0,0,0,0
+B,prior,no unique,B25,0,0,0,0,0,0
+B,prior,no unique,B10,0,0,0,0,0,0
+B,prior,no unique,BV,0,0,0,0,0,0
+B,prior,no unique,B0,0,0,0,0,0,0
+B,prior,outside,B3,0,0,0,0,0,0
+B,prior,outside,B25,0,0,0,0,0,0
+B,prior,outside,B10,0,0,0,0,0,0
+B,prior,outside,BV,0,0,0,0,0,0
+B,prior,outside,B0,0,0,0,0,0,0
+B,prior,rival,B3,0,0,0,0,0,0
+B,prior,rival,B25,0,0,0,0,0,0
+B,prior,rival,B10,0,0,0,0,0,0
+B,prior,rival,BV,0,0,0,0,0,0
+B,prior,rival,B0,0,0,0,0,0,0
+B,prior,same,B3,42,6,5,1,2,18
+B,prior,same,B25,42,6,5,1,0,4
+B,prior,same,B10,42,6,5,1,2,4
+B,prior,same,BV,42,6,5,1,0,1
+B,prior,same,B0,42,6,5,1,6,42
+B,returning,False,B3,15,3,2,1,2,4
+B,returning,False,B25,15,3,2,1,0,0
+B,returning,False,B10,15,3,2,1,1,2
+B,returning,False,BV,15,3,2,1,0,0
+B,returning,False,B0,15,3,2,1,3,15
+B,returning,True,B3,27,3,3,0,0,14
+B,returning,True,B25,27,3,3,0,0,4
+B,returning,True,B10,27,3,3,0,1,2
+B,returning,True,BV,27,3,3,0,0,1
+B,returning,True,B0,27,3,3,0,3,27
+B,size,large,B3,42,6,5,1,2,18
+B,size,large,B25,42,6,5,1,0,4
+B,size,large,B10,42,6,5,1,2,4
+B,size,large,BV,42,6,5,1,0,1
+B,size,large,B0,42,6,5,1,6,42
+B,size,small,B3,0,0,0,0,0,0
+B,size,small,B25,0,0,0,0,0,0
+B,size,small,B10,0,0,0,0,0,0
+B,size,small,BV,0,0,0,0,0,0
+B,size,small,B0,0,0,0,0,0,0
+B,source_type,manual,B3,23,3,3,0,1,12
+B,source_type,manual,B25,23,3,3,0,0,4
+B,source_type,manual,B10,23,3,3,0,1,2
+B,source_type,manual,BV,23,3,3,0,0,1
+B,source_type,manual,B0,23,3,3,0,3,23
+B,source_type,mixed,B3,19,2,1,1,1,6
+B,source_type,mixed,B25,19,2,1,1,0,0
+B,source_type,mixed,B10,19,2,1,1,1,2
+B,source_type,mixed,BV,19,2,1,1,0,0
+B,source_type,mixed,B0,19,2,1,1,2,19
+B,source_type,verified,B3,0,1,1,0,0,0
+B,source_type,verified,B25,0,1,1,0,0,0
+B,source_type,verified,B10,0,1,1,0,0,0
+B,source_type,verified,BV,0,1,1,0,0,0
+B,source_type,verified,B0,0,1,1,0,1,0
+B,support,supported,B3,42,1,0,1,1,18
+B,support,supported,B25,42,1,0,1,0,4
+B,support,supported,B10,42,1,0,1,0,4
+B,support,supported,BV,42,1,0,1,0,1
+B,support,supported,B0,42,1,0,1,1,42
+B,support,unsupported,B3,0,5,5,0,1,0
+B,support,unsupported,B25,0,5,5,0,0,0
+B,support,unsupported,B10,0,5,5,0,2,0
+B,support,unsupported,BV,0,5,5,0,0,0
+B,support,unsupported,B0,0,5,5,0,5,0
+B,unknown,False,B3,37,4,3,1,1,18
+B,unknown,False,B25,37,4,3,1,0,4
+B,unknown,False,B10,37,4,3,1,2,4
+B,unknown,False,BV,37,4,3,1,0,1
+B,unknown,False,B0,37,4,3,1,4,37
+B,unknown,True,B3,5,2,2,0,1,0
+B,unknown,True,B25,5,2,2,0,0,0
+B,unknown,True,B10,5,2,2,0,0,0
+B,unknown,True,BV,5,2,2,0,0,0
+B,unknown,True,B0,5,2,2,0,2,5
+B,veto_pattern,B10,B3,1,2,2,0,0,0
+B,veto_pattern,B10,B25,1,2,2,0,0,0
+B,veto_pattern,B10,B10,1,2,2,0,2,1
+B,veto_pattern,B10,BV,1,2,2,0,0,0
+B,veto_pattern,B10,B0,1,2,2,0,2,1
+B,veto_pattern,B10+B3,B3,3,0,0,0,0,3
+B,veto_pattern,B10+B3,B25,3,0,0,0,0,0
+B,veto_pattern,B10+B3,B10,3,0,0,0,0,3
+B,veto_pattern,B10+B3,BV,3,0,0,0,0,0
+B,veto_pattern,B10+B3,B0,3,0,0,0,0,3
+B,veto_pattern,B25+B3,B3,3,0,0,0,0,3
+B,veto_pattern,B25+B3,B25,3,0,0,0,0,3
+B,veto_pattern,B25+B3,B10,3,0,0,0,0,0
+B,veto_pattern,B25+B3,BV,3,0,0,0,0,0
+B,veto_pattern,B25+B3,B0,3,0,0,0,0,3
+B,veto_pattern,B25+B3+BV,B3,1,0,0,0,0,1
+B,veto_pattern,B25+B3+BV,B25,1,0,0,0,0,1
+B,veto_pattern,B25+B3+BV,B10,1,0,0,0,0,0
+B,veto_pattern,B25+B3+BV,BV,1,0,0,0,0,1
+B,veto_pattern,B25+B3+BV,B0,1,0,0,0,0,1
+B,veto_pattern,B3,B3,11,2,1,1,2,11
+B,veto_pattern,B3,B25,11,2,1,1,0,0
+B,veto_pattern,B3,B10,11,2,1,1,0,0
+B,veto_pattern,B3,BV,11,2,1,1,0,0
+B,veto_pattern,B3,B0,11,2,1,1,2,11
+B,veto_pattern,none,B3,23,2,2,0,0,0
+B,veto_pattern,none,B25,23,2,2,0,0,0
+B,veto_pattern,none,B10,23,2,2,0,0,0
+B,veto_pattern,none,BV,23,2,2,0,0,0
+B,veto_pattern,none,B0,23,2,2,0,2,23
+B,visibility,Luna prior,B3,42,6,5,1,2,18
+B,visibility,Luna prior,B25,42,6,5,1,0,4
+B,visibility,Luna prior,B10,42,6,5,1,2,4
+B,visibility,Luna prior,BV,42,6,5,1,0,1
+B,visibility,Luna prior,B0,42,6,5,1,6,42
+M,all,all,R1,300,9,9,0,1,40
+M,all,all,R2,300,9,9,0,0,1
+M,all,all,R3,300,9,9,0,2,47
+M,all,all,R4,300,9,9,0,1,2
+M,clean,outside,R1,38,1,1,0,1,38
+M,clean,outside,R2,38,1,1,0,0,0
+M,clean,outside,R3,38,1,1,0,1,38
+M,clean,outside,R4,38,1,1,0,0,0
+M,clean,rival,R1,2,0,0,0,0,2
+M,clean,rival,R2,2,0,0,0,0,0
+M,clean,rival,R3,2,0,0,0,0,2
+M,clean,rival,R4,2,0,0,0,0,1
+M,clean,same,R1,260,8,8,0,0,0
+M,clean,same,R2,260,8,8,0,0,1
+M,clean,same,R3,260,8,8,0,1,7
+M,clean,same,R4,260,8,8,0,1,1
+M,cohort,edge,R1,144,4,4,0,0,12
+M,cohort,edge,R2,144,4,4,0,0,1
+M,cohort,edge,R3,144,4,4,0,1,15
+M,cohort,edge,R4,144,4,4,0,1,0
+M,cohort,interior,R1,156,5,5,0,1,28
+M,cohort,interior,R2,156,5,5,0,0,0
+M,cohort,interior,R3,156,5,5,0,1,32
+M,cohort,interior,R4,156,5,5,0,0,2
+M,joint,no unique / same,R1,0,1,1,0,0,0
+M,joint,no unique / same,R2,0,1,1,0,0,0
+M,joint,no unique / same,R3,0,1,1,0,1,0
+M,joint,no unique / same,R4,0,1,1,0,1,0
+M,joint,outside / outside,R1,20,1,1,0,1,20
+M,joint,outside / outside,R2,20,1,1,0,0,0
+M,joint,outside / outside,R3,20,1,1,0,1,20
+M,joint,outside / outside,R4,20,1,1,0,0,0
+M,joint,outside / same,R1,6,0,0,0,0,0
+M,joint,outside / same,R2,6,0,0,0,0,0
+M,joint,outside / same,R3,6,0,0,0,0,6
+M,joint,outside / same,R4,6,0,0,0,0,0
+M,joint,rival / same,R1,1,0,0,0,0,0
+M,joint,rival / same,R2,1,0,0,0,0,1
+M,joint,rival / same,R3,1,0,0,0,0,1
+M,joint,rival / same,R4,1,0,0,0,0,0
+M,joint,same / outside,R1,18,0,0,0,0,18
+M,joint,same / outside,R2,18,0,0,0,0,0
+M,joint,same / outside,R3,18,0,0,0,0,18
+M,joint,same / outside,R4,18,0,0,0,0,0
+M,joint,same / rival,R1,2,0,0,0,0,2
+M,joint,same / rival,R2,2,0,0,0,0,0
+M,joint,same / rival,R3,2,0,0,0,0,2
+M,joint,same / rival,R4,2,0,0,0,0,1
+M,joint,same / same,R1,253,7,7,0,0,0
+M,joint,same / same,R2,253,7,7,0,0,0
+M,joint,same / same,R3,253,7,7,0,0,0
+M,joint,same / same,R4,253,7,7,0,0,1
+M,judgment,accept / accept,R1,5,0,0,0,0,5
+M,judgment,accept / accept,R2,5,0,0,0,0,0
+M,judgment,accept / accept,R3,5,0,0,0,0,5
+M,judgment,accept / accept,R4,5,0,0,0,0,0
+M,judgment,accept / mismatch,R1,27,1,1,0,1,27
+M,judgment,accept / mismatch,R2,27,1,1,0,0,0
+M,judgment,accept / mismatch,R3,27,1,1,0,1,27
+M,judgment,accept / mismatch,R4,27,1,1,0,0,0
+M,judgment,invalid / mismatch,R1,6,0,0,0,0,0
+M,judgment,invalid / mismatch,R2,6,0,0,0,0,0
+M,judgment,invalid / mismatch,R3,6,0,0,0,0,0
+M,judgment,invalid / mismatch,R4,6,0,0,0,0,0
+M,judgment,mismatch / accept,R1,2,0,0,0,0,2
+M,judgment,mismatch / accept,R2,2,0,0,0,0,0
+M,judgment,mismatch / accept,R3,2,0,0,0,0,2
+M,judgment,mismatch / accept,R4,2,0,0,0,0,0
+M,judgment,mismatch / mismatch,R1,237,7,7,0,0,5
+M,judgment,mismatch / mismatch,R2,237,7,7,0,0,1
+M,judgment,mismatch / mismatch,R3,237,7,7,0,1,11
+M,judgment,mismatch / mismatch,R4,237,7,7,0,1,1
+M,judgment,mismatch / unidentifiable,R1,2,0,0,0,0,0
+M,judgment,mismatch / unidentifiable,R2,2,0,0,0,0,0
+M,judgment,mismatch / unidentifiable,R3,2,0,0,0,0,0
+M,judgment,mismatch / unidentifiable,R4,2,0,0,0,0,0
+M,judgment,mismatch / unresolved,R1,1,0,0,0,0,0
+M,judgment,mismatch / unresolved,R2,1,0,0,0,0,0
+M,judgment,mismatch / unresolved,R3,1,0,0,0,0,0
+M,judgment,mismatch / unresolved,R4,1,0,0,0,0,0
+M,judgment,unidentifiable / accept,R1,1,0,0,0,0,0
+M,judgment,unidentifiable / accept,R2,1,0,0,0,0,0
+M,judgment,unidentifiable / accept,R3,1,0,0,0,0,0
+M,judgment,unidentifiable / accept,R4,1,0,0,0,0,0
+M,judgment,unidentifiable / mismatch,R1,2,0,0,0,0,0
+M,judgment,unidentifiable / mismatch,R2,2,0,0,0,0,0
+M,judgment,unidentifiable / mismatch,R3,2,0,0,0,0,0
+M,judgment,unidentifiable / mismatch,R4,2,0,0,0,0,0
+M,judgment,unidentifiable / unidentifiable,R1,1,0,0,0,0,0
+M,judgment,unidentifiable / unidentifiable,R2,1,0,0,0,0,0
+M,judgment,unidentifiable / unidentifiable,R3,1,0,0,0,0,0
+M,judgment,unidentifiable / unidentifiable,R4,1,0,0,0,0,0
+M,judgment,unresolved / accept,R1,4,0,0,0,0,1
+M,judgment,unresolved / accept,R2,4,0,0,0,0,0
+M,judgment,unresolved / accept,R3,4,0,0,0,0,2
+M,judgment,unresolved / accept,R4,4,0,0,0,0,1
+M,judgment,unresolved / invalid,R1,1,0,0,0,0,0
+M,judgment,unresolved / invalid,R2,1,0,0,0,0,0
+M,judgment,unresolved / invalid,R3,1,0,0,0,0,0
+M,judgment,unresolved / invalid,R4,1,0,0,0,0,0
+M,judgment,unresolved / mismatch,R1,10,1,1,0,0,0
+M,judgment,unresolved / mismatch,R2,10,1,1,0,0,0
+M,judgment,unresolved / mismatch,R3,10,1,1,0,0,0
+M,judgment,unresolved / mismatch,R4,10,1,1,0,0,0
+M,judgment,unresolved / unresolved,R1,1,0,0,0,0,0
+M,judgment,unresolved / unresolved,R2,1,0,0,0,0,0
+M,judgment,unresolved / unresolved,R3,1,0,0,0,0,0
+M,judgment,unresolved / unresolved,R4,1,0,0,0,0,0
+M,kind,absent,R1,0,2,2,0,0,0
+M,kind,absent,R2,0,2,2,0,0,0
+M,kind,absent,R3,0,2,2,0,0,0
+M,kind,absent,R4,0,2,2,0,0,0
+M,kind,ambiguous,R1,0,4,4,0,1,0
+M,kind,ambiguous,R2,0,4,4,0,0,0
+M,kind,ambiguous,R3,0,4,4,0,2,0
+M,kind,ambiguous,R4,0,4,4,0,1,0
+M,kind,category,R1,58,0,0,0,0,6
+M,kind,category,R2,58,0,0,0,0,1
+M,kind,category,R3,58,0,0,0,0,8
+M,kind,category,R4,58,0,0,0,0,0
+M,kind,contradiction,R1,0,3,3,0,0,0
+M,kind,contradiction,R2,0,3,3,0,0,0
+M,kind,contradiction,R3,0,3,3,0,0,0
+M,kind,contradiction,R4,0,3,3,0,0,0
+M,kind,horizontal,R1,217,0,0,0,0,29
+M,kind,horizontal,R2,217,0,0,0,0,0
+M,kind,horizontal,R3,217,0,0,0,0,33
+M,kind,horizontal,R4,217,0,0,0,0,1
+M,kind,narrative,R1,0,0,0,0,0,0
+M,kind,narrative,R2,0,0,0,0,0,0
+M,kind,narrative,R3,0,0,0,0,0,0
+M,kind,narrative,R4,0,0,0,0,0,0
+M,kind,size,R1,1,0,0,0,0,1
+M,kind,size,R2,1,0,0,0,0,0
+M,kind,size,R3,1,0,0,0,0,1
+M,kind,size,R4,1,0,0,0,0,0
+M,kind,vertical,R1,24,0,0,0,0,4
+M,kind,vertical,R2,24,0,0,0,0,0
+M,kind,vertical,R3,24,0,0,0,0,5
+M,kind,vertical,R4,24,0,0,0,0,1
+M,marked_pair,accept / mismatch,R1,298,8,8,0,1,39
+M,marked_pair,accept / mismatch,R2,298,8,8,0,0,1
+M,marked_pair,accept / mismatch,R3,298,8,8,0,1,46
+M,marked_pair,accept / mismatch,R4,298,8,8,0,0,0
+M,marked_pair,accept / multiple,R1,2,1,1,0,0,1
+M,marked_pair,accept / multiple,R2,2,1,1,0,0,0
+M,marked_pair,accept / multiple,R3,2,1,1,0,1,1
+M,marked_pair,accept / multiple,R4,2,1,1,0,1,2
+M,mode,diff,R1,58,3,3,0,0,6
+M,mode,diff,R2,58,3,3,0,0,1
+M,mode,diff,R3,58,3,3,0,0,8
+M,mode,diff,R4,58,3,3,0,0,0
+M,mode,extreme,R1,147,4,4,0,1,24
+M,mode,extreme,R2,147,4,4,0,0,0
+M,mode,extreme,R3,147,4,4,0,1,29
+M,mode,extreme,R4,147,4,4,0,0,1
+M,mode,pair,R1,95,2,2,0,0,10
+M,mode,pair,R2,95,2,2,0,0,0
+M,mode,pair,R3,95,2,2,0,1,10
+M,mode,pair,R4,95,2,2,0,1,1
+M,occlusion,False,R1,140,5,5,0,1,18
+M,occlusion,False,R2,140,5,5,0,0,1
+M,occlusion,False,R3,140,5,5,0,1,23
+M,occlusion,False,R4,140,5,5,0,0,1
+M,occlusion,True,R1,160,4,4,0,0,22
+M,occlusion,True,R2,160,4,4,0,0,0
+M,occlusion,True,R3,160,4,4,0,1,24
+M,occlusion,True,R4,160,4,4,0,1,1
+M,part,test,R1,30,0,0,0,0,0
+M,part,test,R2,30,0,0,0,0,0
+M,part,test,R3,30,0,0,0,0,0
+M,part,test,R4,30,0,0,0,0,0
+M,part,train,R1,264,9,9,0,1,39
+M,part,train,R2,264,9,9,0,0,1
+M,part,train,R3,264,9,9,0,2,46
+M,part,train,R4,264,9,9,0,1,2
+M,part,validation,R1,6,0,0,0,0,1
+M,part,validation,R2,6,0,0,0,0,0
+M,part,validation,R3,6,0,0,0,0,1
+M,part,validation,R4,6,0,0,0,0,0
+M,prior,no unique,R1,0,1,1,0,0,0
+M,prior,no unique,R2,0,1,1,0,0,0
+M,prior,no unique,R3,0,1,1,0,1,0
+M,prior,no unique,R4,0,1,1,0,1,0
+M,prior,outside,R1,26,1,1,0,1,20
+M,prior,outside,R2,26,1,1,0,0,0
+M,prior,outside,R3,26,1,1,0,1,26
+M,prior,outside,R4,26,1,1,0,0,0
+M,prior,rival,R1,1,0,0,0,0,0
+M,prior,rival,R2,1,0,0,0,0,1
+M,prior,rival,R3,1,0,0,0,0,1
+M,prior,rival,R4,1,0,0,0,0,0
+M,prior,same,R1,273,7,7,0,0,20
+M,prior,same,R2,273,7,7,0,0,0
+M,prior,same,R3,273,7,7,0,0,20
+M,prior,same,R4,273,7,7,0,0,2
+M,returning,False,R1,88,2,2,0,1,19
+M,returning,False,R2,88,2,2,0,0,0
+M,returning,False,R3,88,2,2,0,2,20
+M,returning,False,R4,88,2,2,0,1,1
+M,returning,True,R1,212,7,7,0,0,21
+M,returning,True,R2,212,7,7,0,0,1
+M,returning,True,R3,212,7,7,0,0,27
+M,returning,True,R4,212,7,7,0,0,1
+M,route,D,R1,39,1,1,0,1,35
+M,route,D,R2,39,1,1,0,0,0
+M,route,D,R3,39,1,1,0,1,36
+M,route,D,R4,39,1,1,0,0,1
+M,route,O,R1,261,8,8,0,0,5
+M,route,O,R2,261,8,8,0,0,1
+M,route,O,R3,261,8,8,0,1,11
+M,route,O,R4,261,8,8,0,1,1
+M,size,large,R1,282,9,9,0,1,33
+M,size,large,R2,282,9,9,0,0,1
+M,size,large,R3,282,9,9,0,2,40
+M,size,large,R4,282,9,9,0,1,1
+M,size,small,R1,18,0,0,0,0,7
+M,size,small,R2,18,0,0,0,0,0
+M,size,small,R3,18,0,0,0,0,7
+M,size,small,R4,18,0,0,0,0,1
+M,source_type,manual,R1,174,5,5,0,0,19
+M,source_type,manual,R2,174,5,5,0,0,0
+M,source_type,manual,R3,174,5,5,0,0,23
+M,source_type,manual,R4,174,5,5,0,0,1
+M,source_type,mixed,R1,119,3,3,0,1,21
+M,source_type,mixed,R2,119,3,3,0,0,1
+M,source_type,mixed,R3,119,3,3,0,2,24
+M,source_type,mixed,R4,119,3,3,0,1,1
+M,source_type,verified,R1,7,1,1,0,0,0
+M,source_type,verified,R2,7,1,1,0,0,0
+M,source_type,verified,R3,7,1,1,0,0,0
+M,source_type,verified,R4,7,1,1,0,0,0
+M,support,supported,R1,300,0,0,0,0,40
+M,support,supported,R2,300,0,0,0,0,1
+M,support,supported,R3,300,0,0,0,0,47
+M,support,supported,R4,300,0,0,0,0,2
+M,support,unsupported,R1,0,9,9,0,1,0
+M,support,unsupported,R2,0,9,9,0,0,0
+M,support,unsupported,R3,0,9,9,0,2,0
+M,support,unsupported,R4,0,9,9,0,1,0
+M,unknown,False,R1,242,7,7,0,1,32
+M,unknown,False,R2,242,7,7,0,0,1
+M,unknown,False,R3,242,7,7,0,2,39
+M,unknown,False,R4,242,7,7,0,1,2
+M,unknown,True,R1,58,2,2,0,0,8
+M,unknown,True,R2,58,2,2,0,0,0
+M,unknown,True,R3,58,2,2,0,0,8
+M,unknown,True,R4,58,2,2,0,0,0
+M,visibility,Luna prior + marked Astra,R1,300,9,9,0,1,40
+M,visibility,Luna prior + marked Astra,R2,300,9,9,0,0,1
+M,visibility,Luna prior + marked Astra,R3,300,9,9,0,2,47
+M,visibility,Luna prior + marked Astra,R4,300,9,9,0,1,2
+P,all,all,R1,309,17,17,0,4,45
+P,all,all,R2,309,17,17,0,0,1
+P,all,all,R3,309,17,17,0,5,53
+P,clean,outside,R1,43,4,4,0,4,43
+P,clean,outside,R2,43,4,4,0,0,0
+P,clean,outside,R3,43,4,4,0,4,43
+P,clean,rival,R1,2,0,0,0,0,2
+P,clean,rival,R2,2,0,0,0,0,0
+P,clean,rival,R3,2,0,0,0,0,2
+P,clean,same,R1,264,13,13,0,0,0
+P,clean,same,R2,264,13,13,0,0,1
+P,clean,same,R3,264,13,13,0,1,8
+P,cohort,edge,R1,147,10,10,0,2,14
+P,cohort,edge,R2,147,10,10,0,0,1
+P,cohort,edge,R3,147,10,10,0,3,17
+P,cohort,interior,R1,162,7,7,0,2,31
+P,cohort,interior,R2,162,7,7,0,0,0
+P,cohort,interior,R3,162,7,7,0,2,36
+P,joint,no unique / outside,R1,0,1,1,0,1,0
+P,joint,no unique / outside,R2,0,1,1,0,0,0
+P,joint,no unique / outside,R3,0,1,1,0,1,0
+P,joint,no unique / same,R1,0,1,1,0,0,0
+P,joint,no unique / same,R2,0,1,1,0,0,0
+P,joint,no unique / same,R3,0,1,1,0,1,0
+P,joint,outside / outside,R1,25,3,3,0,3,25
+P,joint,outside / outside,R2,25,3,3,0,0,0
+P,joint,outside / outside,R3,25,3,3,0,3,25
+P,joint,outside / same,R1,7,0,0,0,0,0
+P,joint,outside / same,R2,7,0,0,0,0,0
+P,joint,outside / same,R3,7,0,0,0,0,7
+P,joint,rival / same,R1,1,0,0,0,0,0
+P,joint,rival / same,R2,1,0,0,0,0,1
+P,joint,rival / same,R3,1,0,0,0,0,1
+P,joint,same / outside,R1,18,0,0,0,0,18
+P,joint,same / outside,R2,18,0,0,0,0,0
+P,joint,same / outside,R3,18,0,0,0,0,18
+P,joint,same / rival,R1,2,0,0,0,0,2
+P,joint,same / rival,R2,2,0,0,0,0,0
+P,joint,same / rival,R3,2,0,0,0,0,2
+P,joint,same / same,R1,256,12,12,0,0,0
+P,joint,same / same,R2,256,12,12,0,0,0
+P,joint,same / same,R3,256,12,12,0,0,0
+P,judgment,accept / accept,R1,5,1,1,0,1,5
+P,judgment,accept / accept,R2,5,1,1,0,0,0
+P,judgment,accept / accept,R3,5,1,1,0,1,5
+P,judgment,accept / mismatch,R1,31,1,1,0,1,31
+P,judgment,accept / mismatch,R2,31,1,1,0,0,0
+P,judgment,accept / mismatch,R3,31,1,1,0,1,31
+P,judgment,invalid / mismatch,R1,6,0,0,0,0,0
+P,judgment,invalid / mismatch,R2,6,0,0,0,0,0
+P,judgment,invalid / mismatch,R3,6,0,0,0,0,0
+P,judgment,mismatch / accept,R1,3,0,0,0,0,3
+P,judgment,mismatch / accept,R2,3,0,0,0,0,0
+P,judgment,mismatch / accept,R3,3,0,0,0,0,3
+P,judgment,mismatch / invalid,R1,0,1,1,0,0,0
+P,judgment,mismatch / invalid,R2,0,1,1,0,0,0
+P,judgment,mismatch / invalid,R3,0,1,1,0,0,0
+P,judgment,mismatch / mismatch,R1,241,12,12,0,2,5
+P,judgment,mismatch / mismatch,R2,241,12,12,0,0,1
+P,judgment,mismatch / mismatch,R3,241,12,12,0,3,12
+P,judgment,mismatch / unidentifiable,R1,2,0,0,0,0,0
+P,judgment,mismatch / unidentifiable,R2,2,0,0,0,0,0
+P,judgment,mismatch / unidentifiable,R3,2,0,0,0,0,0
+P,judgment,mismatch / unresolved,R1,1,0,0,0,0,0
+P,judgment,mismatch / unresolved,R2,1,0,0,0,0,0
+P,judgment,mismatch / unresolved,R3,1,0,0,0,0,0
+P,judgment,unidentifiable / accept,R1,1,0,0,0,0,0
+P,judgment,unidentifiable / accept,R2,1,0,0,0,0,0
+P,judgment,unidentifiable / accept,R3,1,0,0,0,0,0
+P,judgment,unidentifiable / mismatch,R1,2,0,0,0,0,0
+P,judgment,unidentifiable / mismatch,R2,2,0,0,0,0,0
+P,judgment,unidentifiable / mismatch,R3,2,0,0,0,0,0
+P,judgment,unidentifiable / unidentifiable,R1,1,0,0,0,0,0
+P,judgment,unidentifiable / unidentifiable,R2,1,0,0,0,0,0
+P,judgment,unidentifiable / unidentifiable,R3,1,0,0,0,0,0
+P,judgment,unresolved / accept,R1,4,1,1,0,0,1
+P,judgment,unresolved / accept,R2,4,1,1,0,0,0
+P,judgment,unresolved / accept,R3,4,1,1,0,0,2
+P,judgment,unresolved / invalid,R1,1,0,0,0,0,0
+P,judgment,unresolved / invalid,R2,1,0,0,0,0,0
+P,judgment,unresolved / invalid,R3,1,0,0,0,0,0
+P,judgment,unresolved / mismatch,R1,10,1,1,0,0,0
+P,judgment,unresolved / mismatch,R2,10,1,1,0,0,0
+P,judgment,unresolved / mismatch,R3,10,1,1,0,0,0
+P,judgment,unresolved / unresolved,R1,1,0,0,0,0,0
+P,judgment,unresolved / unresolved,R2,1,0,0,0,0,0
+P,judgment,unresolved / unresolved,R3,1,0,0,0,0,0
+P,kind,absent,R1,0,5,5,0,0,0
+P,kind,absent,R2,0,5,5,0,0,0
+P,kind,absent,R3,0,5,5,0,0,0
+P,kind,ambiguous,R1,0,6,6,0,2,0
+P,kind,ambiguous,R2,0,6,6,0,0,0
+P,kind,ambiguous,R3,0,6,6,0,3,0
+P,kind,category,R1,59,0,0,0,0,6
+P,kind,category,R2,59,0,0,0,0,1
+P,kind,category,R3,59,0,0,0,0,9
+P,kind,contradiction,R1,0,6,6,0,2,0
+P,kind,contradiction,R2,0,6,6,0,0,0
+P,kind,contradiction,R3,0,6,6,0,2,0
+P,kind,horizontal,R1,225,0,0,0,0,34
+P,kind,horizontal,R2,225,0,0,0,0,0
+P,kind,horizontal,R3,225,0,0,0,0,38
+P,kind,narrative,R1,0,0,0,0,0,0
+P,kind,narrative,R2,0,0,0,0,0,0
+P,kind,narrative,R3,0,0,0,0,0,0
+P,kind,size,R1,1,0,0,0,0,1
+P,kind,size,R2,1,0,0,0,0,0
+P,kind,size,R3,1,0,0,0,0,1
+P,kind,vertical,R1,24,0,0,0,0,4
+P,kind,vertical,R2,24,0,0,0,0,0
+P,kind,vertical,R3,24,0,0,0,0,5
+P,marked_pair,accept / mismatch,R1,298,8,8,0,1,39
+P,marked_pair,accept / mismatch,R2,298,8,8,0,0,1
+P,marked_pair,accept / mismatch,R3,298,8,8,0,1,46
+P,marked_pair,accept / multiple,R1,2,1,1,0,0,1
+P,marked_pair,accept / multiple,R2,2,1,1,0,0,0
+P,marked_pair,accept / multiple,R3,2,1,1,0,1,1
+P,marked_pair,mismatch / mismatch,R1,4,6,6,0,2,3
+P,marked_pair,mismatch / mismatch,R2,4,6,6,0,0,0
+P,marked_pair,mismatch / mismatch,R3,4,6,6,0,2,4
+P,marked_pair,multiple / mismatch,R1,5,0,0,0,0,2
+P,marked_pair,multiple / mismatch,R2,5,0,0,0,0,0
+P,marked_pair,multiple / mismatch,R3,5,0,0,0,0,2
+P,marked_pair,multiple / multiple,R1,0,1,1,0,1,0
+P,marked_pair,multiple / multiple,R2,0,1,1,0,0,0
+P,marked_pair,multiple / multiple,R3,0,1,1,0,1,0
+P,marked_pair,unidentifiable / unidentifiable,R1,0,1,1,0,0,0
+P,marked_pair,unidentifiable / unidentifiable,R2,0,1,1,0,0,0
+P,marked_pair,unidentifiable / unidentifiable,R3,0,1,1,0,0,0
+P,mode,diff,R1,59,6,6,0,2,6
+P,mode,diff,R2,59,6,6,0,0,1
+P,mode,diff,R3,59,6,6,0,2,9
+P,mode,extreme,R1,153,5,5,0,2,27
+P,mode,extreme,R2,153,5,5,0,0,0
+P,mode,extreme,R3,153,5,5,0,2,32
+P,mode,pair,R1,97,6,6,0,0,12
+P,mode,pair,R2,97,6,6,0,0,0
+P,mode,pair,R3,97,6,6,0,1,12
+P,occlusion,False,R1,145,6,6,0,1,20
+P,occlusion,False,R2,145,6,6,0,0,1
+P,occlusion,False,R3,145,6,6,0,1,26
+P,occlusion,True,R1,164,11,11,0,3,25
+P,occlusion,True,R2,164,11,11,0,0,0
+P,occlusion,True,R3,164,11,11,0,4,27
+P,part,test,R1,32,1,1,0,0,0
+P,part,test,R2,32,1,1,0,0,0
+P,part,test,R3,32,1,1,0,0,1
+P,part,train,R1,271,16,16,0,4,44
+P,part,train,R2,271,16,16,0,0,1
+P,part,train,R3,271,16,16,0,5,51
+P,part,validation,R1,6,0,0,0,0,1
+P,part,validation,R2,6,0,0,0,0,0
+P,part,validation,R3,6,0,0,0,0,1
+P,prior,no unique,R1,0,2,2,0,1,0
+P,prior,no unique,R2,0,2,2,0,0,0
+P,prior,no unique,R3,0,2,2,0,2,0
+P,prior,outside,R1,32,3,3,0,3,25
+P,prior,outside,R2,32,3,3,0,0,0
+P,prior,outside,R3,32,3,3,0,3,32
+P,prior,rival,R1,1,0,0,0,0,0
+P,prior,rival,R2,1,0,0,0,0,1
+P,prior,rival,R3,1,0,0,0,0,1
+P,prior,same,R1,276,12,12,0,0,20
+P,prior,same,R2,276,12,12,0,0,0
+P,prior,same,R3,276,12,12,0,0,20
+P,returning,False,R1,90,4,4,0,2,21
+P,returning,False,R2,90,4,4,0,0,0
+P,returning,False,R3,90,4,4,0,3,22
+P,returning,True,R1,219,13,13,0,2,24
+P,returning,True,R2,219,13,13,0,0,1
+P,returning,True,R3,219,13,13,0,2,31
+P,route,D,R1,44,3,3,0,2,40
+P,route,D,R2,44,3,3,0,0,0
+P,route,D,R3,44,3,3,0,2,41
+P,route,O,R1,265,14,14,0,2,5
+P,route,O,R2,265,14,14,0,0,1
+P,route,O,R3,265,14,14,0,3,12
+P,size,large,R1,291,17,17,0,4,38
+P,size,large,R2,291,17,17,0,0,1
+P,size,large,R3,291,17,17,0,5,46
+P,size,small,R1,18,0,0,0,0,7
+P,size,small,R2,18,0,0,0,0,0
+P,size,small,R3,18,0,0,0,0,7
+P,source_type,manual,R1,181,11,11,0,2,22
+P,source_type,manual,R2,181,11,11,0,0,0
+P,source_type,manual,R3,181,11,11,0,2,27
+P,source_type,mixed,R1,121,5,5,0,2,23
+P,source_type,mixed,R2,121,5,5,0,0,1
+P,source_type,mixed,R3,121,5,5,0,3,26
+P,source_type,verified,R1,7,1,1,0,0,0
+P,source_type,verified,R2,7,1,1,0,0,0
+P,source_type,verified,R3,7,1,1,0,0,0
+P,support,supported,R1,309,0,0,0,0,45
+P,support,supported,R2,309,0,0,0,0,1
+P,support,supported,R3,309,0,0,0,0,53
+P,support,unsupported,R1,0,17,17,0,4,0
+P,support,unsupported,R2,0,17,17,0,0,0
+P,support,unsupported,R3,0,17,17,0,5,0
+P,unknown,False,R1,250,14,14,0,3,37
+P,unknown,False,R2,250,14,14,0,0,1
+P,unknown,False,R3,250,14,14,0,4,45
+P,unknown,True,R1,59,3,3,0,1,8
+P,unknown,True,R2,59,3,3,0,0,0
+P,unknown,True,R3,59,3,3,0,1,8
+P,visibility,unmarked Astra location,R1,309,17,17,0,4,45
+P,visibility,unmarked Astra location,R2,309,17,17,0,0,1
+P,visibility,unmarked Astra location,R3,309,17,17,0,5,53

@@ -1,0 +1,17 @@
+{
+  "source": "Issue #80 primary singletons, variance only",
+  "eligible_singletons": 813,
+  "exact_candidate_blocks": 405,
+  "selected_blocks": 200,
+  "selected_photos": 400,
+  "expressions": 800,
+  "unique_groups": 400,
+  "geometry_pass": 200,
+  "same_normalized_phrase_blocks": 20,
+  "unselected_paired_photos": 410,
+  "unmatched_photos": 3,
+  "intact_blocks_untouched": 329,
+  "protected_representatives_unused": 8780,
+  "training": false,
+  "scientific_release": false
+}

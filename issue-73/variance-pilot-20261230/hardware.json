@@ -1,0 +1,71 @@
+{
+  "duty_pct": {
+    "max_by_chip": [
+      100.0,
+      100.0,
+      100.0,
+      100.0
+    ],
+    "mean_all": 83.1,
+    "mean_by_chip": [
+      83.7,
+      83.0,
+      83.7,
+      82.0
+    ],
+    "median_by_chip": [
+      86.0,
+      86.0,
+      86.0,
+      84.0
+    ]
+  },
+  "hbm_pct": {
+    "max_by_chip": [
+      15.9,
+      15.8,
+      15.8,
+      15.8
+    ],
+    "mean_all": 15.3,
+    "mean_by_chip": [
+      15.3,
+      15.3,
+      15.3,
+      15.3
+    ],
+    "median_by_chip": [
+      15.6,
+      15.6,
+      15.6,
+      15.6
+    ]
+  },
+  "instrumented_seconds": 3074,
+  "interval_seconds_median": 0.513,
+  "largest_gap_seconds": 0.86,
+  "observations": 5989,
+  "platform": "4 x TPU v6e",
+  "source": "tpu-top sampling over the full inference process including startup and postflight",
+  "tensorcore_pct": {
+    "max_by_chip": [
+      13.0,
+      13.0,
+      5.0,
+      12.0
+    ],
+    "mean_all": 0.9,
+    "mean_by_chip": [
+      0.9,
+      0.9,
+      0.9,
+      0.9
+    ],
+    "median_by_chip": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+stage,cache_writes,cached,calls,inputs,nano,outputs,reasoning,uncertain,usd
+new_location,0,0,72,40794,390792000,1611,83,0,0.390792
+new_marked,0,0,144,76556,687408000,1874,64,0,0.687408
+prior_location,0,0,122,69351,663608000,2720,136,0,0.663608
+prior_marked,0,0,244,130162,1174656000,3334,257,0,1.174656

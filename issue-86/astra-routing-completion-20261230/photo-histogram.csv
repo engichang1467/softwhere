@@ -1,0 +1,17 @@
+source,edge_status,H_minus_E_numerator_over_180,photos
+test,edge,-75,4
+test,edge,0,10
+test,interior,-75,3
+test,interior,0,15
+train,edge,-150,12
+train,edge,-75,42
+train,edge,0,200
+train,edge,30,2
+train,edge,75,1
+train,edge,105,12
+train,interior,-75,10
+train,interior,0,139
+train,interior,30,1
+train,interior,105,6
+validation,edge,0,2
+validation,interior,0,6

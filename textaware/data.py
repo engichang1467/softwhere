@@ -25,9 +25,9 @@ class FlamingoProcessor:
     """
 
     def __init__(self, config):
-        from textaware.config import LLM_NAMES
+        from textaware.config import QWEN_REVISIONS
 
-        self.chat_options = {"enable_thinking": False} if config.llm_model_name == LLM_NAMES["qwen3"] else {}
+        self.chat_options = {"enable_thinking": False} if config.llm_model_name in QWEN_REVISIONS else {}
         self.question_aware = config.selection_mode == "question_aware"
         self.lookwhere_transform = None
         if config.lookwhere_checkpoint:

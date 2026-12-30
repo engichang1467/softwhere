@@ -11,6 +11,7 @@ import numpy as np
 import torch
 from PIL import Image
 
+from textaware.config import DEFAULT_LLM, QWEN35, decoder_identity
 from textaware.data import FlamingoProcessor
 from textaware.localized import fingerprint, normalize, read_pairs
 from textaware.model import TextAwareForConditionalGeneration
@@ -112,7 +113,8 @@ def checkpoint_spec(args, seed, arm, teacher_hash, *, update=None):
     if (protocol["seed"] != seed or protocol["teacher"] != teacher_hash or settings["seed"] != seed
             or settings["arm"] != arm or settings["head_digest"] != head_hash
             or settings["selection_mode"] != mode or settings["connector_type"] != connector
-            or settings["llm"] != "qwen3"):
+            or settings["llm"] not in (DEFAULT_LLM, QWEN35)
+            or (settings["llm"] == QWEN35 and protocol.get("dataset") != "refcoco")):
         raise ValueError("Mismatched arm, seed, teacher or shared selector")
     # Different head counts can have identical weight shapes.
     if any(settings[k] != protocol[k] for k in ("xattn_heads", "xattn_head_dim", "cross_attn_every_n_layers")
@@ -124,6 +126,9 @@ def checkpoint_spec(args, seed, arm, teacher_hash, *, update=None):
     checkpoint = run / f"checkpoint_{steps}.pt"
     settings.update(lookwhere_checkpoint=str(args.lookwhere_checkpoint), selector_head=None, cache_dir=args.cache_dir)
     config = build_model_config(argparse.Namespace(**settings))
+    identity = decoder_identity(config)
+    if any(protocol.get(k) != identity.get(k) for k in ("llm_model_name", "tokenizer")):
+        raise ValueError("Mismatched model or tokenizer protocol")
     if (config.llm_revision != protocol["llm_revision"] or config.num_foveal_tokens != 4
             or config.softwhere_nms_min_dist != 2 or config.softwhere_topk_patches != 72):
         raise ValueError("Expected the pinned four-map D2 pilot trained at 72 sites")
@@ -137,6 +142,18 @@ def restore(spec, device, *, precision="auto", donor_prompt=False):
     # Construction fills text_config; reusing it would initialize an untrained LM.
     config = deepcopy(config)
     config.dtype = get_amp_dtype(device)
+    state = load_state_dict_cpu(checkpoint)
+    state.pop("optimizer", None)
+    if state["step"] != steps:
+        raise ValueError("Incomplete pilot checkpoint")
+    if protocol.get("dataset") == "refcoco":
+        schedule = state["schedule"]
+        if (any(schedule.get(k) != protocol.get(k) for k in ("llm_model_name", "tokenizer"))
+                or schedule.get("dataset") != "refcoco" or schedule["audit"] != protocol["manifest"]
+                or schedule["teacher"] != protocol["teacher"] or schedule["engineering"] != protocol["engineering"]
+                or schedule["arm"] != identity["arm"] or schedule["head"] != identity["selector_sha256"]
+                or schedule["grad_acc_steps"] != protocol["grad_acc_steps"]):
+            raise ValueError("Mismatched RefCOCO checkpoint")
     # Only the X training replay consumes a separate answer-free donor prompt.
     # Ordinary inference (including X) still supplies its own selection conditions.
     if donor_prompt:
@@ -148,16 +165,6 @@ def restore(spec, device, *, precision="auto", donor_prompt=False):
         model = TextAwareForConditionalGeneration(config)
     processor = FlamingoProcessor(config)
     model.setup_tokenizer(processor.tokenizer)
-    state = load_state_dict_cpu(checkpoint)
-    if state["step"] != steps:
-        raise ValueError("Incomplete pilot checkpoint")
-    if protocol.get("dataset") == "refcoco":
-        schedule = state["schedule"]
-        if (schedule.get("dataset") != "refcoco" or schedule["audit"] != protocol["manifest"]
-                or schedule["teacher"] != protocol["teacher"] or schedule["engineering"] != protocol["engineering"]
-                or schedule["arm"] != identity["arm"] or schedule["head"] != identity["selector_sha256"]
-                or schedule["grad_acc_steps"] != protocol["grad_acc_steps"]):
-            raise ValueError("Mismatched RefCOCO checkpoint")
     model.pilot = identity
     load_trainable(model, state, precision=precision)
     return model.to(device).eval(), processor

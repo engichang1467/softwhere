@@ -430,6 +430,8 @@ def add_gated_cross_attention(
         wrapped layers only hold unregistered references to its entries.
     """
     layers = _get_decoder_layers(language_model)
+    if every_n_layers < 1 or len(layers) != language_model.config.num_hidden_layers:
+        raise ValueError("Invalid cross-attention cadence or decoder layer count")
     indices = list(range(0, len(layers), every_n_layers))
 
     blocks = nn.ModuleList()

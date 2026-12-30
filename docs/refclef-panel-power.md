@@ -28,11 +28,11 @@ The review qualified 1,793 photographs. Within the 1,944 original donor blocks, 
 | Issue and role | Photos | Both expressions passed | Intact / original blocks | Intact, equal letterbox |
 |---|---:|---:|---:|---:|
 | #80 primary | 3,200 | 1,471 | 329 / 1,600 | 329 |
-| #80 reserve | 400 | 183 | 42 / 200 | 42 |
+| #80 reserve | 400 | 183 | 42 / 200 | withheld |
 | #76 primary | 256 | 119 | 26 / 128 | 26 |
-| #76 reserve | 32 | 20 | 7 / 16 | 6 |
+| #76 reserve | 32 | 20 | 7 / 16 | withheld |
 
-Both primaries fall short. Even counting the intact reserves in each study would leave 1,229 and 95 missing blocks respectively. No reviewer, reader, release or training policy changed.
+Only the primary letterbox sensitivity is given. Reserve subgroups are too small for cross-tabulation. Both primaries fall short. Even counting the intact reserves in each study would leave 1,229 and 95 missing blocks respectively. No reviewer, reader, release or training policy changed.
 
 ### Interpretation
 
@@ -46,7 +46,7 @@ For each contrast with true gain d, assumed cluster standard deviation s and m i
 
 The discrete check generates 20,000 hypothetical experiments with one signed success change at a time. Per block that changes the mean by 25 pp and per photo by 50 pp. Match both assumed moments with a three-point distribution. For each simulated histogram, integrate the empirical bootstrap probability of a nonpositive mean using a binomial mixture over nonzero units. Report Monte Carlo standard errors and bounds for the two adjacent order statistics surrounding the 5th percentile in 20,000 resamples. A simulation checks sensitivity to the assumed law, never reader performance.
 
-For the shared oracle, a photograph contributes 50 pp only when both winning sets are nonempty and disjoint. The exact bootstrap mass at zero for k conflicts among n photos is (1 − k/n)^n. The other two oracle comparisons require strictly more than 1 pp. Model the cases of all positive gains being 50 or 100 pp separately. Compute the finite-draw pass probability with the same linear interpolation rule as the synthetic evaluator. Also report a seeded, count-equivalent bootstrap check. The margin and target-versus-random tests are additional requirements. Reciprocal image-margin grouping is a prospective correction to the all-photo synthetic implementation. Register that choice before real scoring.
+For the shared oracle, a photograph contributes 50 pp only when both winning sets are nonempty and disjoint. The exact bootstrap mass at zero for k conflicts among n photos is (1 − k/n)^n. The other two oracle comparisons require strictly more than 1 pp. Model the cases of all positive gains being 50 or 100 pp separately. Compute the finite-draw pass probability with the same linear interpolation rule as the synthetic evaluator. The seeded binomial check reproduces the distribution of the number of events. It does not replay the evaluator’s exact stream of photograph indices. The linear quantile uses integer arithmetic for the strict boundary. The margin and target-versus-random tests are additional requirements. Reciprocal image-margin grouping is a prospective correction to the all-photo synthetic implementation. Register that choice before real scoring.
 
 Expansion scenarios assume a constant probability that a new, preassigned block survives. The negative binomial calculation gives the number of new candidate photos in preassigned pairs needed to reach each shortfall with 90% probability. This is a conditional planning scenario. It does not establish that unseen data will have the same yield or that the remaining protected population is available.
 
@@ -59,4 +59,4 @@ uv run --no-sync python -m pytest -q tests/test_refclef_capacity_power.py
 uv run --no-sync python -m tools.refclef_power capacity.json > reproduced.json
 ```
 
-The private count audit uses the immutable original reservations, an externally checked PR #96 journal and its previously published controls. Only aggregates are exported. Operational processing and adjudication remain separate from scientific scoring. No research data have been reassigned.
+The command checks the exact digest of the reviewed count file, including the original newline. The private count audit uses the immutable original reservations, an externally checked PR #96 journal and its previously published controls. Only aggregates are exported. Operational processing and adjudication remain separate from scientific scoring. No research data have been reassigned.

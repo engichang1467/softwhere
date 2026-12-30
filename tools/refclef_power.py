@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from hashlib import sha256
 import math
 from pathlib import Path
 
@@ -68,7 +69,10 @@ def signed_mass(n, wins, losses):
     """
     wins, losses = np.asarray(wins), np.asarray(losses)
     nonzero = wins + losses
-    if n < 1 or np.any(nonzero > n) or np.any(wins < 0) or np.any(losses < 0):
+    if (type(n) is not int or n < 1 or wins.ndim != 1 or wins.shape != losses.shape
+            or wins.dtype.kind not in "iu" or losses.dtype.kind not in "iu"
+            or np.any(wins > n) or np.any(losses > n) or np.any(nonzero > n)
+            or np.any(wins < 0) or np.any(losses < 0)):
         raise ValueError("impossible histogram")
     out = np.ones(len(wins))
     out[losses == 0] = (1 - wins[losses == 0] / n)**n
@@ -140,6 +144,15 @@ def empirical76(n, step, threshold):
     return q, np.clip(finite, 0., 1.)
 
 
+def linear_q05(draws, n, step, threshold):
+    """Compare the 20,000-draw linear 5th percentile exactly at equality."""
+    if len(draws) != DRAWS or n <= 0:
+        raise ValueError("expected 20,000 draws and a nonempty panel")
+    ordered = np.partition(draws, [999, 1000])
+    numerator = step * (int(ordered[999]) + 19 * int(ordered[1000]))
+    return numerator / (20*n), numerator > 20*n*threshold
+
+
 def gate76(n, step=50, threshold=0):
     q, finite = empirical76(n, step, threshold)
     kmin = int(np.flatnonzero(q < .05)[0])
@@ -152,9 +165,9 @@ def gate76(n, step=50, threshold=0):
     for k in range(max(kmin-1, 0), min(kmin+2, n+1)):
         # Equivalent to sampling n whole photographs with replacement.
         resamples = np.random.default_rng(SEED).binomial(n, k/n, DRAWS)
-        lower = float(np.quantile(step*resamples/n, .05, method="linear"))
+        lower, passed = linear_q05(resamples, n, step, threshold)
         sensitivity.append(dict(events=k, zero_or_below=float(q[k]), lower_pp=lower,
-                                seed42_pass=lower > threshold, pass_over_seeds=float(finite[k])))
+                                seed42_pass=passed, pass_over_seeds=float(finite[k])))
     curve = []
     for percent in range(101):
         rate = percent / 1000
@@ -241,9 +254,20 @@ def compute(data):
     return out
 
 
+CAPACITY_SHA = "6e32a02d919c2d7f883bf92911770023398a7279c3dbd1738172872431a7d32f"
+
+
+def read_capacity(path, expected=CAPACITY_SHA):
+    """Only allow the reviewed aggregate file in the public reproduction command."""
+    buf = path.read_bytes()
+    if sha256(buf).hexdigest() != expected:
+        raise ValueError("capacity file differs from the reviewed release")
+    return json.loads(buf)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("capacity", type=Path)
     args = ap.parse_args()
-    print(json.dumps(compute(json.loads(args.capacity.read_bytes())),
+    print(json.dumps(compute(read_capacity(args.capacity)),
                      sort_keys=True, allow_nan=False, indent=2))

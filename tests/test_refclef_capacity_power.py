@@ -183,3 +183,44 @@ def test_constant_gain_exact_strict_equality():
     q, _ = power.empirical76(100, 100, 1)
     assert q[4] == pytest.approx(.96**100 + 100*.04*.96**99)
     assert q[4] > .05 > q[5]
+
+
+def test_order_changes_which_endpoints_survive():
+    q, r = fixture()
+    donor = cap.original_pairs(r)
+    # The queue runs backwards, separately from the salted membership order.
+    result = cap.join(q, [0, 0, 2, 2], {"demo": (r, donor, [])})
+    assert result["demo"]["block_bins"] == [1, 0, 1]
+    separated = cap.join(q, [0, 2, 0, 2], {"demo": (r, donor, [])})
+    assert separated["demo"]["block_bins"] == [0, 2, 0]
+
+
+def test_threshold_exact_at_linear_interpolation():
+    observations = np.ones(20000, dtype=int)
+    observations[:1000] = 0
+    assert power.linear_q05(observations, 95, 100, 1) == (1.0, False)
+    assert power.linear_q05(observations, 94, 100, 1)[1]
+    assert not power.linear_q05(observations, 96, 100, 1)[1]
+
+
+def test_non_integer_histogram():
+    with pytest.raises(ValueError):
+        power.signed_mass(4, [1.5], [1])
+    with pytest.raises(ValueError):
+        power.signed_mass(4, [1, 2], [0])
+
+
+def test_no_reserve_subgroups_in_release():
+    row = cap.census([2, 1, 2, 2], [3, 2, 1, 0], [(0, 3)])
+    out = cap.public_counts({"76-alternates": row})["panels"]["76-alternates"]
+    assert set(out) == {"photos", "expressions_pass", "photo_bins", "blocks", "block_bins"}
+
+
+def test_count_authentication_even_if_marginals_preserved(tmp_path):
+    f = tmp_path / "census.json"
+    f.write_text('{"block_bins":[458,813,329]}')
+    pin = cap.sha256(f.read_bytes()).hexdigest()
+    assert power.read_capacity(f, pin)["block_bins"][2] == 329
+    f.write_text('{"block_bins":[459,811,330]}')
+    with pytest.raises(ValueError, match="differs"):
+        power.read_capacity(f, pin)

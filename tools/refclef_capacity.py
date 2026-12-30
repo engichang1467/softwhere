@@ -107,6 +107,19 @@ def join(panel_rows, qualified, rosters):
     return result
 
 
+def public_counts(rosters):
+    """Remove small subgroups that could identify outcomes by subtraction."""
+    result = {}
+    for role, row in rosters.items():
+        keep = ("photos", "expressions_pass", "photo_bins", "blocks", "block_bins")
+        public = {key: row[key] for key in keep}
+        if role in ("76", "80"):
+            public["intact_equal_letterbox"] = row["equal_block_bins"][2]
+            public["small_targets_on_qualified"] = row["small_targets_on_qualified"]
+        result[role] = public
+    return dict(panels=result, scoring_cleared=False, training_cleared=False)
+
+
 def load_rosters(root):
     alloc, geo = root / "reservation-v1", root / "donors-v1"
     seal = json.loads(pinned(alloc / "aggregate.json", ALLOCATION))
@@ -178,8 +191,7 @@ def main():
     rows, counts = replay(args.review, args.receipt, args.summary)
     require([r["ticket"] for r in rows] == order, "catalog order")
     result = join(rows, counts, rosters)
-    print(json.dumps(dict(panels=result, scoring_cleared=False, training_cleared=False),
-                     sort_keys=True, indent=2))
+    print(json.dumps(public_counts(result), sort_keys=True, indent=2))
 
 
 if __name__ == "__main__":

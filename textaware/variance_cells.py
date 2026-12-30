@@ -11,8 +11,13 @@ from tools.refclef_variance_stats import check, pack_block
 
 def axes(lo, hi, size, extent, pad):
     """Integer overlap numerators in original pixel units, including padding."""
-    check(all(type(v) is int for v in (lo, hi, size, extent, pad)) and
-          0 <= lo < hi <= size, "bad native extent")
+    # The immutable UNC roster uses JSON floats for whole native pixels.
+    # Fractional bounds cannot be rounded without changing the layout.
+    check(all(type(v) is int for v in (size, extent, pad)) and
+          all(type(v) is int or (type(v) is float and v.is_integer()) for v in (lo, hi))
+          and 0 <= lo < hi <= size and 0 < extent <= 518 and 0 <= pad <= 518-extent,
+          "bad native extent")
+    lo, hi = int(lo), int(hi)
     l, r = lo*extent + pad*size, hi*extent + pad*size
     return [max(0, min(r, (i+1)*14*size) - max(l, i*14*size)) for i in range(37)]
 

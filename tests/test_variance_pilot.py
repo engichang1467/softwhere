@@ -163,3 +163,14 @@ def test_complete_reader_pair_and_missing_slot(tmp_path):
     receipt_path(tmp_path, "43-B", 199).unlink()
     with pytest.raises(ValueError):
         collect(tmp_path, box, regs)
+
+
+@pytest.mark.parametrize("lo,hi", [(0., 14.), (17., 110), (0, 480.), (479., 480.)])
+def test_integral_native_float_is_lossless(lo, hi):
+    assert axes(lo, hi, 480, 518, 0) == axes(int(lo), int(hi), 480, 518, 0)
+
+
+@pytest.mark.parametrize("bad", [False, -.5, .25, float("inf"), float("nan"), "4"])
+def test_reject_unusable_extents(bad):
+    with pytest.raises(ValueError):
+        axes(bad, 14., 480, 518, 0)

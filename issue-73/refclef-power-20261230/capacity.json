@@ -1,0 +1,70 @@
+{
+  "panels": {
+    "76": {
+      "block_bins": [
+        35,
+        67,
+        26
+      ],
+      "blocks": 128,
+      "expressions_pass": 347,
+      "intact_equal_letterbox": 26,
+      "photo_bins": [
+        28,
+        109,
+        119
+      ],
+      "photos": 256,
+      "small_targets_on_qualified": 47
+    },
+    "76-alternates": {
+      "block_bins": [
+        3,
+        6,
+        7
+      ],
+      "blocks": 16,
+      "expressions_pass": 50,
+      "photo_bins": [
+        2,
+        10,
+        20
+      ],
+      "photos": 32
+    },
+    "80": {
+      "block_bins": [
+        458,
+        813,
+        329
+      ],
+      "blocks": 1600,
+      "expressions_pass": 4314,
+      "intact_equal_letterbox": 329,
+      "photo_bins": [
+        357,
+        1372,
+        1471
+      ],
+      "photos": 3200,
+      "small_targets_on_qualified": 648
+    },
+    "80-alternates": {
+      "block_bins": [
+        59,
+        99,
+        42
+      ],
+      "blocks": 200,
+      "expressions_pass": 545,
+      "photo_bins": [
+        38,
+        179,
+        183
+      ],
+      "photos": 400
+    }
+  },
+  "scoring_cleared": false,
+  "training_cleared": false
+}

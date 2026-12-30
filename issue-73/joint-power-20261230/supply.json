@@ -1,0 +1,5579 @@
+{
+  "capacities": [
+    0,
+    6585,
+    8780
+  ],
+  "rates": {
+    "76": {
+      "block": {
+        "historical": 0.22916666666666666,
+        "loss25": 0.171875,
+        "lower": 0.17270492054684072
+      },
+      "photo": {
+        "historical": 0.4826388888888889,
+        "loss25": 0.3619791666666667,
+        "lower": 0.4327724084352209
+      }
+    },
+    "80": {
+      "block": {
+        "historical": 0.2061111111111111,
+        "loss25": 0.15458333333333332,
+        "lower": 0.19051308313332013
+      },
+      "photo": {
+        "historical": 0.45944444444444443,
+        "loss25": 0.34458333333333335,
+        "lower": 0.4456715664766376
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "deficits": {
+        "76": 102,
+        "80": 1271
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 204,
+        "80": 2542
+      },
+      "pairing": "intact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 2746,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 1271
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1022,
+        "80": 12846
+      },
+      "pairing": "intact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 13868,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 1271
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1362,
+        "80": 13902
+      },
+      "pairing": "intact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 15264,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 1271
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1368,
+        "80": 17148
+      },
+      "pairing": "intact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 18516,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 1271
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 459,
+        "80": 5666
+      },
+      "pairing": "intact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 6125,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 1271
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 513,
+        "80": 5843
+      },
+      "pairing": "intact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 6356,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 1271
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 617,
+        "80": 7573
+      },
+      "pairing": "intact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 8190,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 1066
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 140,
+        "80": 2132
+      },
+      "pairing": "exact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 2272,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 1066
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 720,
+        "80": 10814
+      },
+      "pairing": "exact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 11534,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 1066
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 962,
+        "80": 11704
+      },
+      "pairing": "exact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 12666,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 1066
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 966,
+        "80": 14438
+      },
+      "pairing": "exact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 15404,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 1066
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 320,
+        "80": 4763
+      },
+      "pairing": "exact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 5083,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 1066
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 358,
+        "80": 4912
+      },
+      "pairing": "exact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 5270,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 1066
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 431,
+        "80": 6367
+      },
+      "pairing": "exact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 6798,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 1065
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 138,
+        "80": 2130
+      },
+      "pairing": "arithmetic",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 2268,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 1065
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 712,
+        "80": 10804
+      },
+      "pairing": "arithmetic",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 11516,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 1065
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 948,
+        "80": 11692
+      },
+      "pairing": "arithmetic",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 12640,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 1065
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 954,
+        "80": 14424
+      },
+      "pairing": "arithmetic",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 15378,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 1065
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 316,
+        "80": 4758
+      },
+      "pairing": "arithmetic",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 5074,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 1065
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 353,
+        "80": 4907
+      },
+      "pairing": "arithmetic",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 5260,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 1065
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 425,
+        "80": 6361
+      },
+      "pairing": "arithmetic",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 6786,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 1229
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 190,
+        "80": 2458
+      },
+      "pairing": "intact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 2648,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 1229
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 956,
+        "80": 12430
+      },
+      "pairing": "intact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 13386,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 1229
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1274,
+        "80": 13452
+      },
+      "pairing": "intact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 14726,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 1229
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1282,
+        "80": 16594
+      },
+      "pairing": "intact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 17876,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 1229
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 428,
+        "80": 5481
+      },
+      "pairing": "intact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 5909,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 1229
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 479,
+        "80": 5652
+      },
+      "pairing": "intact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 6131,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 1229
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 576,
+        "80": 7326
+      },
+      "pairing": "intact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 7902,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 976
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 122,
+        "80": 1952
+      },
+      "pairing": "exact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 2074,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 976
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 634,
+        "80": 9920
+      },
+      "pairing": "exact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 10554,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 976
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 848,
+        "80": 10736
+      },
+      "pairing": "exact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 11584,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 976
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 852,
+        "80": 13246
+      },
+      "pairing": "exact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 14098,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 976
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 281,
+        "80": 4366
+      },
+      "pairing": "exact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 4647,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 976
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 315,
+        "80": 4502
+      },
+      "pairing": "exact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 4817,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 976
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 378,
+        "80": 5837
+      },
+      "pairing": "exact",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 6215,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 974
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 118,
+        "80": 1948
+      },
+      "pairing": "arithmetic",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 2066,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 974
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 616,
+        "80": 9900
+      },
+      "pairing": "arithmetic",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 10516,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 974
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 822,
+        "80": 10716
+      },
+      "pairing": "arithmetic",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 11538,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 974
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 826,
+        "80": 13220
+      },
+      "pairing": "arithmetic",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 14046,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 974
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 272,
+        "80": 4357
+      },
+      "pairing": "arithmetic",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 4629,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 974
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 305,
+        "80": 4493
+      },
+      "pairing": "arithmetic",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 4798,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 974
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 367,
+        "80": 5825
+      },
+      "pairing": "arithmetic",
+      "policy": "original",
+      "reader_blocks": 1600,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 6192,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 3457
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 204,
+        "80": 6914
+      },
+      "pairing": "intact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 7118,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 3457
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1022,
+        "80": 34386
+      },
+      "pairing": "intact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 35408,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 3457
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1362,
+        "80": 37210
+      },
+      "pairing": "intact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 38572,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 3457
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1368,
+        "80": 45884
+      },
+      "pairing": "intact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 47252,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 3457
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 459,
+        "80": 15268
+      },
+      "pairing": "intact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 15727,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 3457
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 513,
+        "80": 15743
+      },
+      "pairing": "intact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 16256,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 3457
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 617,
+        "80": 20388
+      },
+      "pairing": "intact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 21005,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3252
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 140,
+        "80": 6504
+      },
+      "pairing": "exact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 6644,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3252
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 720,
+        "80": 32372
+      },
+      "pairing": "exact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 33092,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3252
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 962,
+        "80": 35030
+      },
+      "pairing": "exact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 35992,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3252
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 966,
+        "80": 43196
+      },
+      "pairing": "exact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 44162,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3252
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 320,
+        "80": 14369
+      },
+      "pairing": "exact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 14689,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3252
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 358,
+        "80": 14816
+      },
+      "pairing": "exact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 15174,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3252
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 431,
+        "80": 19188
+      },
+      "pairing": "exact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 19619,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3251
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 138,
+        "80": 6502
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 6640,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3251
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 712,
+        "80": 32362
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 33074,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3251
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 948,
+        "80": 35020
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 35968,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3251
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 954,
+        "80": 43184
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 44138,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3251
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 316,
+        "80": 14365
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 14681,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3251
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 353,
+        "80": 14812
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 15165,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3251
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 425,
+        "80": 19182
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 19607,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 3415
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 190,
+        "80": 6830
+      },
+      "pairing": "intact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 7020,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 3415
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 956,
+        "80": 33974
+      },
+      "pairing": "intact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 34930,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 3415
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1274,
+        "80": 36764
+      },
+      "pairing": "intact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 38038,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 3415
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1282,
+        "80": 45334
+      },
+      "pairing": "intact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 46616,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 3415
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 428,
+        "80": 15084
+      },
+      "pairing": "intact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 15512,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 3415
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 479,
+        "80": 15553
+      },
+      "pairing": "intact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 16032,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 3415
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 576,
+        "80": 20142
+      },
+      "pairing": "intact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 20718,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3162
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 122,
+        "80": 6324
+      },
+      "pairing": "exact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 6446,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3162
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 634,
+        "80": 31488
+      },
+      "pairing": "exact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 32122,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3162
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 848,
+        "80": 34074
+      },
+      "pairing": "exact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 34922,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3162
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 852,
+        "80": 42018
+      },
+      "pairing": "exact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 42870,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3162
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 281,
+        "80": 13975
+      },
+      "pairing": "exact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 14256,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3162
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 315,
+        "80": 14409
+      },
+      "pairing": "exact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 14724,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3162
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 378,
+        "80": 18661
+      },
+      "pairing": "exact",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 19039,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3160
+      },
+      "fits": [
+        false,
+        true,
+        true
+      ],
+      "fresh_photos": {
+        "76": 118,
+        "80": 6320
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 6438,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3160
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 616,
+        "80": 31468
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 32084,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3160
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 822,
+        "80": 34052
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 34874,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3160
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 826,
+        "80": 41990
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 42816,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3160
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 272,
+        "80": 13966
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 14238,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3160
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 305,
+        "80": 14400
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 14705,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3160
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 367,
+        "80": 18650
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0",
+      "reader_blocks": 3786,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 19017,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 3791
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 204,
+        "80": 7582
+      },
+      "pairing": "intact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 7786,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 3791
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1022,
+        "80": 37666
+      },
+      "pairing": "intact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 38688,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 3791
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1362,
+        "80": 40760
+      },
+      "pairing": "intact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 42122,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 3791
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1368,
+        "80": 50260
+      },
+      "pairing": "intact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 51628,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 3791
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 459,
+        "80": 16733
+      },
+      "pairing": "intact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 17192,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 3791
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 513,
+        "80": 17253
+      },
+      "pairing": "intact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 17766,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 3791
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 617,
+        "80": 22341
+      },
+      "pairing": "intact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 22958,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3586
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 140,
+        "80": 7172
+      },
+      "pairing": "exact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 7312,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3586
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 720,
+        "80": 35654
+      },
+      "pairing": "exact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 36374,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3586
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 962,
+        "80": 38582
+      },
+      "pairing": "exact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 39544,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3586
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 966,
+        "80": 47574
+      },
+      "pairing": "exact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 48540,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3586
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 320,
+        "80": 15834
+      },
+      "pairing": "exact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 16154,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3586
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 358,
+        "80": 16326
+      },
+      "pairing": "exact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 16684,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3586
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 431,
+        "80": 21142
+      },
+      "pairing": "exact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 21573,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3585
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 138,
+        "80": 7170
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 7308,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3585
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 712,
+        "80": 35644
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 36356,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3585
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 948,
+        "80": 38570
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 39518,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3585
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 954,
+        "80": 47562
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 48516,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3585
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 316,
+        "80": 15830
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 16146,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3585
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 353,
+        "80": 16322
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 16675,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3585
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 425,
+        "80": 21136
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 21561,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 3749
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 190,
+        "80": 7498
+      },
+      "pairing": "intact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 7688,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 3749
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 956,
+        "80": 37254
+      },
+      "pairing": "intact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 38210,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 3749
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1274,
+        "80": 40314
+      },
+      "pairing": "intact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 41588,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 3749
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1282,
+        "80": 49710
+      },
+      "pairing": "intact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 50992,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 3749
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 428,
+        "80": 16549
+      },
+      "pairing": "intact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 16977,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 3749
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 479,
+        "80": 17063
+      },
+      "pairing": "intact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 17542,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 3749
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 576,
+        "80": 22096
+      },
+      "pairing": "intact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 22672,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3496
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 122,
+        "80": 6992
+      },
+      "pairing": "exact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 7114,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3496
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 634,
+        "80": 34770
+      },
+      "pairing": "exact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 35404,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3496
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 848,
+        "80": 37624
+      },
+      "pairing": "exact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 38472,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3496
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 852,
+        "80": 46394
+      },
+      "pairing": "exact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 47246,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3496
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 281,
+        "80": 15439
+      },
+      "pairing": "exact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 15720,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3496
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 315,
+        "80": 15919
+      },
+      "pairing": "exact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 16234,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3496
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 378,
+        "80": 20616
+      },
+      "pairing": "exact",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 20994,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3494
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 118,
+        "80": 6988
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 7106,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3494
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 616,
+        "80": 34750
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 35366,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3494
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 822,
+        "80": 37604
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 38426,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3494
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 826,
+        "80": 46368
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 47194,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3494
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 272,
+        "80": 15431
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 15703,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3494
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 305,
+        "80": 15910
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 16215,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3494
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 367,
+        "80": 20604
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.25",
+      "reader_blocks": 4120,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 20971,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 4178
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 204,
+        "80": 8356
+      },
+      "pairing": "intact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 8560,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 4178
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1022,
+        "80": 41466
+      },
+      "pairing": "intact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 42488,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 4178
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1362,
+        "80": 44870
+      },
+      "pairing": "intact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 46232,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 4178
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1368,
+        "80": 55326
+      },
+      "pairing": "intact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 56694,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 4178
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 459,
+        "80": 18429
+      },
+      "pairing": "intact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 18888,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 4178
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 513,
+        "80": 19001
+      },
+      "pairing": "intact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 19514,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 4178
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 617,
+        "80": 24604
+      },
+      "pairing": "intact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 25221,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3973
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 140,
+        "80": 7946
+      },
+      "pairing": "exact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 8086,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3973
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 720,
+        "80": 39454
+      },
+      "pairing": "exact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 40174,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3973
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 962,
+        "80": 42694
+      },
+      "pairing": "exact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 43656,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3973
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 966,
+        "80": 52642
+      },
+      "pairing": "exact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 53608,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3973
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 320,
+        "80": 17530
+      },
+      "pairing": "exact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 17850,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3973
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 358,
+        "80": 18075
+      },
+      "pairing": "exact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 18433,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 3973
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 431,
+        "80": 23406
+      },
+      "pairing": "exact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 23837,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3972
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 138,
+        "80": 7944
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 8082,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3972
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 712,
+        "80": 39444
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 40156,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3972
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 948,
+        "80": 42682
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 43630,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3972
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 954,
+        "80": 52630
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 53584,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3972
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 316,
+        "80": 17526
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 17842,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3972
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 353,
+        "80": 18071
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 18424,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 3972
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 425,
+        "80": 23400
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 23825,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 4136
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 190,
+        "80": 8272
+      },
+      "pairing": "intact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 8462,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 4136
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 956,
+        "80": 41054
+      },
+      "pairing": "intact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 42010,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 4136
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1274,
+        "80": 44424
+      },
+      "pairing": "intact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 45698,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 4136
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1282,
+        "80": 54776
+      },
+      "pairing": "intact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 56058,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 4136
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 428,
+        "80": 18245
+      },
+      "pairing": "intact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 18673,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 4136
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 479,
+        "80": 18812
+      },
+      "pairing": "intact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 19291,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 4136
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 576,
+        "80": 24359
+      },
+      "pairing": "intact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 24935,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3883
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 122,
+        "80": 7766
+      },
+      "pairing": "exact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 7888,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3883
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 634,
+        "80": 38570
+      },
+      "pairing": "exact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 39204,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3883
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 848,
+        "80": 41738
+      },
+      "pairing": "exact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 42586,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3883
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 852,
+        "80": 51464
+      },
+      "pairing": "exact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 52316,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3883
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 281,
+        "80": 17136
+      },
+      "pairing": "exact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 17417,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3883
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 315,
+        "80": 17669
+      },
+      "pairing": "exact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 17984,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 3883
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 378,
+        "80": 22879
+      },
+      "pairing": "exact",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 23257,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3881
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 118,
+        "80": 7762
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 7880,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3881
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 616,
+        "80": 38550
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 39166,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3881
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 822,
+        "80": 41716
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 42538,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3881
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 826,
+        "80": 51438
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 52264,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3881
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 272,
+        "80": 17127
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 17399,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3881
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 305,
+        "80": 17659
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 17964,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 3881
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 367,
+        "80": 22868
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.5",
+      "reader_blocks": 4507,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 23235,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 4603
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 204,
+        "80": 9206
+      },
+      "pairing": "intact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 9410,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 4603
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1022,
+        "80": 45634
+      },
+      "pairing": "intact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 46656,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 4603
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1362,
+        "80": 49382
+      },
+      "pairing": "intact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 50744,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 4603
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1368,
+        "80": 60888
+      },
+      "pairing": "intact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 62256,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 4603
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 459,
+        "80": 20291
+      },
+      "pairing": "intact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 20750,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 4603
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 513,
+        "80": 20921
+      },
+      "pairing": "intact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 21434,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 4603
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 617,
+        "80": 27088
+      },
+      "pairing": "intact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 27705,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 4398
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 140,
+        "80": 8796
+      },
+      "pairing": "exact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 8936,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 4398
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 720,
+        "80": 43624
+      },
+      "pairing": "exact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 44344,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 4398
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 962,
+        "80": 47206
+      },
+      "pairing": "exact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 48168,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 4398
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 966,
+        "80": 58206
+      },
+      "pairing": "exact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 59172,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 4398
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 320,
+        "80": 19393
+      },
+      "pairing": "exact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 19713,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 4398
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 358,
+        "80": 19995
+      },
+      "pairing": "exact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 20353,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 4398
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 431,
+        "80": 25890
+      },
+      "pairing": "exact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 26321,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 4397
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 138,
+        "80": 8794
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 8932,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 4397
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 712,
+        "80": 43614
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 44326,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 4397
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 948,
+        "80": 47196
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 48144,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 4397
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 954,
+        "80": 58192
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 59146,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 4397
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 316,
+        "80": 19388
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 19704,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 4397
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 353,
+        "80": 19991
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 20344,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 4397
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 425,
+        "80": 25884
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 26309,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 4561
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 190,
+        "80": 9122
+      },
+      "pairing": "intact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 9312,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 4561
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 956,
+        "80": 45224
+      },
+      "pairing": "intact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 46180,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 4561
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1274,
+        "80": 48936
+      },
+      "pairing": "intact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 50210,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 4561
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1282,
+        "80": 60338
+      },
+      "pairing": "intact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 61620,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 4561
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 428,
+        "80": 20107
+      },
+      "pairing": "intact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 20535,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 4561
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 479,
+        "80": 20731
+      },
+      "pairing": "intact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 21210,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 4561
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 576,
+        "80": 26843
+      },
+      "pairing": "intact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 27419,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 4308
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 122,
+        "80": 8616
+      },
+      "pairing": "exact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 8738,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 4308
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 634,
+        "80": 42742
+      },
+      "pairing": "exact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 43376,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 4308
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 848,
+        "80": 46250
+      },
+      "pairing": "exact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 47098,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 4308
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 852,
+        "80": 57028
+      },
+      "pairing": "exact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 57880,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 4308
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 281,
+        "80": 18998
+      },
+      "pairing": "exact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 19279,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 4308
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 315,
+        "80": 19589
+      },
+      "pairing": "exact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 19904,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 4308
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 378,
+        "80": 25364
+      },
+      "pairing": "exact",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 25742,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 4306
+      },
+      "fits": [
+        false,
+        false,
+        true
+      ],
+      "fresh_photos": {
+        "76": 118,
+        "80": 8612
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 8730,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 4306
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 616,
+        "80": 42722
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 43338,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 4306
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 822,
+        "80": 46230
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 47052,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 4306
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 826,
+        "80": 57002
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 57828,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 4306
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 272,
+        "80": 18990
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 19262,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 4306
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 305,
+        "80": 19580
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 19885,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 4306
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 367,
+        "80": 25352
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=0.75",
+      "reader_blocks": 4932,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 25719,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 5062
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 204,
+        "80": 10124
+      },
+      "pairing": "intact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 10328,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 5062
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1022,
+        "80": 50136
+      },
+      "pairing": "intact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 51158,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 5062
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1362,
+        "80": 54252
+      },
+      "pairing": "intact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 55614,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 5062
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1368,
+        "80": 66892
+      },
+      "pairing": "intact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 68260,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 5062
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 459,
+        "80": 22301
+      },
+      "pairing": "intact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 22760,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 5062
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 513,
+        "80": 22994
+      },
+      "pairing": "intact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 23507,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 102,
+        "80": 5062
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 617,
+        "80": 29771
+      },
+      "pairing": "intact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 30388,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 4857
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 140,
+        "80": 9714
+      },
+      "pairing": "exact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 9854,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 4857
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 720,
+        "80": 48126
+      },
+      "pairing": "exact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 48846,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 4857
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 962,
+        "80": 52076
+      },
+      "pairing": "exact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 53038,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 4857
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 966,
+        "80": 64210
+      },
+      "pairing": "exact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 65176,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 4857
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 320,
+        "80": 21403
+      },
+      "pairing": "exact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 21723,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 4857
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 358,
+        "80": 22068
+      },
+      "pairing": "exact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 22426,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 70,
+        "80": 4857
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 431,
+        "80": 28573
+      },
+      "pairing": "exact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 29004,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 4856
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 138,
+        "80": 9712
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "perfect",
+      "scope": "primary",
+      "total": 9850,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 4856
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 712,
+        "80": 48116
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 48828,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 4856
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 948,
+        "80": 52066
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 53014,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 4856
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 954,
+        "80": 64198
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 65152,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 4856
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 316,
+        "80": 21399
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "historical",
+      "scope": "primary",
+      "total": 21715,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 4856
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 353,
+        "80": 22064
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "lower",
+      "scope": "primary",
+      "total": 22417,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 69,
+        "80": 4856
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 425,
+        "80": 28567
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "loss25",
+      "scope": "primary",
+      "total": 28992,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 5020
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 190,
+        "80": 10040
+      },
+      "pairing": "intact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 10230,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 5020
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 956,
+        "80": 49724
+      },
+      "pairing": "intact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 50680,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 5020
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1274,
+        "80": 53806
+      },
+      "pairing": "intact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 55080,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 5020
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 1282,
+        "80": 66342
+      },
+      "pairing": "intact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 67624,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 5020
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 428,
+        "80": 22117
+      },
+      "pairing": "intact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 22545,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 5020
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 479,
+        "80": 22804
+      },
+      "pairing": "intact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 23283,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 95,
+        "80": 5020
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 576,
+        "80": 29525
+      },
+      "pairing": "intact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 30101,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 4767
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 122,
+        "80": 9534
+      },
+      "pairing": "exact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 9656,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 4767
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 634,
+        "80": 47244
+      },
+      "pairing": "exact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 47878,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 4767
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 848,
+        "80": 51122
+      },
+      "pairing": "exact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 51970,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 4767
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 852,
+        "80": 63034
+      },
+      "pairing": "exact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 63886,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 4767
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 281,
+        "80": 21009
+      },
+      "pairing": "exact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 21290,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 4767
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 315,
+        "80": 21662
+      },
+      "pairing": "exact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 21977,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 61,
+        "80": 4767
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 378,
+        "80": 28047
+      },
+      "pairing": "exact",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 28425,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 4765
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 118,
+        "80": 9530
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "perfect",
+      "scope": "ceiling",
+      "total": 9648,
+      "unit": "perfect"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 4765
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 616,
+        "80": 47224
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 47840,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 4765
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 822,
+        "80": 51100
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 51922,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 4765
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 826,
+        "80": 63008
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 63834,
+      "unit": "block"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 4765
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 272,
+        "80": 21000
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "historical",
+      "scope": "ceiling",
+      "total": 21272,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 4765
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 305,
+        "80": 21653
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "lower",
+      "scope": "ceiling",
+      "total": 21958,
+      "unit": "photo"
+    },
+    {
+      "deficits": {
+        "76": 59,
+        "80": 4765
+      },
+      "fits": [
+        false,
+        false,
+        false
+      ],
+      "fresh_photos": {
+        "76": 367,
+        "80": 28035
+      },
+      "pairing": "arithmetic",
+      "policy": "rho=1",
+      "reader_blocks": 5391,
+      "scenario": "loss25",
+      "scope": "ceiling",
+      "total": 28402,
+      "unit": "photo"
+    }
+  ]
+}

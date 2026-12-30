@@ -1,0 +1,2119 @@
+{
+  "conservative": {
+    "attained": 0.8000397000563944,
+    "delta_pp": 1.0,
+    "equal_allocation": 6234,
+    "necessary": 3562,
+    "predecessor": 0.7999215392531775,
+    "rho": 1.0,
+    "scales_pp": [
+      20.0,
+      24.0
+    ],
+    "sufficient": 5391,
+    "target": 0.8
+  },
+  "independent": {
+    "attained": 0.800155374939846,
+    "delta_pp": 1.0,
+    "equal_allocation": 4329,
+    "necessary": 2474,
+    "predecessor": 0.799985257640585,
+    "rho": 0.0,
+    "scales_pp": [
+      20.0,
+      24.0
+    ],
+    "sufficient": 3786,
+    "target": 0.8
+  },
+  "points": [
+    {
+      "additions": 0.28229384202320557,
+      "blocks": 329,
+      "ceiling": 0.23027674066831522,
+      "content": 0.23027674066831522,
+      "detectable_pp": 3.391875966909821,
+      "floor": 0.0,
+      "rho": 0.0
+    },
+    {
+      "additions": 0.24544993850782243,
+      "blocks": 329,
+      "ceiling": 0.23027674066831522,
+      "content": 0.23027674066831522,
+      "detectable_pp": 3.538467284053525,
+      "floor": 0.0,
+      "rho": 0.25
+    },
+    {
+      "additions": 0.2200064259865978,
+      "blocks": 329,
+      "ceiling": 0.2200064259865978,
+      "content": 0.23027674066831522,
+      "detectable_pp": 3.7008375642298024,
+      "floor": 0.0,
+      "rho": 0.5
+    },
+    {
+      "additions": 0.20132242716109217,
+      "blocks": 329,
+      "ceiling": 0.20132242716109217,
+      "content": 0.23027674066831522,
+      "detectable_pp": 3.871637869479112,
+      "floor": 0.0,
+      "rho": 0.75
+    },
+    {
+      "additions": 0.1869776933934596,
+      "blocks": 329,
+      "ceiling": 0.1869776933934596,
+      "content": 0.23027674066831522,
+      "detectable_pp": 4.0478385361613505,
+      "floor": 0.0,
+      "rho": 1.0
+    },
+    {
+      "additions": 0.30507229059971364,
+      "blocks": 371,
+      "ceiling": 0.2476872614917165,
+      "content": 0.2476872614917165,
+      "detectable_pp": 3.194118005110656,
+      "floor": 0.0,
+      "rho": 0.0
+    },
+    {
+      "additions": 0.2644484499248265,
+      "blocks": 371,
+      "ceiling": 0.2476872614917165,
+      "content": 0.2476872614917165,
+      "detectable_pp": 3.3321625474375303,
+      "floor": 0.0,
+      "rho": 0.25
+    },
+    {
+      "additions": 0.23633517667281906,
+      "blocks": 371,
+      "ceiling": 0.23633517667281906,
+      "content": 0.2476872614917165,
+      "detectable_pp": 3.4850660853220217,
+      "floor": 0.0,
+      "rho": 0.5
+    },
+    {
+      "additions": 0.21567475599184466,
+      "blocks": 371,
+      "ceiling": 0.21567475599184466,
+      "content": 0.2476872614917165,
+      "detectable_pp": 3.6459081490052254,
+      "floor": 0.0,
+      "rho": 0.75
+    },
+    {
+      "additions": 0.19981087936352676,
+      "blocks": 371,
+      "ceiling": 0.19981087936352676,
+      "content": 0.2476872614917165,
+      "detectable_pp": 3.811835714592147,
+      "floor": 0.0,
+      "rho": 1.0
+    },
+    {
+      "additions": 0.38852106195368036,
+      "blocks": 534,
+      "ceiling": 0.3122680751213231,
+      "content": 0.3122680751213231,
+      "detectable_pp": 2.6623630865053363,
+      "floor": 0.0,
+      "rho": 0.0
+    },
+    {
+      "additions": 0.3347144650172346,
+      "blocks": 534,
+      "ceiling": 0.3122680751213231,
+      "content": 0.3122680751213231,
+      "detectable_pp": 2.7774260532449953,
+      "floor": 0.0,
+      "rho": 0.25
+    },
+    {
+      "additions": 0.2970000770532099,
+      "blocks": 534,
+      "ceiling": 0.2970000770532099,
+      "content": 0.3122680751213231,
+      "detectable_pp": 2.9048742985535316,
+      "floor": 0.0,
+      "rho": 0.5
+    },
+    {
+      "additions": 0.26910505637784476,
+      "blocks": 534,
+      "ceiling": 0.26910505637784476,
+      "content": 0.3122680751213231,
+      "detectable_pp": 3.038939468475972,
+      "floor": 0.0,
+      "rho": 0.75
+    },
+    {
+      "additions": 0.24761885588236948,
+      "blocks": 534,
+      "ceiling": 0.24761885588236948,
+      "content": 0.3122680751213231,
+      "detectable_pp": 3.1772435088857134,
+      "floor": 0.0,
+      "rho": 1.0
+    },
+    {
+      "additions": 0.38900957431225824,
+      "blocks": 535,
+      "ceiling": 0.3126508777768338,
+      "content": 0.3126508777768338,
+      "detectable_pp": 2.6598737329114384,
+      "floor": 0.0,
+      "rho": 0.0
+    },
+    {
+      "additions": 0.335129687616412,
+      "blocks": 535,
+      "ceiling": 0.3126508777768338,
+      "content": 0.3126508777768338,
+      "detectable_pp": 2.7748291138709194,
+      "floor": 0.0,
+      "rho": 0.25
+    },
+    {
+      "additions": 0.29736031083478287,
+      "blocks": 535,
+      "ceiling": 0.29736031083478287,
+      "content": 0.3126508777768338,
+      "detectable_pp": 2.9021581929586255,
+      "floor": 0.0,
+      "rho": 0.5
+    },
+    {
+      "additions": 0.2694231461643869,
+      "blocks": 535,
+      "ceiling": 0.2694231461643869,
+      "content": 0.3126508777768338,
+      "detectable_pp": 3.03609800972609,
+      "floor": 0.0,
+      "rho": 0.75
+    },
+    {
+      "additions": 0.24790384445584202,
+      "blocks": 535,
+      "ceiling": 0.24790384445584202,
+      "content": 0.3126508777768338,
+      "detectable_pp": 3.1742727335667413,
+      "floor": 0.0,
+      "rho": 1.0
+    },
+    {
+      "additions": 0.43136757733422776,
+      "blocks": 624,
+      "ceiling": 0.3461063587142574,
+      "content": 0.3461063587142574,
+      "detectable_pp": 2.462893410960692,
+      "floor": 0.0,
+      "rho": 0.0
+    },
+    {
+      "additions": 0.3713452761803333,
+      "blocks": 624,
+      "ceiling": 0.3461063587142574,
+      "content": 0.3461063587142574,
+      "detectable_pp": 2.569335625422488,
+      "floor": 0.0,
+      "rho": 0.25
+    },
+    {
+      "additions": 0.328881709406254,
+      "blocks": 624,
+      "ceiling": 0.328881709406254,
+      "content": 0.3461063587142574,
+      "detectable_pp": 2.6872351881078376,
+      "floor": 0.0,
+      "rho": 0.5
+    },
+    {
+      "additions": 0.29730885727578094,
+      "blocks": 624,
+      "ceiling": 0.29730885727578094,
+      "content": 0.3461063587142574,
+      "detectable_pp": 2.8112559219119335,
+      "floor": 0.0,
+      "rho": 0.75
+    },
+    {
+      "additions": 0.27291496416330185,
+      "blocks": 624,
+      "ceiling": 0.27291496416330185,
+      "content": 0.3461063587142574,
+      "detectable_pp": 2.9391979413761278,
+      "floor": 0.0,
+      "rho": 1.0
+    },
+    {
+      "additions": 0.43229413199362277,
+      "blocks": 626,
+      "ceiling": 0.3468444070029966,
+      "content": 0.3468444070029966,
+      "detectable_pp": 2.4589559289687584,
+      "floor": 0.0,
+      "rho": 0.0
+    },
+    {
+      "additions": 0.37214247321425714,
+      "blocks": 626,
+      "ceiling": 0.3468444070029966,
+      "content": 0.3468444070029966,
+      "detectable_pp": 2.565227971915658,
+      "floor": 0.0,
+      "rho": 0.25
+    },
+    {
+      "additions": 0.329578011424452,
+      "blocks": 626,
+      "ceiling": 0.329578011424452,
+      "content": 0.3468444070029966,
+      "detectable_pp": 2.6829390459710463,
+      "floor": 0.0,
+      "rho": 0.5
+    },
+    {
+      "additions": 0.29792611509024614,
+      "blocks": 626,
+      "ceiling": 0.29792611509024614,
+      "content": 0.3468444070029966,
+      "detectable_pp": 2.8067615050939,
+      "floor": 0.0,
+      "rho": 0.75
+    },
+    {
+      "additions": 0.2734692747526929,
+      "blocks": 626,
+      "ceiling": 0.2734692747526929,
+      "content": 0.3468444070029966,
+      "detectable_pp": 2.934498980831023,
+      "floor": 0.0,
+      "rho": 1.0
+    },
+    {
+      "additions": 0.7618199274499504,
+      "blocks": 1600,
+      "ceiling": 0.6387600313123353,
+      "content": 0.6387600313123353,
+      "detectable_pp": 1.5380764421718125,
+      "floor": 0.0,
+      "rho": 0.0
+    },
+    {
+      "additions": 0.6784366076287955,
+      "blocks": 1600,
+      "ceiling": 0.6387600313123353,
+      "content": 0.6387600313123353,
+      "detectable_pp": 1.6045495837976465,
+      "floor": 0.0,
+      "rho": 0.25
+    },
+    {
+      "additions": 0.610125931562306,
+      "blocks": 1600,
+      "ceiling": 0.610125931562306,
+      "content": 0.6387600313123353,
+      "detectable_pp": 1.6781778370959244,
+      "floor": 0.0,
+      "rho": 0.5
+    },
+    {
+      "additions": 0.5544403323088908,
+      "blocks": 1600,
+      "ceiling": 0.5544403323088908,
+      "content": 0.6387600313123353,
+      "detectable_pp": 1.7556287605325667,
+      "floor": 0.0,
+      "rho": 0.75
+    },
+    {
+      "additions": 0.5087014537630924,
+      "blocks": 1600,
+      "ceiling": 0.5087014537630924,
+      "content": 0.6387600313123353,
+      "detectable_pp": 1.8355285260790564,
+      "floor": 0.0,
+      "rho": 1.0
+    },
+    {
+      "additions": 0.9543404093359658,
+      "blocks": 3200,
+      "ceiling": 0.881709031778347,
+      "content": 0.881709031778347,
+      "detectable_pp": 1.0875842822429689,
+      "floor": 0.6720988822286256,
+      "rho": 0.0
+    },
+    {
+      "additions": 0.9093185375111443,
+      "blocks": 3200,
+      "ceiling": 0.881709031778347,
+      "content": 0.881709031778347,
+      "detectable_pp": 1.1345878914537464,
+      "floor": 0.5820551385789827,
+      "rho": 0.25
+    },
+    {
+      "additions": 0.8592155543709978,
+      "blocks": 3200,
+      "ceiling": 0.8592155543709978,
+      "content": 0.881709031778347,
+      "detectable_pp": 1.1866509286475015,
+      "floor": 0.48184917229868973,
+      "rho": 0.5
+    },
+    {
+      "additions": 0.8091884323899294,
+      "blocks": 3200,
+      "ceiling": 0.8091884323899294,
+      "content": 0.881709031778347,
+      "detectable_pp": 1.241417001818722,
+      "floor": 0.38179492833655293,
+      "rho": 0.75
+    },
+    {
+      "additions": 0.7618199274499504,
+      "blocks": 3200,
+      "ceiling": 0.7618199274499504,
+      "content": 0.881709031778347,
+      "detectable_pp": 1.2979146678518494,
+      "floor": 0.2870579184565949,
+      "rho": 1.0
+    },
+    {
+      "additions": 0.981325400581196,
+      "blocks": 4000,
+      "ceiling": 0.9354201700477401,
+      "content": 0.9354201700477401,
+      "detectable_pp": 0.9727649545424795,
+      "floor": 0.8334911412578723,
+      "rho": 0.0
+    },
+    {
+      "additions": 0.9543404093359658,
+      "blocks": 4000,
+      "ceiling": 0.9354201700477401,
+      "content": 0.9354201700477401,
+      "detectable_pp": 1.0148062606951707,
+      "floor": 0.7795211587674118,
+      "rho": 0.25
+    },
+    {
+      "additions": 0.9189508939662423,
+      "blocks": 4000,
+      "ceiling": 0.9189508939662423,
+      "content": 0.9354201700477401,
+      "detectable_pp": 1.0613728568075143,
+      "floor": 0.7087421280279649,
+      "rho": 0.5
+    },
+    {
+      "additions": 0.8794671468350486,
+      "blocks": 4000,
+      "ceiling": 0.8794671468350486,
+      "content": 0.9354201700477401,
+      "detectable_pp": 1.1103571217962471,
+      "floor": 0.6297746337655774,
+      "rho": 0.75
+    },
+    {
+      "additions": 0.8390052432752603,
+      "blocks": 4000,
+      "ceiling": 0.8390052432752603,
+      "content": 0.9354201700477401,
+      "detectable_pp": 1.1608901705243202,
+      "floor": 0.5488508266460008,
+      "rho": 1.0
+    }
+  ],
+  "scenarios": [
+    {
+      "attained": 0.8000278001972538,
+      "delta_pp": 0.5,
+      "equal_allocation": 17316,
+      "necessary": 9893,
+      "predecessor": 0.799985257640585,
+      "rho": 0.0,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 15141,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000159995078616,
+      "delta_pp": 0.5,
+      "equal_allocation": 20792,
+      "necessary": 13703,
+      "predecessor": 0.8999944231724366,
+      "rho": 0.0,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 18375,
+      "target": 0.9
+    },
+    {
+      "attained": 0.800155374939846,
+      "delta_pp": 1,
+      "equal_allocation": 4329,
+      "necessary": 2474,
+      "predecessor": 0.799985257640585,
+      "rho": 0.0,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 3786,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000375712676874,
+      "delta_pp": 1,
+      "equal_allocation": 5198,
+      "necessary": 3426,
+      "predecessor": 0.8999512567710037,
+      "rho": 0.0,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 4594,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8002828703280933,
+      "delta_pp": 1.5,
+      "equal_allocation": 1924,
+      "necessary": 1100,
+      "predecessor": 0.7999001460530286,
+      "rho": 0.0,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 1683,
+      "target": 0.8
+    },
+    {
+      "attained": 0.900080701064323,
+      "delta_pp": 1.5,
+      "equal_allocation": 2311,
+      "necessary": 1523,
+      "predecessor": 0.8998864728282043,
+      "rho": 0.0,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 2042,
+      "target": 0.9
+    },
+    {
+      "attained": 0.800495186427205,
+      "delta_pp": 2,
+      "equal_allocation": 1083,
+      "necessary": 619,
+      "predecessor": 0.7998149991548298,
+      "rho": 0.0,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 947,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9002099807381594,
+      "delta_pp": 2,
+      "equal_allocation": 1300,
+      "necessary": 857,
+      "predecessor": 0.8998648690193112,
+      "rho": 0.0,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 1149,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000435918511932,
+      "delta_pp": 0.5,
+      "equal_allocation": 6234,
+      "necessary": 3562,
+      "predecessor": 0.7999293667341536,
+      "rho": 0.0,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 5900,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000545543728993,
+      "delta_pp": 0.5,
+      "equal_allocation": 7485,
+      "necessary": 4933,
+      "predecessor": 0.8999956793048789,
+      "rho": 0.0,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 7095,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000435918511932,
+      "delta_pp": 1,
+      "equal_allocation": 1559,
+      "necessary": 891,
+      "predecessor": 0.7995863196512645,
+      "rho": 0.0,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 1475,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9001133961191146,
+      "delta_pp": 1,
+      "equal_allocation": 1872,
+      "necessary": 1234,
+      "predecessor": 0.8998778291321157,
+      "rho": 0.0,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 1774,
+      "target": 0.9
+    },
+    {
+      "attained": 0.800499873591892,
+      "delta_pp": 1.5,
+      "equal_allocation": 693,
+      "necessary": 396,
+      "predecessor": 0.7994718466097579,
+      "rho": 0.0,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 656,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9004071056463463,
+      "delta_pp": 1.5,
+      "equal_allocation": 832,
+      "necessary": 549,
+      "predecessor": 0.8998778291321157,
+      "rho": 0.0,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 789,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8004998735918918,
+      "delta_pp": 2,
+      "equal_allocation": 390,
+      "necessary": 223,
+      "predecessor": 0.7986687959395802,
+      "rho": 0.0,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 369,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9005829326398733,
+      "delta_pp": 2,
+      "equal_allocation": 468,
+      "necessary": 309,
+      "predecessor": 0.8996417281400753,
+      "rho": 0.0,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 444,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000056791689327,
+      "delta_pp": 0.5,
+      "equal_allocation": 27056,
+      "necessary": 15457,
+      "predecessor": 0.7999784500126821,
+      "rho": 0.0,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 23657,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000030542557389,
+      "delta_pp": 0.5,
+      "equal_allocation": 32487,
+      "necessary": 21410,
+      "predecessor": 0.89998924417098,
+      "rho": 0.0,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 28710,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000873449553447,
+      "delta_pp": 1,
+      "equal_allocation": 6764,
+      "necessary": 3865,
+      "predecessor": 0.7999784500126821,
+      "rho": 0.0,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 5915,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000306688023108,
+      "delta_pp": 1,
+      "equal_allocation": 8122,
+      "necessary": 5353,
+      "predecessor": 0.8999754322115752,
+      "rho": 0.0,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 7178,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8001145596582326,
+      "delta_pp": 1.5,
+      "equal_allocation": 3007,
+      "necessary": 1718,
+      "predecessor": 0.7998694972381954,
+      "rho": 0.0,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 2629,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000030542557389,
+      "delta_pp": 1.5,
+      "equal_allocation": 3610,
+      "necessary": 2379,
+      "predecessor": 0.8998786959848153,
+      "rho": 0.0,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 3190,
+      "target": 0.9
+    },
+    {
+      "attained": 0.800196182095575,
+      "delta_pp": 2,
+      "equal_allocation": 1691,
+      "necessary": 967,
+      "predecessor": 0.7997604866024801,
+      "rho": 0.0,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 1479,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9001410520523399,
+      "delta_pp": 2,
+      "equal_allocation": 2031,
+      "necessary": 1339,
+      "predecessor": 0.8999201656225346,
+      "rho": 0.0,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 1795,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000283390445706,
+      "delta_pp": 0.5,
+      "equal_allocation": 17316,
+      "necessary": 9893,
+      "predecessor": 0.7999873885244506,
+      "rho": 0.25,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 16478,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000056863811621,
+      "delta_pp": 0.5,
+      "equal_allocation": 20792,
+      "necessary": 13703,
+      "predecessor": 0.8999845585407289,
+      "rho": 0.25,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 19808,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8001102162327358,
+      "delta_pp": 1,
+      "equal_allocation": 4329,
+      "necessary": 2474,
+      "predecessor": 0.799946430051742,
+      "rho": 0.25,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 4120,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000056863811621,
+      "delta_pp": 1,
+      "equal_allocation": 5198,
+      "necessary": 3426,
+      "predecessor": 0.8999211492899226,
+      "rho": 0.25,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 4952,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000692816135246,
+      "delta_pp": 1.5,
+      "equal_allocation": 1924,
+      "necessary": 1100,
+      "predecessor": 0.7997005121314424,
+      "rho": 0.25,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 1831,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000268099347124,
+      "delta_pp": 1.5,
+      "equal_allocation": 2311,
+      "necessary": 1523,
+      "predecessor": 0.8998365435560014,
+      "rho": 0.25,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 2201,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8001102162327358,
+      "delta_pp": 2,
+      "equal_allocation": 1083,
+      "necessary": 619,
+      "predecessor": 0.7994543075592229,
+      "rho": 0.25,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 1030,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000056863811621,
+      "delta_pp": 2,
+      "equal_allocation": 1300,
+      "necessary": 857,
+      "predecessor": 0.8996671259497193,
+      "rho": 0.25,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 1238,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000078647784952,
+      "delta_pp": 0.5,
+      "equal_allocation": 6927,
+      "necessary": 3957,
+      "predecessor": 0.7999054636250225,
+      "rho": 0.25,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 6591,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000479292022006,
+      "delta_pp": 0.5,
+      "equal_allocation": 8317,
+      "necessary": 5481,
+      "predecessor": 0.8999951229968572,
+      "rho": 0.25,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 7924,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8001102162327358,
+      "delta_pp": 1,
+      "equal_allocation": 1732,
+      "necessary": 990,
+      "predecessor": 0.7997005121314424,
+      "rho": 0.25,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 1648,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000479292022006,
+      "delta_pp": 1,
+      "equal_allocation": 2080,
+      "necessary": 1371,
+      "predecessor": 0.8998365435560014,
+      "rho": 0.25,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 1981,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8006212287929868,
+      "delta_pp": 1.5,
+      "equal_allocation": 770,
+      "necessary": 440,
+      "predecessor": 0.7997005121314424,
+      "rho": 0.25,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 733,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9003115587438157,
+      "delta_pp": 1.5,
+      "equal_allocation": 925,
+      "necessary": 609,
+      "predecessor": 0.8998365435560014,
+      "rho": 0.25,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 881,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8001102162327358,
+      "delta_pp": 2,
+      "equal_allocation": 433,
+      "necessary": 248,
+      "predecessor": 0.7984666165913004,
+      "rho": 0.25,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 412,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9006795182732159,
+      "delta_pp": 2,
+      "equal_allocation": 520,
+      "necessary": 343,
+      "predecessor": 0.8998365435560014,
+      "rho": 0.25,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 496,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000054077329781,
+      "delta_pp": 0.5,
+      "equal_allocation": 27056,
+      "necessary": 15457,
+      "predecessor": 0.7999791974661614,
+      "rho": 0.25,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 25746,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000056863811621,
+      "delta_pp": 0.5,
+      "equal_allocation": 32487,
+      "necessary": 21410,
+      "predecessor": 0.8999921650571854,
+      "rho": 0.25,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 30950,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000578184956129,
+      "delta_pp": 1,
+      "equal_allocation": 6764,
+      "necessary": 3865,
+      "predecessor": 0.799952983941848,
+      "rho": 0.25,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 6437,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000327237616088,
+      "delta_pp": 1,
+      "equal_allocation": 8122,
+      "necessary": 5353,
+      "predecessor": 0.8999786419770865,
+      "rho": 0.25,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 7738,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000840189921772,
+      "delta_pp": 1.5,
+      "equal_allocation": 3007,
+      "necessary": 1718,
+      "predecessor": 0.7998480972621667,
+      "rho": 0.25,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 2861,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000192059492313,
+      "delta_pp": 1.5,
+      "equal_allocation": 3610,
+      "necessary": 2379,
+      "predecessor": 0.8998974666058681,
+      "rho": 0.25,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 3439,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8003720096400362,
+      "delta_pp": 2,
+      "equal_allocation": 1691,
+      "necessary": 967,
+      "predecessor": 0.799952983941848,
+      "rho": 0.25,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 1610,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9001408030815263,
+      "delta_pp": 2,
+      "equal_allocation": 2031,
+      "necessary": 1339,
+      "predecessor": 0.8999245320911615,
+      "rho": 0.25,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 1935,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000301213803442,
+      "delta_pp": 0.5,
+      "equal_allocation": 18701,
+      "necessary": 10684,
+      "predecessor": 0.7999925882237633,
+      "rho": 0.5,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 18025,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000046886123678,
+      "delta_pp": 0.5,
+      "equal_allocation": 22455,
+      "necessary": 14799,
+      "predecessor": 0.899985301873298,
+      "rho": 0.5,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 21656,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8001426808460028,
+      "delta_pp": 1,
+      "equal_allocation": 4676,
+      "necessary": 2671,
+      "predecessor": 0.7999925882237633,
+      "rho": 0.5,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 4507,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000046886123678,
+      "delta_pp": 1,
+      "equal_allocation": 5614,
+      "necessary": 3700,
+      "predecessor": 0.8999271200287331,
+      "rho": 0.5,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 5414,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8001051676903752,
+      "delta_pp": 1.5,
+      "equal_allocation": 2078,
+      "necessary": 1188,
+      "predecessor": 0.7997672491937231,
+      "rho": 0.5,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 2003,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9001402949229613,
+      "delta_pp": 1.5,
+      "equal_allocation": 2495,
+      "necessary": 1645,
+      "predecessor": 0.8999659115300895,
+      "rho": 0.5,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 2407,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8002926668313299,
+      "delta_pp": 2,
+      "equal_allocation": 1169,
+      "necessary": 668,
+      "predecessor": 0.7996920827897251,
+      "rho": 0.5,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 1127,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9001596528516269,
+      "delta_pp": 2,
+      "equal_allocation": 1404,
+      "necessary": 925,
+      "predecessor": 0.8998494937485881,
+      "rho": 0.5,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 1354,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000695574599492,
+      "delta_pp": 0.5,
+      "equal_allocation": 8312,
+      "necessary": 4749,
+      "predecessor": 0.7999810881832934,
+      "rho": 0.5,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 7366,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000381858676363,
+      "delta_pp": 0.5,
+      "equal_allocation": 9980,
+      "necessary": 6578,
+      "predecessor": 0.8999931503670091,
+      "rho": 0.5,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 8918,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8002463822952031,
+      "delta_pp": 1,
+      "equal_allocation": 2078,
+      "necessary": 1188,
+      "predecessor": 0.7998925809800701,
+      "rho": 0.5,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 1842,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9001281973505517,
+      "delta_pp": 1,
+      "equal_allocation": 2495,
+      "necessary": 1645,
+      "predecessor": 0.899948095015656,
+      "rho": 0.5,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 2230,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8005113354839541,
+      "delta_pp": 1.5,
+      "equal_allocation": 924,
+      "necessary": 528,
+      "predecessor": 0.7997154527322439,
+      "rho": 0.5,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 819,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000832015259983,
+      "delta_pp": 1.5,
+      "equal_allocation": 1109,
+      "necessary": 731,
+      "predecessor": 0.8996773455680729,
+      "rho": 0.5,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 991,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8009521676532303,
+      "delta_pp": 2,
+      "equal_allocation": 520,
+      "necessary": 297,
+      "predecessor": 0.7995381725930588,
+      "rho": 0.5,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 461,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9004874509436152,
+      "delta_pp": 2,
+      "equal_allocation": 624,
+      "necessary": 412,
+      "predecessor": 0.8997676749336538,
+      "rho": 0.5,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 558,
+      "target": 0.9
+    },
+    {
+      "attained": 0.800004599559422,
+      "delta_pp": 0.5,
+      "equal_allocation": 29220,
+      "necessary": 16693,
+      "predecessor": 0.7999805762051824,
+      "rho": 0.5,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 28163,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000108916077794,
+      "delta_pp": 0.5,
+      "equal_allocation": 35086,
+      "necessary": 23123,
+      "predecessor": 0.8999984852479574,
+      "rho": 0.5,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 33838,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000286201821156,
+      "delta_pp": 1,
+      "equal_allocation": 7305,
+      "necessary": 4174,
+      "predecessor": 0.7999325213009214,
+      "rho": 0.5,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 7041,
+      "target": 0.8
+    },
+    {
+      "attained": 0.900035699899846,
+      "delta_pp": 1,
+      "equal_allocation": 8772,
+      "necessary": 5781,
+      "predecessor": 0.899986077412056,
+      "rho": 0.5,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 8460,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8001726865717917,
+      "delta_pp": 1.5,
+      "equal_allocation": 3247,
+      "necessary": 1855,
+      "predecessor": 0.7999565501191106,
+      "rho": 0.5,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 3130,
+      "target": 0.8
+    },
+    {
+      "attained": 0.900035699899846,
+      "delta_pp": 1.5,
+      "equal_allocation": 3899,
+      "necessary": 2570,
+      "predecessor": 0.8999240160855693,
+      "rho": 0.5,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 3760,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8003166546977312,
+      "delta_pp": 2,
+      "equal_allocation": 1827,
+      "necessary": 1044,
+      "predecessor": 0.7999325213009214,
+      "rho": 0.5,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 1761,
+      "target": 0.8
+    },
+    {
+      "attained": 0.900035699899846,
+      "delta_pp": 2,
+      "equal_allocation": 2193,
+      "necessary": 1446,
+      "predecessor": 0.8998370681868288,
+      "rho": 0.5,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 2115,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000238845668788,
+      "delta_pp": 0.5,
+      "equal_allocation": 21818,
+      "necessary": 12465,
+      "predecessor": 0.799990384783321,
+      "rho": 0.75,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 19727,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000054362278107,
+      "delta_pp": 0.5,
+      "equal_allocation": 26198,
+      "necessary": 17265,
+      "predecessor": 0.8999882966277308,
+      "rho": 0.75,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 23815,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000573789585894,
+      "delta_pp": 1,
+      "equal_allocation": 5455,
+      "necessary": 3117,
+      "predecessor": 0.7999233690374108,
+      "rho": 0.75,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 4932,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000225729729201,
+      "delta_pp": 1,
+      "equal_allocation": 6550,
+      "necessary": 4317,
+      "predecessor": 0.8999540088608353,
+      "rho": 0.75,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 5954,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000573789585894,
+      "delta_pp": 1.5,
+      "equal_allocation": 2425,
+      "necessary": 1385,
+      "predecessor": 0.7997557352583489,
+      "rho": 0.75,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 2192,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9001424502877684,
+      "delta_pp": 1.5,
+      "equal_allocation": 2911,
+      "necessary": 1919,
+      "predecessor": 0.8999882966277308,
+      "rho": 0.75,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 2647,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000573789585894,
+      "delta_pp": 2,
+      "equal_allocation": 1364,
+      "necessary": 780,
+      "predecessor": 0.7995208212137701,
+      "rho": 0.75,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 1233,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9001595642095088,
+      "delta_pp": 2,
+      "equal_allocation": 1638,
+      "necessary": 1080,
+      "predecessor": 0.8998853990473388,
+      "rho": 0.75,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 1489,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000313797232006,
+      "delta_pp": 0.5,
+      "equal_allocation": 9697,
+      "necessary": 5540,
+      "predecessor": 0.7999558425125559,
+      "rho": 0.75,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 8211,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000287285634829,
+      "delta_pp": 0.5,
+      "equal_allocation": 11644,
+      "necessary": 7674,
+      "predecessor": 0.8999907739483302,
+      "rho": 0.75,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 10042,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8001068886352334,
+      "delta_pp": 1,
+      "equal_allocation": 2425,
+      "necessary": 1385,
+      "predecessor": 0.7998046831535524,
+      "rho": 0.75,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 2053,
+      "target": 0.8
+    },
+    {
+      "attained": 0.900104594911209,
+      "delta_pp": 1,
+      "equal_allocation": 2911,
+      "necessary": 1919,
+      "predecessor": 0.8999528050318388,
+      "rho": 0.75,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 2511,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8004840090823719,
+      "delta_pp": 1.5,
+      "equal_allocation": 1078,
+      "necessary": 616,
+      "predecessor": 0.7998046831535524,
+      "rho": 0.75,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 913,
+      "target": 0.8
+    },
+    {
+      "attained": 0.900104594911209,
+      "delta_pp": 1.5,
+      "equal_allocation": 1294,
+      "necessary": 853,
+      "predecessor": 0.8997627457415751,
+      "rho": 0.75,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 1116,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8010107920935028,
+      "delta_pp": 2,
+      "equal_allocation": 607,
+      "necessary": 347,
+      "predecessor": 0.7998046831535524,
+      "rho": 0.75,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 514,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9002561562262892,
+      "delta_pp": 2,
+      "equal_allocation": 728,
+      "necessary": 480,
+      "predecessor": 0.8996485382079005,
+      "rho": 0.75,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 628,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000145051710159,
+      "delta_pp": 0.5,
+      "equal_allocation": 34090,
+      "necessary": 19476,
+      "predecessor": 0.7999930649644447,
+      "rho": 0.75,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 30823,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000061217524273,
+      "delta_pp": 0.5,
+      "equal_allocation": 40934,
+      "necessary": 26977,
+      "predecessor": 0.8999951528103884,
+      "rho": 0.75,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 37211,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000359431689927,
+      "delta_pp": 1,
+      "equal_allocation": 8523,
+      "necessary": 4869,
+      "predecessor": 0.7999501779246685,
+      "rho": 0.75,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 7706,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000170895250781,
+      "delta_pp": 1,
+      "equal_allocation": 10234,
+      "necessary": 6745,
+      "predecessor": 0.8999732114176666,
+      "rho": 0.75,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 9303,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000573789585896,
+      "delta_pp": 1.5,
+      "equal_allocation": 3788,
+      "necessary": 2164,
+      "predecessor": 0.7998643773326051,
+      "rho": 0.75,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 3425,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000499858278928,
+      "delta_pp": 1.5,
+      "equal_allocation": 4549,
+      "necessary": 2998,
+      "predecessor": 0.8999512653459567,
+      "rho": 0.75,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 4135,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8002073676690242,
+      "delta_pp": 2,
+      "equal_allocation": 2131,
+      "necessary": 1218,
+      "predecessor": 0.7998643773326051,
+      "rho": 0.75,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 1927,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000609489241833,
+      "delta_pp": 2,
+      "equal_allocation": 2559,
+      "necessary": 1687,
+      "predecessor": 0.8998853990473388,
+      "rho": 0.75,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 2326,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000101662722452,
+      "delta_pp": 0.5,
+      "equal_allocation": 24935,
+      "necessary": 14245,
+      "predecessor": 0.7999806282107249,
+      "rho": 1.0,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 21563,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000061545506763,
+      "delta_pp": 0.5,
+      "equal_allocation": 29940,
+      "necessary": 19732,
+      "predecessor": 0.8999912216709931,
+      "rho": 1.0,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 26229,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000397000563944,
+      "delta_pp": 1,
+      "equal_allocation": 6234,
+      "necessary": 3562,
+      "predecessor": 0.7999215392531775,
+      "rho": 1.0,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 5391,
+      "target": 0.8
+    },
+    {
+      "attained": 0.900050939992004,
+      "delta_pp": 1,
+      "equal_allocation": 7485,
+      "necessary": 4933,
+      "predecessor": 0.8999912216709931,
+      "rho": 1.0,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 6558,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000397000563941,
+      "delta_pp": 1.5,
+      "equal_allocation": 2771,
+      "necessary": 1583,
+      "predecessor": 0.7997737419634046,
+      "rho": 1.0,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 2396,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000957056434256,
+      "delta_pp": 1.5,
+      "equal_allocation": 3327,
+      "necessary": 2193,
+      "predecessor": 0.8999613493108569,
+      "rho": 1.0,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 2915,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8001577924312508,
+      "delta_pp": 2,
+      "equal_allocation": 1559,
+      "necessary": 891,
+      "predecessor": 0.7996850122083892,
+      "rho": 1.0,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 1348,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9001702711081971,
+      "delta_pp": 2,
+      "equal_allocation": 1872,
+      "necessary": 1234,
+      "predecessor": 0.8999314681475747,
+      "rho": 1.0,
+      "scales_pp": [
+        20,
+        24
+      ],
+      "sufficient": 1640,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000035014292106,
+      "delta_pp": 0.5,
+      "equal_allocation": 11082,
+      "necessary": 6331,
+      "predecessor": 0.7999388449552429,
+      "rho": 1.0,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 9120,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000141881085033,
+      "delta_pp": 0.5,
+      "equal_allocation": 13307,
+      "necessary": 8770,
+      "predecessor": 0.8999818511767375,
+      "rho": 1.0,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 11266,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000035014292106,
+      "delta_pp": 1,
+      "equal_allocation": 2771,
+      "necessary": 1583,
+      "predecessor": 0.799744749323144,
+      "rho": 1.0,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 2280,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000788308292385,
+      "delta_pp": 1,
+      "equal_allocation": 3327,
+      "necessary": 2193,
+      "predecessor": 0.8999495038595493,
+      "rho": 1.0,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 2817,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8003909990277382,
+      "delta_pp": 1.5,
+      "equal_allocation": 1232,
+      "necessary": 704,
+      "predecessor": 0.7998094689092214,
+      "rho": 1.0,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 1014,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000788308292385,
+      "delta_pp": 1.5,
+      "equal_allocation": 1479,
+      "necessary": 975,
+      "predecessor": 0.8997876113743182,
+      "rho": 1.0,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 1252,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000035014292106,
+      "delta_pp": 2,
+      "equal_allocation": 693,
+      "necessary": 396,
+      "predecessor": 0.7989664702725698,
+      "rho": 1.0,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 570,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9004658165678581,
+      "delta_pp": 2,
+      "equal_allocation": 832,
+      "necessary": 549,
+      "predecessor": 0.8999495038595493,
+      "rho": 1.0,
+      "scales_pp": [
+        12,
+        16
+      ],
+      "sufficient": 705,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000066219307196,
+      "delta_pp": 0.5,
+      "equal_allocation": 38960,
+      "necessary": 22258,
+      "predecessor": 0.799987717735618,
+      "rho": 1.0,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 33692,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000079463484034,
+      "delta_pp": 0.5,
+      "equal_allocation": 46781,
+      "necessary": 30830,
+      "predecessor": 0.8999983897278001,
+      "rho": 1.0,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 40983,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000066219307196,
+      "delta_pp": 1,
+      "equal_allocation": 9740,
+      "necessary": 5565,
+      "predecessor": 0.7999309946365005,
+      "rho": 1.0,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 8423,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000175020679708,
+      "delta_pp": 1,
+      "equal_allocation": 11696,
+      "necessary": 7708,
+      "predecessor": 0.8999792737831533,
+      "rho": 1.0,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 10246,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000822211922896,
+      "delta_pp": 1.5,
+      "equal_allocation": 4329,
+      "necessary": 2474,
+      "predecessor": 0.7999120834316675,
+      "rho": 1.0,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 3744,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000366108043318,
+      "delta_pp": 1.5,
+      "equal_allocation": 5198,
+      "necessary": 3426,
+      "predecessor": 0.8999505931063307,
+      "rho": 1.0,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 4554,
+      "target": 0.9
+    },
+    {
+      "attained": 0.8000822211922896,
+      "delta_pp": 2,
+      "equal_allocation": 2435,
+      "necessary": 1392,
+      "predecessor": 0.7997796559099346,
+      "rho": 1.0,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 2106,
+      "target": 0.8
+    },
+    {
+      "attained": 0.9000939153972274,
+      "delta_pp": 2,
+      "equal_allocation": 2924,
+      "necessary": 1927,
+      "predecessor": 0.8999410310777622,
+      "rho": 1.0,
+      "scales_pp": [
+        25,
+        30
+      ],
+      "sufficient": 2562,
+      "target": 0.9
+    }
+  ]
+}

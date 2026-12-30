@@ -1,0 +1,98 @@
+{
+  "all_ten_power": null,
+  "gate_pass": false,
+  "marginal_target": 0.98,
+  "oracle": [
+    {
+      "above_zero_or_one": 3,
+      "checks": [
+        {
+          "events": 2,
+          "finite_pass": 0.0,
+          "seed42_lower_pp": 0.0,
+          "seed42_pass": false
+        },
+        {
+          "events": 3,
+          "finite_pass": 0.767787357154324,
+          "seed42_lower_pp": 0.1953125,
+          "seed42_pass": true
+        },
+        {
+          "events": 4,
+          "finite_pass": 1.0,
+          "seed42_lower_pp": 0.1953125,
+          "seed42_pass": true
+        }
+      ],
+      "cutoff_pp": 0,
+      "prob_at_1pp": 0.8566033819083727,
+      "prob_at_2pp": 0.9966794895137211,
+      "rate_for_ten": 0.031016396896352532,
+      "rate_for_two": 0.022165239451267332,
+      "step_pp": 50
+    },
+    {
+      "above_zero_or_one": 11,
+      "checks": [
+        {
+          "events": 10,
+          "finite_pass": 4.94205476448385e-16,
+          "seed42_lower_pp": 0.9765625,
+          "seed42_pass": false
+        },
+        {
+          "events": 11,
+          "finite_pass": 1.0,
+          "seed42_lower_pp": 1.171875,
+          "seed42_pass": true
+        },
+        {
+          "events": 12,
+          "finite_pass": 1.0,
+          "seed42_lower_pp": 1.3671875,
+          "seed42_pass": true
+        }
+      ],
+      "cutoff_pp": 1,
+      "prob_at_1pp": 0.015015575530935757,
+      "prob_at_2pp": 0.44755861602265135,
+      "rate_for_ten": 0.0722882643137113,
+      "rate_for_two": 0.05954565029044218,
+      "step_pp": 50
+    },
+    {
+      "above_zero_or_one": 7,
+      "checks": [
+        {
+          "events": 6,
+          "finite_pass": 8.18915279820641e-10,
+          "seed42_lower_pp": 0.78125,
+          "seed42_pass": false
+        },
+        {
+          "events": 7,
+          "finite_pass": 1.0,
+          "seed42_lower_pp": 1.171875,
+          "seed42_pass": true
+        },
+        {
+          "events": 8,
+          "finite_pass": 1.0,
+          "seed42_lower_pp": 1.5625,
+          "seed42_pass": true
+        }
+      ],
+      "cutoff_pp": 1,
+      "prob_at_1pp": 0.015409636866466741,
+      "prob_at_2pp": 0.25422419368585075,
+      "rate_for_ten": 0.051726842616433885,
+      "rate_for_two": 0.040777057300804505,
+      "step_pp": 100
+    }
+  ],
+  "required_standardized_margin": 0.326913366904865,
+  "required_standardized_targeted_block": 0.326913366904865,
+  "required_standardized_targeted_photo": 0.2311626585989559,
+  "status": "blocked_unevaluated"
+}

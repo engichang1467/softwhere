@@ -1,0 +1,66 @@
+{
+  "clef": {
+    "conflicts": 55,
+    "exclusive": 16783,
+    "groups": 16426,
+    "no_pair": 3703,
+    "protected": 8780,
+    "reserved": 3888,
+    "retired": 400,
+    "technical": 12668,
+    "training": 17978
+  },
+  "plus": {
+    "expressions": 120191,
+    "fresh": 0,
+    "nonoverlap": 9262,
+    "photos": 16992,
+    "prior": {
+      "development": 1699,
+      "engineering": 32,
+      "fit": 15260,
+      "quarantine": 1
+    },
+    "targets": 42278
+  },
+  "roles": {
+    "76": {
+      "ceiling": {
+        "arithmetic": 69,
+        "exact": 67,
+        "intact": 33,
+        "photos": 139,
+        "unmatched": 5
+      },
+      "pre_pilot_qualified": 139,
+      "pre_screen_blocks": 144,
+      "primary": {
+        "arithmetic": 59,
+        "exact": 58,
+        "intact": 26,
+        "photos": 119,
+        "unmatched": 3
+      },
+      "target_blocks": 128
+    },
+    "80": {
+      "ceiling": {
+        "arithmetic": 626,
+        "exact": 624,
+        "intact": 371,
+        "photos": 1254,
+        "unmatched": 6
+      },
+      "pre_pilot_qualified": 1654,
+      "pre_screen_blocks": 1800,
+      "primary": {
+        "arithmetic": 535,
+        "exact": 534,
+        "intact": 329,
+        "photos": 1071,
+        "unmatched": 3
+      },
+      "target_blocks": 1600
+    }
+  }
+}

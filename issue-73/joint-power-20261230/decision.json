@@ -1,0 +1,15 @@
+{
+  "even_perfect_supply_fails": true,
+  "independent_eligibility": false,
+  "optimistic_shortfall": 868,
+  "original_design_pass": false,
+  "perfect_minimum_new_photos": 9648,
+  "protected_allocated": 0,
+  "registered_floor": 0.0,
+  "release": "hold",
+  "requested_floor": 0.8,
+  "required_blocks": 5391,
+  "scoring_cleared": false,
+  "stressed_floor": 0.0,
+  "training_cleared": false
+}

@@ -1,0 +1,8 @@
+criterion,passed
+all,False
+delivery,False
+harm,False
+point,False
+preserve,True
+routing,False
+worst_case,False

@@ -117,6 +117,7 @@ def replay_routes(pairs):
 def verify_log(filename, expected, total_prompts=7776):
     conn = sqlite3.connect(filename.resolve().as_uri() + "?mode=ro", uri=True)
     pending, paid, peak, chain = {}, 0, 0, ""
+    losses, reserve_pins, permanent = {}, {}, 0
     actions, expense, inputs, outputs, revisions = Counter(), Counter(), Counter(), Counter(), {}
     timeline, blind, finish, seen, serial = [], 0, 0, set(), 0
     for n, data, head in conn.execute("SELECT n,data,chain FROM events ORDER BY n"):
@@ -125,7 +126,7 @@ def verify_log(filename, expected, total_prompts=7776):
         packet = json.dumps([n, chain, v], allow_nan=False, sort_keys=True, separators=(",", ":"))
         if n != serial or head != hashlib.sha256(packet.encode()).hexdigest() or finish:
             raise ValueError("history mismatch")
-        chain = head
+        previous, chain = chain, head
         event = v["event"]
         if event == "init":
             if n != 1 or not v["study"]:
@@ -144,7 +145,22 @@ def verify_log(filename, expected, total_prompts=7776):
                 finish = len(seen)
             continue
         key = v["key"]
-        if event == "reserve":
+        if event == "transport_loss":
+            if (set(pending) != {key} or v["previous"] != previous or key in losses
+                    or v["reservation"] != reserve_pins[key] or len(losses) >= 10
+                    or v["authorization"] != 8224683877):
+                raise ValueError("invalid loss")
+            losses[key] = (reserve_pins[key], pending.pop(key))
+            permanent += losses[key][1][3]
+        elif event == "reserve":
+            if key in losses:
+                prior, (role, stage, req, hold, url) = losses[key]
+                if (v.get("replaces"), v["role"], v["stage"], v["request"], v["endpoint"]) != (
+                        prior, role, stage, req, url):
+                    raise ValueError("misbound replacement")
+            elif set(losses) - seen:
+                raise ValueError("outstanding replacement")
+            reserve_pins[key] = hashlib.sha256(data).hexdigest()
             r, s = v["role"], v["stage"]
             if key in seen or key in pending or (s == "verify") != bool(blind):
                 raise ValueError("duplicate or early dispatch")
@@ -175,7 +191,7 @@ def verify_log(filename, expected, total_prompts=7776):
             outputs[group] += b
         else:
             raise ValueError("unrecognized event")
-        exposure = check_exposure(paid, 0, sum(t[3] for t in pending.values()))
+        exposure = check_exposure(paid, permanent, sum(t[3] for t in pending.values()))
         peak = max(peak, exposure)
         if event == "receipt" and len(seen) % 200 == 0:
             timeline.append([len(seen), paid, peak])
@@ -183,7 +199,7 @@ def verify_log(filename, expected, total_prompts=7776):
     if pending or chain != expected or not serial:
         raise ValueError("ledger shortfall")
     timeline.append([len(seen), paid, peak])
-    return dict(counts=actions, costs=expense, inputs=inputs, outputs=outputs, models=revisions,
+    return dict(permanent_nano=permanent, lost=len(losses), replaced=len(set(losses)&seen), counts=actions, costs=expense, inputs=inputs, outputs=outputs, models=revisions,
                 settled_nano=paid, peak_nano=peak, curve=timeline, locked=blind, finished=finish)
 
 
@@ -327,6 +343,8 @@ def exposure_only(ledger):
     holds = {}
     settled = 0
     seen = set()
+    lost = set()
+    permanent = 0
     prev = ""
     total = 0
     try:
@@ -347,6 +365,13 @@ def exposure_only(ledger):
                     holds[key] = 122880000
                 else:
                     holds[key] = 1536000 if row["stage"] == "locate" else 8192000
+            elif event == "transport_loss":
+                key = row["key"]
+                if key in lost or len(lost) >= 10 or row["authorization"] != 8224683877:
+                    raise ValueError("invalid transport loss")
+                lost.add(key)
+                seen.remove(key)
+                permanent += holds.pop(key)
             elif event == "receipt":
                 amount = row["nano"]
                 if type(amount) is not int or not 0 < amount <= holds.pop(row["key"]):
@@ -354,10 +379,11 @@ def exposure_only(ledger):
                 settled += amount
             elif event not in ("init", "blind", "done"):
                 raise ValueError("unknown event")
-            check_exposure(settled, 0, sum(holds.values()))
+            check_exposure(settled, permanent, sum(holds.values()))
     finally:
         conn.close()
     if not total:
         raise ValueError("missing journal")
-    return dict(reservations=len(seen), pending=len(holds), settled_nano=settled,
-                max_unsettled_nano=sum(holds.values()), maximum_nano=settled+sum(holds.values()))
+    return dict(reservations=len(seen)+len(lost), pending=len(holds), settled_nano=settled,
+                permanent_nano=permanent,
+                max_unsettled_nano=sum(holds.values()), maximum_nano=settled+permanent+sum(holds.values()))

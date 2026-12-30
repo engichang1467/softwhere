@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 
 from textaware.machine_review import Review, identity
-from textaware.review_journal import journal
+from textaware.review_transport_loss import INCIDENTS, journal
 from textaware.review_panel import Panel
 from textaware.review_provider import OpenAI, _require, PilotHold
 
@@ -32,7 +32,7 @@ def run():
     os.umask(0o077)
     ap = argparse.ArgumentParser(__doc__)
     ap.add_argument("action", choices=["dry", "initialize", "canary", "primary", "blind",
-                                        "verify", "readback", "report"])
+                                        "verify", "readback", "report", "certify", "replace"])
     ap.add_argument("--source", required=True, type=Path)
     ap.add_argument("--journal", required=True, type=Path)
     ap.add_argument("--workers", type=int, default=4)
@@ -41,11 +41,13 @@ def run():
     ap.add_argument("--study")
     ap.add_argument("--blind-seal")
     ap.add_argument("--journal-head")
+    ap.add_argument("--loss-cause", choices=INCIDENTS)
     ap.add_argument("--aggregate", type=Path)
     args = ap.parse_args()
     action = args.action
     _require(args.aggregate is None or action in {"readback", "report"}, "aggregates offline only")
-    live = action in {"canary", "primary", "blind", "verify"}
+    _require((action == "certify") == bool(args.loss_cause), "wrong loss operation")
+    live = action in {"canary", "primary", "blind", "verify", "replace"}
     _require(1 <= args.workers <= 32, "worker count")
     _require(args.journal.resolve() != args.source.resolve(), "separate journal required")
     if live:
@@ -78,20 +80,26 @@ def run():
         emit(dict(study=study, checked=checked, expressions=len(panel.ids), live_calls=0))
         return
     _require(args.study == study, "wrong run pin")
-    with journal(args.journal, study, create=action == "initialize") as book:
+    with journal(args.journal, study, create=action == "initialize",
+                 cause=args.loss_cause, expected_head=args.journal_head) as book:
         review = Review(panel, book)
         if live:
             _require(args.journal_head == book.chain, "reconcile previous journal first")
-            if action == "verify":
+            _require((action == "replace") == bool(book.outstanding()), "isolated recovery required")
+            if action == "verify" or (action == "replace" and book.seal):
                 _require(book.seal and args.blind_seal == book.seal, "wrong release pin")
-            elif action != "canary":
+            elif action not in ("canary", "replace"):
                 _require(all((i, "luna", s) in review.answers
                              for i in range(16) for s in ("describe", "locate")), "canary first")
             # Verify all completed request digests offline before extending the journal.
             if book.history:
                 review.readback(args.workers)
             review.transport = GuardedTransport(OpenAI(args.private_env), book.stop)
-            if action == "verify":
+            if action == "replace":
+                key, = book.outstanding()
+                review.submit(review.keys[key])
+                _require(not book.outstanding(), "replacement hold")
+            elif action == "verify":
                 review.verify(args.workers, emit)
             else:
                 review.blind(args.workers, emit, canary=action == "canary",
@@ -104,6 +112,8 @@ def run():
                 with args.aggregate.open("x") as out:
                     json.dump(verified, out, sort_keys=True, indent=2)
         summary = review.health()
+        if action != "initialize":
+            summary.update(book.health())
         if action == "report":
             keep = [all(a[-1] for a in item.values()) for item in review.decisions()]
             summary.update(accepted=sum(keep), withheld=len(keep)-sum(keep),

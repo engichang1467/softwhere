@@ -1,0 +1,289 @@
+group,field,level,n,photos,supported,wrong,right,ambiguous,absent,contradiction,alt,strict,dual,weak,subject,first_box
+C13,cohort,edge,7,7,0,7,0,0,0,7,0,7,0,0,6,3
+C13,cohort,interior,6,6,0,6,0,0,0,6,0,6,0,1,6,3
+C13,kind,absent,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C13,kind,ambiguous,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C13,kind,category,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C13,kind,contradiction,13,13,0,13,0,0,0,13,0,13,0,1,12,6
+C13,kind,horizontal,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C13,kind,narrative,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C13,kind,size,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C13,kind,vertical,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C13,mode,diff,13,13,0,13,0,0,0,13,0,13,0,1,12,6
+C13,mode,extreme,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C13,mode,pair,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C13,occlusion,False,7,7,0,7,0,0,0,7,0,7,0,1,6,3
+C13,occlusion,True,6,6,0,6,0,0,0,6,0,6,0,0,6,3
+C13,part,test,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C13,part,train,12,12,0,12,0,0,0,12,0,12,0,1,11,6
+C13,part,validation,1,1,0,1,0,0,0,1,0,1,0,0,1,0
+C13,reason,invalid,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C13,reason,multiple,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C13,reason,unavailable,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C13,reason,unidentifiable,13,13,0,13,0,0,0,13,0,13,0,1,12,6
+C13,reason,unique,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C13,returning,False,3,3,0,3,0,0,0,3,0,3,0,0,3,1
+C13,returning,True,10,10,0,10,0,0,0,10,0,10,0,1,9,5
+C13,smaller,large,13,13,0,13,0,0,0,13,0,13,0,1,12,6
+C13,smaller,small,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C13,source_type,manual,6,6,0,6,0,0,0,6,0,6,0,0,5,2
+C13,source_type,mixed,5,5,0,5,0,0,0,5,0,5,0,1,5,2
+C13,source_type,verified,2,2,0,2,0,0,0,2,0,2,0,0,2,2
+C13,wording,repeated,4,4,0,4,0,0,0,4,0,4,0,0,4,1
+C13,wording,singleton,9,9,0,9,0,0,0,9,0,9,0,1,8,5
+Other17,cohort,edge,6,6,0,6,0,0,0,6,0,6,1,0,5,5
+Other17,cohort,interior,11,11,0,11,0,0,0,11,0,11,4,0,9,3
+Other17,kind,absent,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other17,kind,ambiguous,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other17,kind,category,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other17,kind,contradiction,17,17,0,17,0,0,0,17,0,17,5,0,14,8
+Other17,kind,horizontal,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other17,kind,narrative,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other17,kind,size,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other17,kind,vertical,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other17,mode,diff,17,17,0,17,0,0,0,17,0,17,5,0,14,8
+Other17,mode,extreme,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other17,mode,pair,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other17,occlusion,False,9,9,0,9,0,0,0,9,0,9,3,0,8,5
+Other17,occlusion,True,8,8,0,8,0,0,0,8,0,8,2,0,6,3
+Other17,part,test,5,5,0,5,0,0,0,5,0,5,2,0,4,3
+Other17,part,train,11,11,0,11,0,0,0,11,0,11,3,0,9,5
+Other17,part,validation,1,1,0,1,0,0,0,1,0,1,0,0,1,0
+Other17,reason,invalid,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other17,reason,multiple,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other17,reason,unavailable,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other17,reason,unidentifiable,1,1,0,1,0,0,0,1,0,1,1,0,1,1
+Other17,reason,unique,16,16,0,16,0,0,0,16,0,16,4,0,13,7
+Other17,returning,False,4,4,0,4,0,0,0,4,0,4,3,0,2,2
+Other17,returning,True,13,13,0,13,0,0,0,13,0,13,2,0,12,6
+Other17,smaller,large,16,16,0,16,0,0,0,16,0,16,5,0,13,8
+Other17,smaller,small,1,1,0,1,0,0,0,1,0,1,0,0,1,0
+Other17,source_type,manual,10,10,0,10,0,0,0,10,0,10,3,0,8,5
+Other17,source_type,mixed,2,2,0,2,0,0,0,2,0,2,1,0,2,0
+Other17,source_type,verified,5,5,0,5,0,0,0,5,0,5,1,0,4,3
+Other17,wording,repeated,4,4,0,4,0,0,0,4,0,4,1,0,4,1
+Other17,wording,singleton,13,13,0,13,0,0,0,13,0,13,4,0,10,7
+C395,cohort,edge,204,204,0,13,0,0,0,204,0,13,1,0,18,8
+C395,cohort,interior,191,191,0,17,0,0,0,191,0,17,4,1,20,6
+C395,kind,absent,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C395,kind,ambiguous,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C395,kind,category,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C395,kind,contradiction,395,395,0,30,0,0,0,395,0,30,5,1,38,14
+C395,kind,horizontal,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C395,kind,narrative,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C395,kind,size,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C395,kind,vertical,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C395,mode,diff,395,395,0,30,0,0,0,395,0,30,5,1,38,14
+C395,mode,extreme,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C395,mode,pair,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C395,occlusion,False,189,189,0,16,0,0,0,189,0,16,3,1,18,8
+C395,occlusion,True,206,206,0,14,0,0,0,206,0,14,2,0,20,6
+C395,part,test,32,32,0,5,0,0,0,32,0,5,2,0,7,3
+C395,part,train,353,353,0,23,0,0,0,353,0,23,3,1,29,11
+C395,part,validation,10,10,0,2,0,0,0,10,0,2,0,0,2,0
+C395,reason,invalid,4,4,0,0,0,0,0,4,0,0,0,0,0,0
+C395,reason,multiple,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C395,reason,unavailable,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+C395,reason,unidentifiable,313,313,0,14,0,0,0,313,0,14,1,1,20,7
+C395,reason,unique,78,78,0,16,0,0,0,78,0,16,4,0,18,7
+C395,returning,False,117,117,0,7,0,0,0,117,0,7,3,0,6,3
+C395,returning,True,278,278,0,23,0,0,0,278,0,23,2,1,32,11
+C395,smaller,large,379,379,0,29,0,0,0,379,0,29,5,1,37,14
+C395,smaller,small,16,16,0,1,0,0,0,16,0,1,0,0,1,0
+C395,source_type,manual,151,151,0,16,0,0,0,151,0,16,3,0,20,7
+C395,source_type,mixed,159,159,0,7,0,0,0,159,0,7,1,1,10,2
+C395,source_type,verified,85,85,0,7,0,0,0,85,0,7,1,0,8,5
+C395,wording,repeated,110,110,0,8,0,0,0,110,0,8,1,0,13,2
+C395,wording,singleton,285,285,0,22,0,0,0,285,0,22,4,1,25,12
+D31,cohort,edge,9,9,0,9,0,7,1,1,0,9,9,1,1,6
+D31,cohort,interior,22,22,1,21,1,17,4,0,0,22,22,2,0,10
+D31,kind,absent,5,5,0,5,0,0,5,0,0,5,5,3,0,2
+D31,kind,ambiguous,24,24,0,24,0,24,0,0,0,24,24,0,0,13
+D31,kind,category,1,1,1,0,1,0,0,0,0,1,1,0,0,0
+D31,kind,contradiction,1,1,0,1,0,0,0,1,0,1,1,0,1,1
+D31,kind,horizontal,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+D31,kind,narrative,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+D31,kind,size,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+D31,kind,vertical,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+D31,mode,diff,2,2,1,1,1,0,0,1,0,2,2,0,1,1
+D31,mode,extreme,8,8,0,8,0,7,1,0,0,8,8,1,0,5
+D31,mode,pair,21,21,0,21,0,17,4,0,0,21,21,2,0,10
+D31,occlusion,False,19,19,1,18,1,15,2,1,0,19,19,1,1,9
+D31,occlusion,True,12,12,0,12,0,9,3,0,0,12,12,2,0,7
+D31,part,test,2,2,0,2,0,1,0,1,0,2,2,0,1,1
+D31,part,train,29,29,1,28,1,23,5,0,0,29,29,3,0,15
+D31,part,validation,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+D31,reason,invalid,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+D31,reason,multiple,26,26,1,25,1,24,1,0,0,26,26,1,0,14
+D31,reason,unavailable,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+D31,reason,unidentifiable,5,5,0,5,0,0,4,1,0,5,5,2,1,2
+D31,reason,unique,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+D31,returning,False,12,12,1,11,1,7,3,1,0,12,12,2,1,8
+D31,returning,True,19,19,0,19,0,17,2,0,0,19,19,1,0,8
+D31,smaller,large,28,28,1,27,1,21,5,1,0,28,28,3,1,16
+D31,smaller,small,3,3,0,3,0,3,0,0,0,3,3,0,0,0
+D31,source_type,manual,14,14,0,14,0,12,1,1,0,14,14,0,1,9
+D31,source_type,mixed,17,17,1,16,1,12,4,0,0,17,17,3,0,7
+D31,source_type,verified,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+D31,wording,repeated,31,31,1,30,1,24,5,1,0,31,31,3,1,16
+D31,wording,singleton,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other34,cohort,edge,14,14,1,13,1,6,0,7,0,14,0,1,6,6
+Other34,cohort,interior,20,19,8,12,8,5,1,6,0,20,0,3,6,9
+Other34,kind,absent,1,1,0,1,0,0,1,0,0,1,0,1,0,0
+Other34,kind,ambiguous,11,11,0,11,0,11,0,0,0,11,0,0,0,4
+Other34,kind,category,6,6,6,0,6,0,0,0,0,6,0,1,0,4
+Other34,kind,contradiction,13,13,0,13,0,0,0,13,0,13,0,1,12,6
+Other34,kind,horizontal,2,1,2,0,2,0,0,0,0,2,0,0,0,1
+Other34,kind,narrative,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other34,kind,size,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other34,kind,vertical,1,1,1,0,1,0,0,0,0,1,0,1,0,0
+Other34,mode,diff,19,19,6,13,6,0,0,13,0,19,0,2,12,10
+Other34,mode,extreme,5,4,2,3,2,3,0,0,0,5,0,0,0,2
+Other34,mode,pair,10,10,1,9,1,8,1,0,0,10,0,2,0,3
+Other34,occlusion,False,19,19,4,15,4,8,0,7,0,19,0,2,6,8
+Other34,occlusion,True,15,14,5,10,5,3,1,6,0,15,0,2,6,7
+Other34,part,test,4,4,2,2,2,2,0,0,0,4,0,1,0,0
+Other34,part,train,29,28,7,22,7,9,1,12,0,29,0,3,11,15
+Other34,part,validation,1,1,0,1,0,0,0,1,0,1,0,0,1,0
+Other34,reason,invalid,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other34,reason,multiple,18,18,7,11,7,11,0,0,0,18,0,2,0,8
+Other34,reason,unavailable,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other34,reason,unidentifiable,16,15,2,14,2,0,1,13,0,16,0,2,12,7
+Other34,reason,unique,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other34,returning,False,10,10,2,8,2,5,0,3,0,10,0,0,3,3
+Other34,returning,True,24,23,7,17,7,6,1,10,0,24,0,4,9,12
+Other34,smaller,large,34,33,9,25,9,11,1,13,0,34,0,4,12,15
+Other34,smaller,small,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other34,source_type,manual,16,15,4,12,4,6,0,6,0,16,0,1,5,5
+Other34,source_type,mixed,16,16,5,11,5,5,1,5,0,16,0,3,5,8
+Other34,source_type,verified,2,2,0,2,0,0,0,2,0,2,0,0,2,2
+Other34,wording,repeated,23,22,8,15,8,10,1,4,0,23,0,3,4,9
+Other34,wording,singleton,11,11,1,10,1,1,0,9,0,11,0,1,8,6
+Other dual,cohort,edge,176,153,172,5,171,4,0,0,1,176,176,0,0,95
+Other dual,cohort,interior,371,307,328,45,326,36,3,4,2,371,371,0,2,193
+Other dual,kind,absent,3,3,0,3,0,0,3,0,0,3,3,0,0,1
+Other dual,kind,ambiguous,40,40,0,40,0,40,0,0,0,40,40,0,0,20
+Other dual,kind,category,66,62,66,2,64,0,0,0,2,66,66,0,0,39
+Other dual,kind,contradiction,4,4,0,4,0,0,0,4,0,4,4,0,2,1
+Other dual,kind,horizontal,288,243,288,0,288,0,0,0,0,288,288,0,0,149
+Other dual,kind,narrative,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other dual,kind,size,49,49,49,1,48,0,0,0,1,49,49,0,0,26
+Other dual,kind,vertical,97,81,97,0,97,0,0,0,0,97,97,0,0,52
+Other dual,mode,diff,70,66,66,6,64,0,0,4,2,70,70,0,2,40
+Other dual,mode,extreme,153,131,143,10,143,7,3,0,0,153,153,0,0,85
+Other dual,mode,pair,324,263,291,34,290,33,0,0,1,324,324,0,0,163
+Other dual,occlusion,False,307,254,279,30,277,24,2,2,2,307,307,0,1,172
+Other dual,occlusion,True,240,206,221,20,220,16,1,2,1,240,240,0,1,116
+Other dual,part,test,49,41,44,5,44,3,1,1,0,49,49,0,0,22
+Other dual,part,train,482,406,441,44,438,36,2,3,3,482,482,0,2,254
+Other dual,part,validation,16,13,15,1,15,1,0,0,0,16,16,0,0,12
+Other dual,reason,invalid,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other dual,reason,multiple,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other dual,reason,unavailable,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other dual,reason,unidentifiable,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other dual,reason,unique,547,460,500,50,497,40,3,4,3,547,547,0,2,288
+Other dual,returning,False,210,176,196,17,193,12,0,2,3,210,210,0,0,110
+Other dual,returning,True,337,284,304,33,304,28,3,2,0,337,337,0,2,178
+Other dual,smaller,large,505,426,463,44,461,35,3,4,2,505,505,0,2,266
+Other dual,smaller,small,42,34,37,6,36,5,0,0,1,42,42,0,0,22
+Other dual,source_type,manual,271,225,245,26,245,22,2,2,0,271,271,0,1,154
+Other dual,source_type,mixed,255,217,235,22,233,18,1,1,2,255,255,0,1,124
+Other dual,source_type,verified,21,18,20,2,19,0,0,1,1,21,21,0,0,10
+Other dual,wording,repeated,470,398,427,46,424,40,3,0,3,470,470,0,0,247
+Other dual,wording,singleton,77,66,73,4,73,0,0,4,0,77,77,0,2,41
+Other single,cohort,edge,1153,705,1129,26,1127,16,3,5,2,1153,0,0,4,579
+Other single,cohort,interior,2036,1199,2000,39,1997,27,2,7,3,2036,0,0,7,998
+Other single,kind,absent,5,5,0,5,0,0,5,0,0,5,0,0,0,3
+Other single,kind,ambiguous,43,43,0,43,0,43,0,0,0,43,0,0,0,20
+Other single,kind,category,621,380,621,2,619,0,0,0,2,621,0,0,0,306
+Other single,kind,contradiction,12,12,0,12,0,0,0,12,0,12,0,0,11,6
+Other single,kind,horizontal,2208,1326,2208,3,2205,0,0,0,3,2208,0,0,0,1082
+Other single,kind,narrative,6,6,6,0,6,0,0,0,0,6,0,0,0,5
+Other single,kind,size,40,40,40,0,40,0,0,0,0,40,0,0,0,21
+Other single,kind,vertical,254,179,254,0,254,0,0,0,0,254,0,0,0,134
+Other single,mode,diff,638,381,626,14,624,0,0,12,2,638,0,0,11,316
+Other single,mode,extreme,1091,662,1077,16,1075,12,2,0,2,1091,0,0,0,545
+Other single,mode,pair,1460,861,1426,35,1425,31,3,0,1,1460,0,0,0,716
+Other single,occlusion,False,1561,929,1523,43,1518,28,4,6,5,1561,0,0,6,782
+Other single,occlusion,True,1628,975,1606,22,1606,15,1,6,0,1628,0,0,5,795
+Other single,part,test,310,176,301,9,301,5,1,3,0,310,0,0,3,156
+Other single,part,train,2780,1670,2733,52,2728,36,3,8,5,2780,0,0,7,1375
+Other single,part,validation,99,58,95,4,95,2,1,1,0,99,0,0,1,46
+Other single,reason,invalid,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other single,reason,multiple,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other single,reason,unavailable,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other single,reason,unidentifiable,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Other single,reason,unique,3189,1904,3129,65,3124,43,5,12,5,3189,0,0,11,1577
+Other single,returning,False,1121,662,1103,19,1102,16,1,1,1,1121,0,0,1,541
+Other single,returning,True,2068,1242,2026,46,2022,27,4,11,4,2068,0,0,10,1036
+Other single,smaller,large,3020,1800,2963,62,2958,41,5,11,5,3020,0,0,10,1489
+Other single,smaller,small,169,104,166,3,166,2,0,1,0,169,0,0,1,88
+Other single,source_type,manual,1631,976,1600,35,1596,19,5,7,4,1631,0,0,6,824
+Other single,source_type,mixed,1417,845,1392,26,1391,24,0,1,1,1417,0,0,1,681
+Other single,source_type,verified,141,83,137,4,137,0,0,4,0,141,0,0,4,72
+Other single,wording,repeated,2916,1759,2868,53,2863,41,4,3,5,2916,0,0,3,1439
+Other single,wording,singleton,273,183,261,12,261,2,1,9,0,273,0,0,8,138
+All65,cohort,edge,23,23,1,22,1,13,1,8,0,23,9,2,7,12
+All65,cohort,interior,42,41,9,33,9,22,5,6,0,42,22,5,6,19
+All65,kind,absent,6,6,0,6,0,0,6,0,0,6,5,4,0,2
+All65,kind,ambiguous,35,35,0,35,0,35,0,0,0,35,24,0,0,17
+All65,kind,category,7,7,7,0,7,0,0,0,0,7,1,1,0,4
+All65,kind,contradiction,14,14,0,14,0,0,0,14,0,14,1,1,13,7
+All65,kind,horizontal,2,1,2,0,2,0,0,0,0,2,0,0,0,1
+All65,kind,narrative,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+All65,kind,size,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+All65,kind,vertical,1,1,1,0,1,0,0,0,0,1,0,1,0,0
+All65,mode,diff,21,21,7,14,7,0,0,14,0,21,2,2,13,11
+All65,mode,extreme,13,12,2,11,2,10,1,0,0,13,8,1,0,7
+All65,mode,pair,31,31,1,30,1,25,5,0,0,31,21,4,0,13
+All65,occlusion,False,38,38,5,33,5,23,2,8,0,38,19,3,7,17
+All65,occlusion,True,27,26,5,22,5,12,4,6,0,27,12,4,6,14
+All65,part,test,6,6,2,4,2,3,0,1,0,6,2,1,1,1
+All65,part,train,58,57,8,50,8,32,6,12,0,58,29,6,11,30
+All65,part,validation,1,1,0,1,0,0,0,1,0,1,0,0,1,0
+All65,reason,invalid,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+All65,reason,multiple,44,44,8,36,8,35,1,0,0,44,26,3,0,22
+All65,reason,unavailable,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+All65,reason,unidentifiable,21,20,2,19,2,0,5,14,0,21,5,4,13,9
+All65,reason,unique,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+All65,returning,False,22,22,3,19,3,12,3,4,0,22,12,2,4,11
+All65,returning,True,43,42,7,36,7,23,3,10,0,43,19,5,9,20
+All65,smaller,large,62,61,10,52,10,32,6,14,0,62,28,7,13,31
+All65,smaller,small,3,3,0,3,0,3,0,0,0,3,3,0,0,0
+All65,source_type,manual,30,29,4,26,4,18,1,7,0,30,14,1,6,14
+All65,source_type,mixed,33,33,6,27,6,17,5,5,0,33,17,6,5,15
+All65,source_type,verified,2,2,0,2,0,0,0,2,0,2,0,0,2,2
+All65,wording,repeated,54,53,9,45,9,34,6,5,0,54,31,6,5,25
+All65,wording,singleton,11,11,1,10,1,1,0,9,0,11,0,1,8,6
+All strict,cohort,edge,1352,738,1302,53,1299,33,4,13,3,1352,185,2,11,686
+All strict,cohort,interior,2449,1265,2337,117,2332,85,10,17,5,2449,393,5,15,1210
+All strict,kind,absent,14,14,0,14,0,0,14,0,0,14,8,4,0,6
+All strict,kind,ambiguous,118,118,0,118,0,118,0,0,0,118,64,0,0,57
+All strict,kind,category,694,393,694,4,690,0,0,0,4,694,67,1,0,349
+All strict,kind,contradiction,30,30,0,30,0,0,0,30,0,30,5,1,26,14
+All strict,kind,horizontal,2498,1392,2498,3,2495,0,0,0,3,2498,288,0,0,1232
+All strict,kind,narrative,6,6,6,0,6,0,0,0,0,6,0,0,0,5
+All strict,kind,size,89,89,89,1,88,0,0,0,1,89,49,0,0,47
+All strict,kind,vertical,352,201,352,0,352,0,0,0,0,352,97,1,0,186
+All strict,mode,diff,729,393,699,34,695,0,0,30,4,729,72,2,26,367
+All strict,mode,extreme,1257,690,1222,37,1220,29,6,0,2,1257,161,1,0,637
+All strict,mode,pair,1815,920,1718,99,1716,89,8,0,2,1815,345,4,0,892
+All strict,occlusion,False,1906,985,1807,106,1800,75,8,16,7,1906,326,3,14,971
+All strict,occlusion,True,1895,1018,1832,64,1831,43,6,14,1,1895,252,4,12,925
+All strict,part,test,365,186,347,18,347,11,2,5,0,365,51,1,4,179
+All strict,part,train,3320,1757,3182,146,3174,104,11,23,8,3320,511,6,20,1659
+All strict,part,validation,116,60,110,6,110,3,1,2,0,116,16,0,2,58
+All strict,reason,invalid,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+All strict,reason,multiple,44,44,8,36,8,35,1,0,0,44,26,3,0,22
+All strict,reason,unavailable,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+All strict,reason,unidentifiable,21,20,2,19,2,0,5,14,0,21,5,4,13,9
+All strict,reason,unique,3736,2000,3629,115,3621,83,8,16,8,3736,547,0,13,1865
+All strict,returning,False,1353,708,1302,55,1298,40,4,7,4,1353,222,2,5,662
+All strict,returning,True,2448,1295,2337,115,2333,78,10,23,4,2448,356,5,21,1234
+All strict,smaller,large,3587,1889,3436,158,3429,108,14,29,7,3587,533,7,25,1786
+All strict,smaller,small,214,114,203,12,202,10,0,1,1,214,45,0,1,110
+All strict,source_type,manual,1932,1022,1849,87,1845,59,8,16,4,1932,285,1,13,992
+All strict,source_type,mixed,1705,895,1633,75,1630,59,6,7,3,1705,272,6,7,820
+All strict,source_type,verified,164,86,157,8,156,0,0,7,1,164,21,0,6,84
+All strict,wording,repeated,3440,1855,3304,144,3296,115,13,8,8,3440,501,6,8,1711
+All strict,wording,singleton,361,231,335,26,335,3,1,22,0,361,77,1,18,185

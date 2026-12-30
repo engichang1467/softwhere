@@ -1,0 +1,113 @@
+group,role,verdict,n
+C395,subj,accept,249
+C395,subj,multiple,0
+C395,subj,unidentifiable,1
+C395,subj,mismatch,140
+C395,subj,invalid,0
+C395,subj,unresolved,5
+C395,subj,missing,0
+C395,land,accept,68
+C395,land,multiple,0
+C395,land,unidentifiable,0
+C395,land,mismatch,323
+C395,land,invalid,0
+C395,land,unresolved,4
+C395,land,missing,0
+C30,subj,accept,28
+C30,subj,multiple,0
+C30,subj,unidentifiable,0
+C30,subj,mismatch,2
+C30,subj,invalid,0
+C30,subj,unresolved,0
+C30,subj,missing,0
+C30,land,accept,7
+C30,land,multiple,0
+C30,land,unidentifiable,0
+C30,land,mismatch,23
+C30,land,invalid,0
+C30,land,unresolved,0
+C30,land,missing,0
+C14,subj,accept,13
+C14,subj,multiple,0
+C14,subj,unidentifiable,0
+C14,subj,mismatch,1
+C14,subj,invalid,0
+C14,subj,unresolved,0
+C14,subj,missing,0
+C14,land,accept,2
+C14,land,multiple,0
+C14,land,unidentifiable,0
+C14,land,mismatch,12
+C14,land,invalid,0
+C14,land,unresolved,0
+C14,land,missing,0
+C13,subj,accept,12
+C13,subj,multiple,0
+C13,subj,unidentifiable,0
+C13,subj,mismatch,1
+C13,subj,invalid,0
+C13,subj,unresolved,0
+C13,subj,missing,0
+C13,land,accept,1
+C13,land,multiple,0
+C13,land,unidentifiable,0
+C13,land,mismatch,12
+C13,land,invalid,0
+C13,land,unresolved,0
+C13,land,missing,0
+Other17,subj,accept,16
+Other17,subj,multiple,0
+Other17,subj,unidentifiable,0
+Other17,subj,mismatch,1
+Other17,subj,invalid,0
+Other17,subj,unresolved,0
+Other17,subj,missing,0
+Other17,land,accept,6
+Other17,land,multiple,0
+Other17,land,unidentifiable,0
+Other17,land,mismatch,11
+Other17,land,invalid,0
+Other17,land,unresolved,0
+Other17,land,missing,0
+C16 unique,subj,accept,15
+C16 unique,subj,multiple,0
+C16 unique,subj,unidentifiable,0
+C16 unique,subj,mismatch,1
+C16 unique,subj,invalid,0
+C16 unique,subj,unresolved,0
+C16 unique,subj,missing,0
+C16 unique,land,accept,5
+C16 unique,land,multiple,0
+C16 unique,land,unidentifiable,0
+C16 unique,land,mismatch,11
+C16 unique,land,invalid,0
+C16 unique,land,unresolved,0
+C16 unique,land,missing,0
+C1 other,subj,accept,1
+C1 other,subj,multiple,0
+C1 other,subj,unidentifiable,0
+C1 other,subj,mismatch,0
+C1 other,subj,invalid,0
+C1 other,subj,unresolved,0
+C1 other,subj,missing,0
+C1 other,land,accept,1
+C1 other,land,multiple,0
+C1 other,land,unidentifiable,0
+C1 other,land,mismatch,0
+C1 other,land,invalid,0
+C1 other,land,unresolved,0
+C1 other,land,missing,0
+C365 outside A,subj,accept,221
+C365 outside A,subj,multiple,0
+C365 outside A,subj,unidentifiable,1
+C365 outside A,subj,mismatch,138
+C365 outside A,subj,invalid,0
+C365 outside A,subj,unresolved,5
+C365 outside A,subj,missing,0
+C365 outside A,land,accept,61
+C365 outside A,land,multiple,0
+C365 outside A,land,unidentifiable,0
+C365 outside A,land,mismatch,300
+C365 outside A,land,invalid,0
+C365 outside A,land,unresolved,4
+C365 outside A,land,missing,0

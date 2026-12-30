@@ -1,0 +1,165 @@
+"""Synthetic and recovery checks for the variance-only pilot. No private inputs."""
+
+import math
+
+import pytest
+import torch
+
+from textaware.refcoco import Frame
+from textaware.refcoco_menu import valid_sites
+from textaware.variance_cells import axes, check_tokens, extras, site_plan
+from tools.donor_feasibility import Photo
+from tools.refclef_variance_cohort import draw, disjoint, eligible_singles, validate_geometry
+from tools.refclef_variance_stats import (
+    READERS, band, coverage, pack_block, release_scale, summarize, upper_sd,
+)
+from tools.run_refclef_variance import (
+    atomic, collect, commit, keyfile, receipt_path, restore_block, save_block,
+)
+
+
+def test_stable_draw_and_nonreuse():
+    photos = [Photo(f"g{i}", 480, 360) for i in range(12)]
+    chosen = draw(photos, 4, 6)
+    assert chosen == draw(photos[::-1], 4, 6)
+    ids = [r.group for r in photos]
+    disjoint(chosen, ids, set())
+    with pytest.raises(ValueError):
+        disjoint(chosen, ids, {chosen[0][0]})
+    with pytest.raises(ValueError):
+        disjoint(chosen + [chosen[0]], ids, set())
+    with pytest.raises(ValueError):
+        draw(photos, 4, 5)
+    with pytest.raises(ValueError):
+        draw(photos, 7, 6)
+
+
+def test_intact_blocks_never_enter_candidate_set():
+    photos = [dict(group_id=f"g{i}", size=[480, 360]) for i in range(6)]
+    items, n = eligible_singles(photos, [1, 0, 3, 2, 5, 4], [2, 2, 2, 0, 1, 2])
+    assert n == 1 and [p.group for p in items] == ["g2", "g5"]
+
+
+def row(i):
+    return dict(size=[480, 360], group_id=i, image_id=i, sha256=i, rgb_sha256=i,
+                expressions=[dict(ann_id=j, sent_id=j, text=f"ref {j}", box=[j*5, 0, j*5+3, 5])
+                             for j in range(2)])
+
+
+@pytest.mark.parametrize("attr", ["group_id", "image_id", "sha256", "rgb_sha256"])
+def test_identity_and_geometry_checks(attr):
+    a, b = row(1), row(2)
+    validate_geometry(a, b)
+    with pytest.raises(ValueError):
+        validate_geometry(a, {**b, attr: 1})
+    with pytest.raises(ValueError):
+        validate_geometry(a, {**b, "size": [480, 200]})
+
+
+def test_ties_exact_overlap_saturation_and_control_identity():
+    frame = Frame(518, 518)
+    core, tail = site_plan(torch.zeros(1369), frame, "refclef:42")
+    assert core == list(range(68)) and tail == list(range(68, 72))
+    saturated, same = extras(frame, core, [0, 0, 14, 14], "refclef:42")
+    point, control = extras(frame, core, [0, 28, 13, 42], "refclef:42")
+    assert saturated == tail and 74 in point and control == same
+    assert len(set(core + control)) == 72
+    with pytest.raises(ValueError):
+        extras(frame, core[:-1] + [0], [0, 28, 13, 42], "refclef:42")
+
+
+def test_raster_boundary_and_padding():
+    assert axes(0, 14, 518, 518, 0)[:2] == [14*518, 0]
+    frame = Frame(480, 360)
+    eligible = set(valid_sites(frame))
+    core, tail = site_plan(torch.arange(1369, dtype=torch.float32), frame, 17)
+    ref, rnd = extras(frame, core, [0, 0, 480, 360], 17)
+    assert set(core + tail + ref + rnd) <= eligible
+    assert max(eligible) in tail + core
+    with pytest.raises(ValueError):
+        axes(0, 481, 480, 518, 0)
+
+
+def test_prefix_and_core_fail_closed():
+    rr = dict(prefix_sha256="r", core_sha256="x", additions_sha256="q", media_sha256="m")
+    dr = dict(rr, core_sha256="z", media_sha256="n")
+    check_tokens(rr, dr, rr, rr, "r")
+    for wrong in [rr, dict(dr, prefix_sha256="d"), dict(dr, media_sha256="m")]:
+        with pytest.raises(ValueError):
+            check_tokens(rr, wrong, rr, rr, "r")
+    with pytest.raises(ValueError):
+        check_tokens(rr, dr, dr, rr, "r")
+
+
+def test_four_recipients_and_photo_units():
+    data = [[True, False, True, False], [False]*4, [False, True, True, False],
+            [True, False, False, True]]
+    assert pack_block(data) == [1, 1, 0]
+    with pytest.raises(ValueError):
+        pack_block(data[:-1])
+    with pytest.raises(ValueError):
+        pack_block([[0]*4]*4)
+
+
+def test_release_is_direction_invariant():
+    data = {t: [[(i%5)-2, i%3-1, (i+1)%3-1] for i in range(200)] for t in READERS}
+    flipped = {t: [[-c for c in r] for r in rows] for t, rows in data.items()}
+    assert summarize(data) == summarize(flipped)
+    assert not summarize(data)["design_floor_reached"]
+    assert set(summarize(data)["scales"]["42-B"]["content"]) == {
+        "sd_band_pp", "upper_pp", "planning_power"}
+    with pytest.raises(ValueError):
+        summarize({"42-B": data["42-B"]})
+
+
+def test_no_unique_magnitude_or_sparse_release():
+    assert release_scale([0]*400, 50) == dict(sd_band_pp=None, upper_pp=100)
+    assert release_scale([1]*9 + [0]*191, 25)["sd_band_pp"] is None
+    assert release_scale([2]*400, 50)["sd_band_pp"] is None
+    assert band(200, 0, 0, 25) == (0, 2)
+    with pytest.raises(ValueError):
+        release_scale([5]*200, 25)
+
+
+def test_bound_and_coverage():
+    assert math.isclose(upper_sd(0), 100*math.sqrt(1-.0125**(1/200)))
+    assert upper_sd(1.) == 100.
+    limits = [upper_sd(k/100) for k in range(101)]
+    assert sorted(limits) == limits
+    outcomes = coverage()["synthetic"]
+    assert len(outcomes) == 48
+    assert min(z["bounded"] for z in outcomes) >= .9875
+    assert min(z["gaussian"] for z in outcomes) < .7
+
+
+def test_recovery_is_immutable_and_binding_specific(tmp_path):
+    f = pytest.importorskip("cryptography.fernet")
+    k = tmp_path / "k"
+    atomic(k, f.Fernet.generate_key())
+    k.chmod(0o600)
+    box = keyfile(k)
+    path = tmp_path / "slot"
+    save_block(path, box, "a", [3, -1, 0], "x"*64)
+    assert restore_block(path, box, "a")[0] == [3, -1, 0]
+    with pytest.raises(FileExistsError):
+        save_block(path, box, "b", [3, -1, 0], "x"*64)
+    with pytest.raises(ValueError):
+        restore_block(path, box, "b")
+    with pytest.raises(f.InvalidToken):
+        restore_block(path, f.Fernet(f.Fernet.generate_key()), "a")
+    with pytest.raises(ValueError):
+        collect(tmp_path, box, {})
+
+
+def test_complete_reader_pair_and_missing_slot(tmp_path):
+    f = pytest.importorskip("cryptography.fernet")
+    box = f.Fernet(f.Fernet.generate_key())
+    regs = {t: commit(t) for t in READERS}
+    for tag in READERS:
+        for i in range(200):
+            save_block(receipt_path(tmp_path, tag, i), box, commit([regs[tag], i]),
+                       [1, 0, 0], commit(i))
+    assert all(len(r) == 200 for r in collect(tmp_path, box, regs).values())
+    receipt_path(tmp_path, "43-B", 199).unlink()
+    with pytest.raises(ValueError):
+        collect(tmp_path, box, regs)

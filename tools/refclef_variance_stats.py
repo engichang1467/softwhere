@@ -95,15 +95,35 @@ def release_scale(values, step):
     return dict(sd_band_pp=sd_band, upper_pp=upper)
 
 
-def summarize(records):
+def reader_scales(rows):
+    from statistics import stdev
+    from scipy.stats import chi2
+    check(len(rows) == N_BLOCKS and all(len(x) == 3 for x in rows), "incomplete cohort")
+    result = {}
+    for key, values, step in (("content", [r[0] for r in rows], 25),
+                              ("additions", [x for r in rows for x in r[1:]], 50)):
+        report = release_scale(values, step)
+        n = len(values)
+        # A separate moment computation checks centering and the private
+        # Gaussian diagnostic. It is never exported as another constraint.
+        sd = stdev(values) * step
+        diagnostic = sd * math.sqrt((n-1)/chi2.ppf(ALPHA, n-1))
+        check(math.isfinite(diagnostic) and diagnostic >= sd, "nonfinite dispersion")
+        if report["sd_band_pp"] is not None:
+            a, b = report["sd_band_pp"]
+            check(a-1e-10 <= sd <= b+1e-10, "dispersion audit")
+        check(report == release_scale([-x for x in values], step), "sign leak")
+        result[key] = report
+    return result
+
+
+def combine(records):
     check(set(records) == set(READERS), "reader mismatch")
     result, marginals = {}, []
     normal = NormalDist()
     for reader in READERS:
-        rows = records[reader]
-        check(len(rows) == N_BLOCKS and all(len(x) == 3 for x in rows), "incomplete cohort")
-        scales = dict(content=release_scale([r[0] for r in rows], 25),
-                      additions=release_scale([x for r in rows for x in r[1:]], 50))
+        scales = {k: dict(v) for k, v in records[reader].items()}
+        check(set(scales) == set(TARGETS), "unexpected scale")
         for endpoint, n in zip(TARGETS, (1600, 3200), strict=True):
             u = scales[endpoint]["upper_pp"]
             p = normal.cdf(math.sqrt(n)/u - normal.inv_cdf(.95))
@@ -113,6 +133,10 @@ def summarize(records):
     floor = max(0., 1-math.fsum(1-x for x in marginals))
     return dict(scales=result, floor=floor, limiting_marginal=min(marginals),
                 design_floor_reached=floor >= .80, scientific_release=False, training=False)
+
+
+def summarize(records):
+    return combine({k: reader_scales(rows) for k, rows in records.items()})
 
 
 def coverage():

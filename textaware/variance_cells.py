@@ -90,12 +90,38 @@ def scalar(model, processor, frame, inputs, visual, target):
     return bool(result["correct"]), tokens
 
 
+def verify_physical(tokens, prefix, dense, sites):
+    check(tokens.ndim == 3 and tokens.shape[:2] == (1, 77) and
+          dense.ndim == 3 and dense.shape[:2] == (1, 1369) and
+          tokens.shape[-1] == dense.shape[-1], "wrong sparse physical extent")
+    ids = torch.tensor(sites, device=dense.device, dtype=torch.long)
+    gathered = dense.index_select(1, ids)
+    check(torch.equal(tokens[:, :5], prefix.to(tokens.dtype)) and
+          torch.equal(tokens[:, 5:], gathered.to(tokens.dtype)), "ordered patch provenance")
+
+
+def physical(model, source, prefix, sites, additions):
+    """Compare actual tokens against the same source in dense raster order."""
+    encoder = model.vision_encoder.extractor.model
+    dense = encoder.patch_embed(source) + encoder.pos_embed
+    calls = []
+
+    def check_input(module, args):
+        verify_physical(args[0], prefix, dense, sites)
+        calls.append(True)
+
+    with encoder.blocks.register_forward_pre_hook(check_input):
+        output = menu._extract(model, source, prefix, sites, additions)
+    check(calls == [True], "wrong extractor call count")
+    return output
+
+
 def project_cells(model, x, other, prefix, core, additions):
     """The caller supplies no donor prefix. Reuse the ordered recipient sites."""
     sites = sorted(core + additions)
     check(len(sites) == len(set(sites)) == 72 and min(sites) >= 0 and max(sites) < 1369,
           "invalid layout")
-    return tuple(menu._extract(model, pixels, prefix, sites, additions)
+    return tuple(physical(model, pixels, prefix, sites, additions)
                  for pixels in (x, other))
 
 
@@ -115,12 +141,12 @@ def score_photo(model, processor, row, x, other):
     # The rule is image-only. Neither question enters the selection or control.
     prompts, _, _ = menu._requests(model, processor, frame, refs)
     _, control = extras(frame, core, refs[0]["box"], image_key)
-    uniform, u = menu._extract(model, x, prefix, sorted(core+control), control)
+    uniform, u = physical(model, x, prefix, sorted(core+control), control)
     seen, bits = [], []
     for prompt, ref in zip(prompts, refs, strict=True):
         chosen, same = extras(frame, core, ref["box"], image_key)
         check(same == control, "question-dependent random control")
-        targeted, t = menu._extract(model, x, prefix, sorted(core+chosen), chosen)
+        targeted, t = physical(model, x, prefix, sorted(core+chosen), chosen)
         check_tokens(a, b, t, u, fixed)
         cases = [scalar(model, processor, frame, prompt, media, ref["box"])
                  for media in (rr, dr, targeted, uniform)]

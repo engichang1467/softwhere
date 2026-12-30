@@ -9,11 +9,14 @@ import os
 from pathlib import Path
 import time
 import uuid
+import resource
+import subprocess
+import re
 
 from tools.refclef_variance_cohort import (
     BLOCKS, DECISION, PROTOCOL, canonical, commit, disjoint, validate_geometry,
 )
-from tools.refclef_variance_stats import READERS, check, summarize
+from tools.refclef_variance_stats import READERS, check, combine, reader_scales
 from textaware.refcoco import digest
 
 SELECTORS = {
@@ -60,28 +63,41 @@ def checked_inputs(args):
     return rows
 
 
-def keyfile(path):
-    from cryptography.fernet import Fernet
-    check(not path.is_symlink() and path.stat().st_mode & 0o077 == 0
-          and path.stat().st_uid == os.geteuid(), "insecure receipt key")
-    return Fernet(path.read_bytes())
+def source_guard(revision):
+    root = Path(__file__).resolve().parents[1]
+    check(re.fullmatch("[0-9a-f]{40}", revision) is not None, "invalid revision")
+    subprocess.run(["git", "diff", "--quiet", revision, "--", "textaware", "tools", "lookwhere",
+                    "tpu/run_tpu_dist.sh"], cwd=root, check=True)
+    # Tracked source must exist in the commit, even for a new module.
+    files = ("tools/run_refclef_variance.py", "tools/refclef_variance_cohort.py",
+             "tools/refclef_variance_stats.py", "textaware/variance_cells.py",
+             "tools/run_refcoco_menu.py", "textaware/refcoco_menu.py", "textaware/model.py")
+    for name in files:
+        blob = subprocess.check_output(["git", "show", revision+":"+name], cwd=root)
+        check(blob == (root/name).read_bytes(), "source binding changed")
 
 
-def save_block(path, box, binding, values, sites):
-    # Authenticated encryption also protects low-entropy sufficient statistics.
-    data = canonical(dict(binding=binding, delta=values, layouts=sites))
-    check(len(data) <= 256, "unexpected receipt size")
-    atomic(path, box.encrypt(data.ljust(256)))
+def assemble(shards):
+    check(set(shards) == {0, 1, 2, 3}, "rank missing")
+    for rank, partial in shards.items():
+        check(set(partial) == set(range(rank, BLOCKS, 4)), "incomplete or foreign rank")
+    return [shards[i % 4][i] for i in range(BLOCKS)]
 
 
-def restore_block(path, box, binding):
-    check(not path.is_symlink(), "linked receipt")
-    item = json.loads(box.decrypt(path.read_bytes()))
-    x = item["delta"]
-    check(item["binding"] == binding and len(x) == 3 and
-          all(type(v) is int and abs(v) <= limit for v, limit in zip(x, (4, 2, 2), strict=True))
-          and len(item["layouts"]) == 64, "stale or invalid receipt")
-    return x, item["layouts"]
+def memory_reduce(local, ctx):
+    """Only a validated, coarsened reader summary may leave volatile memory."""
+    import torch
+    from device_utils import all_reduce_sum
+    check(set(local) == set(range(ctx.rank, BLOCKS, 4)), "rank shortfall")
+    matrix = [[0, 0, 0, 0] for _ in range(BLOCKS)]
+    for index, values in local.items():
+        matrix[index] = [1, *values]
+    combined = all_reduce_sum(torch.tensor(matrix, dtype=torch.int32, device=ctx.device))
+    gathered = combined.detach().cpu().tolist()
+    combined.zero_()
+    check(all(x[0] == 1 for x in gathered), "rank collision or omission")
+    rows = assemble({r: {i: gathered[i][1:] for i in range(r, BLOCKS, 4)} for r in range(4)})
+    return reader_scales(rows)
 
 
 def weights(model, device):
@@ -100,11 +116,6 @@ def weights(model, device):
     return commit(result)
 
 
-def receipt_path(root, tag, index):
-    check(tag in READERS and type(index) is int and 0 <= index < BLOCKS, "bad block identity")
-    return root / f"{tag}-{index:03d}.bin"
-
-
 def registration(args, reader, runtime, tag, theta):
     from tools.run_refcoco_menu import CHECKPOINTS
     from tools.audit_refcoco_replication import TEACHER, QWEN
@@ -115,23 +126,22 @@ def registration(args, reader, runtime, tag, theta):
     return commit([PROTOCOL, args.pins_sha256, args.revision, reader, runtime, tag, theta, 4])
 
 
-def collect(root, box, reg_by_reader):
-    out = {}
-    site_ids = {}
-    expected = {receipt_path(root, tag, i) for tag in READERS for i in range(BLOCKS)}
-    check(set(root.glob("*.bin")) == expected, "incomplete or unexpected receipts")
-    for tag in READERS:
-        reg = reg_by_reader[tag]
-        data = []
-        for i in range(BLOCKS):
-            delta, layout = restore_block(receipt_path(root, tag, i), box, commit([reg, i]))
-            check(site_ids.setdefault(i, layout) == layout, "reader-specific control drift")
-            data.append(delta)
-        out[tag] = data
-    return out
+def commit_once(path, record):
+    if path.exists():
+        check(not path.is_symlink() and path.read_bytes() == canonical(record), "conflicting summary")
+    else:
+        atomic(path, canonical(record))
 
 
-def score_reader(args, ctx, tag, pairs, box):
+def restore_summary(path, reg):
+    item = json.loads(path.read_bytes())
+    check(not path.is_symlink() and set(item) == {"registration", "scales", "layouts", "integrity"}
+          and item["registration"] == reg and item["integrity"] ==
+          commit([reg, item["scales"], item["layouts"]]), "invalid postflight receipt")
+    return item
+
+
+def score_reader(args, ctx, tag, pairs):
     import torch
     from device_utils import synchronize
     from textaware import distributed_refcoco as driver
@@ -148,31 +158,48 @@ def score_reader(args, ctx, tag, pairs, box):
         reg = registration(args, reader, _runtime(model, proc, d), tag, before)
         bank = args.bank.read_bytes()
     driver._consensus(reg, ctx)
-    # A rank owns both directions. Every rank enters each synchronization point.
+    path = args.output / (tag + "-validated.json")
+    driver._consensus(path.exists(), ctx)
+    if path.exists():
+        check(args.resume, "explicit resume required")
+        return restore_summary(path, reg)
+
+    local, layouts = {}, []
     for turn, i in enumerate(range(rank, BLOCKS, 4)):
         with driver._together(d, "sealed block"):
-            path, binding = receipt_path(args.output, tag, i), commit([reg, i])
-            if path.exists():
-                check(args.resume, "existing block")
-                restore_block(path, box, binding)
-            else:
-                started = time.monotonic()
-                rows = pairs[i]
-                tensors = [Frame(*p["size"]).pixels(decoded(p, bank))[None].to(d) for p in rows]
-                values, anchors = evaluate_block(model, proc, rows, tensors)
-                if turn == 0:
-                    check((values, anchors) == evaluate_block(model, proc, rows, tensors),
-                          "scalar anchor drift")
-                synchronize(d)
-                # Only ordered layout identity is retained, never generated tokens.
-                layouts = commit([[a[0], a[1], a[2], [item[0] for item in a[6]]] for a in anchors])
-                save_block(path, box, binding, values, layouts)
-                del values, anchors, tensors
-                print(json.dumps(dict(rank=rank, reader=tag, blocks=turn+1,
-                                      elapsed=round(time.monotonic()-started, 2))), flush=True)
+            started = time.monotonic()
+            rows = pairs[i]
+            tensors = [Frame(*p["size"]).pixels(decoded(p, bank))[None].to(d) for p in rows]
+            values, anchors = evaluate_block(model, proc, rows, tensors)
+            if turn == 0:
+                check((values, anchors) == evaluate_block(model, proc, rows, tensors),
+                      "scalar anchor drift")
+            synchronize(d)
+            layouts.append(commit([[a[0], a[1], a[2], [item[0] for item in a[6]]] for a in anchors]))
+            local[i] = values
+            del values, anchors, tensors
+            print(json.dumps(dict(rank=rank, reader=tag, blocks=turn+1,
+                                  elapsed=round(time.monotonic()-started, 2))), flush=True)
     with driver._together(d, "postflight"):
+        source_guard(args.revision)
         check(before == weights(model, d), "parameter mutation")
-    return reg
+        check(set(local) == set(range(rank, BLOCKS, 4)), "block missing")
+    with driver._together(d, "dispersion"):
+        scales = memory_reduce(local, ctx)
+        local.clear()
+    driver._consensus(scales, ctx)
+    # Each rank contributes one fingerprint of ordered layouts only.
+    from device_utils import all_reduce_sum
+    pins = torch.zeros(4, 32, dtype=torch.int32)
+    pins[rank] = torch.tensor(list(bytes.fromhex(commit(layouts))), dtype=torch.int32)
+    layout = commit(all_reduce_sum(pins.to(d)).cpu().tolist())
+    result = dict(registration=reg, scales=scales, layouts=layout,
+                  integrity=commit([reg, scales, layout]))
+    driver._consensus(result, ctx)
+    with driver._together(d, "reader checkpoint"):
+        if ctx.is_main:
+            commit_once(path, result)
+    return result
 
 
 def main():
@@ -181,9 +208,11 @@ def main():
     from textaware import distributed_refcoco as driver
 
     os.umask(0o077)
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    check(len(Path("/proc/swaps").read_text().splitlines()) <= 1, "disable swap for RAM-only evaluation")
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     for k in ("pilot", "lookwhere-checkpoint", "cache-dir", "pins", "roster", "bank",
-              "output", "receipt-key"):
+              "output"):
         parser.add_argument("--"+k, required=True, type=Path)
     parser.add_argument("--pins-sha256", required=True)
     parser.add_argument("--revision", required=True)
@@ -195,20 +224,23 @@ def main():
               and ctx.rank == ctx.local_rank, "four TPU ranks required")
         with driver._together(ctx.device, "cohort verification"):
             pairs = checked_inputs(args)
-            box = keyfile(args.receipt_key)
+            source_guard(args.revision)
             check(not args.output.is_symlink() and args.output.is_dir()
                   and not args.output.stat().st_mode & 0o077 and len(args.revision) == 40,
                   "invalid results area")
         driver._consensus([args.revision, args.pins_sha256, str(args.output.resolve()), args.resume], ctx)
         regs = {}
         for tag in READERS:
-            regs[tag] = score_reader(args, ctx, tag, pairs, box)
+            regs[tag] = score_reader(args, ctx, tag, pairs)
             gc.collect()
         with driver._together(ctx.device, "aggregate readback"):
             if ctx.is_main:
-                report = summarize(collect(args.output, box, regs))
-                atomic(args.output/"registration.json", canonical(regs))
-                atomic(args.output/"dispersion.json", canonical(report))
+                check(len({z["layouts"] for z in regs.values()}) == 1, "reader layout drift")
+                for tag in READERS:
+                    check(restore_summary(args.output/(tag+"-validated.json"),
+                                          regs[tag]["registration"]) == regs[tag], "readback mismatch")
+                report = combine({k: v["scales"] for k, v in regs.items()})
+                commit_once(args.output/"dispersion.json", report)
     finally:
         cleanup_distributed()
 

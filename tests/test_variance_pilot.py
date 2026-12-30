@@ -14,7 +14,7 @@ from tools.refclef_variance_stats import (
     READERS, band, coverage, pack_block, release_scale, summarize, upper_sd,
 )
 from tools.run_refclef_variance import (
-    atomic, collect, commit, keyfile, receipt_path, restore_block, save_block,
+    assemble, commit, commit_once, restore_summary, source_guard,
 )
 
 
@@ -132,39 +132,6 @@ def test_bound_and_coverage():
     assert min(z["gaussian"] for z in outcomes) < .7
 
 
-def test_recovery_is_immutable_and_binding_specific(tmp_path):
-    f = pytest.importorskip("cryptography.fernet")
-    k = tmp_path / "k"
-    atomic(k, f.Fernet.generate_key())
-    k.chmod(0o600)
-    box = keyfile(k)
-    path = tmp_path / "slot"
-    save_block(path, box, "a", [3, -1, 0], "x"*64)
-    assert restore_block(path, box, "a")[0] == [3, -1, 0]
-    with pytest.raises(FileExistsError):
-        save_block(path, box, "b", [3, -1, 0], "x"*64)
-    with pytest.raises(ValueError):
-        restore_block(path, box, "b")
-    with pytest.raises(f.InvalidToken):
-        restore_block(path, f.Fernet(f.Fernet.generate_key()), "a")
-    with pytest.raises(ValueError):
-        collect(tmp_path, box, {})
-
-
-def test_complete_reader_pair_and_missing_slot(tmp_path):
-    f = pytest.importorskip("cryptography.fernet")
-    box = f.Fernet(f.Fernet.generate_key())
-    regs = {t: commit(t) for t in READERS}
-    for tag in READERS:
-        for i in range(200):
-            save_block(receipt_path(tmp_path, tag, i), box, commit([regs[tag], i]),
-                       [1, 0, 0], commit(i))
-    assert all(len(r) == 200 for r in collect(tmp_path, box, regs).values())
-    receipt_path(tmp_path, "43-B", 199).unlink()
-    with pytest.raises(ValueError):
-        collect(tmp_path, box, regs)
-
-
 @pytest.mark.parametrize("lo,hi", [(0., 14.), (17., 110), (0, 480.), (479., 480.)])
 def test_integral_native_float_is_lossless(lo, hi):
     assert axes(lo, hi, 480, 518, 0) == axes(int(lo), int(hi), 480, 518, 0)
@@ -174,3 +141,48 @@ def test_integral_native_float_is_lossless(lo, hi):
 def test_reject_unusable_extents(bad):
     with pytest.raises(ValueError):
         axes(bad, 14., 480, 518, 0)
+
+
+def test_assembly_requires_all_reciprocal_blocks_on_correct_rank():
+    blocks = {r: {i: [i, 0, 0] for i in range(r, 200, 4)} for r in range(4)}
+    assert [x[0] for x in assemble(blocks)] == list(range(200))
+    broken = dict(blocks)
+    broken.pop(2)
+    with pytest.raises(ValueError):
+        assemble(broken)
+    blocks[0][1] = blocks[1][1]
+    with pytest.raises(ValueError):
+        assemble(blocks)
+
+
+def test_reject_uncommitted_or_conflicting_reader(tmp_path):
+    path = tmp_path/"reader.json"
+    with pytest.raises(FileNotFoundError):
+        restore_summary(path, "a")
+    data = dict(registration="a", scales={}, layouts="l", integrity=commit(["a", {}, "l"]))
+    commit_once(path, data)
+    commit_once(path, data)
+    assert restore_summary(path, "a") == data
+    with pytest.raises(ValueError):
+        restore_summary(path, "b")
+    with pytest.raises(ValueError):
+        commit_once(path, {**data, "scales": True})
+    with pytest.raises(ValueError):
+        source_guard("-"*40)
+
+
+def test_physical_pixels_prefix_and_order():
+    from textaware.variance_cells import verify_physical
+    src = torch.arange(1369*6).reshape(1,1369,6)
+    ids = list(range(72))
+    p = torch.ones((1, 5, 6), dtype=src.dtype)
+    tok = torch.cat((p, src[:, :72]), dim=1)
+    verify_physical(tok, p, src, ids)
+    for prefix, dense, sites in ((p+1, src, ids), (p, src+2, ids), (p, src, ids[::-1])):
+        with pytest.raises(ValueError):
+            verify_physical(tok, prefix, dense, sites)
+
+
+def test_smallest_disclosable_inputs_are_conservative():
+    assert release_scale([1]*10+[0]*190, 25)["upper_pp"] == 18
+    assert release_scale([1]*10+[0]*390, 50)["upper_pp"] == 20

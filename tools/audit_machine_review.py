@@ -1,0 +1,285 @@
+"""Reprice machine receipts and reconstruct the routing union independently."""
+
+from collections import Counter
+import hashlib
+import json
+import sqlite3
+from pathlib import Path
+
+# Integer nanodollars per token:
+# ordinary input, cached input, cache write, output
+RATES = {
+    "luna":  (100, 10, 125, 500),
+    "astra": (8000, 400, 10000, 40000),
+}
+CAP = 200_000_000_000
+
+
+def reprice(role: str, stage: str, *, inputs: int,
+            cached: int, cache_writes: int, outputs: int,
+            reasoning: int = 0) -> int:
+    """Price one normalized receipt, returning integer nanodollars."""
+    if role not in RATES or stage not in ("describe", "locate", "verify"):
+        raise ValueError("unknown role or stage")
+
+    counts = (inputs, cached, cache_writes, outputs, reasoning)
+    if any(type(n) is not int or n < 0 for n in counts):
+        raise ValueError("invalid token count")
+    if inputs == 0 or cached + cache_writes > inputs or reasoning > outputs:
+        raise ValueError("inconsistent usage")
+
+    ordinary = inputs - cached - cache_writes
+    fresh, read, write, out = RATES[role]
+    decisions = role == "luna" and stage != "locate"
+
+    return (ordinary * fresh + cached * read
+            + cache_writes * write
+            + (0 if decisions else outputs * out))
+
+
+def check_exposure(settled: int, permanent: int, pending: int) -> int:
+    amounts = (settled, permanent, pending)
+    if any(type(n) is not int or n < 0 for n in amounts):
+        raise ValueError("invalid debit")
+    exposure = sum(amounts)
+    if exposure > CAP:
+        raise ValueError("study cap exceeded")
+    return exposure
+
+
+def replay_routes(pairs):
+    from fractions import Fraction
+
+    names = ("nonunique", "low_confidence", "low_margin", "near", "route")
+    counts = dict.fromkeys(names, 0)
+    flags = []
+
+    def screen(row, w, h):
+        d, loc = row["describe"], row["locate"]
+        unique = loc["choice"] == "unique"
+        x, y = loc["x"], loc["y"]
+
+        if unique:
+            if (type(x) is not int or type(y) is not int
+                    or x not in range(w) or y not in range(h)):
+                raise ValueError("Invalid point")
+        elif (loc["choice"] not in ("multiple", "unidentifiable", "invalid")
+              or x is not None or y is not None):
+            raise ValueError("Invalid abstention")
+
+        if d["choice"] == "tie":
+            low_confidence, low_margin = d["confidence"] < .80, True
+        else:
+            p = d["probabilities"]
+            if set(p) != {"neither", "fine", "location", "both"}:
+                raise ValueError("Invalid Describe distribution")
+            values = sorted(Fraction(str(v)) for v in p.values())
+            confidence = Fraction(str(d["confidence"]))
+            if not (0 <= confidence <= 1 and 0 <= values[0]
+                    and values[-1] <= 1 and d["choice"] in p
+                    and Fraction(str(p[d["choice"]])) == values[-1]
+                    and values[-1] > values[-2]):
+                raise ValueError("Invalid Describe result")
+            low_confidence = confidence < Fraction(4, 5)
+            low_margin = values[-1] - values[-2] < Fraction(1, 4)
+
+        return (not unique, low_confidence, low_margin), (
+            (x, y) if unique else None
+        )
+
+    for a, b in pairs:
+        w, h = a["width"], a["height"]
+        if any(type(v) is not int or v <= 0
+               for v in (w, h, b["width"], b["height"])):
+            raise ValueError("Invalid dimensions")
+        if (w, h) != (b["width"], b["height"]):
+            raise ValueError("Inconsistent photo dimensions")
+
+        fa, pa = screen(a, w, h)
+        fb, pb = screen(b, w, h)
+        near = False
+        if pa is not None and pb is not None:
+            dx, dy = pa[0] - pb[0], pa[1] - pb[1]
+            near = 10000 * (dx * dx + dy * dy) <= 9 * (w * w + h * h)
+
+        pair_flags = []
+        for base in (fa, fb):
+            values = (*base, near, any(base) or near)
+            result = dict(zip(names, values))
+            pair_flags.append(result)
+            for name, value in result.items():
+                counts[name] += value
+        flags.append(tuple(pair_flags))
+
+    return flags, counts
+
+
+def verify_log(filename, expected, total_prompts=7776):
+    conn = sqlite3.connect(filename.resolve().as_uri() + "?mode=ro", uri=True)
+    pending, paid, peak, chain = {}, 0, 0, ""
+    actions, expense, inputs, outputs, revisions = Counter(), Counter(), Counter(), Counter(), {}
+    timeline, blind, finish, seen, serial = [], 0, 0, set(), 0
+    for n, data, head in conn.execute("SELECT n,data,chain FROM events ORDER BY n"):
+        v = json.loads(data)
+        serial += 1
+        packet = json.dumps([n, chain, v], allow_nan=False, sort_keys=True, separators=(",", ":"))
+        if n != serial or head != hashlib.sha256(packet.encode()).hexdigest() or finish:
+            raise ValueError("history mismatch")
+        chain = head
+        event = v["event"]
+        if event == "init":
+            if n != 1 or not v["study"]:
+                raise ValueError("bad genesis")
+            continue
+        if event in ("blind", "done"):
+            if pending or (event == "blind") != (blind == 0):
+                raise ValueError("invalid lock")
+            if event == "blind":
+                blind = len(seen)
+                if actions["luna_describe"] != total_prompts or actions["luna_locate"] != total_prompts:
+                    raise ValueError("missing Luna")
+                if actions["astra_describe"] != actions["astra_locate"]:
+                    raise ValueError("missing recheck")
+            else:
+                finish = len(seen)
+            continue
+        key = v["key"]
+        if event == "reserve":
+            r, s = v["role"], v["stage"]
+            if key in seen or key in pending or (s == "verify") != bool(blind):
+                raise ValueError("duplicate or early dispatch")
+            hold = 8192000 if r == "luna" and s != "locate" else (
+                1536000 if r == "luna" else 122880000)
+            pending[key] = (r, s, v["request"], hold, v["endpoint"])
+        elif event == "receipt":
+            r, s, payload, hold, endpoint = pending.pop(key)
+            if v["request"] != payload or revisions.setdefault(r+endpoint, v["model"]) != v["model"]:
+                raise ValueError("request or revision drift")
+            seen.add(key)
+            u = v["usage"]
+            a = u["input_tokens"]
+            extra = u["input_tokens_details"]
+            read, write = ((extra["cached_tokens"], extra["cache_write_tokens"]) if
+                           len(extra) == 2 else (0, a))
+            b = u["output_tokens"]
+            actual = reprice(r, s, inputs=a, cached=read, cache_writes=write, outputs=b,
+                             reasoning=u.get("output_tokens_details", {}).get("reasoning_tokens", 0))
+            if not 0 < actual == v["nano"] <= hold:
+                raise ValueError("billing mismatch")
+            paid += actual
+            group = r + "_" + s
+            actions[group] += 1
+            expense[group] += actual
+            inputs[group] += a
+            outputs[group] += b
+        else:
+            raise ValueError("unrecognized event")
+        exposure = check_exposure(paid, 0, sum(t[3] for t in pending.values()))
+        peak = max(peak, exposure)
+        if event == "receipt" and len(seen) % 200 == 0:
+            timeline.append([len(seen), paid, peak])
+    conn.close()
+    if pending or chain != expected or not serial:
+        raise ValueError("ledger shortfall")
+    timeline.append([len(seen), paid, peak])
+    return dict(counts=actions, costs=expense, inputs=inputs, outputs=outputs, models=revisions,
+                settled_nano=paid, peak_nano=peak, curve=timeline, locked=blind, finished=finish)
+
+
+
+def audit(panel, review, ledger):
+    """Second aggregation using direct COCO indexing and exact routing boundaries."""
+    from collections import defaultdict
+    from pycocotools import mask as coco
+    from textaware.review_panel import routing
+    from textaware.review_provider import _require
+
+    answers = review.answers
+    book = review.book
+    n = len(panel.ids)
+    report = verify_log(ledger, book.chain, n)
+    _require((book.prices, book.peak) == (report["settled_nano"], report["peak_nano"]),
+             "inconsistent ledger totals")
+    if report["counts"]["luna_locate"] != n:
+        return report
+    pairs = []
+    for j, row in enumerate(panel.rows):
+        w, h = row["size"]
+        pairs.append([dict(width=w, height=h, describe=answers[i, "luna", "describe"],
+                           locate=answers[i, "luna", "locate"]) for i in (2*j, 2*j+1)])
+    independent, counts = replay_routes(pairs)
+    auto = routing(panel, answers)
+    routes = set()
+    for i, flags in enumerate(f for pair in independent for f in pair):
+        _require(auto[i] == {("close_pair" if k == "near" else k): v
+                              for k, v in flags.items() if k != "route"}, "flag mismatch")
+        if flags["route"]:
+            routes.add(i)
+    _require(review.routes == routes, "routed set changed")
+    report["routing"] = counts
+    if book.seal:
+        _require(report["locked"] == 2*(n + len(routes)), "incomplete seal")
+    if not book.done:
+        return report
+
+    _require(report["finished"] == 3*(n + len(routes)), "incomplete final history")
+    totals = defaultdict(Counter)
+    transitions = defaultdict(Counter)
+    agreements, patterns, errors, breakdown = (Counter() for _ in range(4))
+    kept = []
+    wording, size = defaultdict(Counter), defaultdict(Counter)
+    for i, recorded in enumerate(review.decisions()):
+        side = i % 2
+        row = panel.rows[i // 2]
+        assigned = ("luna", "astra") if i in routes else ("luna",)
+        masks = [coco.decode(rle) for rle in row["masks"]]
+        reasons = []
+        eligibility = {}
+        for role in assigned:
+            d, loc, v = (answers[i, role, s] for s in ("describe", "locate", "verify"))
+            hit = "no_point"
+            if loc["choice"] == "unique":
+                x, y = loc["x"], loc["y"]
+                _require(0 <= x < row["size"][0] and 0 <= y < row["size"][1],
+                         "invalid native pixel")
+                hits = [bool(m[y, x]) for m in masks]
+                _require(sum(hits) <= 1, "multiple mask hits")
+                hit = "neither" if not any(hits) else ("own" if hits[side] else "companion")
+            take = d["choice"] != "tie" and hit == "own" and v["choice"] == "accept"
+            _require(recorded[role] == (d["choice"], loc["choice"], v["choice"], hit, take),
+                     "outcome discrepancy")
+            eligibility[role] = take
+            for stage, value in (("describe", d["choice"]), ("locate", loc["choice"]),
+                                 ("verify", v["choice"]), ("placement", hit)):
+                totals[role + "_" + stage][value] += 1
+            transitions[role][hit + "/" + v["choice"]] += 1
+            if hit != "own":
+                reasons.append(role + "_" + hit)
+            if v["choice"] != "accept":
+                reasons.append(role + "_verify_" + v["choice"])
+            if d["choice"] == "tie":
+                reasons.append(role + "_describe_tie")
+            if v["choice"] == "accept" and hit != "own":
+                errors[role + "_marked_without_hit"] += 1
+        if i in routes:
+            for s in ("describe", "locate", "verify"):
+                agreements[s] += answers[i, "luna", s]["choice"] == answers[i, "astra", s]["choice"]
+            agreements["eligibility"] += eligibility["luna"] == eligibility["astra"]
+            patterns["/".join("pass" if eligibility[k] else "hold" for k in assigned)] += 1
+        take = all(eligibility.values())
+        _require(take == (not reasons), "inconsistent disposition")
+        kept.append(take)
+        errors.update(reasons)
+        breakdown["routed" if i in routes else "unrouted"] += take
+        label = "pass" if take else "hold"
+        wording[answers[i, "luna", "describe"]["choice"]][label] += 1
+        area = masks[side].mean()
+        group = "under_1" if area < .01 else ("1_to_10" if area < .1 else "10_plus")
+        size[group][label] += 1
+    photos = Counter(str(int(a) + int(b)) for a, b in zip(kept[::2], kept[1::2], strict=True))
+    _require(sum(photos.values()) == len(panel.rows) and
+             sum(kept) == photos["1"] + 2 * photos["2"], "pair shortfall")
+    report.update(stages=totals, transitions=transitions, agreement=agreements,
+                  paired=patterns, flags=errors, qualified=breakdown, words=wording,
+                  sizes=size, accepted=sum(kept), withheld=n-sum(kept), photo_passes=photos)
+    return report

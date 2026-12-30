@@ -1,0 +1,189 @@
+"""Offline synthetic checks for Issue #86. Never loads the operator environment."""
+
+from io import BytesIO
+import json
+from concurrent.futures import ThreadPoolExecutor
+
+from PIL import Image
+import pytest
+
+from textaware import review_journal as log
+from textaware.machine_review import Review, identity
+from textaware.review_contract import CHOICES
+from textaware.review_panel import flags, outcome, routing
+from textaware.review_provider import reservation_nano, usage_nano
+from textaware.review_wire import build_request, parse_answer
+
+
+class Tiny:
+    pin = "offline-v1"
+    ids = ("alpha", "beta", "gamma", "delta")
+
+    def __init__(self):
+        self.rows = [{"size": [100, 60], "expressions": [
+            {"text": f"left {j}", "box": [0, 1, 4, 8]},
+            {"text": f"right {j}", "box": [9, 0, 13, 6]}]} for j in range(2)]
+        self.marks = []
+
+    def image(self, i, *, marked=False):
+        if marked:
+            self.marks.append(i)
+        buf = BytesIO()
+        Image.new("RGB", (100, 60), (i, 0, int(marked))).save(buf, "PNG")
+        return buf.getvalue()
+
+
+class Fake:
+    def __init__(self, crash=False):
+        self.calls = []
+        self.crash = crash
+
+    def post(self, path, body):
+        if path == "/v1/responses/input_tokens":
+            return {"object": "response.input_tokens", "input_tokens": 17}
+        self.calls.append((path, body))
+        if self.crash:
+            raise TimeoutError()
+        raw = {"model": body["model"], "usage": dict(input_tokens=17, output_tokens=2)}
+        decision = path == "/v1/decisions"
+        stage = body["questions"][0]["name"] if decision else body["text"]["format"]["name"]
+        choice = dict(describe="fine", locate="unique", verify="accept")[stage]
+        if decision:
+            probs = [dict(value=k, probability=float(choice == k)) for k in CHOICES[stage]]
+            raw["answers"] = [dict(name=stage, type="choice", choice=choice, confidence=.6,
+                                   probabilities=probs)]
+        else:
+            assert body["store"] is False and body["max_output_tokens"] == 2048
+            data = {"choice": choice}
+            if stage == "locate":
+                data.update(x=1 if "luna" in body["model"] else 10, y=2)
+            part = dict(type="output_text", text=json.dumps(data))
+            raw.update(status="completed", output=[dict(type="message", role="assistant",
+                                                        content=[part])])
+        return raw
+
+
+def silent(_):
+    pass
+
+
+def test_lock_restore_and_request_isolation(tmp_path):
+    p, f, directory = Tiny(), Fake(), tmp_path / "run"
+    with log.journal(directory, identity(p), create=True) as b:
+        r = Review(p, b, f)
+        jobs = [(i, "luna", s) for i in range(4) for s in ("describe", "locate")]
+        r.batch(jobs[:7], 3, silent)
+        with pytest.raises(ValueError):
+            r.proof()
+        with pytest.raises(ValueError):
+            r.assignment(0, "luna", "verify")
+        assert not p.marks
+        before = r.assignment(0, "luna", "locate")
+        p.rows[0]["expressions"][0]["box"] = [24, 0, 44, 14]
+        assert before == r.assignment(0, "luna", "locate")
+        assert "alpha" not in str(before) and "right 0" not in str(before)
+    with log.journal(directory, identity(p)) as b:
+        r = Review(p, b, f)
+        with pytest.raises(ValueError):
+            r.verify(1, silent)
+        r.blind(4, silent, primary=True)
+        assert len(f.calls) == 8 and not p.marks
+        r.blind(4, silent)
+        assert len(f.calls) == 16 and not p.marks
+        assert r.routes == {0, 1, 2, 3} and b.seal and not b.held
+        with pytest.raises(ValueError):
+            b.barrier("tampered")
+    with log.journal(directory, identity(p)) as b:
+        r = Review(p, b, f)
+        for role, x in (("luna", 1), ("astra", 10)):
+            _, q, _ = r.assignment(0, role, "verify")
+            parts = q["input"][0]["content"]
+            assert len(parts) == 3
+            assert json.loads(parts[-1]["text"].split(": ", 1)[1])["x"] == x
+        r.verify(4, silent)
+        r.verify(2, silent)
+        assert len(f.calls) == 24 and b.done and b.prices <= b.peak <= log.LIMIT_NANO
+    with log.journal(directory, identity(p)) as b:
+        assert Review(p, b).readback()["receipts"] == 24
+    with pytest.raises(ValueError), log.journal(directory, "other-study"):
+        pass
+
+
+def test_crash_preserves_hold(tmp_path):
+    p, f = Tiny(), Fake(crash=True)
+    with log.journal(tmp_path/"study", identity(p), create=True) as b:
+        with pytest.raises(TimeoutError):
+            Review(p, b, f).submit((0, "luna", "describe"))
+        assert b.held == reservation_nano("luna", "describe") and b.stop.is_set()
+    with pytest.raises(ValueError), log.journal(tmp_path/"study", identity(p)):
+        pass
+    assert len(f.calls) == 1
+
+
+@pytest.mark.parametrize("same_slot", [True, False])
+def test_atomic_holds(tmp_path, monkeypatch, same_slot):
+    cap = reservation_nano("astra", "locate")
+    monkeypatch.setattr(log, "LIMIT_NANO", cap * (2 if same_slot else 1))
+    with log.journal(tmp_path/"study", "study", create=True) as b:
+        def start(i):
+            try:
+                b.start(str(i), "astra", "locate", "/v1/responses", "pin", 30)
+                return True
+            except ValueError:
+                return False
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            assert sum(pool.map(start, [0, 0 if same_slot else 1])) == 1
+        assert b.held == cap and len(b.pending) == 1
+
+
+def test_real_mask_required_and_abstention_final(monkeypatch):
+    import numpy as np
+    pixels = np.zeros((4, 4), dtype="uint8")
+    pixels[2, 2] = 1
+    monkeypatch.setattr("textaware.review_panel.foreground",
+                        lambda row, side: pixels if side == 0 else pixels.T * 0)
+    def check(locate):
+        return outcome({"size": [4, 4]}, 0, {"choice": "fine"}, locate, {"choice": "accept"})
+    assert check(dict(choice="unique", x=2, y=2)) == ("own", True)
+    assert check(dict(choice="unique", x=1, y=1)) == ("neither", False)
+    assert check(dict(choice="multiple")) == ("no_point", False)
+    with pytest.raises(ValueError):
+        check(dict(choice="unique", x=-1, y=2))
+
+
+def test_boundary_rules_and_usage():
+    d = dict(probabilities={"a": .55, "b": .30, "c": .15}, confidence=.8)
+    loc = dict(choice="unique", x=0, y=0)
+    assert not any(flags(d, loc, False).values())
+    assert flags(d, dict(choice="invalid"), False)["nonunique"]
+    p = Tiny()
+    for r in p.rows:
+        r["size"] = [80, 60]
+    history = {(i, "luna", s): (d if s == "describe" else dict(loc, x=x))
+               for i, x in enumerate([0, 3, 0, 4]) for s in ("describe", "locate")}
+    assert [i for i, f in routing(p, history).items() if any(f.values())] == [0, 1]
+    bill = dict(input_tokens=30, output_tokens=10, output_tokens_details={"reasoning_tokens": 8},
+                input_tokens_details={"cached_tokens": 5, "cache_write_tokens": 2})
+    assert usage_nano("astra", "locate", bill) == 23*8000 + 5*400 + 2*10000 + 10*40000
+    assert usage_nano("luna", "verify", bill) == 23*100 + 5*10 + 2*125
+    with pytest.raises(ValueError):
+        usage_nano("astra", "verify", {**bill, "output_tokens": 2049})
+
+
+def test_malformed_point_and_probability_tie():
+    p, f = Tiny(), Fake()
+    args = dict(width=100, height=60)
+    endpoint, body = build_request("luna", "locate", text="target", **args, image_png=p.image(0))
+    reply = f.post(endpoint, body)
+    part = reply["output"][0]["content"][0]
+    for x in [False, -1, 100, None, 3.14]:
+        part["text"] = json.dumps(dict(choice="unique", x=x, y=3))
+        with pytest.raises(ValueError):
+            parse_answer("luna", "locate", reply, **args)
+    response = f.post(*build_request("luna", "describe", text="target", **args))
+    for v in response["answers"][0]["probabilities"]:
+        v["probability"] = .25
+    assert parse_answer("luna", "describe", response, **args)["choice"] == "tie"
+    response["answers"][0]["probabilities"][0]["probability"] = .65
+    with pytest.raises(ValueError):
+        parse_answer("luna", "describe", response, **args)

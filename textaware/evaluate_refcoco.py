@@ -12,6 +12,7 @@ import numpy as np
 import torch
 
 from textaware import refcoco_budget as budget
+from textaware.config import LLM_NAMES, NEMOTRON, QWEN4B
 from textaware.evaluate import checkpoint_spec, restore
 from textaware.paired_stats import CONNECTORS, paired_intervals, plan_size
 from textaware.refcoco import SPLITS, Frame, digest, iou, load_manifest, pixels, prompt
@@ -53,9 +54,15 @@ def decode(model, tokenizer, inputs, visual, frame, target, *, diagnostic=False,
                   bad_syntax=error == "syntax", bad_extent=error == "nonpositive_extent",
                   outside_image=error == "outside_image")
     if track_thinking:
+        if not 0 < len(new) <= limit or not torch.equal(ids[:, :inputs["input_ids"].size(1)], inputs["input_ids"]):
+            raise ValueError("Invalid engineering generation sequence")
+        stops = getattr(getattr(model, "generation_config", None), "eos_token_id", ())
+        if isinstance(stops, int):
+            stops = (stops,)
+        ended = new[-1].item() in stops
+        result.update(early_stop=ended and len(new) < limit, generated_tokens=len(new),
+                      token_cutoff=not ended and len(new) == limit)
         raw_text = tokenizer.decode(new, skip_special_tokens=False)
-        result["early_stop"] = len(new) < limit
-        result["generated_tokens"] = len(new)
         result["thinking_tag"] = "<think>" in raw_text or "</think>" in raw_text
     if diagnostic:
         prompt_tokens = inputs["input_ids"].size(1)
@@ -226,10 +233,11 @@ def main(argv=None):
             if (protocol.get("dataset") != "refcoco" or protocol["manifest"] != audit
                     or protocol["engineering"] != (args.split == "engineering")):
                 raise ValueError("RefCOCO dataset or split differs from training protocol")
-            if "gated_layout" in protocol:
+            if config.llm_model_name in (LLM_NAMES[NEMOTRON], LLM_NAMES[QWEN4B]):
                 if (args.split != "engineering" or args.limit != 1 or args.full or diagnostic
                         or args.seeds != [42] or sorted(args.arms) != list("ABCDX") or args.update != 2):
-                    p.error("Nemotron requires one engineering image and all five arms at update 2")
+                    p.error("Engineering decoders require one engineering image and all five arms at update 2")
+            if config.llm_model_name == LLM_NAMES[NEMOTRON]:
                 report.update(code_revision=protocol["code_revision"],
                               trainable_precision=protocol["trainable_precision"])
                 report.setdefault("layouts", {})[arm] = (

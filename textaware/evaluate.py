@@ -11,7 +11,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-from textaware.config import DEFAULT_LLM, NEMOTRON, decoder_identity, reject_retired
+from textaware.config import DEFAULT_LLM, LLM_NAMES, NEMOTRON, REFCOCO_LLMS, decoder_identity, reject_retired
 from textaware.data import FlamingoProcessor
 from textaware.localized import fingerprint, normalize, read_pairs
 from textaware.model import TextAwareForConditionalGeneration
@@ -115,8 +115,8 @@ def checkpoint_spec(args, seed, arm, teacher_hash, *, update=None):
     if (protocol["seed"] != seed or protocol["teacher"] != teacher_hash or settings["seed"] != seed
             or settings["arm"] != arm or settings["head_digest"] != head_hash
             or settings["selection_mode"] != mode or settings["connector_type"] != connector
-            or settings["llm"] not in (DEFAULT_LLM, NEMOTRON)
-            or (settings["llm"] == NEMOTRON and protocol.get("dataset") != "refcoco")):
+            or settings["llm"] not in REFCOCO_LLMS
+            or (settings["llm"] != DEFAULT_LLM and protocol.get("dataset") != "refcoco")):
         raise ValueError("Mismatched arm, seed, teacher or shared selector")
     # Different head counts can have identical weight shapes.
     if any(settings[k] != protocol[k] for k in ("xattn_heads", "xattn_head_dim", "cross_attn_every_n_layers")
@@ -130,7 +130,7 @@ def checkpoint_spec(args, seed, arm, teacher_hash, *, update=None):
     config = build_model_config(argparse.Namespace(**settings))
     identity = decoder_identity(config)
     if (any(protocol.get(k) != identity.get(k) for k in ("llm_model_name", "tokenizer", *identity))
-            or identity and settings.get("trainable_precision") != identity["trainable_precision"]):
+            or (settings["llm"] == NEMOTRON and settings.get("trainable_precision") != identity["trainable_precision"])):
         raise ValueError("Mismatched model or tokenizer protocol")
     if (config.llm_revision != protocol["llm_revision"] or config.num_foveal_tokens != 4
             or config.softwhere_nms_min_dist != 2 or config.softwhere_topk_patches != 72):
@@ -152,7 +152,7 @@ def restore(spec, device, *, precision="auto", donor_prompt=False):
     if protocol.get("dataset") == "refcoco":
         schedule = state["schedule"]
         expected = decoder_identity(config)
-        if expected:
+        if config.llm_model_name == LLM_NAMES[NEMOTRON]:
             expected.update({k: protocol[k] for k in (
                 "seed", "batch_size", "world_size", "max_seq_len", "sites", "maps", "distance", "variant",
                 "aggregation", "xattn_heads", "xattn_head_dim", "cross_attn_every_n_layers",

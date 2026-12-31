@@ -14,18 +14,32 @@ from transformers import CONFIG_MAPPING, PretrainedConfig
 
 DEFAULT_LLM = "qwen3"
 QWEN3_REVISION = "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
+QWEN4B = "qwen3-4b-instruct-2507"
+QWEN4B_REVISION = "cdbee75f17c01a7cc42f958dc650907174af0554"
+QWEN4B_MARKER = 151669
+QWEN4B_TEMPLATE_SHA256 = "64f85b198065d0fba2a81f37e10ed68161ce2c19a754c7100e67e0ca2ee9c326"
 NEMOTRON = "nemotron3-nano-30b-a3b-bf16"
 NEMOTRON_REVISION = "bf77c3174f68ad409e1c2aa60daeb46e32d1c606"
 LLM_NAMES = {
     DEFAULT_LLM: "Qwen/Qwen3-1.7B",
+    QWEN4B: "Qwen/Qwen3-4B-Instruct-2507",
     NEMOTRON: "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16",
     "base": "CohereLabs/tiny-aya-base",
     "global": "CohereLabs/tiny-aya-global",
 }
 
 
-REFCOCO_REVISIONS = {LLM_NAMES[DEFAULT_LLM]: QWEN3_REVISION, LLM_NAMES[NEMOTRON]: NEMOTRON_REVISION}
-REFCOCO_STOPS = {LLM_NAMES[DEFAULT_LLM]: (151645, 151643), LLM_NAMES[NEMOTRON]: (2, 11)}
+REFCOCO_LLMS = (DEFAULT_LLM, QWEN4B, NEMOTRON)
+REFCOCO_REVISIONS = {
+    LLM_NAMES[DEFAULT_LLM]: QWEN3_REVISION,
+    LLM_NAMES[QWEN4B]: QWEN4B_REVISION,
+    LLM_NAMES[NEMOTRON]: NEMOTRON_REVISION,
+}
+REFCOCO_STOPS = {
+    LLM_NAMES[DEFAULT_LLM]: (151645, 151643),
+    LLM_NAMES[QWEN4B]: (151645, 151643),
+    LLM_NAMES[NEMOTRON]: (2, 11),
+}
 NEMOTRON_MARKER = 131072
 NEMOTRON_TEMPLATE_SHA256 = "ab7813c3abdd9cb655905a410728b26c7884eca45ddfab8d9f931553485a7862"
 
@@ -40,10 +54,17 @@ NEMOTRON_LAYERS = [
 
 def reject_retired(name):
     if name in ("qwen35-2b", "Qwen/Qwen3.5-2B", "qwen3_5_text", "qwen3_5"):
-        raise ValueError("Unsupported backbone. Use qwen3 or a new Nemotron RefCOCO run.")
+        raise ValueError("Unsupported backbone. Use qwen3 or a supported RefCOCO engineering decoder.")
 
 
 def decoder_identity(config):
+    """Keep the unversioned 1.7B payload and the existing per-model checkpoint schemas."""
+    if config.llm_model_name == LLM_NAMES[QWEN4B]:
+        return dict(llm_model_name=config.llm_model_name, tokenizer=dict(
+            name=config.llm_model_name, revision=config.llm_revision, image_token=config.image_token,
+            image_token_id=QWEN4B_MARKER, template_sha256=QWEN4B_TEMPLATE_SHA256,
+            enable_thinking=False, stop_ids=list(REFCOCO_STOPS[config.llm_model_name]),
+        ))
     if config.llm_model_name != LLM_NAMES[NEMOTRON]:
         return {}
     from transformers import __version__
@@ -136,6 +157,8 @@ class TextAwareConfig(PretrainedConfig):
         self.llm_model_name = llm_model_name
         if llm_revision is None:
             llm_revision = REFCOCO_REVISIONS.get(llm_model_name)
+        if llm_model_name == LLM_NAMES[QWEN4B] and (llm_revision != QWEN4B_REVISION or image_token != "<image>"):
+            raise ValueError("Expected pinned Qwen3-4B-Instruct-2507 revision and <image> marker")
         self.llm_revision = llm_revision
         self.llm_hidden_size = text_config["hidden_size"] if text_config else llm_hidden_size
         self.image_token = image_token

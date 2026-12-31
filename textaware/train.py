@@ -37,7 +37,7 @@ from wandb_xprof import StepPerfTracker, init_wandb_run, private_wandb_session
 
 
 def parse_args(argv=None):
-    from textaware.config import DEFAULT_LLM, LLM_NAMES, NEMOTRON, reject_retired
+    from textaware.config import DEFAULT_LLM, LLM_NAMES, NEMOTRON, QWEN4B, REFCOCO_LLMS, reject_retired
 
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dataset", choices=("refcoco", "llava-pretrain"), default="refcoco")
@@ -131,20 +131,20 @@ def parse_args(argv=None):
         args.diversity_loss_weight = 0.0 if args.lookwhere_checkpoint else 0.1
     args.arm = None
     if grounding:
-        if not args.lookwhere_checkpoint or args.llm not in (DEFAULT_LLM, NEMOTRON) or args.resampler != "softwhere":
+        if not args.lookwhere_checkpoint or args.llm not in REFCOCO_LLMS or args.resampler != "softwhere":
             p.error("RefCOCO requires --lookwhere-checkpoint, Qwen3 or Nemotron and SoftWhere")
         args.fixed_padding = True
         if args.max_seq_len < 1:
             p.error("RefCOCO needs positive --max-seq-len")
         if args.output_dir == "personal/textaware":
             args.output_dir = "personal/textaware/refcoco"
-    elif args.llm == NEMOTRON:
-        p.error("Nemotron requires RefCOCO")
+    elif args.llm in (QWEN4B, NEMOTRON):
+        p.error("The engineering decoders require RefCOCO")
     elif "X" in (args.arms or ()) or args.engineering:
         p.error("Arm X and --engineering require RefCOCO")
     args.connector_type = "mlp" if grounding else "gated"
     if args.arms or args.distill_only:
-        if not args.lookwhere_checkpoint or args.llm not in (DEFAULT_LLM, NEMOTRON) or args.resampler != "softwhere":
+        if not args.lookwhere_checkpoint or args.llm not in REFCOCO_LLMS or args.resampler != "softwhere":
             p.error("The controlled pilot requires --lookwhere-checkpoint, Qwen3 or Nemotron and SoftWhere")
         if args.selector_head or args.resume or args.diversity_loss_weight or args.epochs != 1:
             p.error("Pilot runs manage their own shared head, resume, epoch count and CE + KL objective")
@@ -154,15 +154,16 @@ def parse_args(argv=None):
             p.error("Pilot step counts and batch sizes must be positive")
         if args.seed not in (42, 43):
             p.error("Use development seed 42 or confirmation seed 43")
-    if args.llm == NEMOTRON:
-        if (not args.engineering or sorted(args.arms or []) != list("ABCDX")
+    if args.llm in (QWEN4B, NEMOTRON):
+        if (args.distill_only or not args.engineering or sorted(args.arms or []) != list("ABCDX")
                 or (args.seed, args.batch_size, args.grad_acc_steps, args.max_seq_len) != (42, 1, 1, 128)
                 or (args.distill_steps, args.max_steps) != (2, 2) or args.stop_after_updates not in (None, 1)
                 or args.distill_stop_after_updates or int(os.environ.get("WORLD_SIZE", "1")) != 1
                 or args.topk_patches not in (None, 72) or args.num_foveal_tokens not in (None, 4)
                 or (args.softwhere_variant, args.softwhere_agg, args.nms_min_dist) != ("v10", "max", 2)):
-            p.error("Nemotron requires the bounded five-arm engineering smoke schedule in README")
-        args.trainable_precision = "fp32"
+            p.error(f"{args.llm} requires the bounded five-arm engineering smoke schedule in README")
+        if args.llm == NEMOTRON:
+            args.trainable_precision = "fp32"
     return args
 
 
@@ -664,7 +665,9 @@ def run_alignment(args, dist_ctx, *, regions=None):
                 loss = ce + kl + args.diversity_loss_weight * div
                 if regions is not None:
                     regions.count(acc, batch, indices[step], ce.detach(), kl.detach())
-                if args.engineering and not torch.isfinite(loss):
+                if args.engineering and (
+                    all_reduce_sum(torch.isfinite(loss.detach()).int()).item() != dist_ctx.world_size
+                ):
                     raise RuntimeError("Nonfinite engineering loss")
                 scaler.scale(loss).backward()
                 for k, v in (("loss", loss), ("ce_loss", ce), ("diversity_loss", div), ("spatial_kl", kl)):

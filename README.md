@@ -115,7 +115,52 @@ has no training partition. Its val rows overlap UNC train. To audit local copies
 add `--lmms-val path/to/val-*.parquet` to `REFCOCO_FLAGS`. The audit does not
 use those rows as training or evaluation samples.
 
-#### Bounded two-backbone smoke test
+#### Bounded two-backbone smoke test — Qwen3-4B on CPU
+
+Run this independent check from a fresh Bash session at the repository root.
+Use Python 3.12, `uv sync --frozen --extra cpu --extra textaware`, a private
+Hugging Face cache with both checkpoints and tokenizers, and the real
+[LookWhere checkpoint](lookwhere/README.md). Keep the default Qwen3-1.7B
+control (Apache-2.0, revision `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`).
+Compare it with frozen text-only
+[Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/tree/cdbee75f17c01a7cc42f958dc650907174af0554)
+(Apache-2.0, revision `cdbee75f17c01a7cc42f958dc650907174af0554`).
+Its 36 layers have width 2560 with tied embeddings. Its non-thinking
+template uses one `<image>` marker (151669), padding 151643 and stops
+151645 or 151643. Only LookWhere processes images. Both model size and
+post-training differ.
+
+Each backbone gets two shared distillation updates. Each of the five K72
+arms stops at update one and resumes to update two. Run one paired replay
+per backbone on one engineering image. Keep all outputs private.
+
+```bash
+set -euo pipefail
+export REFCOCO_DIR="$PWD/personal/refcoco-engineering-qwen3-4b-2507"
+export COCO_TRAIN2014_DIR="$REFCOCO_DIR/train2014"
+root="$PWD/personal/textaware/qwen3-4b-2507-smoke"
+[[ ! -e "$root" && ! -e "$REFCOCO_DIR" ]] || { echo "Choose fresh smoke paths"; exit 1; }
+make prepare-refcoco REFCOCO_FLAGS="--download --engineering-only"
+common=(--data-dir "$REFCOCO_DIR" --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt
+        --device cpu --arms A B C D X)
+for llm in qwen3 qwen3-4b-instruct-2507; do
+  out="$root/$llm"
+  train=("${common[@]}" --llm "$llm" --engineering --output-dir "$out" --seed 42
+         --distill-steps 2 --max-steps 2 --batch-size 1 --grad-acc-steps 1
+         --num-workers 0 --wandb-mode disabled --max-seq-len 128)
+  uv run --no-sync python -m tools.verify_refcoco_tokens --data-dir "$REFCOCO_DIR" --engineering --llm "$llm"
+  uv run --no-sync python -m textaware.train "${train[@]}" --stop-after-updates 1
+  uv run --no-sync python -m textaware.train "${train[@]}"
+  uv run --no-sync python -m textaware.evaluate_refcoco "${common[@]}" \
+    --pilot "$out" --output "$out-report" --seeds 42 --update 2 --split engineering --limit 1
+done
+```
+
+Stop here for the engineering check, including on failure. The report
+records invalid boxes, early stops, thinking tags and 24-token cutoffs. These results
+cannot establish accuracy or generalization.
+
+#### Bounded two-backbone smoke test — Nemotron BF16 on CUDA
 
 Run from the repository root in a fresh Bash session with Python 3.12.
 First run the offline fixtures with `uv sync --frozen --extra cpu --extra textaware`

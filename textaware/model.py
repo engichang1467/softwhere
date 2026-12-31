@@ -24,7 +24,7 @@ from transformers import (
 from transformers.modeling_outputs import ModelOutput
 
 from textaware import config as backbones
-from textaware.config import LLM_NAMES, NEMOTRON, REFCOCO_STOPS, TextAwareConfig, decoder_identity
+from textaware.config import LLM_NAMES, NEMOTRON, QWEN4B, REFCOCO_STOPS, TextAwareConfig, decoder_identity
 from textaware.flamingo import (
     FlamingoLayer,
     add_gated_cross_attention,
@@ -99,6 +99,9 @@ class TextAwareOutput(ModelOutput):
     patch_indices: torch.LongTensor | None = None
 
 
+_INSTRUCT_SHAPE = ("qwen3", 36, 2560)
+
+
 class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
     """Flamingo-style multilingual VLM with Qwen3 or Tiny Aya."""
 
@@ -145,12 +148,27 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
             text_cfg = text_config_cls.from_dict(config.text_config)
             self.language_model = AutoModelForCausalLM.from_config(text_cfg)
         else:
-            self.language_model = AutoModelForCausalLM.from_pretrained(
+            instruct = config.llm_model_name == LLM_NAMES[QWEN4B]
+            loaded = AutoModelForCausalLM.from_pretrained(
                 config.llm_model_name,
                 dtype=config.dtype,
                 revision=config.llm_revision,
                 cache_dir=config.cache_dir,
+                output_loading_info=instruct,
             )
+            if instruct:
+                self.language_model, diagnostics = loaded
+                if any(diagnostics.values()):
+                    raise ValueError(f"Incomplete Qwen3-4B-Instruct weights: {diagnostics}")
+                text = self.language_model.config
+                generation = self.language_model.generation_config
+                stops = REFCOCO_STOPS[config.llm_model_name]
+                if ((text.model_type, text.num_hidden_layers, text.hidden_size) != _INSTRUCT_SHAPE
+                        or not text.tie_word_embeddings or generation.eos_token_id != list(stops)
+                        or generation.pad_token_id != stops[1]):
+                    raise ValueError("Unexpected Qwen3-4B-Instruct model or generation config")
+            else:
+                self.language_model = loaded
         if config.text_config is None:
             config.text_config = self.language_model.config.to_dict()
             config._text_config_obj = None
@@ -260,6 +278,16 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
                 self.set_input_embeddings(nn.Embedding.from_pretrained(extended, freeze=True))
             elif weight.size(0) != len(tokenizer):
                 raise ValueError("Unexpected Nemotron vocabulary")
+        elif self.config.llm_model_name == LLM_NAMES[QWEN4B]:
+            expected = decoder_identity(self.config)["tokenizer"]
+            stops = REFCOCO_STOPS[self.config.llm_model_name]
+            if (self._image_token_id != expected["image_token_id"]
+                    or hashlib.sha256(tokenizer.chat_template.encode()).hexdigest() != expected["template_sha256"]
+                    or (tokenizer.eos_token_id, tokenizer.pad_token_id) != stops
+                    or self._image_token_id in stops or self._image_token_id not in tokenizer.all_special_ids):
+                raise ValueError("Unexpected Qwen special tokens or vocabulary")
+            self.generation_config.eos_token_id = list(stops)
+            self.generation_config.pad_token_id = tokenizer.pad_token_id
         self.config.image_token_id = self._image_token_id
 
         if num_added > 0 and len(tokenizer) > self.get_input_embeddings().num_embeddings:
@@ -269,6 +297,10 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
                 self.get_input_embeddings().weight[self._image_token_id].copy_(mean_embedding)
             self.config.text_config = self.language_model.config.to_dict()
             self.config._text_config_obj = None  # invalidate cached config
+
+        if (self.config.llm_model_name == LLM_NAMES[QWEN4B]
+                and self.get_input_embeddings().weight is not self.get_output_embeddings().weight):
+            raise ValueError("Qwen3-4B-Instruct embeddings must remain tied")
 
     def get_input_embeddings(self):
         return self.language_model.get_input_embeddings()
@@ -595,7 +627,9 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         finally:
             clear_layer_conditioning(self.language_model)
         if not verified_single_image and (has_markers or is_decode_step) and (
-                getattr(outputs, "cache", None) is not None or self.language_model.config.model_type != "nemotron_h"):
+                getattr(outputs, "cache", None) is not None or (
+                    self.language_model.config.model_type != "nemotron_h"
+                    and self.config.llm_model_name != LLM_NAMES[QWEN4B])):
             self._media_state = state
 
         return TextAwareOutput(

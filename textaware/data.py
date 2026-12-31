@@ -25,9 +25,10 @@ class FlamingoProcessor:
     """
 
     def __init__(self, config):
-        from textaware.config import LLM_NAMES, NEMOTRON, REFCOCO_REVISIONS
+        from textaware.config import DEFAULT_LLM, LLM_NAMES, NEMOTRON
 
-        self.chat_options = {"enable_thinking": False} if config.llm_model_name in REFCOCO_REVISIONS else {}
+        disable_thinking = config.llm_model_name in (LLM_NAMES[DEFAULT_LLM], LLM_NAMES[NEMOTRON])
+        self.chat_options = {"enable_thinking": False} if disable_thinking else {}
         self.question_aware = config.selection_mode == "question_aware"
         self.lookwhere_transform = None
         if config.lookwhere_checkpoint:

@@ -265,7 +265,7 @@ def test_readme_smoke_schedule():
     from pathlib import Path
 
     readme = (Path(__file__).resolve().parents[1]/"README.md").read_text()
-    block = readme.split("#### Bounded two-backbone smoke test")[1].split("```bash")[1].split("```")[0]
+    block = readme.split("#### Bounded two-backbone smoke test — Nemotron BF16 on CUDA")[1].split("```bash")[1].split("```")[0]
     assert 'make prepare-refcoco REFCOCO_FLAGS="--download --engineering-only"' in block
     assert "for llm in qwen3 nemotron3-nano-30b-a3b-bf16; do" in block
     common = shlex.split(block.split("common=(")[1].split(")")[0])

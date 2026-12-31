@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from textaware.config import (DEFAULT_LLM, LLM_NAMES, QWEN4B, QWEN_STOPS, REFCOCO_LLMS,
+from textaware.config import (DEFAULT_LLM, LLM_NAMES, NEMOTRON, QWEN4B, REFCOCO_STOPS, REFCOCO_LLMS,
                               TextAwareConfig, decoder_identity)
 from textaware.data import FlamingoProcessor
 from textaware.refcoco import Alignment, Frame, INSTRUCTION, digest, prompt
@@ -20,13 +20,17 @@ def main(argv=None):
     parser.add_argument("--cache-dir")
     parser.add_argument("--max-seq-len", type=int, default=128)
     args = parser.parse_args(argv)
+    if args.llm != DEFAULT_LLM and not args.engineering:
+        parser.error("Use the engineering split for the bounded decoder checks")
+    if args.llm == NEMOTRON and args.max_seq_len != 128:
+        parser.error("Nemotron token verification requires 128 tokens")
     config = TextAwareConfig(llm_model_name=LLM_NAMES[args.llm],
                              lookwhere_checkpoint="lookwhere_dinov2.pt", cache_dir=args.cache_dir)
     processor = FlamingoProcessor(config)
     processor.tokenizer.add_special_tokens({"additional_special_tokens": [config.image_token]})
     tok = processor.tokenizer
     marker = tok.convert_tokens_to_ids(config.image_token)
-    stops = QWEN_STOPS[config.llm_model_name]
+    stops = REFCOCO_STOPS[config.llm_model_name]
     template_sha256 = hashlib.sha256(tok.chat_template.encode()).hexdigest()
     expected = decoder_identity(config).get("tokenizer")
     if args.llm == DEFAULT_LLM:
@@ -34,12 +38,14 @@ def main(argv=None):
         expected = dict(image_token_id=151669,
                         template_sha256="a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8")
     if (marker != expected["image_token_id"] or template_sha256 != expected["template_sha256"]):
-        raise ValueError("Unexpected Qwen image marker or chat template")
+        raise ValueError("Unexpected image marker or chat template")
     instruct = args.llm == QWEN4B
     options = {} if instruct else {"enable_thinking": False}
-    if ((tok.eos_token_id, tok.pad_token_id) != stops or marker in stops
+    eos_pad = (stops[-1], expected["pad_id"]) if args.llm == NEMOTRON else stops
+    if ((tok.eos_token_id, tok.pad_token_id) != eos_pad or marker in stops
+            or tok.encode(config.image_token, add_special_tokens=False) != [marker]
             or marker not in tok.all_special_ids or processor.chat_options != options):
-        raise ValueError("Unexpected Qwen special tokens or thinking mode")
+        raise ValueError("Unexpected special tokens or thinking mode")
     split = "engineering" if args.engineering else "fit"
     data = Alignment(processor, args.data_dir, args.max_seq_len, split=split)
     maximum = answer_max = 0
@@ -57,6 +63,13 @@ def main(argv=None):
         supervised = labels.ne(-100)
         target = labels[supervised].tolist()
         question = tok.decode(ids[batch["question_mask"][0]])
+        length = len(tokens["input_ids"])
+        if (not batch["attention_mask"][0, :length].eq(1).all()
+                or batch["attention_mask"][0, length:].any()
+                or not ids[length:].eq(tok.pad_token_id).all()
+                or supervised[length:].any() or batch["question_mask"][0, length:].any()
+                or not supervised[length-len(target):length].all()):
+            raise ValueError(f"Invalid attention, label or padding mask at index {i}")
         prefix = tok.apply_chat_template(
             [{"role": "user", "content": "<image>\n" + INSTRUCTION + ref["text"]}],
             tokenize=False, add_generation_prompt=True, **processor.chat_options,
@@ -67,13 +80,15 @@ def main(argv=None):
             raise ValueError("Answer exceeds the evaluation generation budget")
         if instruct:
             valid_prefix = prefix.endswith("<|im_start|>assistant\n") and "<think>" not in prefix and "</think>" not in prefix
+        elif args.llm == NEMOTRON:
+            valid_prefix = prefix.endswith("<think></think>")
         else:
             valid_prefix = prefix.endswith("<think>\n\n</think>\n\n")
         if ("".join(question.split()) != "".join(ref["text"].split()) or answer in prefix or ids.eq(marker).sum() != 1
                 or not valid_prefix
                 or not labels[supervised].equal(ids[supervised])
                 or target != tok(answer + "<|im_end|>\n", add_special_tokens=False)["input_ids"]
-                or stops[0] not in target or tok.decode(target, skip_special_tokens=True).strip() != answer
+                or tok.eos_token_id not in target or tok.decode(target, skip_special_tokens=True).strip() != answer
                 or frame.decode(answer) is None):
             raise ValueError(f"Inconsistent RefCOCO token or box contract at index {i}")
         maximum = max(maximum, len(tokens["input_ids"]))
@@ -91,7 +106,10 @@ def main(argv=None):
         ids = batch["selector_input_ids"][0]
         mask = batch["selector_question_mask"][0]
         used = batch["selector_attention_mask"][0].bool()
-        if (ref["text"] == other["text"] or ids.eq(marker).sum() != 1 or (mask & ~used).any()
+        length = len(selector["input_ids"])
+        if ("selector_labels" in tokens or not used[:length].all() or used[length:].any()
+                or not ids[length:].eq(tok.pad_token_id).all()
+                or ref["text"] == other["text"] or ids.eq(marker).sum() != 1 or (mask & ~used).any()
                 or "".join(tok.decode(ids[mask]).split()) != "".join(other["text"].split())
                 or any(not tokens[k].equal(v) for k, v in recipient_tokens.items())
                 or any(not tokens["selector_"+k].equal(v) for k, v in selector.items())):

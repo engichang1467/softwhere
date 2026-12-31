@@ -37,7 +37,7 @@ def instruct(monkeypatch, tmp_path):
         "{% if messages|length > 1 %}{{ messages[1]['content'] }}<|im_end|>\n{% endif %}"
     )
     stops = (tok.eos_token_id, tok.pad_token_id)
-    monkeypatch.setitem(config.QWEN_STOPS, NAME, stops)
+    monkeypatch.setitem(config.REFCOCO_STOPS, NAME, stops)
     monkeypatch.setattr(config, "QWEN4B_MARKER", tok.convert_tokens_to_ids("<image>"))
     monkeypatch.setattr(config, "QWEN4B_TEMPLATE_SHA256", hashlib.sha256(tok.chat_template.encode()).hexdigest())
 
@@ -258,9 +258,9 @@ def test_engineering_thinking_tag():
 
 
 def test_pinned_identity():
-    assert config.REFCOCO_LLMS == ("qwen3", QWEN4B)
+    assert config.REFCOCO_LLMS == ("qwen3", QWEN4B, config.NEMOTRON)
     assert NAME == "Qwen/Qwen3-4B-Instruct-2507"
-    assert config.QWEN_STOPS[NAME] == config.QWEN_STOPS[LLM_NAMES["qwen3"]] == (151645, 151643)
+    assert config.REFCOCO_STOPS[NAME] == config.REFCOCO_STOPS[LLM_NAMES["qwen3"]] == (151645, 151643)
     with pytest.raises(ValueError, match="revision"):
         config.TextAwareConfig(llm_model_name=NAME, llm_revision=config.QWEN3_REVISION)
     with pytest.raises(SystemExit):
@@ -269,12 +269,12 @@ def test_pinned_identity():
         raw = type("Decoder", (), {"config": config.TextAwareConfig(llm_model_name=LLM_NAMES[target])})()
         with pytest.raises(ValueError, match="revision"):
             train.load_trainable(raw, dict(llm_model_name=LLM_NAMES[source],
-                                           llm_revision=config.QWEN_REVISIONS[LLM_NAMES[source]]))
+                                           llm_revision=config.REFCOCO_REVISIONS[LLM_NAMES[source]]))
 
 
 def test_readme_smoke_schedule(tmp_path):
     readme = (Path(__file__).resolve().parents[1]/"README.md").read_text()
-    block = readme.split("#### Bounded two-backbone smoke test")[1].split("```bash")[1].split("```")[0]
+    block = readme.split("#### Bounded two-backbone smoke test — Qwen3-4B on CPU")[1].split("```bash")[1].split("```")[0]
     stubs = r"""
 make() { printf 'make'; printf '\t%s' "$@"; printf '\n'; }
 uv() { printf 'uv'; printf '\t%s' "$@"; printf '\n'; }
@@ -301,3 +301,32 @@ uv() { printf 'uv'; printf '\t%s' "$@"; printf '\n'; }
                                    "--output", out+"-report", "--seeds", "42", "--update", "2",
                                    "--split", "engineering", "--limit", "1"]
     assert not commands
+
+
+def test_bounded_engineering_backbones_do_not_share_checkpoint_contracts():
+    q = config.TextAwareConfig(llm_model_name=NAME)
+    nano = config.TextAwareConfig(llm_model_name=LLM_NAMES[config.NEMOTRON])
+    assert config.decoder_identity(config.TextAwareConfig()) == {}
+    assert "trainable_precision" not in config.decoder_identity(q)
+    assert config.decoder_identity(nano)["trainable_precision"] == "fp32"
+    assert config.decoder_identity(q)["tokenizer"]["image_token_id"] != config.decoder_identity(nano)["tokenizer"]["image_token_id"]
+    for source, target in [(nano, q), (q, nano)]:
+        model = type("Decoder", (), {"config": target})()
+        with pytest.raises(ValueError, match="revision"):
+            train.load_trainable(model, dict(llm_model_name=source.llm_model_name,
+                llm_revision=source.llm_revision, trainable_precision="fp32"))
+
+
+def test_4b_rejects_unbounded_or_incomplete_training(monkeypatch):
+    cmd = ["--llm", QWEN4B, "--data-dir", "unused", "--lookwhere-checkpoint", "unused",
+           "--batch-size", "1", "--grad-acc-steps", "1", "--distill-steps", "2",
+           "--max-steps", "2", "--seed", "42", "--engineering", "--arms", *"ABCDX"]
+    for missing in ("X", "--engineering"):
+        with pytest.raises(SystemExit):
+            train.parse_args([s for s in cmd if s != missing])
+    for override in (["--max-steps", "3"], ["--seed", "43"], ["--distill-steps", "3"]):
+        with pytest.raises(SystemExit):
+            train.parse_args(cmd + override)
+    monkeypatch.setenv("WORLD_SIZE", "2")
+    with pytest.raises(SystemExit):
+        train.parse_args(cmd)

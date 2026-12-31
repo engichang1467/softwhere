@@ -12,6 +12,7 @@ import numpy as np
 import torch
 
 from textaware import refcoco_budget as budget
+from textaware.config import LLM_NAMES, NEMOTRON, QWEN4B
 from textaware.evaluate import checkpoint_spec, restore
 from textaware.paired_stats import CONNECTORS, paired_intervals, plan_size
 from textaware.refcoco import SPLITS, Frame, digest, iou, load_manifest, pixels, prompt
@@ -232,6 +233,19 @@ def main(argv=None):
             if (protocol.get("dataset") != "refcoco" or protocol["manifest"] != audit
                     or protocol["engineering"] != (args.split == "engineering")):
                 raise ValueError("RefCOCO dataset or split differs from training protocol")
+            if config.llm_model_name in (LLM_NAMES[NEMOTRON], LLM_NAMES[QWEN4B]):
+                if (args.split != "engineering" or args.limit != 1 or args.full or diagnostic
+                        or args.seeds != [42] or sorted(args.arms) != list("ABCDX") or args.update != 2):
+                    p.error("Engineering decoders require one engineering image and all five arms at update 2")
+            if config.llm_model_name == LLM_NAMES[NEMOTRON]:
+                report.update(code_revision=protocol["code_revision"],
+                              trainable_precision=protocol["trainable_precision"])
+                report.setdefault("layouts", {})[arm] = (
+                    protocol["gated_layout"] if config.connector_type == "gated" else [])
+            if args.split == "engineering":
+                selector = spec[2]["selector_sha256"]
+                if report.setdefault("selector_sha256", {}).setdefault(str(seed), selector) != selector:
+                    raise ValueError("Inconsistent engineering selector across arms")
             settings = (config.llm_model_name, config.llm_revision,
                         {k: v for k, v in protocol.items() if k not in ("seed", "study_id")})
             if common is not None and settings != common:
@@ -242,11 +256,6 @@ def main(argv=None):
                           teacher_sha256=teacher, tokenizer=protocol.get("tokenizer", dict(
                               name=config.llm_model_name, revision=config.llm_revision)))
             report.setdefault("connectors", {})[arm] = config.connector_type
-            if args.split == "engineering":
-                heads = report.setdefault("selector_sha256", {})
-                head = spec[2]["selector_sha256"]
-                if heads.setdefault(str(seed), head) != head:
-                    raise ValueError("Incompatible shared selectors for one seed")
     for seed in args.seeds:
         for arm in args.arms:
             spec = specs[seed, arm]

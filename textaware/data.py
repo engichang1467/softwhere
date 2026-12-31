@@ -25,9 +25,10 @@ class FlamingoProcessor:
     """
 
     def __init__(self, config):
-        from textaware.config import DEFAULT_LLM, LLM_NAMES
+        from textaware.config import DEFAULT_LLM, LLM_NAMES, NEMOTRON
 
-        self.chat_options = {"enable_thinking": False} if config.llm_model_name == LLM_NAMES[DEFAULT_LLM] else {}
+        disable_thinking = config.llm_model_name in (LLM_NAMES[DEFAULT_LLM], LLM_NAMES[NEMOTRON])
+        self.chat_options = {"enable_thinking": False} if disable_thinking else {}
         self.question_aware = config.selection_mode == "question_aware"
         self.lookwhere_transform = None
         if config.lookwhere_checkpoint:
@@ -41,6 +42,12 @@ class FlamingoProcessor:
         self.tokenizer = AutoTokenizer.from_pretrained(
             config.llm_model_name, revision=config.llm_revision, cache_dir=config.cache_dir
         )
+
+        if config.llm_model_name == LLM_NAMES[NEMOTRON]:
+            # Generation pins pad=0 (<unk>), but the tokenizer leaves it unset.
+            if self.tokenizer.pad_token_id not in (None, 0):
+                raise ValueError("Unexpected Nemotron padding")
+            self.tokenizer.pad_token_id = 0
 
     def __call__(self, text: str, images=None, **kwargs) -> dict[str, torch.Tensor]:
         out = dict(self.tokenizer(text, return_tensors="pt", **kwargs))

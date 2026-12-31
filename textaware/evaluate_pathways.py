@@ -20,7 +20,7 @@ import numpy as np
 import torch
 
 from device_utils import amp_autocast, resolve_device
-from textaware.evaluate import checkpoint_spec, restore
+from textaware.evaluate import checkpoint_spec, require_full_evaluation_reader, restore
 from textaware.evaluate_refcoco import decode, raster, score
 from textaware.flamingo import pathway_switch
 from textaware.offline import check_sites
@@ -365,6 +365,7 @@ def main(argv=None):
         for arm in args.arms:
             spec = checkpoint_spec(args, seed, arm, teacher, update=args.update)
             protocol = spec[-1]
+            require_full_evaluation_reader(protocol)
             if (protocol.get("dataset") != "refcoco" or protocol["manifest"] != audit
                     or protocol["engineering"] != (args.split == "engineering")):
                 raise ValueError("RefCOCO training audit or split mismatch")

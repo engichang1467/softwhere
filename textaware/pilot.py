@@ -172,7 +172,17 @@ def run_pilot(args, ctx):
         raise ValueError("Need a full global microbatch divisible by the world size")
     folder = Path(args.output_dir) / f"seed-{args.seed}"
     config = build_model_config(args)
-    from textaware.config import decoder_identity
+    from textaware.config import NEMOTRON, NEMOTRON_DTYPE, QWEN4B, decoder_identity
+    if args.llm == NEMOTRON:
+        from device_utils import get_amp_dtype
+        if (ctx.world_size != 1 or get_amp_dtype(ctx.device) != NEMOTRON_DTYPE
+                or NEMOTRON_DTYPE == torch.bfloat16 and ctx.device.type != "cuda"):
+            raise ValueError("Nemotron smoke requires one BF16 CUDA process")
+    if args.llm in (QWEN4B, NEMOTRON):
+        if args.stop_after_updates is None and not (
+                (folder / "selector.pt").is_file() and (folder / "distill.pt").is_file()
+                and all((folder / f"seed-{args.seed}-{arm}" / "checkpoint_1.pt").is_file() for arm in ARMS)):
+            raise ValueError("Run all engineering arms with --stop-after-updates 1 before resuming")
     protocol = {
         **decoder_identity(config),
         "manifest": digest(manifest), "teacher": digest(Path(args.lookwhere_checkpoint)),

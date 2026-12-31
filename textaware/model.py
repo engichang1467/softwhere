@@ -23,7 +23,8 @@ from transformers import (
 )
 from transformers.modeling_outputs import ModelOutput
 
-from textaware.config import LLM_NAMES, QWEN4B, QWEN_STOPS, TextAwareConfig, decoder_identity
+from textaware import config as backbones
+from textaware.config import LLM_NAMES, NEMOTRON, QWEN4B, REFCOCO_STOPS, TextAwareConfig, decoder_identity
 from textaware.flamingo import (
     FlamingoLayer,
     add_gated_cross_attention,
@@ -113,7 +114,36 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
     def __init__(self, config: TextAwareConfig, **kwargs):
         super().__init__(config, **kwargs)
 
-        if config.text_config is not None:
+        if config.llm_model_name == LLM_NAMES[NEMOTRON]:
+            from transformers import NemotronHForCausalLM
+
+            if config.dtype != backbones.NEMOTRON_DTYPE:
+                raise ValueError("The pinned Nemotron checkpoint requires BF16 before loading")
+            self._tied_weights_keys = {}
+            self.language_model, diagnostics = NemotronHForCausalLM.from_pretrained(
+                config.llm_model_name, dtype=config.dtype, revision=config.llm_revision,
+                cache_dir=config.cache_dir, output_loading_info=True, use_kernels=False,
+            )
+            if any(diagnostics.values()):
+                raise ValueError(f"Incomplete Nemotron weights: {diagnostics}")
+            lm = self.language_model
+            cfg = lm.config
+            if (cfg.model_type != "nemotron_h" or cfg.hidden_size != backbones.NEMOTRON_WIDTH
+                    or cfg.layer_types != backbones.NEMOTRON_LAYERS or cfg.tie_word_embeddings
+                    or [layer.block_type for layer in lm.model.layers] != cfg.layer_types
+                    or lm.get_input_embeddings().weight.shape != (cfg.vocab_size, cfg.hidden_size)
+                    or lm.get_output_embeddings().weight.shape != (cfg.vocab_size, cfg.hidden_size)
+                    or lm.get_input_embeddings().weight is lm.get_output_embeddings().weight
+                    or lm.generation_config.eos_token_id != list(REFCOCO_STOPS[config.llm_model_name])
+                    or lm.generation_config.pad_token_id != 0):
+                raise ValueError("Unexpected Nemotron architecture or generation settings")
+            for name, param in lm.named_parameters():
+                if param.dtype != config.dtype and not (
+                    param.dtype == torch.float32 and name.endswith(("gate.weight", "e_score_correction_bias"))
+                ):
+                    raise ValueError(f"Unexpected Nemotron weight dtype for {name}: {param.dtype}")
+            lm.requires_grad_(False)
+        elif config.text_config is not None:
             text_config_cls = CONFIG_MAPPING[config.text_config["model_type"]]
             text_cfg = text_config_cls.from_dict(config.text_config)
             self.language_model = AutoModelForCausalLM.from_config(text_cfg)
@@ -132,7 +162,7 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
                     raise ValueError(f"Incomplete Qwen3-4B-Instruct weights: {diagnostics}")
                 text = self.language_model.config
                 generation = self.language_model.generation_config
-                stops = QWEN_STOPS[config.llm_model_name]
+                stops = REFCOCO_STOPS[config.llm_model_name]
                 if ((text.model_type, text.num_hidden_layers, text.hidden_size) != _INSTRUCT_SHAPE
                         or not text.tie_word_embeddings or generation.eos_token_id != list(stops)
                         or generation.pad_token_id != stops[1]):
@@ -188,7 +218,9 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         )
 
         self.generation_config = deepcopy(self.language_model.generation_config)
-        if self.language_model.config.model_type == "qwen3":
+        if self.language_model.config.model_type in ("qwen3", "nemotron_h"):
+            if self.language_model.config.model_type == "nemotron_h":
+                self.generation_config.use_cache = False
             # Keep the pinned stop IDs but disable the checkpoint's sampling defaults.
             self.generation_config.do_sample = False
             self.generation_config.num_beams = 1
@@ -228,9 +260,27 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
             {"additional_special_tokens": [self.config.image_token]}
         )
         self._image_token_id = tokenizer.convert_tokens_to_ids(self.config.image_token)
-        expected = decoder_identity(self.config).get("tokenizer")
-        if expected:
-            stops = QWEN_STOPS[self.config.llm_model_name]
+        if self.config.llm_model_name == LLM_NAMES[NEMOTRON]:
+            stops = REFCOCO_STOPS[self.config.llm_model_name]
+            expected = decoder_identity(self.config)["tokenizer"]
+            if (self._image_token_id != expected["image_token_id"]
+                    or hashlib.sha256(tokenizer.chat_template.encode()).hexdigest() != expected["template_sha256"]
+                    or tokenizer.eos_token_id != stops[-1] or tokenizer.pad_token_id != 0
+                    or self._image_token_id in stops or self._image_token_id not in tokenizer.all_special_ids
+                    or tokenizer.encode(self.config.image_token, add_special_tokens=False) != [self._image_token_id]
+                    or len(tokenizer) != self.get_output_embeddings().weight.size(0) + 1):
+                raise ValueError("Unexpected Nemotron special tokens or vocabulary")
+            # Input-only marker. Never resize the untied output head or introduce
+            # a new class into its softmax. Reusing a tokenizer is safe.
+            weight = self.get_input_embeddings().weight.detach()
+            if weight.size(0) == self._image_token_id:
+                extended = torch.cat((weight, weight.mean(dim=0, keepdim=True)))
+                self.set_input_embeddings(nn.Embedding.from_pretrained(extended, freeze=True))
+            elif weight.size(0) != len(tokenizer):
+                raise ValueError("Unexpected Nemotron vocabulary")
+        elif self.config.llm_model_name == LLM_NAMES[QWEN4B]:
+            expected = decoder_identity(self.config)["tokenizer"]
+            stops = REFCOCO_STOPS[self.config.llm_model_name]
             if (self._image_token_id != expected["image_token_id"]
                     or hashlib.sha256(tokenizer.chat_template.encode()).hexdigest() != expected["template_sha256"]
                     or (tokenizer.eos_token_id, tokenizer.pad_token_id) != stops
@@ -481,6 +531,10 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
                 "<image> markers; pass input_ids rather than inputs_embeds."
             )
 
+        if self.language_model.config.model_type == "nemotron_h":
+            if cache is not None or use_cache:
+                raise ValueError("Nemotron RefCOCO requires uncached replay")
+            use_cache = False
         if type(verified_single_image) is not bool:
             raise ValueError("verified_single_image must be a bool")
         has_markers = verified_single_image or bool((input_ids == self.image_token_id).any())
@@ -573,8 +627,9 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
         finally:
             clear_layer_conditioning(self.language_model)
         if not verified_single_image and (has_markers or is_decode_step) and (
-                getattr(outputs, "cache", None) is not None
-                or self.config.llm_model_name != LLM_NAMES[QWEN4B]):
+                getattr(outputs, "cache", None) is not None or (
+                    self.language_model.config.model_type != "nemotron_h"
+                    and self.config.llm_model_name != LLM_NAMES[QWEN4B])):
             self._media_state = state
 
         return TextAwareOutput(
@@ -605,7 +660,7 @@ class TextAwareForConditionalGeneration(PreTrainedModel, GenerationMixin):
             raise ValueError("Fixed caption batches cannot be used for generation")
         # A decoded image marker would request a nonexistent extra image
         # on the next uncached replay. Reserve this token for prompt inputs.
-        if self._image_token_id is not None:
+        if self._image_token_id is not None and self.language_model.config.model_type != "nemotron_h":
             generation = kwargs.get("generation_config") or self.generation_config
             suppressed = kwargs.get("suppress_tokens", generation.suppress_tokens) or []
             kwargs["suppress_tokens"] = sorted({*suppressed, self.image_token_id})

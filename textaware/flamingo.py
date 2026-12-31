@@ -432,6 +432,11 @@ def add_gated_cross_attention(
     layers = _get_decoder_layers(language_model)
     if every_n_layers < 1 or len(layers) != language_model.config.num_hidden_layers:
         raise ValueError("Invalid cross-attention cadence or decoder layer count")
+    if getattr(language_model.config, "model_type", None) == "nemotron_h":
+        # Native Nemotron selects a different mask for each block_type.
+        # FlamingoLayer forwards this attribute and returns the block tensor unchanged.
+        if [layer.block_type for layer in layers] != language_model.config.layer_types:
+            raise ValueError("Nemotron decoder layout differs from the configured hybrid stack")
     indices = list(range(0, len(layers), every_n_layers))
 
     blocks = nn.ModuleList()

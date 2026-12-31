@@ -11,7 +11,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-from textaware.config import DEFAULT_LLM, REFCOCO_LLMS, decoder_identity
+from textaware.config import DEFAULT_LLM, LLM_NAMES, NEMOTRON, REFCOCO_LLMS, decoder_identity, reject_retired
 from textaware.data import FlamingoProcessor
 from textaware.localized import fingerprint, normalize, read_pairs
 from textaware.model import TextAwareForConditionalGeneration
@@ -103,11 +103,22 @@ def evaluate_pair(model, processor, pixels, questions, budgets, dense=False):
     return records
 
 
+def require_full_evaluation_reader(protocol):
+    """Only the bounded single-image scalar runner can use engineering decoders."""
+    if any(protocol.get("llm_model_name") == LLM_NAMES[alias]
+           for alias in REFCOCO_LLMS if alias != DEFAULT_LLM):
+        raise ValueError(
+            "Engineering decoder requires the one-image, five-arm scalar RefCOCO smoke check"
+        )
+
+
 def checkpoint_spec(args, seed, arm, teacher_hash, *, update=None):
     folder = args.pilot / f"seed-{seed}"
     protocol = json.loads((folder / "protocol.json").read_text())
     run = folder / f"seed-{seed}-{arm}"
     settings = json.loads((run / "config.json").read_text())["args"]
+    reject_retired(settings["llm"])
+    reject_retired(protocol.get("llm_model_name"))
     mode, connector = ARMS[arm]
     head_hash = digest(folder / "selector.pt")
     if (protocol["seed"] != seed or protocol["teacher"] != teacher_hash or settings["seed"] != seed
@@ -127,7 +138,8 @@ def checkpoint_spec(args, seed, arm, teacher_hash, *, update=None):
     settings.update(lookwhere_checkpoint=str(args.lookwhere_checkpoint), selector_head=None, cache_dir=args.cache_dir)
     config = build_model_config(argparse.Namespace(**settings))
     identity = decoder_identity(config)
-    if any(protocol.get(k) != identity.get(k) for k in ("llm_model_name", "tokenizer")):
+    if (any(protocol.get(k) != identity.get(k) for k in ("llm_model_name", "tokenizer", *identity))
+            or (settings["llm"] == NEMOTRON and settings.get("trainable_precision") != identity["trainable_precision"])):
         raise ValueError("Mismatched model or tokenizer protocol")
     if (config.llm_revision != protocol["llm_revision"] or config.num_foveal_tokens != 4
             or config.softwhere_nms_min_dist != 2 or config.softwhere_topk_patches != 72):
@@ -148,7 +160,17 @@ def restore(spec, device, *, precision="auto", donor_prompt=False):
         raise ValueError("Incomplete pilot checkpoint")
     if protocol.get("dataset") == "refcoco":
         schedule = state["schedule"]
-        if (any(schedule.get(k) != protocol.get(k) for k in ("llm_model_name", "tokenizer"))
+        expected = decoder_identity(config)
+        if config.llm_model_name == LLM_NAMES[NEMOTRON]:
+            expected.update({k: protocol[k] for k in (
+                "seed", "batch_size", "world_size", "max_seq_len", "sites", "maps", "distance", "variant",
+                "aggregation", "xattn_heads", "xattn_head_dim", "cross_attn_every_n_layers",
+            )})
+            expected.update(updates=protocol["max_steps"], fixed_padding=True, connector=config.connector_type,
+                            selection=config.selection_mode,
+                            dtype=str(get_amp_dtype(protocol["device_type"])))
+        if (any(schedule.get(k) != v for k, v in expected.items())
+                or any(schedule.get(k) != protocol.get(k) for k in ("llm_model_name", "tokenizer"))
                 or schedule.get("dataset") != "refcoco" or schedule["audit"] != protocol["manifest"]
                 or schedule["teacher"] != protocol["teacher"] or schedule["engineering"] != protocol["engineering"]
                 or schedule["arm"] != identity["arm"] or schedule["head"] != identity["selector_sha256"]
@@ -200,6 +222,7 @@ def main(argv=None):
         for connector in connectors:
             for arm in CONNECTORS[connector]:
                 spec = checkpoint_spec(args, seed, arm, teacher_hash)
+                require_full_evaluation_reader(spec[-1])
                 specs[seed, arm] = spec
                 evidence[f"{seed}/{arm}"] = digest(spec[1])
                 common = {k: v for k, v in spec[-1].items() if k not in ("study_id", "seed")}

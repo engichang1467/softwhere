@@ -37,7 +37,7 @@ from wandb_xprof import StepPerfTracker, init_wandb_run, private_wandb_session
 
 
 def parse_args(argv=None):
-    from textaware.config import DEFAULT_LLM, LLM_NAMES, REFCOCO_LLMS
+    from textaware.config import DEFAULT_LLM, LLM_NAMES, NEMOTRON, QWEN4B, REFCOCO_LLMS, reject_retired
 
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dataset", choices=("refcoco", "llava-pretrain"), default="refcoco")
@@ -48,7 +48,15 @@ def parse_args(argv=None):
     p.add_argument("--trainable-precision", choices=("fp32",), default=argparse.SUPPRESS,
                    help="Initialize the alignment stack directly in FP32 and version its master checkpoints")
     p.add_argument("--device", default=None, help="tpu | cuda | cpu (default: softwhere_config)")
-    p.add_argument("--llm", choices=tuple(LLM_NAMES), default=DEFAULT_LLM)
+
+    def supported_llm(value):
+        try:
+            reject_retired(value)
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError(str(exc)) from exc
+        return value
+
+    p.add_argument("--llm", type=supported_llm, choices=tuple(LLM_NAMES), default=DEFAULT_LLM)
     p.add_argument("--cache-dir", help="Hugging Face cache for pretrained models and tokenizers")
     p.add_argument("--lookwhere-checkpoint", help="Use sparse DINOv2 from lookwhere_dinov2.pt")
     p.add_argument("--selector-head", help="Optional pretrained TokenLearner SR head state dict")
@@ -124,20 +132,20 @@ def parse_args(argv=None):
     args.arm = None
     if grounding:
         if not args.lookwhere_checkpoint or args.llm not in REFCOCO_LLMS or args.resampler != "softwhere":
-            p.error("RefCOCO requires --lookwhere-checkpoint, Qwen3 and SoftWhere")
+            p.error("RefCOCO requires --lookwhere-checkpoint, Qwen3 or Nemotron and SoftWhere")
         args.fixed_padding = True
         if args.max_seq_len < 1:
             p.error("RefCOCO needs positive --max-seq-len")
         if args.output_dir == "personal/textaware":
             args.output_dir = "personal/textaware/refcoco"
-    elif args.llm in REFCOCO_LLMS and args.llm != DEFAULT_LLM:
-        p.error(f"{args.llm} requires RefCOCO")
+    elif args.llm in (QWEN4B, NEMOTRON):
+        p.error("The engineering decoders require RefCOCO")
     elif "X" in (args.arms or ()) or args.engineering:
         p.error("Arm X and --engineering require RefCOCO")
     args.connector_type = "mlp" if grounding else "gated"
     if args.arms or args.distill_only:
         if not args.lookwhere_checkpoint or args.llm not in REFCOCO_LLMS or args.resampler != "softwhere":
-            p.error("The controlled pilot requires --lookwhere-checkpoint, Qwen3 and SoftWhere")
+            p.error("The controlled pilot requires --lookwhere-checkpoint, Qwen3 or Nemotron and SoftWhere")
         if args.selector_head or args.resume or args.diversity_loss_weight or args.epochs != 1:
             p.error("Pilot runs manage their own shared head, resume, epoch count and CE + KL objective")
         args.arms = args.arms or []
@@ -146,6 +154,16 @@ def parse_args(argv=None):
             p.error("Pilot step counts and batch sizes must be positive")
         if args.seed not in (42, 43):
             p.error("Use development seed 42 or confirmation seed 43")
+    if args.llm in (QWEN4B, NEMOTRON):
+        if (args.distill_only or not args.engineering or sorted(args.arms or []) != list("ABCDX")
+                or (args.seed, args.batch_size, args.grad_acc_steps, args.max_seq_len) != (42, 1, 1, 128)
+                or (args.distill_steps, args.max_steps) != (2, 2) or args.stop_after_updates not in (None, 1)
+                or args.distill_stop_after_updates or int(os.environ.get("WORLD_SIZE", "1")) != 1
+                or args.topk_patches not in (None, 72) or args.num_foveal_tokens not in (None, 4)
+                or (args.softwhere_variant, args.softwhere_agg, args.nms_min_dist) != ("v10", "max", 2)):
+            p.error(f"{args.llm} requires the bounded five-arm engineering smoke schedule in README")
+        if args.llm == NEMOTRON:
+            args.trainable_precision = "fp32"
     return args
 
 
@@ -336,10 +354,15 @@ def load_trainable(model, ckpt: dict, *, precision="auto", optimizer=None) -> No
     Cold loads may change parameter storage before wrapping or constructing
     an optimizer. Pass the optimizer and precision="fp32" for a restart.
     """
+    from textaware.config import LLM_NAMES, NEMOTRON, reject_retired
+
     raw = _unwrap(model)
+    reject_retired(ckpt.get("llm_model_name"))
+    if raw.config.llm_model_name == LLM_NAMES[NEMOTRON] and "trainable_precision" not in ckpt:
+        raise ValueError("Missing Nemotron FP32 master precision record")
     if getattr(raw, "pilot", None) is not None and ckpt.get("pilot") != raw.pilot:
         raise ValueError("Checkpoint arm or shared selector differs")
-    if "llm_model_name" not in ckpt and raw.language_model.config.model_type == "qwen3":
+    if "llm_model_name" not in ckpt and raw.language_model.config.model_type in ("qwen3", "nemotron_h"):
         raise ValueError("Legacy checkpoints predate Qwen3. Specify the original Tiny Aya --llm base or global.")
     if "llm_model_name" in ckpt and (ckpt["llm_model_name"], ckpt.get("llm_revision")) != (
         raw.config.llm_model_name, raw.config.llm_revision
@@ -459,7 +482,8 @@ def run_alignment(args, dist_ctx, *, regions=None):
     model.to(device)
     if not model_config.lookwhere_checkpoint:
         model.vision_encoder.to(dtype=compute_dtype)
-    model.language_model.to(dtype=compute_dtype)
+    if model.language_model.config.model_type != "nemotron_h":
+        model.language_model.to(dtype=compute_dtype)
     # A device transfer can replace Parameter objects. Track the final optimizer leaves.
     trainable = model.configure_trainable_parameters()
     model.language_model.activation_checkpointing_enable(
@@ -501,7 +525,10 @@ def run_alignment(args, dist_ctx, *, regions=None):
 
     if total_opt_steps < 1:
         raise ValueError("Need at least one full optimizer update. Reduce the batch size or accumulation.")
-    optimizer = torch.optim.AdamW(trainable, lr=args.lr, weight_decay=args.weight_decay)
+    # The foreach implementation allocates another full stack of intermediates.
+    nemotron = raw.language_model.config.model_type == "nemotron_h"
+    optimizer = torch.optim.AdamW(trainable, lr=args.lr, weight_decay=args.weight_decay,
+                                  foreach=False if nemotron else None)
     lr_scheduler = build_lr_scheduler(optimizer, total_opt_steps, args.warmup_ratio, args.lr)
     scaler = make_grad_scaler(device)
 
@@ -523,6 +550,9 @@ def run_alignment(args, dist_ctx, *, regions=None):
                         sites=model_config.softwhere_topk_patches, maps=model_config.num_foveal_tokens,
                         distance=model_config.softwhere_nms_min_dist, aggregation=model_config.softwhere_agg,
                         variant=model_config.softwhere_variant)
+    if nemotron:
+        schedule.update(connector=args.connector_type, xattn_heads=args.xattn_heads,
+                        xattn_head_dim=args.xattn_head_dim, cross_attn_every_n_layers=args.cross_attn_every_n_layers)
     pinned_schedule = schedule if args.fixed_padding or args.stop_after_updates else None
     step = 0  # micro-steps completed
     if ckpt_path is not None:
@@ -635,6 +665,10 @@ def run_alignment(args, dist_ctx, *, regions=None):
                 loss = ce + kl + args.diversity_loss_weight * div
                 if regions is not None:
                     regions.count(acc, batch, indices[step], ce.detach(), kl.detach())
+                if args.engineering and (
+                    all_reduce_sum(torch.isfinite(loss.detach()).int()).item() != dist_ctx.world_size
+                ):
+                    raise RuntimeError("Nonfinite engineering loss")
                 scaler.scale(loss).backward()
                 for k, v in (("loss", loss), ("ce_loss", ce), ("diversity_loss", div), ("spatial_kl", kl)):
                     acc[k] += v.detach()
@@ -652,7 +686,10 @@ def run_alignment(args, dist_ctx, *, regions=None):
                     trainable, args.max_grad_norm, error_if_nonfinite=bool(args.arm) or scaler.is_enabled()
                 )
                 verify_delta = args.dataset == "refcoco" and step // args.grad_acc_steps in (1, limit)
-                before = [p.detach().clone() for p in trainable] if verify_delta else []
+                # Keep only the audit snapshot on host. All live parameters,
+                # activations and optimizer state stay on the selected device.
+                before = [p.detach().to("cpu", copy=True) if nemotron else p.detach().clone()
+                          for p in trainable] if verify_delta else []
                 scaler.step(optimizer)
                 scaler.update()
                 lr_scheduler.step()
@@ -665,7 +702,7 @@ def run_alignment(args, dist_ctx, *, regions=None):
                         raise RuntimeError("Frozen weights changed during alignment")
                     diagnostics["train/frozen_parameters_checked"] = len(frozen)
                 if verify_delta:
-                    change = torch.stack([(p.detach()-old).float().norm()
+                    change = torch.stack([(p.detach()-old.to(p.device)).float().norm()
                                           for p, old in zip(trainable, before, strict=True)]).norm()
                     del before
                     if all_reduce_sum((torch.isfinite(change) & (change > 0)).int()).item() != dist_ctx.world_size:

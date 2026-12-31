@@ -1,0 +1,39 @@
+# Can the registered reader study attain 80% joint power?
+
+## Prospective offline redesign for Issue #73
+
+This is a **planning audit** of the frozen visual pathway in TextAware (proposal Experiments 4 and 5), stacked on [PR #101](https://github.com/engichang1467/softwhere/pull/101#issuecomment-8231315649) at `d44dcfcec375845646948b1b31b446fa44f149ac`. Known inputs include the zero conservative floor at 1,600 blocks, the illustrative 4,000-block sensitivity under independent photos and the previously exhausted RefCOCO+ primary. The calculations below are prospective. They are not a new blinded replication of those facts.
+
+Use CPU only with network isolation on the existing host. Use eight public aggregate inputs in [the pinned manifest](refclef-design-sources.json). Refuse changed bytes. No individual records, synthetic supplementation of real panels, image reads, labels, decoder calls, TPU work, model fitting or paid API calls. Keep all 400 pilot photos and their duplicate components permanently retired, all 329 intact primary blocks preserved, both role-specific reserves sealed and the unallocated 8,780 protected. Do not change current registrations.
+
+## A. Independent supply
+
+Reconcile the [RefCOCO+ UNC training inventory](https://github.com/engichang1467/softwhere/issues/73#issuecomment-8111695046) against prior fitting, development, engineering and quarantine. Extra expressions, translations or resampled layouts cannot restore independent photos. No substitution after outcomes, pooling sources, use of official splits, RefCOCOs rescue or RefCOCOg transfer access. Use the [registered fallback](https://github.com/engichang1467/softwhere/issues/73#issuecomment-8111330163) only for pre-score supply shortfall.
+
+Reconcile RefCLEF UNC training membership, exposure and duplicate exclusions, technical screening and role counts with [Issue #73](https://github.com/engichang1467/softwhere/issues/73#issuecomment-8112777230), [PR #98](https://github.com/engichang1467/softwhere/pull/98) and [PR #99](https://github.com/engichang1467/softwhere/pull/99). Subtract the pilot once from Issue #80 singleton capacity, never from intact blocks or Issue #76. Compare original primary donor links, retained exact-geometry reconstruction, same-role reserve-inclusive ceilings and unconstrained within-role arithmetic. No cross-role pairing. Geometry and the machine screen are insufficient for independent eligibility.
+
+## B. Joint power of Issue #80
+
+Keep both frozen B readers, K72, valid IoU at least 0.5, misses for invalid predictions, and all failures and ties. Preserve original paired comparisons. Content averages four fixed-prefix recipient-minus-donor differences within a reciprocal block. The four-addition contrast averages two box-guided-minus-uniform differences per photograph. No scientific endpoint is evaluated here.
+
+The [Issue #80 gate](https://github.com/engichang1467/softwhere/issues/80) requires four positive one-sided 95% lower bounds. Plan at a true **+1 percentage point** per comparison against zero. This all-required intersection-union decision needs each component to control level 0.05. It is distinct from simultaneous endpoint claims or the pilot's four-way adjustment for upper scale limits.
+
+Use released conservative SD limits of 20 pp per content block and 24 pp per additions photo for both readers. No unsuppression. For B independent blocks, let the correlation of the two photo differences be rho in {0, 0.25, 0.5, 0.75, 1}. Effective counts are B and 2B/(1+rho). The normal planning marginal is Phi(delta times sqrt(effective n) divided by SD minus the 95th normal percentile). Use sharp dependence-agnostic bounds max(0, sum of marginals minus 3) and the smallest marginal. Never multiply unverified marginal powers. Use **rho = 1 for the conservative decision** without independent evidence bounding it. This does not assume an observed correlation.
+
+Find first integer crossings and verify predecessors for the upper and lower joint bounds at 80% and 90%. Report minimum common effects for 80% at available sizes and 1,600. Compare 0.5, 1, 1.5 and 2 pp, the historical 12/16 pp assumptions, and 25% inflation of both pilot limits. All alternatives are sensitivity only. Keep the current photograph bootstrap for additions identified separately. A future block-aware change requires a prospective amendment before scoring. For the proposed analysis keep each entire four-component block together.
+
+## C. Rare changes and inference checks
+
+Use seed 42 and 20,000 synthetic cohorts per condition. Generate ternary paired differences with probability of a nonzero step equal to (SD squared plus delta squared) divided by step squared and win minus loss probability delta divided by step. Use jumps of 25 and 100 pp for content, 50 and 100 pp for additions. Include null and +1 pp conditions. Also stress asymmetric null differences with unequal positive and negative jump sizes. Match within-block correlation by copying the first photo with probability rho, otherwise independently sampling the second.
+
+At 1,600 and the conservative 80% floor crossing, compare one-sided normal tests with estimated block-level errors and naive photo errors, including rho 0, 0.5 and 1. Report Monte Carlo uncertainty. Separately check the 20,000-resample linear fifth-percentile rule on sparse 100 pp jumps at 1,600 independent units for content and perfectly linked addition pairs. Use the empirical bootstrap sign probability and bound the finite-draw boundary using 999 and 1,000 nonpositive draws. Report departures from nominal error, including a lower 95% Monte Carlo bound above 5%, as diagnostic warnings. Do not promote a new test without independent calibration.
+
+## D. Issue #76 is a separate feasibility gate
+
+Protect 256 disjoint photos in 128 reciprocal pairs. Retain [all five checks per B reader](https://github.com/engichang1467/softwhere/issues/76#issuecomment-8151594528). Quantify shared-layout conflicts with a 50 pp contribution only for disjoint nonempty sets of winning layouts. For separate versus default and random require lower bounds strictly above 1 pp, using 50 and 100 pp event examples. Calculate event requirements using the exact binomial empirical-bootstrap model and 20,000 draws with seed 42. Contrast a +1 pp versus +2 pp true gain. Include equal failure allocation across ten checks (98% marginal) as a sensitivity and the two-reader shared condition separately. Margin and targeted-addition effects have no validated menu-specific distributions. Give standardized planning requirements and do not certify joint menu power from the oracle alone. No reader substitution, sample reuse or post-hoc shrinkage.
+
+## E. Can the sources supply both stages?
+
+For each design show how many additional photos are needed under perfect acceptance, keeping the roles separate. Compare zero allocation, an illustrative 25% protected holdback and the absolute 8,780 ceiling. Do not allocate any photos. Report exact independent binomial planning counts for 95% per-stage supply, giving at least a 90% joint supply floor without assuming independence between stages. Use observed historical intact-block yields pooled within each role across primary and reserves, one-sided 95% lower yield scenarios, and optimistic perfect pairing of independent passing photos at the pooled photo yield. Include a 25% yield loss stress. These extrapolations ignore domain shift and cannot prove actual enrollment.
+
+Require both an 80% joint reader planning floor and a credible supply path, separate independent eligibility and prospective validation. Otherwise report a design hold. Publish all aggregate results, uncertainty, limitations, tests, reproduction commands and figures on Issue #73 and the new PR. Nothing in this audit releases Issues #80, #76, #77, #79, the historical replay or training.

@@ -208,16 +208,25 @@ def bootstrap(n, draws=DRAWS):
     return weights
 
 
+def validate_screen(screened):
+    # All terminal reasons from the inherited mask inspector plus the
+    # independent duplicate screen. Preserve sparse counts in the report.
+    reasons = {"alignment", "unstable_color", "same_color", "mask_size", "overlap",
+               "duplicate", "geometry", "invalid_mask", "known", "invalid", "unavailable"}
+    require(
+        set(screened) == {"rejected", "n", "scanned", "screen_seconds"}
+        and isinstance(screened["rejected"], dict)
+        and set(screened["rejected"]) <= reasons
+        and all(type(n) is int and n >= 0 for n in screened["rejected"].values()),
+        "check technical exclusions before export",
+    )
+
+
 def run(root, ram, detectors, out):
     deck, masks, receipts = evidence(root, ram, detectors)
     n = len(deck)
     screened = read(root / "screen.json")
-    require(
-        set(screened) == {"rejected", "n", "scanned", "screen_seconds"}
-        and set(screened["rejected"])
-        <= {"alignment", "unstable_color", "same_color", "mask_size", "overlap", "duplicate"},
-        "check technical exclusions before export",
-    )
+    validate_screen(screened)
     panel = {
         "n": n,
         "screened": screened,

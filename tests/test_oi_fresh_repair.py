@@ -166,3 +166,26 @@ def test_deduplication():
     a = stamp(np.zeros((128, 128, 3), dtype=np.uint8), "one")
     b = stamp(np.full((128, 128, 3), 255, dtype=np.uint8), "two")
     assert independent([a], [b, dict(a, jpeg="three"), b]) == [0]
+
+
+def test_rebuild_rejects_same_size_mutation(monkeypatch, tmp_path):
+    from tools import oi_fresh
+
+    rows = [{"key": "a", "noun": "dog"}, {"key": "b", "noun": "bird"}]
+    monkeypatch.setattr(oi_fresh, "frame", lambda _: (rows, {}))
+    oi_fresh.check_frame(tmp_path, rows)
+    with pytest.raises(ValueError, match="frame reconstruction"):
+        oi_fresh.check_frame(tmp_path, [dict(rows[0], noun="cat"), rows[1]])
+
+
+def test_all_inspector_exclusions_are_reportable():
+    from tools.oi_fresh_score import validate_screen
+
+    for reason in ("alignment", "unstable_color", "same_color", "mask_size", "overlap", "duplicate",
+                   "geometry", "invalid_mask", "known", "invalid", "unavailable"):
+        record = dict(rejected={reason: 1}, n=8, scanned=9, screen_seconds=1)
+        validate_screen(record)
+        assert record["rejected"] == {reason: 1}
+    for bad in ({"surplus": 1}, {"unknown": 1}, {"known": -1}, {"duplicate": True}):
+        with pytest.raises(ValueError):
+            validate_screen(dict(record, rejected=bad))

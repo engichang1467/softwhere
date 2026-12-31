@@ -14,7 +14,7 @@ from PIL import Image
 
 from lookwhere.dense_overlap import _fingerprint
 from tools.oi_natural_panel import inspect
-from tools.oi_train_frame import LICENSE, rank
+from tools.oi_train_frame import LICENSE, frame, rank
 from tools.synthetic_panel import hash_value, read
 from tools.vg_blind_locate import digest
 from tools.vg_exposure_audit import closure
@@ -89,6 +89,11 @@ def inspect_one(row, archives, restricted):
     return rgb, index, colors, stamp(rgb, fp["jpeg"])
 
 
+def check_frame(source, rows):
+    rebuilt, _ = frame(source)
+    require(rebuilt == rows, "historical frame reconstruction mismatch")
+
+
 def build(source, oldram, history_dir, root, ram):
     require(
         not (root / "sealed.json").exists()
@@ -115,6 +120,7 @@ def build(source, oldram, history_dir, root, ram):
     expected = read(Path(__file__).resolve().parents[1] / "docs/research/pr111-pins.json")
     for file, pin in expected.items():
         require(digest(source / file) == pin, "public source drift")
+    check_frame(source, rows)
     archive_pins = read(source / "archives.json")
     require(set(archive_pins) == set("0123456789abcdef"), "incomplete mask index")
     archives = {}

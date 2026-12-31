@@ -200,3 +200,19 @@ def test_release_guards():
     banned["author"] = {"666"}
     with pytest.raises(ValueError):
         check_partitions(rows[:4615], rows[4615:], banned)
+
+
+@pytest.mark.parametrize("polarity", [1, -1])
+def test_means_match_exact_histogram(polarity):
+    boxes, positive, negative = witness()
+    actual = field_result(positive if polarity > 0 else negative, boxes)
+    n = SIDE * SIDE
+    count = (144 - 32) * (272 - 80) - 1
+    low = count / 2
+    high = n - 1 - count / 2
+    first, other = (high, low) if polarity > 0 else (low, high)
+    assigned = (count * first + n - 0.5) / ((count + 1) * n)
+    competitor = (count * other + (n - 1) / 2) / ((count + 1) * n)
+    np.testing.assert_allclose(
+        actual["matrix"], [[assigned, competitor], [competitor, assigned]], rtol=0, atol=1.0e-11
+    )

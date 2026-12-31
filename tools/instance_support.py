@@ -81,7 +81,10 @@ def field_result(fields, boxes):
     result["areas"] = sizes.tolist()
     if not ok:
         return result
-    ranks = (rankdata(x.reshape(2, -1), axis=1, method="average") - 0.5) / (SIDE * SIDE)
+    # SciPy may preserve the FP32 input dtype. Promote before subtracting
+    # and normalizing ranks so a nominal tie is not changed by FP32 division.
+    raw = rankdata(x.reshape(2, -1), axis=1, method="average")
+    ranks = (np.asarray(raw, dtype=np.float64) - 0.5) / (SIDE * SIDE)
     means = ranks @ (w.reshape(2, -1) / sizes[:, None]).T
     diff = min(means[0, 0] - means[0, 1], means[1, 1] - means[1, 0])
     result.update(matrix=means.tolist(), margin=float(diff), accept=bool(spacing and diff > TIE))

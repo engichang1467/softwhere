@@ -14,7 +14,7 @@ from PIL import Image
 
 from tools.oi_fresh import history, independent, inspect_one, stamp
 from tools.oi_train_frame import LICENSE
-from tools.scale_frame import TARGET, TOTAL, conflicts, key
+from tools.scale_frame import TARGET, TOTAL, TYPES, conflicts, key, metadata, select
 from tools.synthetic_panel import hash_value, read
 from tools.vg_blind_locate import digest, require
 from tools.vg_retired_draw import write
@@ -58,6 +58,10 @@ def select_representatives(candidates, prior):
     return keep[:TARGET], len(candidates) - len(keep), max(0, len(keep) - TARGET)
 
 
+def check_frame(source, rows):
+    require(select(metadata(source), TYPES) == rows, "candidate frame reconstruction mismatch")
+
+
 def build(source, oldram, prior, priorram, vg, root, ram):
     require(
         not (root / "exclusions.json").exists()
@@ -70,6 +74,7 @@ def build(source, oldram, prior, priorram, vg, root, ram):
     expected = read(Path(__file__).resolve().parents[1] / "docs/research/pr111-pins.json")
     for file, pin in expected.items():
         require(digest(source / file) == pin, "source drift")
+    check_frame(source, rows)
     arc_pins = read(source / "archives.json")
     require(set(arc_pins) == set("0123456789abcdef"), "mask index")
     archives = {}

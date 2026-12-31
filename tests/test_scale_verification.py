@@ -196,3 +196,15 @@ def test_all_four_must_pass():
     stats = report(cells)
     assert not stats["efficacy"] and not stats["safety"]
     assert stats["cells"]["owl"]["first"]["scale"]["passes"]
+
+
+@pytest.mark.parametrize("field", ["noun", "rects", "paths", "credit"])
+def test_preflight_requires_reconstructed_metadata(field, monkeypatch, tmp_path):
+    from tools import scale_screen as screening
+
+    rows = [dict(key="a", noun="bird", rects=[], paths=["a", "b"], credit=["owner"])]
+    monkeypatch.setattr(screening, "metadata", lambda _: rows)
+    monkeypatch.setattr(screening, "select", lambda candidates, mode: candidates)
+    screening.check_frame(tmp_path, rows)
+    with pytest.raises(ValueError, match="frame reconstruction"):
+        screening.check_frame(tmp_path, [dict(rows[0], **{field: "changed"})])

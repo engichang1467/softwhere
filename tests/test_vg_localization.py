@@ -150,11 +150,14 @@ def test_fail_closed_export():
 def test_frozen_input_order_and_immutable_writes(tmp_path: Path):
     # Detector queue order never defines which photo an answer belongs to.
     rows = [{"targets": [{"ticket": str(t)}, {"ticket": str(t + 1)}]} for t in [0, 2]]
-    ans = {str(t): {"state": "located", "box": box} for t, box in enumerate([LEFT, RIGHT] * 2)}
+    ans = {
+        str(t): {"state": "located", "box": box} for t, box in enumerate([LEFT, RIGHT, RIGHT, LEFT])
+    }
     _, ref, size, _ = fixture([LEFT, RIGHT])
     a = audit.detector(rows, ans, ref, size)
     b = audit.detector(rows, dict(reversed(list(ans.items()))), ref, size)
     np.testing.assert_array_equal(a.own, b.own)
+    np.testing.assert_array_equal(a.assignment, [[1, -1]])
     sample = tmp_path / "answers.json"
     write(sample, ans)
     bad = copy.deepcopy(ans)
@@ -212,6 +215,19 @@ def test_private_binding_fails_closed(tmp_path, monkeypatch, defect):
         "retire.json": retirement,
         "tasks.json": panel,
     }
+    records["identity.json"] = {
+        "history_size": 3888,
+        "checked": 796,
+        "duplicates": [],
+        "historical_matches": [],
+    }
+    answers = {n: {t["ticket"]: {"state": "located"} for t in panel} for n in NAMES}
+    monkeypatch.setattr(parent, "inputs", lambda path: (many, [("ready", "fixture")] * 800))
+    monkeypatch.setattr(parent, "readback", lambda path: (answers, {"expected": True}))
+    monkeypatch.setattr(parent, "read", lambda path: records[path.name])
+    # Isolate the binding layer. Numerical adjudication has separate tests.
+    monkeypatch.setattr(parent, "adjudicate", lambda *args: {})
+    assert audit.bind(tmp_path) == (many, answers)
     if defect == "lock":
         records["lock.json"] = {}
     elif defect == "duplicate":
@@ -222,10 +238,14 @@ def test_private_binding_fails_closed(tmp_path, monkeypatch, defect):
         records["qualification.json"]["weights"]["owl"] = "other"
     elif defect == "roster":
         many[1]["key"] = "0"
-    monkeypatch.setattr(parent, "inputs", lambda path: (many, [("ready", "fixture")] * 800))
-    monkeypatch.setattr(parent, "readback", lambda path: ({}, {"expected": True}))
-    monkeypatch.setattr(parent, "read", lambda path: records[path.name])
-    with pytest.raises(ValueError):
+    expected = {
+        "lock": "altered lock",
+        "duplicate": "duplicate ticket",
+        "association": "altered queue association",
+        "detector": "detector drift",
+        "roster": "exclusion ledger mismatch",
+    }
+    with pytest.raises(ValueError, match=expected[defect]):
         audit.bind(tmp_path)
 
 
@@ -247,3 +267,39 @@ def test_nested_ties_remain_private():
     r["secondary"]["owl"]["zero_tie"] = 10.0
     with pytest.raises(ValueError, match="nested tie disclosure"):
         audit.validate(r)
+
+
+def test_percentile_levels_and_shared_draws():
+    rows = np.array(
+        [
+            [1.0, 0.0, -0.5, 1.0],
+            [-1.0, 0.0, 1.0, -0.5],
+            [0.5, -1.0, 0.0, 0.5],
+            [0.0, -0.5, -0.5, -0.5],
+            [1.0, 0.0, 0.0, 0.5],
+            [0.0, 1.0, 0.5, 0.5],
+            [0.5, 0.0, 0.5, 0.25],
+        ]
+    )
+    rng = np.random.Generator(np.random.PCG64(109))
+    expected = []
+    for _ in range(2001):
+        freq = np.bincount(rng.integers(7, size=7), minlength=7)
+        expected.append((freq[:, None] * rows).sum(0) / 7)
+    bounds = np.percentile(expected, [2.5, 97.5, 0.625, 99.375], axis=0, method="linear").T
+    assert np.any(bounds[:, 1] != bounds[:, 3])
+    np.testing.assert_allclose(intervals(rows, 2001), bounds, atol=1e-14)
+
+
+def test_obstruction_pooled_in_zero_and_nonzero_cases():
+    r = clean()
+    r["secondary"]["dino"]["high_overlap_blocked"] = 5
+    with pytest.raises(ValueError, match="pooled translation"):
+        audit.validate(r)
+    refs = [[0, 0, 1, 1], [1, 0, 2, 1]]
+    pred, ref, size, seen = fixture([[2, 0, 3, 1], [5, 0, 12, 7]], refs, n=30)
+    without = audit.breakdown(score(pred, ref, size, seen))
+    pred[0, 0, 0] = [0, 0, 2, 1]
+    with_tie = audit.breakdown(score(pred, ref, size, seen))
+    for row in [without, with_tie]:
+        assert row["high_overlap_blocked"] is None and row["translatable"] == 50.0

@@ -156,17 +156,13 @@ def breakdown(s):
         "overlap": rate(s.own),
         "foil_overlap": rate(s.other),
         "incompatible": whole(extent[misses]),
-        "translatable": whole(move[misses]),
+        "translatable": whole((move | blocked)[misses]),
         "near_miss": whole((misses & s.center)[misses]),
-        "high_overlap_blocked": whole(blocked[misses]),
+        "high_overlap_blocked": None,
         "area_below_half": whole(a < 0.5),
         "area_middle": whole((a >= 0.5) & (a <= 2)),
         "area_above_double": whole(a > 2),
     }
-    if vals["high_overlap_blocked"] is None and blocked.any():
-        vals["translatable"] = None
-    if 0 < int((seen & (s.own == s.other) & (s.own != 0)).sum()) < 10:
-        vals["tie_iou"] = None
     if vals["strict_only"] is None or vals["center_only"] is None:
         # A published strict-hit marginal plus center count can reveal a rare intersection.
         vals["strict_only"] = vals["center_only"] = vals["near_miss"] = None
@@ -272,6 +268,7 @@ def validate(r):
         )
     require(set(r["secondary"]) == set(NAMES), "detectors")
     for entry in r["secondary"].values():
+        require(entry.get("high_overlap_blocked") is None, "pooled translation required")
         require(entry.get("zero_tie") is None, "nested tie disclosure")
         for fields in (
             ("win", "loss", "tie"),

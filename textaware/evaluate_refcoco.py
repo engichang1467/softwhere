@@ -41,7 +41,7 @@ def score(model, tokenizer, inputs, visual, answer, *, prefill=None):
     return value
 
 
-def decode(model, tokenizer, inputs, visual, frame, target, *, diagnostic=False):
+def decode(model, tokenizer, inputs, visual, frame, target, *, diagnostic=False, track_thinking=False):
     limit = 24
     with budget.decoder_lengths(model) if diagnostic else nullcontext() as lengths:
         ids = model.generate(**inputs, visual_tokens=visual, max_new_tokens=limit, do_sample=False, use_cache=False)
@@ -52,6 +52,9 @@ def decode(model, tokenizer, inputs, visual, frame, target, *, diagnostic=False)
     result = dict(valid=prediction is not None, iou=overlap, correct=overlap >= 0.5, at_limit=len(new) == limit,
                   bad_syntax=error == "syntax", bad_extent=error == "nonpositive_extent",
                   outside_image=error == "outside_image")
+    if track_thinking:
+        raw_text = tokenizer.decode(new, skip_special_tokens=False)
+        result["thinking_tag"] = "<think>" in raw_text or "</think>" in raw_text
     if diagnostic:
         prompt_tokens = inputs["input_ids"].size(1)
         if not 0 < len(new) <= limit or not torch.equal(ids[:, :prompt_tokens], inputs["input_ids"]):
@@ -67,7 +70,7 @@ def decode(model, tokenizer, inputs, visual, frame, target, *, diagnostic=False)
 
 
 @torch.inference_mode()
-def evaluate(model, processor, image, row, refs, *, parity=False, inference_k=None):
+def evaluate(model, processor, image, row, refs, *, parity=False, inference_k=None, track_thinking=False):
     diagnostic = inference_k is not None
     if diagnostic:
         budget.check_request(model, image, refs, inference_k)
@@ -130,7 +133,8 @@ def evaluate(model, processor, image, row, refs, *, parity=False, inference_k=No
                                ("swapped_raster", item, raster(swapped, other), other),
                                ("text_only", inputs_for(ref, False), None, None)])
         for name, recipient, visual, sites in conditions:
-            result = decode(model, tok, recipient, visual, frame, ref["box"], diagnostic=diagnostic)
+            result = decode(model, tok, recipient, visual, frame, ref["box"], diagnostic=diagnostic,
+                            track_thinking=track_thinking)
             if name == "matched":
                 # A constant center box is a sanity check for the engineering overfit.
                 w, h = row["size"]
@@ -212,17 +216,27 @@ def main(argv=None):
                       teacher_sha256=teacher, checks={}, matched_minus_swapped={})
     scores = {}
     common = None
+    specs = {}
     for seed in args.seeds:
         for arm in args.arms:
             spec = checkpoint_spec(args, seed, arm, teacher, update=args.update)
-            protocol = spec[-1]
+            config, protocol = spec[0], spec[-1]
             if (protocol.get("dataset") != "refcoco" or protocol["manifest"] != audit
                     or protocol["engineering"] != (args.split == "engineering")):
                 raise ValueError("RefCOCO dataset or split differs from training protocol")
-            settings = {k: v for k, v in protocol.items() if k not in ("seed", "study_id")}
+            settings = (config.llm_model_name, config.llm_revision,
+                        {k: v for k, v in protocol.items() if k not in ("seed", "study_id")})
             if common is not None and settings != common:
                 raise ValueError("Incompatible training protocols")
             common = settings
+            specs[seed, arm] = spec
+            report.update(llm_model_name=config.llm_model_name, llm_revision=config.llm_revision,
+                          teacher_sha256=teacher, tokenizer=protocol.get("tokenizer", dict(
+                              name=config.llm_model_name, revision=config.llm_revision)))
+            report.setdefault("connectors", {})[arm] = config.connector_type
+    for seed in args.seeds:
+        for arm in args.arms:
+            spec = specs[seed, arm]
             key = f"{seed}-{arm}"
             report["checkpoints"][key] = digest(spec[1])
             model, processor = restore(spec, device)
@@ -241,7 +255,8 @@ def main(argv=None):
                     for j, indices in enumerate(groups):
                         refs = [row["expressions"][i] for i in indices]
                         for ref, name, record in evaluate(model, processor, image, row, refs,
-                                                          parity=n == j == 0, inference_k=args.inference_k):
+                                                          parity=n == j == 0, inference_k=args.inference_k,
+                                                          track_thinking=args.split == "engineering"):
                             if name == "matched":
                                 left, top, right, bottom = ref["box"]
                                 area = (right-left)*(bottom-top)

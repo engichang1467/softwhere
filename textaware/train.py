@@ -37,7 +37,7 @@ from wandb_xprof import StepPerfTracker, init_wandb_run, private_wandb_session
 
 
 def parse_args(argv=None):
-    from textaware.config import DEFAULT_LLM, LLM_NAMES
+    from textaware.config import DEFAULT_LLM, LLM_NAMES, QWEN35
 
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dataset", choices=("refcoco", "llava-pretrain"), default="refcoco")
@@ -123,19 +123,21 @@ def parse_args(argv=None):
         args.diversity_loss_weight = 0.0 if args.lookwhere_checkpoint else 0.1
     args.arm = None
     if grounding:
-        if not args.lookwhere_checkpoint or args.llm != "qwen3" or args.resampler != "softwhere":
-            p.error("RefCOCO requires --lookwhere-checkpoint, Qwen3 and SoftWhere")
+        if not args.lookwhere_checkpoint or args.llm not in (DEFAULT_LLM, QWEN35) or args.resampler != "softwhere":
+            p.error("RefCOCO requires --lookwhere-checkpoint, Qwen3 or Qwen3.5 and SoftWhere")
         args.fixed_padding = True
         if args.max_seq_len < 1:
             p.error("RefCOCO needs positive --max-seq-len")
         if args.output_dir == "personal/textaware":
             args.output_dir = "personal/textaware/refcoco"
+    elif args.llm == QWEN35:
+        p.error("Qwen3.5 requires RefCOCO")
     elif "X" in (args.arms or ()) or args.engineering:
         p.error("Arm X and --engineering require RefCOCO")
     args.connector_type = "mlp" if grounding else "gated"
     if args.arms or args.distill_only:
-        if not args.lookwhere_checkpoint or args.llm != "qwen3" or args.resampler != "softwhere":
-            p.error("The controlled pilot requires --lookwhere-checkpoint, Qwen3 and SoftWhere")
+        if not args.lookwhere_checkpoint or args.llm not in (DEFAULT_LLM, QWEN35) or args.resampler != "softwhere":
+            p.error("The controlled pilot requires --lookwhere-checkpoint, Qwen3 or Qwen3.5 and SoftWhere")
         if args.selector_head or args.resume or args.diversity_loss_weight or args.epochs != 1:
             p.error("Pilot runs manage their own shared head, resume, epoch count and CE + KL objective")
         args.arms = args.arms or []
@@ -337,7 +339,7 @@ def load_trainable(model, ckpt: dict, *, precision="auto", optimizer=None) -> No
     raw = _unwrap(model)
     if getattr(raw, "pilot", None) is not None and ckpt.get("pilot") != raw.pilot:
         raise ValueError("Checkpoint arm or shared selector differs")
-    if "llm_model_name" not in ckpt and raw.language_model.config.model_type == "qwen3":
+    if "llm_model_name" not in ckpt and raw.language_model.config.model_type in ("qwen3", "qwen3_5_text"):
         raise ValueError("Legacy checkpoints predate Qwen3. Specify the original Tiny Aya --llm base or global.")
     if "llm_model_name" in ckpt and (ckpt["llm_model_name"], ckpt.get("llm_revision")) != (
         raw.config.llm_model_name, raw.config.llm_revision
@@ -396,6 +398,22 @@ def main(argv=None):
             run_alignment(args, ctx)
     finally:
         cleanup_distributed()
+
+
+def _check_frozen(raw, optimizer):
+    frozen = {}
+    expected = set()
+    for name, param in raw.named_parameters():
+        if name.startswith(("resampler.", "xattn_blocks.")) or name == "media_marker_delta":
+            expected.add(id(param))
+        else:
+            if param.requires_grad or param.grad is not None:
+                raise RuntimeError(f"Unfrozen pretrained parameter {name}")
+            frozen[name] = (id(param), param._version)
+    leaves = [id(p) for group in optimizer.param_groups for p in group["params"] if p.requires_grad]
+    if set(leaves) != expected or sum(len(group["params"]) for group in optimizer.param_groups) != len(expected):
+        raise RuntimeError("Optimizer must contain exactly the trainable alignment parameters")
+    return frozen
 
 
 def run_alignment(args, dist_ctx, *, regions=None):
@@ -497,7 +515,8 @@ def run_alignment(args, dist_ctx, *, regions=None):
         "max_grad_norm": args.max_grad_norm, "diversity_loss_weight": args.diversity_loss_weight,
     }
     if args.dataset == "refcoco":
-        schedule.update(dataset=args.dataset, engineering=args.engineering, arm=args.arm,
+        from textaware.config import decoder_identity
+        schedule.update(**decoder_identity(model_config), dataset=args.dataset, engineering=args.engineering, arm=args.arm,
                         audit=digest(Path(args.data_dir) / "audit.json"),
                         teacher=digest(args.lookwhere_checkpoint), selection=args.selection_mode,
                         head=digest(args.selector_head) if args.selector_head else None,
@@ -538,6 +557,7 @@ def run_alignment(args, dist_ctx, *, regions=None):
         if dist_ctx.is_main:
             print(f"resumed {ckpt_path} at micro-step {step}, master origin {raw._master_origin}")
 
+    frozen = _check_frozen(raw, optimizer) if args.engineering else None
     metrics_path = run_dir / "metrics.jsonl"
     if args.arm and dist_ctx.is_main:
         trim_metrics(metrics_path, step // args.grad_acc_steps, arm=args.arm,
@@ -640,6 +660,10 @@ def run_alignment(args, dist_ctx, *, regions=None):
                 opt_step = step // args.grad_acc_steps
 
                 diagnostics = perf.end_step(opt_step - 1, args.batch_size * args.grad_acc_steps)
+                if frozen is not None:
+                    if frozen != _check_frozen(raw, optimizer):
+                        raise RuntimeError("Frozen weights changed during alignment")
+                    diagnostics["train/frozen_parameters_checked"] = len(frozen)
                 if verify_delta:
                     change = torch.stack([(p.detach()-old).float().norm()
                                           for p, old in zip(trainable, before, strict=True)]).norm()

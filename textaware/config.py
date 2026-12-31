@@ -13,11 +13,30 @@ from transformers import CONFIG_MAPPING, PretrainedConfig
 
 DEFAULT_LLM = "qwen3"
 QWEN3_REVISION = "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
+QWEN35 = "qwen35-2b"
+QWEN35_REVISION = "15852e8c16360a2fea060d615a32b45270f8a8fc"
 LLM_NAMES = {
     DEFAULT_LLM: "Qwen/Qwen3-1.7B",
+    QWEN35: "Qwen/Qwen3.5-2B",
     "base": "CohereLabs/tiny-aya-base",
     "global": "CohereLabs/tiny-aya-global",
 }
+
+
+QWEN_REVISIONS = {LLM_NAMES[DEFAULT_LLM]: QWEN3_REVISION, LLM_NAMES[QWEN35]: QWEN35_REVISION}
+QWEN_STOPS = {LLM_NAMES[DEFAULT_LLM]: (151645, 151643), LLM_NAMES[QWEN35]: (248046, 248044)}
+QWEN35_MARKER = 248077
+QWEN35_TEMPLATE_SHA256 = "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80"
+
+
+def decoder_identity(config):
+    if config.llm_model_name != LLM_NAMES[QWEN35]:
+        return {}
+    return dict(llm_model_name=config.llm_model_name, tokenizer=dict(
+        name=config.llm_model_name, revision=config.llm_revision, image_token=config.image_token,
+        image_token_id=QWEN35_MARKER, template_sha256=QWEN35_TEMPLATE_SHA256,
+        enable_thinking=False, stop_ids=list(QWEN_STOPS[config.llm_model_name]),
+    ))
 
 
 class TextAwareConfig(PretrainedConfig):
@@ -87,8 +106,8 @@ class TextAwareConfig(PretrainedConfig):
         self.vision_grid_size = vision_grid_size
         self.vision_feature_layer = vision_feature_layer
         self.llm_model_name = llm_model_name
-        if llm_model_name == LLM_NAMES[DEFAULT_LLM] and llm_revision is None:
-            llm_revision = QWEN3_REVISION
+        if llm_revision is None:
+            llm_revision = QWEN_REVISIONS.get(llm_model_name)
         self.llm_revision = llm_revision
         self.llm_hidden_size = text_config["hidden_size"] if text_config else llm_hidden_size
         self.image_token = image_token

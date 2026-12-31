@@ -172,7 +172,9 @@ def run_pilot(args, ctx):
         raise ValueError("Need a full global microbatch divisible by the world size")
     folder = Path(args.output_dir) / f"seed-{args.seed}"
     config = build_model_config(args)
+    from textaware.config import decoder_identity
     protocol = {
+        **decoder_identity(config),
         "manifest": digest(manifest), "teacher": digest(Path(args.lookwhere_checkpoint)),
         "examples": len(dataset), "world_size": ctx.world_size,
         "effective_batch": args.batch_size * args.grad_acc_steps,

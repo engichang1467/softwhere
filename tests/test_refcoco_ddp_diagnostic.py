@@ -415,6 +415,7 @@ def test_wrong_leaf_dtype_before_ddp(args, isolate, monkeypatch):
 @pytest.mark.parametrize("valid", [True, False])
 def test_native_pilot_checks_precloned_tensors_before_seal(args, launch, monkeypatch, valid):
     from textaware import pilot, refcoco
+    from textaware.config import LLM_NAMES
 
     parsed = probe.train.parse_args(args)
     protocol = json.loads((launch.folder / "protocol.json").read_bytes())
@@ -425,7 +426,8 @@ def test_native_pilot_checks_precloned_tensors_before_seal(args, launch, monkeyp
         protocol[field] = getattr(parsed, field)
     (launch.folder / "protocol.json").write_text(json.dumps(protocol))
     protocol.pop("study_id")
-    model_config = SimpleNamespace(llm_revision="synthetic", softwhere_topk_patches=72,
+    model_config = SimpleNamespace(llm_model_name=LLM_NAMES[parsed.llm], llm_revision="synthetic",
+                                   softwhere_topk_patches=72,
                                    num_foveal_tokens=4, softwhere_variant="v10",
                                    softwhere_agg="max", softwhere_nms_min_dist=2)
     optimizer = dict(param_groups=[dict(params=[0], lr=.1)],

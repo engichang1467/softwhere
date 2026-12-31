@@ -271,3 +271,23 @@ def test_attribute_difference_is_conditional():
     assert counts()["different"] == 1
     d["annotations"][1]["unknown_color"] = 1
     assert counts()["pair_color_counts"] == [0, 1, 0] and not counts()["both_known"]
+
+
+def test_inclusive_area_at_exact_boundary():
+    assert valid_area(1792, 448, 400)
+    assert valid_area(1792.0, 448, 400)
+    assert not valid_area(1791.99999, 448, 400)
+    assert valid_area(1792, 400, 448)
+
+
+def test_same_size_exclusion_swap_fails(monkeypatch, tmp_path):
+    from tools import oi_source_history, supply_provenance
+    from tools.supply_openimages import verify_exclusions
+
+    prior = {str(i) for i in range(100, 203414)}
+    monkeypatch.setattr(oi_source_history, "prior", lambda _: prior)
+    monkeypatch.setattr(supply_provenance, "check", lambda *args: None)
+    monkeypatch.setattr(supply_provenance, "archive", lambda *_: {"images": [parent()]})
+    verify_exclusions(prior | {"13"}, tmp_path, tmp_path)
+    with pytest.raises(ValueError, match="history changed"):
+        verify_exclusions(prior | {"14"}, tmp_path, tmp_path)

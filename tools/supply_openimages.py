@@ -230,12 +230,22 @@ def screen(meta, screens, retired, blocked, extra):
     return {key: one(keys) for key, keys in screens.items()}
 
 
-def census(source, history, retired, supplement):
+def verify_exclusions(blocked, meta, work):
+    """A same-size substitution must fail even when only the Open Images CLI runs."""
+    from tools.supply_coco import ingest
+    from tools.supply_provenance import archive, parental
+
+    parents = {}
+    ingest(archive(meta, "coco")["images"], parents, "train2017")
+    parental(work, blocked, {p["photo"] for p in parents.values() if p["photo"]})
+
+
+def census(source, history, retired, supplement, meta, work):
     pins = read(Path(__file__).resolve().parents[1] / "docs/research/pr111-pins.json")
     for name in ("names.csv", "train-labels.csv", "train-meta.csv"):
         check(source / name, pins[name])
     blocked = set(read(source / "exclude.json"))
-    need(len(blocked) == 203315, "missing history")
+    verify_exclusions(blocked, meta, work)
     old = reproduce(source, history, retired)
     diag, screens = labels(source)
 
@@ -258,6 +268,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ["source", "history", "retired"]:
         parser.add_argument(name, type=Path)
+    parser.add_argument("--meta", type=Path, required=True, help="pinned COCO training registry directory")
+    parser.add_argument("--work", type=Path, required=True, help="VG and Flickr30k identity inventory directory")
     parser.add_argument(
         "--supplement", type=Path, help="optional private array of prior credit fields"
     )

@@ -58,7 +58,12 @@ def ingest(rows, parents, source):
 
 
 def valid_area(a, w, h):
-    return type(a) in {int, float} and isfinite(a) and 0.01 * w * h <= a <= w * h
+    if type(a) not in {int, float} or not isfinite(a):
+        return False
+    # Form the integer pixel count first. For example 0.01 * 448 * 400
+    # rounds above 1792 and would reject a mask exactly at the boundary.
+    pixels = w * h
+    return pixels / 100 <= a <= pixels
 
 
 def polygon(r, w, h):

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from scipy.stats import hypergeom
 
-from tools.vg_blind_locate import FIELDS, REVISIONS, TENSORS, digest
+from tools.vg_blind_locate import FIELDS, REVISIONS, TENSORS, checked_scope, digest, unwrap
 from tools.vg_retired_draw import (
     COMMITMENT,
     SAMPLE,
@@ -43,6 +43,24 @@ def inputs(root):
         "invalid enrollment",
     )
     return [r for p in data["blocks"] for r in p], queue
+
+
+def scope(root):
+    """Commit the complete decision inputs before any new answer is produced."""
+    prv = root / "private"
+    names = ("sealed", "availability", "identity", "components", "retire", "describe")
+    paths = [prv / (name + ".json") for name in names]
+    require(all(p.is_file() and not p.is_symlink() for p in paths), "missing decision input")
+    return {
+        "version": 2,
+        "inputs": sha256(canonical([digest(p) for p in paths])).hexdigest(),
+        "models": digest(root / "models" / "pins.json"),
+        "queues": {n: digest(root / "blind" / n / "tasks.json") for n in REVISIONS},
+    }
+
+
+def check_scope(root, expected):
+    require(checked_scope(root, expected) == scope(root), "changed decision inputs")
 
 
 def prepare(root):
@@ -81,11 +99,24 @@ def prepare(root):
             require((inp / "tasks.sha").read_text() == pin, "changed tasks")
         else:
             (inp / "tasks.sha").write_text(pin)
-    print("Prepared two isolated 1600-expression queues")
+    path = root / "blind" / "scope.json"
+    if not path.exists():
+        require(not any((root / "blind").glob("*/answers/*.json")), "unsealed old answers")
+    write(path, scope(root))
+    print("Prepared two isolated 1600-expression queues. Private input pin", digest(path))
 
 
-def readback(root):
+def readback(root, input_pin=None):
     """Accept one immutable receipt per scheduled ticket per detector, including abstentions."""
+    # Legacy v1 is read-only, for the archived PR #109 audit. Never create or
+    # extend a v1 lock. The audit independently checks the historical exclusions.
+    lock_path = root / "blind" / "lock.json"
+    legacy = input_pin is None
+    if legacy:
+        require(lock_path.is_file() and not lock_path.is_symlink()
+                and not (root / "blind" / "scope.json").exists(), "sealed legacy archive required")
+    else:
+        check_scope(root, input_pin)
     result = {}
     seals = {}
     for name in REVISIONS:
@@ -100,11 +131,17 @@ def readback(root):
         files = {t.stem for t in (p / "answers").glob("*.json")}
         require(files == {x["ticket"] for x in expected} and len(files) == 1600, "missing receipts")
         records = {}
+        envelopes = {}
+        require(not (p / "answers").is_symlink(), "unsafe answers")
         for job in expected:
             k = job["ticket"]
             path = p / "answers" / (k + ".json")
-            r = read(path)
-            require(not path.is_symlink() and r["ticket"] == k, "bad ticket")
+            require(not path.is_symlink(), "unsafe receipt")
+            record = read(path)
+            if not legacy:
+                envelopes[k] = sha256(canonical(record)).hexdigest()
+            r = record if legacy else unwrap(name, job, input_pin, record)
+            require(r.get("ticket") == k, "bad ticket")
             if job["state"] != "ready":
                 require(r == {"ticket": k, "state": job["state"]}, "unavailable record")
             elif r["state"] == "overlength":
@@ -124,13 +161,20 @@ def readback(root):
             "model": REVISIONS[name],
             "outcomes": sha256(canonical(records)).hexdigest(),
         }
+        if not legacy:
+            seals[name].update(version=2, input_pin=input_pin,
+                               receipts=sha256(canonical(envelopes)).hexdigest())
         result[name] = records
     require(set(result["owl"]) == set(result["dino"]), "cross-panel mismatch")
+    if legacy:
+        require(read(lock_path) == seals, "legacy lock drift")
     return result, seals
 
 
-def lock(root):
-    _, seals = readback(root)
+def lock(root, input_pin):
+    require(input_pin, "missing input pin")
+    _, seals = readback(root, input_pin)
+    check_scope(root, input_pin)
     write(root / "blind" / "lock.json", seals)
     print("Sealed both complete panels before reference verification")
 
@@ -291,9 +335,10 @@ def adjudicate(rows, queue, results, exclusions):
     }
 
 
-def verify(root, output):
+def verify(root, output, input_pin=None):
     sealed = read(root / "blind" / "lock.json")
-    answers, pins = readback(root)
+    require(input_pin, "verification requires a v2 input pin")
+    answers, pins = readback(root, input_pin)
     require(sealed == pins, "inconsistent blind lock")
     rows, queue = inputs(root)
     for name in REVISIONS:
@@ -314,6 +359,8 @@ def verify(root, output):
                 )
     meta = read(root / "private" / "describe.json")
     links = read(root / "private" / "identity.json")
+    check_scope(root, input_pin)
+    require(not links["duplicates"], "sample-dependent duplicate exclusions invalidate supply inference")
     banned = set(links["duplicates"]) | set(links["historical_matches"])
     require(
         links["checked"] == sum(k == "ready" for k, _ in queue) and links["history_size"] == 3888,
@@ -353,15 +400,16 @@ def main():
     p.add_argument("action", choices=("prepare", "lock", "verify"))
     p.add_argument("root", type=Path)
     p.add_argument("--output", type=Path)
+    p.add_argument("--input-pin")
     a = p.parse_args()
     os.umask(0o077)
     if a.action == "prepare":
         prepare(a.root)
     elif a.action == "lock":
-        lock(a.root)
+        lock(a.root, a.input_pin)
     else:
         require(a.output is not None, "missing output")
-        verify(a.root, a.output)
+        verify(a.root, a.output, a.input_pin)
 
 
 if __name__ == "__main__":

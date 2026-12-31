@@ -4,7 +4,7 @@ import argparse
 import json
 import math
 import os
-from hashlib import file_digest
+from hashlib import file_digest, sha256
 from pathlib import Path
 
 from PIL import Image
@@ -28,6 +28,42 @@ def require(ok, reason):
 def digest(p):
     with p.open("rb") as f:
         return file_digest(f, "sha256").hexdigest()
+
+
+def stable(value):
+    data = json.dumps(value, sort_keys=True, allow_nan=False, separators=(",", ":"))
+    return sha256(data.encode()).hexdigest()
+
+
+def binding(name, task, run, result):
+    """The same ticket belongs to two detectors. Bind each result separately."""
+    return stable(["vg108-v2", run, name, REVISIONS[name], TENSORS[name], task, result])
+
+
+def wrap(name, task, run, result):
+    return {"version": 2, "binding": binding(name, task, run, result), "result": result}
+
+
+def unwrap(name, task, run, record):
+    require(type(record) is dict and set(record) == {"version", "binding", "result"}
+            and record["version"] == 2, "invalid receipt format")
+    result = record["result"]
+    require(type(result) is dict and result.get("ticket") == task["ticket"]
+            and record["binding"] == binding(name, task, run, result), "receipt identity drift")
+    return result
+
+
+def checked_scope(root, expected):
+    """Workers receive opaque commitments, never the reference or exclusion files."""
+    path = root / "blind" / "scope.json"
+    require(path.is_file() and not path.is_symlink() and digest(path) == expected, "wrong scope")
+    scope = json.loads(path.read_bytes())
+    require(scope.get("version") == 2 and
+            scope["models"] == digest(root / "models" / "pins.json"), "model manifest drift")
+    for name in REVISIONS:
+        tasks = path.parent / name / "tasks.json"
+        require(not tasks.is_symlink() and digest(tasks) == scope["queues"][name], "queue drift")
+    return scope
 
 
 def checked_prompt(name, text):
@@ -95,10 +131,12 @@ def main():
     p.add_argument("name", choices=list(REVISIONS))
     p.add_argument("shard", type=int)
     p.add_argument("workers", type=int)
+    p.add_argument("--input-pin", required=True)
     p.add_argument("--threads", type=int, default=3)
     args = p.parse_args()
     require(0 <= args.shard < args.workers <= 40 and 1 <= args.threads <= 16, "bad concurrency")
     root, name = args.root, args.name
+    checked_scope(root, args.input_pin)
     inp = root / "blind" / name
     path = inp / "tasks.json"
     require(digest(path) == (inp / "tasks.sha").read_text(), "input drift")
@@ -115,7 +153,7 @@ def main():
         "incomplete roster",
     )
     dest = inp / "answers"
-    require(not (inp.parent / "lock.json").exists(), "blind phase closed")
+    require(not dest.is_symlink() and not (inp.parent / "lock.json").exists(), "blind phase closed")
     import torch
     import transformers as tf
 
@@ -157,12 +195,11 @@ def main():
     for row in rows[args.shard :: args.workers]:
         f = dest / (row["ticket"] + ".json")
         if f.exists():
-            require(
-                not f.is_symlink() and json.loads(f.read_bytes())["ticket"] == row["ticket"],
-                "bad recovery",
-            )
+            require(not f.is_symlink(), "bad recovery")
+            unwrap(name, row, args.input_pin, json.loads(f.read_bytes()))
             continue
-        store_one(f, locate(name, model, proc, row, root / "private" / "images"))
+        result = locate(name, model, proc, row, root / "private" / "images")
+        store_one(f, wrap(name, row, args.input_pin, result))
 
 
 if __name__ == "__main__":

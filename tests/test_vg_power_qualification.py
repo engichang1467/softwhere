@@ -203,3 +203,115 @@ def test_authorized_origin_only():
     assert source({"key": "2", "path": "/people/rak248/VG_100K/2.jpg"}).startswith(
         "https://cs.stanford.edu/"
     )
+
+
+def test_detector_receipt_isolation():
+    task = {"ticket": "x", "state": "ready", "image": "f.jpg", "text": "r", "sha": "hash"}
+    for result in [{"ticket": "x", "state": "located", "box": [0, 1, 2, 3]},
+                   {"ticket": "x", "state": "overlength"},
+                   {"ticket": "x", "state": "unavailable"}]:
+        value = blind.wrap("owl", task, "pin", result)
+        saved = json.loads(json.dumps(value))
+        assert blind.unwrap("owl", task, "pin", saved) == result
+        for name, job, pin, record in (
+            ("dino", task, "pin", saved),
+            ("owl", dict(task, text="new"), "pin", saved),
+            ("owl", task, "other", saved),
+            ("owl", task, "pin", dict(saved, unknown=True)),
+            ("owl", task, "pin", dict(saved, result={"ticket": "x"})),
+            ("owl", task, "pin", result),
+        ):
+            with pytest.raises(ValueError):
+                blind.unwrap(name, job, pin, record)
+
+
+def test_manifest_pins_exclusions_processors_and_queues(tmp_path):
+    for part in ("private", "models", "blind/dino", "blind/owl"):
+        (tmp_path / part).mkdir(parents=True)
+    for name in ("sealed", "availability", "identity", "components", "retire", "describe"):
+        draw.write(tmp_path / "private" / (name + ".json"), {})
+    for name in blind.REVISIONS:
+        draw.write(tmp_path / "blind" / name / "tasks.json", [])
+    draw.write(tmp_path / "models" / "pins.json", {})
+    path = tmp_path / "blind" / "scope.json"
+    draw.write(path, review.scope(tmp_path))
+    expected = blind.digest(path)
+    review.check_scope(tmp_path, expected)
+    for rel in ["private/identity.json", "private/components.json", "private/availability.json",
+                "models/pins.json", "blind/dino/tasks.json"]:
+        f = tmp_path / rel
+        saved = f.read_bytes()
+        f.write_bytes(b"changed")
+        with pytest.raises(ValueError):
+            review.check_scope(tmp_path, expected)
+        f.write_bytes(saved)
+    with pytest.raises(ValueError):
+        review.readback(tmp_path)
+    with pytest.raises(ValueError):
+        review.lock(tmp_path, None)
+
+
+def test_legacy_readback_requires_identical_sealed_archive(tmp_path):
+    import hashlib
+
+    jobs = [{"ticket": str(i), "state": "unavailable", "image": "f", "text": "r", "sha": None}
+            for i in range(1600)]
+    results = {z["ticket"]: {"ticket": z["ticket"], "state": z["state"]} for z in jobs}
+    locks = {}
+    for name in blind.REVISIONS:
+        p = tmp_path / "blind" / name
+        (p / "answers").mkdir(parents=True)
+        draw.write(p / "tasks.json", jobs)
+        h = blind.digest(p / "tasks.json")
+        (p / "tasks.sha").write_text(h)
+        for ticket, result in results.items():
+            (p / "answers" / (ticket + ".json")).write_text(json.dumps(result))
+        locks[name] = dict(task_digest=h, weights=blind.TENSORS[name], model=blind.REVISIONS[name],
+                           outcomes=hashlib.sha256(draw.canonical(results)).hexdigest())
+    with pytest.raises(ValueError, match="sealed legacy"):
+        review.readback(tmp_path)
+    path = tmp_path / "blind" / "lock.json"
+    draw.write(path, locks)
+    original = path.read_bytes()
+    answers, seals = review.readback(tmp_path)
+    assert answers == dict(owl=results, dino=results) and seals == locks
+    assert path.read_bytes() == original
+    with pytest.raises(ValueError):
+        review.verify(tmp_path, tmp_path / "result")
+    path.write_text("{}")
+    with pytest.raises(ValueError, match="legacy lock drift"):
+        review.readback(tmp_path)
+
+
+def test_complete_v2_lock_rejects_swaps_and_input_changes(tmp_path):
+    for part in ("private", "models", "blind/dino/answers", "blind/owl/answers"):
+        (tmp_path / part).mkdir(parents=True)
+    for name in ("sealed", "availability", "identity", "components", "retire", "describe"):
+        draw.write(tmp_path / "private" / (name + ".json"), {})
+    draw.write(tmp_path / "models" / "pins.json", {})
+    tasks = [{"ticket": str(i), "state": "unavailable", "image": "f", "text": "r", "sha": None}
+             for i in range(1600)]
+    for name in blind.REVISIONS:
+        path = tmp_path / "blind" / name / "tasks.json"
+        draw.write(path, tasks)
+        path.with_suffix(".sha").write_text(blind.digest(path))
+    scope_file = tmp_path / "blind" / "scope.json"
+    draw.write(scope_file, review.scope(tmp_path))
+    pin = blind.digest(scope_file)
+    for name in blind.REVISIONS:
+        for task in tasks:
+            result = dict(ticket=task["ticket"], state="unavailable")
+            dest = tmp_path / "blind" / name / "answers" / (task["ticket"] + ".json")
+            dest.write_text(json.dumps(blind.wrap(name, task, pin, result)))
+    dest = tmp_path / "blind" / "owl" / "answers" / "1.json"
+    orig = dest.read_bytes()
+    dest.write_bytes((tmp_path / "blind" / "dino" / "answers" / "1.json").read_bytes())
+    with pytest.raises(ValueError, match="receipt identity drift"):
+        review.lock(tmp_path, pin)
+    dest.write_bytes(orig)
+    review.lock(tmp_path, pin)
+    lock = tmp_path / "blind" / "lock.json"
+    assert json.loads(lock.read_bytes()) == review.readback(tmp_path, pin)[1]
+    (tmp_path / "private" / "identity.json").write_text('{"duplicates": [1]}')
+    with pytest.raises(ValueError, match="changed decision inputs"):
+        review.readback(tmp_path, pin)

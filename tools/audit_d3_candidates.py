@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 import re
 from types import SimpleNamespace
@@ -63,7 +64,57 @@ def plan(protocol, config, seed, pins):
             and config["trainable_precision"] == "fp32" and config["head_digest"] == pins["selector"]
             and config["fixed_padding"] is True and config["engineering"] is False,
             "not a D3 B candidate")
+    require(config.get("num_foveal_tokens") in (None,4) and config.get("topk_patches") in (None,72)
+            and config["nms_min_dist"] == 2 and config["softwhere_variant"] == "v10"
+            and config["softwhere_agg"] == "max", "selector configuration drift")
     return UPDATES * protocol["grad_acc_steps"]
+
+
+def check_config(saved, protocol):
+    resolved = dict(llm_model_name=NAME, llm_revision=QWEN4B_REVISION, num_foveal_tokens=4,
+                    softwhere_topk_patches=72, softwhere_nms_min_dist=2, softwhere_variant="v10",
+                    softwhere_agg="max", selection_mode="image_only", connector_type="gated",
+                    trainable_precision="fp32", cross_attn_every_n_layers=4,
+                    xattn_num_heads=protocol["xattn_heads"], xattn_head_dim=protocol["xattn_head_dim"])
+    require(all(saved.get(k) == v for k, v in resolved.items()), "resolved model drift")
+
+
+def check_terminal(protocol, opt, scheduler):
+    lr = protocol["lr"]
+    require(math.isfinite(lr) and lr > 0 and 0 <= protocol["warmup_ratio"] < 1, "bad schedule")
+    warm = int(UPDATES * protocol["warmup_ratio"])
+    if warm:
+        require(scheduler.get("_milestones") == [warm] and len(scheduler["_schedulers"]) == 2,
+                "warmup mismatch")
+        linear, cosine = scheduler["_schedulers"]
+        require(linear["total_iters"] == warm and linear["start_factor"] == 1e-8/lr
+                and linear["end_factor"] == 1 and linear["base_lrs"] == [lr], "linear schedule")
+    else:
+        require("_schedulers" not in scheduler, "unexpected warmup")
+        cosine = scheduler
+    require(cosine["T_max"] == cosine["last_epoch"] == UPDATES-warm
+            and cosine["base_lrs"] == [lr] and cosine["eta_min"] == lr*.01
+            and cosine["_last_lr"] == [lr*.01] == scheduler["_last_lr"], "cosine schedule")
+    group = opt["param_groups"][0]
+    require(group["betas"] == (.9, .999) and group["eps"] == 1e-8
+            and group["weight_decay"] == protocol["weight_decay"] and group["amsgrad"] is False
+            and group["maximize"] is False and group["initial_lr"] == lr, "AdamW settings drift")
+
+
+def check_log(path, cadence, terminal):
+    require(cadence is None or (type(cadence) is int and cadence > 0), "probe cadence")
+    for line in path.read_text().splitlines():
+        entry = json.loads(line, object_pairs_hook=_unique_fields)
+        require({"train/step", "train/loss", "train/grad_norm", "train/lr",
+                 "train/trainable_parameters", "train/visual_length"} <= entry.keys()
+                and entry["train/visual_length"] == 72 and entry["train/grad_norm"] >= 0
+                and entry["train/trainable_parameters"] > 0, "invalid core metrics")
+        if cadence:
+            need = entry["train/step"] == 1 or entry["train/step"] % cadence == 0
+            probes = {k for k in entry if k.startswith("probe/")}
+            require(probes == ({"probe/attention_gate","probe/answer_head_grad"} if need else set()),
+                    "probe history")
+    require(entry["train/lr"] == terminal, "terminal rate drift")
 
 
 def verify_state(state, protocol, seed, pins):
@@ -91,13 +142,21 @@ def verify_state(state, protocol, seed, pins):
     require(gates.issubset(names) and len(set(names)) == len(names) and names[-1] == "media_marker_delta"
             and any(n.startswith("resampler.") for n in names), "missing connector or selector")
     order = [f"{part}.{key}" for part in ("resampler", "xattn_blocks") for key in state[part]
-             if f"{part}.{key}" in names] + ["media_marker_delta"]
+             ] + ["media_marker_delta"]
     require(names == order, "parameter order mismatch")
     opt = state["optimizer"]
     check_pilot_update(opt, state["lr_scheduler"], UPDATES)
     require(len(opt["param_groups"]) == 1 and
             opt["param_groups"][0]["params"] == list(range(len(names))), "optimizer order")
+    check_terminal(protocol, opt, state["lr_scheduler"])
+    require(all(type(i) is int for i in opt["state"])
+            and all(type(i) is int for i in opt["param_groups"][0]["params"]), "noninteger ID")
+    signature = []
     for i, name in enumerate(names):
+        row = opt["state"][i]
+        require(set(row) == {"step", "exp_avg", "exp_avg_sq"} and torch.is_tensor(row["step"])
+                and row["step"].ndim == 0 and row["step"].dtype in (torch.float32, torch.float64)
+                and row["step"].item() == UPDATES, "AdamW step or keys")
         tensor = _saved(state, name)
         require(tensor.dtype == torch.float32 and torch.isfinite(tensor).all()
                 and tensor.numel() > 0, "invalid master")
@@ -106,7 +165,8 @@ def verify_state(state, protocol, seed, pins):
             require(moment.shape == tensor.shape and moment.dtype == torch.float32
                     and torch.isfinite(moment).all() and (key == "exp_avg" or (moment >= 0).all()),
                     "invalid optimizer moment")
-    return len(names)
+        signature.append((name, tuple(tensor.shape), str(tensor.dtype)))
+    return signature
 
 
 def audit_one(root, seed, pins):
@@ -117,7 +177,9 @@ def audit_one(root, seed, pins):
     for key, path in files.items():
         receipt(path, pins[key])
     protocol = read(files["protocol"])
-    steps = plan(protocol, read(files["config"])["args"], seed, pins)
+    config = read(files["config"])
+    steps = plan(protocol, config["args"], seed, pins)
+    check_config(config["model_config"], protocol)
     require(_history(files["history"]) == pins["history"], "journal mismatch")
     files["checkpoint"] = arm / f"checkpoint_{steps}.pt"
     receipt(files["checkpoint"], pins["checkpoint"])
@@ -125,10 +187,11 @@ def audit_one(root, seed, pins):
         matched = re.fullmatch(r"checkpoint_([1-9][0-9]*)\.pt", filename.name)
         require(matched and int(matched[1]) <= steps, "unexpected checkpoint after cap")
     state = torch.load(files["checkpoint"], weights_only=True, mmap=True, map_location="cpu")
-    count = verify_state(state, protocol, seed, pins)
+    signature = verify_state(state, protocol, seed, pins)
+    check_log(files["history"], config["args"]["check_answer_every"], state["lr_scheduler"]["_last_lr"][0])
     for key, path in files.items():
         receipt(path, pins[key])
-    return {k: v for k, v in protocol.items() if k not in ("seed", "study_id")}, count
+    return {k: v for k, v in protocol.items() if k not in ("seed", "study_id")}, signature
 
 
 def verify_pair(pins):
@@ -153,7 +216,7 @@ def main(argv=None):
     results = [audit_one(args.pilot, seed, pins[str(seed)]) for seed in SEEDS]
     require(results[0] == results[1], "reader configurations or tensor counts differ")
     print(json.dumps(dict(artifact_checks=True, installed=False, seeds=SEEDS, updates=UPDATES,
-                          master_tensors_each=results[0][1], training=False, release=False)))
+                          master_tensors_each=len(results[0][1]), training=False, release=False)))
 
 
 if __name__ == "__main__":

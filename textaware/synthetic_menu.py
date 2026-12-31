@@ -326,8 +326,16 @@ def _reader(reader: Reader, fixture: Fixture, seed: int, draws: int) -> dict:
     effects = [_photo_effects(photo) for photo in photos]
     bounds = {}
     for name, threshold in LIMITS.items():
-        stats = paired_summary([row[name] for row in effects], draws=draws, seed=seed)
-        bounds[name] = dict(**stats, threshold=threshold, passed=stats["lower95"] > threshold)
+        values = [row[name] for row in effects]
+        unit = "whole_photo"
+        if name == "image_margin_nats":
+            # Each recipient uses the other image in its (i, i ^ 1) donor pair.
+            # _photo_effects already averages the two expressions per image.
+            menu.require(len(values) % 2 == 0, "Incomplete reciprocal pair")
+            values = [fmean(pair) for pair in zip(values[::2], values[1::2], strict=True)]
+            unit = "reciprocal_block"
+        stats = paired_summary(values, draws=draws, seed=seed)
+        bounds[name] = dict(**stats, unit=unit, threshold=threshold, passed=stats["lower95"] > threshold)
     h = summary["payloads"]["H"]
     conflicts = h["disjoint_photos"]
     menu.require(h["separate_hits"] - h["shared_hits"] == conflicts
@@ -356,5 +364,5 @@ def evaluate_synthetic(*, fixture: Fixture = "positive", seed: int = 42, draws: 
                 interpretation="Synthetic regression only. No scientific gate decision.",
                 mismatched_image="Reciprocal synthetic donor pixels and prefix at the recipient default sites.",
                 scientific_gate_decision=None, reader_calls=0, provider_calls=0, training_updates=0,
-                real_photos=0, seed=seed, draws=draws, unit="whole_photo", readers=readers,
+                real_photos=0, seed=seed, draws=draws, unit="see_per_effect_units", readers=readers,
                 synthetic_pass=all(r["synthetic_pass"] for r in readers.values()))

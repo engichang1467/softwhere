@@ -32,7 +32,7 @@ For 256 invented photographs per reader, four layouts and two expressions, H and
 
 Let A and B contain **all** H options that produce a valid box with IoU at least 0.5 for the two requests. The separate oracle scores half a point for each nonempty set. A shared layout can satisfy both requests if the sets intersect. A photograph contributes exactly 0.5 to the separate-over-shared advantage when the sets are disjoint and both nonempty, and zero otherwise. A single conflict contributes 100 × 0.5 / 256 = 0.1953125 percentage points to the mean.
 
-Resample 256 whole photographs with replacement for 20,000 draws with seed 42. Keep both requests together. Use the one-sided 95% lower bound separately in each reader. The thresholds below are strict. Equality fails.
+Use 20,000 draws with seed 42. Resample 256 photographs for within-photo effects and 128 intact reciprocal blocks for the mismatched-image margin. Keep both requests together. Use the one-sided 95% lower bound separately in each reader. The thresholds below are strict. Equality fails.
 
 | Difference | Required lower bound |
 |---|---:|
@@ -46,7 +46,7 @@ For each of the six option pairs compute the half-difference between the request
 
 ## Resampling units for the synthetic check
 
-The invented records resample individual photos, including for the mismatched-image margin. This exercises the decision arithmetic only. A real donor contrast must keep each reciprocal donor pair together in the same bootstrap draw. Verify the donor identities and complete blocks first. Resampling the two donor directions as independent photos would misstate uncertainty. Preserve the original photo unit for comparisons that do not use a donor.
+The mismatched-image margin averages the two expressions in each photo, then averages both photos in the reciprocal pair before resampling. Its block count is half the photo count. All records here are invented. A real donor contrast must keep each reciprocal donor pair together in the same bootstrap draw. Verify the donor identities and complete blocks first. Resampling the two donor directions as independent photos would misstate uncertainty. Preserve the original photo unit for comparisons that do not use a donor.
 
 ## Issue #80 and Issue #77 · Boundaries
 

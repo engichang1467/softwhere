@@ -19,7 +19,7 @@ import torch.distributed as dist
 
 from textaware import refcoco_budget as budget
 from textaware.batched_refcoco import LIMIT, decode_and_margin
-from textaware.evaluate import checkpoint_spec, restore
+from textaware.evaluate import checkpoint_spec, require_full_evaluation_reader, restore
 from textaware.evaluate_refcoco import score
 from textaware.refcoco import Frame, digest, iou, load_manifest, pixels, prompt
 from device_utils import (all_reduce_sum, amp_autocast, cleanup_distributed, get_amp_dtype,
@@ -259,6 +259,7 @@ def _summary(shards, count, tolerance):
 def _load(args, ctx, arm, teacher, audit):
     spec = checkpoint_spec(args, args.seed, arm, teacher, update=args.update)
     protocol = spec[-1]
+    require_full_evaluation_reader(protocol)
     # Regular fits may be checked on reserved engineering pairs. An overfit
     # engineering checkpoint can never enter the development diagnostic.
     if (protocol["dataset"] != "refcoco" or protocol["manifest"] != audit

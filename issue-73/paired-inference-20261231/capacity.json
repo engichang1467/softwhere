@@ -1,0 +1,72 @@
+{
+  "bet_107": {
+    "capacity": {
+      "flickr_entities": {
+        "blocks_before_eligibility": 8186,
+        "cleared": 0,
+        "historical_intact_expected_surplus": -10440.774444444445,
+        "historical_photo_expected_surplus": -8295.773888888889,
+        "raw_surplus": -3942,
+        "required_retention": 1.4815538724651844,
+        "surplus_after_block_loss": -5989
+      },
+      "gqa_names": {
+        "blocks_before_eligibility": 16600,
+        "cleared": 0,
+        "historical_intact_expected_surplus": -8706.555555555555,
+        "historical_photo_expected_surplus": -4427.021944444445,
+        "raw_surplus": 4472,
+        "required_retention": 0.7306024096385542,
+        "surplus_after_block_loss": 322
+      },
+      "vg_phrases": {
+        "blocks_before_eligibility": 17514,
+        "cleared": 0,
+        "historical_intact_expected_surplus": -8518.17,
+        "historical_photo_expected_surplus": -4006.400555555556,
+        "raw_surplus": 5386,
+        "required_retention": 0.6924745917551673,
+        "surplus_after_block_loss": 1007
+      }
+    },
+    "menu": 128,
+    "reader": 12000,
+    "required_blocks": 12128,
+    "required_photos": 24256
+  },
+  "normal_106": {
+    "capacity": {
+      "flickr_entities": {
+        "blocks_before_eligibility": 8186,
+        "cleared": 0,
+        "historical_intact_expected_surplus": -3831.7744444444443,
+        "historical_photo_expected_surplus": -1686.773888888889,
+        "raw_surplus": 2667,
+        "required_retention": 0.674199853408258,
+        "surplus_after_block_loss": 620
+      },
+      "gqa_names": {
+        "blocks_before_eligibility": 16600,
+        "cleared": 0,
+        "historical_intact_expected_surplus": -2097.5555555555557,
+        "historical_photo_expected_surplus": 2181.9780555555553,
+        "raw_surplus": 11081,
+        "required_retention": 0.3324698795180723,
+        "surplus_after_block_loss": 6931
+      },
+      "vg_phrases": {
+        "blocks_before_eligibility": 17514,
+        "cleared": 0,
+        "historical_intact_expected_surplus": -1909.17,
+        "historical_photo_expected_surplus": 2602.599444444444,
+        "raw_surplus": 11995,
+        "required_retention": 0.3151193331049446,
+        "surplus_after_block_loss": 7616
+      }
+    },
+    "menu": 128,
+    "reader": 5391,
+    "required_blocks": 5519,
+    "required_photos": 11038
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "authorized": {
+    "enrollment": false,
+    "scoring": false,
+    "training": false
+  },
+  "exclusions": {
+    "coco_link": 35725,
+    "flickr_overlap": 49,
+    "identity_candidates": 35368,
+    "missing_identity": 3548,
+    "repeated_identity": 252,
+    "shared_image_family": true,
+    "train": 74942
+  },
+  "flickr_entities": {
+    "accredited": 0,
+    "after_menu_blocks": 8058,
+    "after_menu_retain75": 6011,
+    "arithmetic_blocks": 8341,
+    "caption_excluded": 21,
+    "disjoint_geometry": 25605,
+    "geometry_blocks": 8186,
+    "ideal_photo_yield_expected_blocks": 3832.226111111111,
+    "intact_yield_expected_blocks": 1687.2255555555555,
+    "layout_classes": 561,
+    "malformed": 0,
+    "odd_photos": 310,
+    "retain75_blocks": 6139,
+    "screened": 29762,
+    "train": 29783,
+    "unique_phrase_pair": 16682,
+    "usable_metadata": 16682
+  },
+  "gqa_names": {
+    "accredited": 0,
+    "after_menu_blocks": 16472,
+    "after_menu_retain75": 12322,
+    "arithmetic_blocks": 16761,
+    "disjoint_geometry": 34575,
+    "geometry_blocks": 16600,
+    "ideal_photo_yield_expected_blocks": 7700.978055555555,
+    "intact_yield_expected_blocks": 3421.4444444444443,
+    "layout_classes": 630,
+    "odd_photos": 323,
+    "retain75_blocks": 12450,
+    "screened": 35368,
+    "unique_phrase_pair": 33523,
+    "usable_metadata": 33523
+  },
+  "input_sha256": {
+    "UNRELATED_CAPTIONS": "160c7f08433af2a24f762e936c54b276b082f88a8e8aa3a1621ef30a3758d39d",
+    "annotations.zip": "1bdde439e41fa936e31e6d72898f1886d49bb4298f2abcdb50771de4f516b026",
+    "image_data.json": "b87a94918cb2ff4d952cf1dfeca0b9cf6cd6fd204c2f8704645653be1163681a",
+    "region_descriptions.json": "038382219029c9cb0d7b0308b1d45f7537cf5a47b98f493f6d0e30c8947fb15d",
+    "sceneGraphs.zip": "59f6a3f6ac5227bac6cc615508e542dd546e309c7dbbdb666de05e42d7c51989",
+    "test.txt": "58c576ebf3af64f346cc3e2ede7eb66523ab172b45c8b42414daa9f2914047e1",
+    "train.txt": "7fac836ec29afdbda7396fe5473c4156908d60d248cae75892f5a94f08016516",
+    "val.txt": "764e1d2b2bae38bde75f8edda435a7ad20d404e83b77233934844f6a7dbccd9a"
+  },
+  "recheck": {
+    "clef": {
+      "conflicts": 55,
+      "exclusive": 16783,
+      "groups": 16426,
+      "no_pair": 3703,
+      "protected": 8780,
+      "reserved": 3888,
+      "retired": 400,
+      "technical": 12668,
+      "training": 17978
+    },
+    "plus": {
+      "expressions": 120191,
+      "fresh": 0,
+      "nonoverlap": 9262,
+      "photos": 16992,
+      "prior": {
+        "development": 1699,
+        "engineering": 32,
+        "fit": 15260,
+        "quarantine": 1
+      },
+      "targets": 42278
+    },
+    "roles": {
+      "76": {
+        "ceiling": {
+          "arithmetic": 69,
+          "exact": 67,
+          "intact": 33,
+          "photos": 139,
+          "unmatched": 5
+        },
+        "pre_pilot_qualified": 139,
+        "pre_screen_blocks": 144,
+        "primary": {
+          "arithmetic": 59,
+          "exact": 58,
+          "intact": 26,
+          "photos": 119,
+          "unmatched": 3
+        },
+        "target_blocks": 128
+      },
+      "80": {
+        "ceiling": {
+          "arithmetic": 626,
+          "exact": 624,
+          "intact": 371,
+          "photos": 1254,
+          "unmatched": 6
+        },
+        "pre_pilot_qualified": 1654,
+        "pre_screen_blocks": 1800,
+        "primary": {
+          "arithmetic": 535,
+          "exact": 534,
+          "intact": 329,
+          "photos": 1071,
+          "unmatched": 3
+        },
+        "target_blocks": 1600
+      }
+    }
+  },
+  "vg_phrases": {
+    "accredited": 0,
+    "after_menu_blocks": 17386,
+    "after_menu_retain75": 13007,
+    "arithmetic_blocks": 17677,
+    "disjoint_geometry": 35368,
+    "geometry_blocks": 17514,
+    "ideal_photo_yield_expected_blocks": 8121.599444444444,
+    "intact_yield_expected_blocks": 3609.83,
+    "layout_classes": 634,
+    "odd_photos": 326,
+    "retain75_blocks": 13135,
+    "screened": 35368,
+    "unique_phrase_pair": 35354,
+    "usable_metadata": 35354
+  }
+}

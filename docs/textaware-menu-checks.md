@@ -44,6 +44,10 @@ Resample 256 whole photographs with replacement for 20,000 draws with seed 42. K
 
 For each of the six option pairs compute the half-difference between the requests' margin advantages for the first option over the second. Report the changes from H to H − R and H − 0.5R, including zero endpoints and strict sign reversals. Retain non-reversals. Shortfalls, saturation, invalidity, unequal string lengths and small targets remain visible. R4 is diagnostic here and still required for a later fine-detail claim.
 
+## Resampling units for the synthetic check
+
+The invented records resample individual photos, including for the mismatched-image margin. This exercises the decision arithmetic only. A real donor contrast must keep each reciprocal donor pair together in the same bootstrap draw. Verify the donor identities and complete blocks first. Resampling the two donor directions as independent photos would misstate uncertainty. Preserve the original photo unit for comparisons that do not use a donor.
+
 ## Issue #80 and Issue #77 · Boundaries
 
 Use the [same addition rule and paired statistics](textaware-reader-checks.md) as the reader checks. Keep targeted additions separate from the four deployable choices. The 256 artificial cases have no relationship to the reserved independent 256-photo panel beyond the intended structure. Real evaluation still requires the four reader bounds, independent release, frozen handoffs and controls under [Issue #73](https://github.com/engichang1467/softwhere/issues/73). A subsequent fit requires both real gates and a separate decision.

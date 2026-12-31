@@ -69,6 +69,7 @@ def check_reader_identity(reader_gate, menu_gate):
             reader.check()
         require(tuple(r.seed for r in pair) == READER_SEEDS, "seed order")
         require(pair[0].teacher == pair[1].teacher, "different teacher")
+        require(pair[0].protocol != pair[1].protocol, "duplicated seed-specific protocol")
         require(pair[0].checkpoint != pair[1].checkpoint, "duplicated reader")
     require(tuple(reader_gate) == tuple(menu_gate), "D3 reader changed across gates")
 
@@ -110,6 +111,13 @@ def synthetic_decisions(reader, menu):
         )
     from textaware.synthetic_menu import LIMITS, PHOTOS, READERS
 
+    from textaware.synthetic_reader import SCENES
+
+    expected = dict(synthetic_photos=len(SCENES), donor_blocks=len(SCENES)//2)
+    require(all(reader["geometry"][k] == value for k, value in expected.items())
+            and reader["units"]["patch"] == "reciprocal pair"
+            and reader["units"]["additions"] == "whole photo", "unexpected reader units")
+
     def passed(stat, threshold, n):
         lo = stat["lower95"]
         require(
@@ -121,7 +129,7 @@ def synthetic_decisions(reader, menu):
     def gate80(case):
         require(set(case["readers"]) == set(READERS), "incomplete readers")
         return sum(
-            passed(case["readers"][r]["primary"][k], 0, reader["geometry"][unit])
+            passed(case["readers"][r]["primary"][k], 0, expected[unit])
             for r in READERS
             for k, unit in (
                 ("patch_recipient_prefix", "donor_blocks"),

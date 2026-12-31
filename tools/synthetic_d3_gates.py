@@ -21,6 +21,11 @@ def main(argv=None):
             "joint_fixture"
         ] != {"positive": name == "positive", "prefix_only": False, "one_failure": False}:
             raise ValueError("unexpected cross-gate outcome")
+        expected = {"positive": 10, "no_headroom": 4, "one_reader_failure": 9}
+        if bounds["menu_checks"] != expected[name]:
+            raise ValueError("unexpected menu check count")
+        if name == "one_reader_failure" and menu["readers"]["B43"]["bounds"]["separate_minus_shared"]["lower95"] > 0:
+            raise ValueError("missing shared-layout failure")
         out[name] = dict(
             **bounds,
             lower95={

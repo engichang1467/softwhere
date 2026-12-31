@@ -46,6 +46,12 @@ def make_manifest(root: Path):
     return min(overlaps)
 
 
+def check_generation(path, row):
+    config = json.loads(path.read_text())
+    if config.get("eos_token_id") != list(row["stop_ids"]) or config.get("pad_token_id") != row["pad"]:
+        raise ValueError("unmatched generation settings")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--synthetic", action="store_true", required=True)
@@ -55,7 +61,7 @@ def main(argv=None):
     # Require offline operation before the first import of any Hugging Face package.
     if os.environ.get("HF_HUB_OFFLINE") != "1" or not args.tokenizer_cache.is_dir():
         parser.error("Set HF_HUB_OFFLINE=1 and supply a populated local tokenizer cache")
-    from huggingface_hub import constants
+    from huggingface_hub import constants, hf_hub_download
 
     from textaware.config import NEMOTRON, QWEN4B
     from tools.verify_refcoco_tokens import verify
@@ -80,6 +86,10 @@ def main(argv=None):
             )
             if row["expressions"] != 12 or row["donor_checks"] != 12:
                 raise ValueError("Incomplete synthetic token check")
+            settings = hf_hub_download(row["model"], "generation_config.json",
+                                       revision=row["tokenizer"], token=False,
+                                       local_files_only=True, cache_dir=args.tokenizer_cache)
+            check_generation(Path(settings), row)
             report[alias] = row
     print(
         json.dumps(

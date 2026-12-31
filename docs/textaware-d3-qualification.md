@@ -12,19 +12,19 @@ The structural preflight in `textaware/d3.py` checks the supplied commitments, n
 
 ## Offline token checks
 
-Use the locked Python 3.12 CPU and TextAware environment. Provide an already populated Hugging Face cache containing only the matching tokenizer and config files for the selected models. The CLI makes six invented pairs of expressions with boxes spanning square, portrait and landscape frames. It never creates or reads a source photo. The existing token verifier checks the exact marker, fixed padding, donor mask, rendered non-thinking prefix, supervised suffix, special tokens and generation budget. The reported IoU compares a coordinate with its own codec round trip. It is not localization accuracy.
+Use the locked Python 3.12 CPU and TextAware environment. Provide an already populated Hugging Face cache containing only the matching tokenizer and config files for the selected models. The CLI makes six invented pairs of expressions with boxes spanning square, portrait and landscape frames. It never creates or reads a source photo. A separate check reads the pinned generation configuration and compares the entire ordered stop list and padding ID. The existing token verifier checks the exact marker, fixed padding, donor mask, rendered non-thinking prefix, supervised suffix, special tokens and generation budget. The reported IoU compares a coordinate with its own codec round trip. It is not localization accuracy.
 
 ```bash
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 WANDB_MODE=disabled
 export SOFTWHERE_BACKEND=cpu TORCH_DEVICE_BACKEND_AUTOLOAD=0
 python -m tools.check_d3_tokens --synthetic --tokenizer-cache "$TOKENIZER_CACHE" --also-nemotron
 python -m tools.synthetic_d3_gates --synthetic
-python -m pytest -q tests/test_d3.py tests/test_textaware_refcoco.py \
+python -m pytest -q tests/test_d3.py tests/test_textaware_refcoco.py::test_fixture_boxes_have_distinct_non_unknown_tokens \
   tests/test_verify_batched_refcoco.py tests/test_engineering_decoder_scope.py \
   tests/test_synthetic_reader.py tests/test_synthetic_menu.py
 ```
 
-Omit `--also-nemotron` to check only D3. The optional [Nemotron BF16](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16/tree/bf77c3174f68ad409e1c2aa60daeb46e32d1c606) tokenizer is a separate engineering comparison. Neither path loads an LM. Passing text checks does not explain the earlier A100 decoding failures.
+The general repository CI also runs legacy training and recovery unit tests on toy inputs. These stay separate from this fixture-only preflight. Omit `--also-nemotron` to check only D3. The optional [Nemotron BF16](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16/tree/bf77c3174f68ad409e1c2aa60daeb46e32d1c606) tokenizer is a separate engineering comparison. Neither path loads an LM. Passing text checks does not explain the earlier A100 decoding failures.
 
 ## Cross-gate checks
 

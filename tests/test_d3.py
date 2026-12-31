@@ -99,15 +99,17 @@ def test_d3_geometry_without_pixels(tmp_path):
         ("[000,010,100,045]", "outside_image"),
     ],
 )
-@pytest.mark.parametrize("n,stop", [(19, 2), (24, 2), (24, 11), (24, 7)])
-def test_scalar_stop_and_geometry_are_orthogonal(text, flag, n, stop):
+@pytest.mark.parametrize("stops", [[2, 11], [151645, 151643]])
+@pytest.mark.parametrize("n,end", [(19, 0), (24, 0), (24, 1), (24, None)])
+def test_scalar_stop_and_geometry_are_orthogonal(text, flag, n, end, stops):
+    stop = 7 if end is None else stops[end]
     ids = torch.tensor([[1, 3] + [4] * (n - 1) + [stop]])
 
     def generate(**kwargs):
         assert not kwargs["use_cache"] and not kwargs["do_sample"] and kwargs["max_new_tokens"] == 24
         return ids
 
-    model = SimpleNamespace(generate=generate, generation_config=SimpleNamespace(eos_token_id=[2, 11]))
+    model = SimpleNamespace(generate=generate, generation_config=SimpleNamespace(eos_token_id=stops))
     tok = SimpleNamespace(decode=lambda *a, **k: text)
     stats = decode(
         model, tok, {"input_ids": ids[:, :2]}, None, Frame(80, 40), [0, 0, 30, 40], track_thinking=True
@@ -136,6 +138,37 @@ def test_positive_synthetic_gate_cannot_clear_training():
     for key, value in (("source", "machine"), ("released", True), ("reader_calls", 1)):
         with pytest.raises(ValueError, match="synthetic diagnostics"):
             synthetic_decisions(reader, dict(menu, **{key: value}))
+    reader["geometry"]["donor_blocks"] += 1
+    reader["controls"]["positive"]["readers"]["B42"]["primary"]["patch_recipient_prefix"]["n"] += 1
+    with pytest.raises(ValueError, match="reader units"):
+        synthetic_decisions(reader, menu)
+    reader["geometry"]["donor_blocks"] -= 1
+    reader["controls"]["positive"]["readers"]["B42"]["primary"]["patch_recipient_prefix"]["n"] -= 1
     menu["readers"]["B43"]["bounds"]["image_margin_nats"]["n"] = 256
     with pytest.raises(ValueError, match="unit count"):
         synthetic_decisions(reader, menu)
+
+
+def test_seed_protocol_and_stop_list(tmp_path):
+    import json
+    from tools.check_d3_tokens import check_generation
+    a, b = pin(42), pin(43)
+    malformed = (a, replace(b, protocol=a.protocol))
+    with pytest.raises(ValueError, match="seed-specific"):
+        check_reader_identity(malformed, malformed)
+    path = tmp_path / "generation_config.json"
+    row = dict(stop_ids=[2, 11], pad=0)
+    for bad in ([2], [2, 12], [11, 2]):
+        path.write_text(json.dumps(dict(eos_token_id=bad, pad_token_id=0)))
+        with pytest.raises(ValueError, match="generation settings"):
+            check_generation(path, row)
+
+
+@pytest.mark.parametrize("sequence", [[0,2,11], [1,3], [1,3,7], [1,3,2,4,11], [1,3,99,11]])
+def test_scalar_malformed_sequences(sequence):
+    model = SimpleNamespace(generate=lambda **kw: torch.tensor([sequence]),
+                            generation_config=SimpleNamespace(eos_token_id=[2,11]))
+    tok = SimpleNamespace(decode=lambda *a, **k: "[000,249,375,748]", additional_special_tokens=['<image>'], convert_tokens_to_ids=lambda x: 99)
+    with pytest.raises(ValueError, match="engineering generation"):
+        decode(model, tok, {"input_ids": torch.tensor([[1,3]])}, None, Frame(80,40), [0,0,30,40],
+               track_thinking=True)

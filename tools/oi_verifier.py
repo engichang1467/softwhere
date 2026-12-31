@@ -82,11 +82,13 @@ def state(tags):
 
 def witness(a, b):
     """Coarse existence only. Both outside conveys no instance identity."""
-    return {f"detector_{state(a)}", f"pointer_{state(b)}"} | (
-        {"shared_wrong_instance"}
-        if any(t == u == "alternate" for t, u in zip(a, b, strict=True))
-        else set()
+    shared = any(t == u == "alternate" for t, u in zip(a, b, strict=True))
+    pattern = (
+        "shared_wrong_instance"
+        if shared
+        else ("correct_pointer" if state(b) == "aligned" else "other_error")
     )
+    return {f"detector_{state(a)}", f"pointer_{state(b)}", pattern}
 
 
 def ceiling(tp, fp, fn):
@@ -118,12 +120,12 @@ def diagnose(geom, det, ptr):
         tables[s] = {"tp": int((y & v).sum()), "fp": int((~y & v).sum())}
     fail = {k: 0 for k in GROUPS}
     apart = {k: 0 for k in ("detector", "pointer", "both")}
-    bind = {k: 0 for k in ("direct", "crossed", "either", "neither")}
+    bind = {k: 0 for k in ("direct", "crossed", "both", "neither")}
     flags = set()
     both_right = 0
     for g, a, b in zip(geom, det, ptr, strict=True):
         if g.screens[2]:
-            name = ("neither", "direct", "crossed", "either")[int(g.direct) + 2 * int(g.crossed)]
+            name = ("neither", "direct", "crossed", "both")[int(g.direct) + 2 * int(g.crossed)]
             bind[name] += 1
         if state(a) == "aligned" and g.cause != "accept":
             fail[g.cause] += 1
@@ -142,7 +144,7 @@ def diagnose(geom, det, ptr):
         sum(fail.values()) == actual["fn"]
         and sum(apart.values()) == fail["joint"] + fail["spacing"]
         and sum(bind.values()) == tables["spacing"]["tp"] + tables["spacing"]["fp"]
-        and bind["direct"] + bind["either"] == actual["tp"] + actual["fp"],
+        and bind["direct"] + bind["both"] == actual["tp"] + actual["fp"],
         "partition drift",
     )
     result = {
@@ -166,7 +168,7 @@ def design(z):
 def draw_intervals(x, draws=DRAWS):
     """All contrasts share the photo indices. Stream blocks to bound scratch space."""
     n, p = x.shape
-    require(p == 28 and np.isfinite(x).all(), "contrast shape")
+    require(n == PANEL and p == 28 and np.isfinite(x).all(), "contrast shape")
     rng = np.random.Generator(np.random.PCG64(SEED))
     samples = np.empty((draws, p))
     for first in range(0, draws, 512):
@@ -215,8 +217,11 @@ def summarize(answers, orders, models, reference):
         motion = np.stack(outcomes[1:]) - outcomes[0]
         for k, delta in enumerate(motion, 1):
             cells[ORDERS[k]]["movement"] = {
-                "gain": (delta[:, 3, :] > 0).sum(0).tolist(),
-                "lost": (delta[:, 3, :] < 0).sum(0).tolist(),
+                k: {
+                    "gain": (delta[:, j, :] > 0).sum(0).tolist(),
+                    "lost": (delta[:, j, :] < 0).sum(0).tolist(),
+                }
+                for j, k in enumerate(FACTORS)
             }
         for outcome in range(2):
             cols.append(design(motion.mean(0)[:, :, outcome]))
@@ -242,6 +247,8 @@ def summarize(answers, orders, models, reference):
         w: w in allflags
         for w in [
             "shared_wrong_instance",
+            "correct_pointer",
+            "other_error",
             *[side + "_" + t for side in ("pointer", "detector") for t in TAGS],
         ]
     }

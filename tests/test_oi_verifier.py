@@ -116,7 +116,7 @@ def test_factor_order():
 
 
 def test_resampling_is_paired_and_reproducible():
-    x = np.zeros((32, 28))
+    x = np.zeros((PANEL, 28))
     x[:6, 0] = 1
     x[:6, 1] = -1
     x[:, 2] = 0.25
@@ -145,3 +145,20 @@ def test_pins(tmp_path, file):
     (tmp_path / (file + ".json")).write_text("{}")
     with pytest.raises(ValueError, match="changed parent"):
         check_pins(tmp_path, pinned)
+
+
+def test_wrong_acceptance_categories():
+    assert "other_error" in witness(SWAP, ("outside",) * 2)
+    assert "correct_pointer" in witness(SWAP, OK)
+    assert "other_error" not in witness(SWAP, SWAP)
+
+
+def test_incomplete_pointer_and_concurrent_spacing():
+    missing = geometry(TOP, [None, ZERO])
+    same = geometry([ZERO, ZERO], [ZERO, ZERO])
+    cells, _, _ = diagnose(
+        [missing] + [same] * (PANEL - 1), [OK] * PANEL, [("missing", "outside")] + [OK] * (PANEL - 1)
+    )
+    assert cells["rejections"] == {"distance": 0, "missing": 1, "joint": 0, "spacing": PANEL - 1}
+    assert cells["spacing"]["both"] == PANEL - 1
+    assert cells["tables"]["omit_pointer"]["tp"] == cells["tables"]["omit_detector"]["tp"] == 0

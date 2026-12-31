@@ -1,0 +1,69 @@
+{
+  "enrolled": 0,
+  "exact_layout_block_gap": 1037,
+  "gates": {
+    "76": {
+      "gaps": {
+        "arithmetic": 59,
+        "exact": 61,
+        "fixed_links_perfect_screen": 0,
+        "intact": 95
+      },
+      "primary": {
+        "arithmetic": 59,
+        "exact": 58,
+        "fixed_links_perfect_screen": 128,
+        "intact": 26,
+        "photos": 119,
+        "unmatched": 3
+      },
+      "target": 128,
+      "with_reserves": {
+        "arithmetic": 69,
+        "exact": 67,
+        "fixed_links_perfect_screen": 144,
+        "intact": 33,
+        "photos": 139,
+        "unmatched": 5
+      }
+    },
+    "80": {
+      "gaps": {
+        "arithmetic": 974,
+        "exact": 976,
+        "fixed_links_perfect_screen": 200,
+        "intact": 1229
+      },
+      "primary": {
+        "arithmetic": 535,
+        "exact": 534,
+        "fixed_links_perfect_screen": 1200,
+        "intact": 329,
+        "photos": 1071,
+        "unmatched": 3
+      },
+      "target": 1600,
+      "with_reserves": {
+        "arithmetic": 626,
+        "exact": 624,
+        "fixed_links_perfect_screen": 1400,
+        "intact": 371,
+        "photos": 1254,
+        "unmatched": 6
+      }
+    }
+  },
+  "independent_release": false,
+  "minimum_photo_deficit": 2063,
+  "protected_unopened": 8780,
+  "refcoco_plus_fresh": 0,
+  "required_photos": 3456,
+  "retired": 400,
+  "reviewed": 3888,
+  "schema": "post-pilot-supply-v1",
+  "scoring": false,
+  "screened_remaining": 1393,
+  "training": false,
+  "verified_sources": 8,
+  "within_role_block_gap": 1033
+}

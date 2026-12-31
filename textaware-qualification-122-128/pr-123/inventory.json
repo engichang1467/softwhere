@@ -1,0 +1,30 @@
+{
+  "candidate_matches": 0,
+  "cleared": false,
+  "inspected_protocols": [
+    {
+      "backbone": "Qwen3-1.7B",
+      "candidate": false,
+      "engineering": true,
+      "role": "engineering B42",
+      "seed": 42
+    },
+    {
+      "backbone": "Qwen3-1.7B",
+      "candidate": false,
+      "engineering": false,
+      "role": "historical B42",
+      "seed": 42
+    },
+    {
+      "backbone": "Qwen3-1.7B",
+      "candidate": false,
+      "engineering": false,
+      "role": "historical B43",
+      "seed": 43
+    }
+  ],
+  "required": 2,
+  "scope": "available historical protocols only",
+  "trained": false
+}

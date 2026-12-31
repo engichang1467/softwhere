@@ -21,6 +21,8 @@ def main():
     counts = {}
     for mode in ("bilinear","bicubic"):
         group = [r for r in rows if r["interpolation"] == mode]
+        if len(group) != 24 or not any(r["interleaved"] for r in group):
+            raise ValueError("incomplete or uninformative layout coverage")
         counts[mode] = dict(layouts=len(group), interleaved=sum(r["interleaved"] for r in group),
                             min_changed=min(r["changes"] for r in group),
                             max_changed=max(r["changes"] for r in group))

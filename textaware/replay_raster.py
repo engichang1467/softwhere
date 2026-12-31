@@ -48,6 +48,10 @@ def inspect(model, image, frame, key):
         for mode in menu.MODES:
             rendered = {name:menu.payload_image(image,preview,tail,payload=name,interpolation=mode)
                         for name in menu.PAYLOADS}
+            expected = torch.nn.functional.interpolate(preview.float(), size=(518, 518),
+                                                         mode=mode, align_corners=False)
+            menu.require(torch.equal(rendered["H"], image) and torch.equal(rendered["R"], expected),
+                         "source or enlarged preview changed")
             changed = check_render(frame,plan["core"],tail,image,rendered["R"],rendered["R4"])
             traces = {k:physical(model,pixels,prefix,layout,tail)[1] for k,pixels in rendered.items()}
             check_tokens(traces, original[2])

@@ -103,13 +103,23 @@ def certificate(roles, protected):
                 independent_release=False, training=False, scoring=False, enrolled=0)
 
 
-def run(sources, reservations, review, roster):
+def pilot_evidence(roster, evidence, evidence_sha256):
+    """The digest must come from the earlier run record, outside the restore tree."""
+    pins = json.loads(previous.pinned(evidence, evidence_sha256), object_pairs_hook=_unique)
+    require(set(pins) == {"cohort", "checks", "exclusions"}, "wrong pilot files")
+    docs = {key: json.loads(previous.pinned(roster / (key+".json"), pin),
+                            object_pairs_hook=_unique) for key, pin in pins.items()}
+    require(docs["cohort"]["exclusions"] == pins["exclusions"]
+            and docs["checks"]["confirmation_exclusions"] == 400
+            and docs["checks"]["blocks"] == 200, "inconsistent pilot commitments")
+    return docs["cohort"], docs["exclusions"]
+
+
+def run(sources, reservations, review, roster, evidence, evidence_sha256):
     pinned = design.inputs(sources)
     prev = design.inventory(pinned)
     original, slots = previous.load_rosters(reservations)
-    recorded = json.loads((roster/"cohort.json").read_bytes(), object_pairs_hook=_unique)
-    retire = json.loads(previous.pinned(roster/"exclusions.json", recorded["exclusions"]),
-                        object_pairs_hook=_unique)
+    recorded, retire = pilot_evidence(roster, evidence, evidence_sha256)
     require(recorded["decision"] == retire["decision"] == pilot.DECISION
             and recorded["schema"] == retire["schema"] == pilot.PROTOCOL
             and recorded["role"] == "80-primary-singletons"
@@ -150,8 +160,9 @@ def run(sources, reservations, review, roster):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    for key in ("sources", "reservations", "review", "roster"):
+    for key in ("sources", "reservations", "review", "roster", "evidence"):
         parser.add_argument("--"+key, type=Path, required=True)
+    parser.add_argument("--evidence-sha256", required=True)
     print(json.dumps(run(**vars(parser.parse_args(argv))), sort_keys=True, indent=2))
 
 

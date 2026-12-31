@@ -7,13 +7,14 @@ Run on an approved private host with the locked review dependencies, network dis
 ```bash
 export SOFTWHERE_BACKEND=cpu PYTHONPATH="$PWD:$PWD/lookwhere"
 python -m tools.audit_postpilot_supply --sources "$PINNED_SUMMARIES" \
-  --reservations "$RESERVATIONS" --review "$LOCKED_REVIEW" --roster "$PILOT_ROSTER"
+  --reservations "$RESERVATIONS" --review "$LOCKED_REVIEW" --roster "$PILOT_ROSTER" \
+  --evidence "$ARCHIVED_PILOT_PINS" --evidence-sha256 "$PREVIOUSLY_PUBLISHED_OR_LOGGED_DIGEST"
 python -m pytest -q tests/test_postpilot_supply.py tests/test_donor_feasibility.py
 ```
 
 ## Evidence chain
 
-Verify the eight aggregate digests in the committed source manifest. Validate the original frozen rosters, queue order and reciprocal donor links. Open the completed machine database read-only, reconstruct the blind lock, and reproduce the decisions using stored point-to-mask membership. Reconcile the original role counts before reconstructing the deterministic pilot draw. Require the excluded groups, role, purpose and prohibition on reuse to match that draw. Inspect metadata and masks only. No protected photographs, questions, outputs or ticket identities are exported.
+Require an independent SHA-256 from the original pilot run logs for the three-file commitment. Verify the original cohort, exclusion roster and checks before reading the journal. The authenticated cohort binds the journal head, which binds the catalog through the study identity. Recorded RGB hashes check membership only. No new RGB decoding is performed. Verify the eight aggregate digests in the committed source manifest. Validate the original frozen rosters, queue order and reciprocal donor links. Open the completed machine database read-only, reconstruct the blind lock, and reproduce the decisions using stored point-to-mask membership. Reconcile the original role counts before reconstructing the deterministic pilot draw. Require the excluded groups, role, purpose and prohibition on reuse to match that draw. Inspect metadata and masks only. No protected photographs, questions, outputs or ticket identities are exported.
 
 ## Counting
 

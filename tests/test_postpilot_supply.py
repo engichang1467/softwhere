@@ -71,4 +71,26 @@ def test_odd_populations_cannot_be_pooled():
 
 def test_source_drift_precedes_private_reads(tmp_path):
     with pytest.raises(ValueError, match="missing aggregate"):
-        run(tmp_path, Path("absent"), Path("absent"), Path("absent"))
+        run(tmp_path, Path("absent"), Path("absent"), Path("absent"), Path("absent"), "0"*64)
+
+
+@pytest.mark.parametrize("bad", ["cohort", "exclusions", "checks", "evidence"])
+def test_reject_resealed_private_files(tmp_path, bad):
+    from hashlib import sha256
+    from tools.audit_postpilot_supply import pilot_evidence
+
+    def dump(key, value):
+        raw = json.dumps(value).encode()
+        (tmp_path/(key+".json")).write_bytes(raw)
+        return sha256(raw).hexdigest()
+
+    pins = {"exclusions":dump("exclusions", {"groups":["synthetic"]}),
+            "checks":dump("checks", {"confirmation_exclusions":400, "blocks":200})}
+    original = dict(exclusions=pins["exclusions"], review_head="first")
+    pins["cohort"] = dump("cohort", original)
+    digest = dump("evidence", pins)
+    path = tmp_path/"evidence.json"
+    assert pilot_evidence(tmp_path, path, digest)[0] == original
+    dump(bad, dict(original, review_head="different"))
+    with pytest.raises(ValueError, match="pinned input changed"):
+        pilot_evidence(tmp_path, path, digest)

@@ -61,9 +61,9 @@ def test_trace_reports_changed_losing_logit(monkeypatch):
                 result[0, 0] = 1.
             return SimpleNamespace(logits=result[:, None])
 
-    stats, trace, first = d.compare(Fake(), torch.tensor([[8]]),
+    stats, trace, first, winner = d.compare(Fake(), torch.tensor([[8]]),
                                     SimpleNamespace(decode=mock_decode), Frame(80, 40))
-    assert stats["category"] == "valid" and first == 2
+    assert stats["category"] == "valid" and first == 2 and winner is None
     assert trace["changed_vectors"] == 1 and trace["different_winners"] == 0
 
 
@@ -89,6 +89,9 @@ def test_gated_single_request_native_vs_replay(instruct, weights):
     args = dict(input_ids=ids, attention_mask=torch.ones_like(ids), use_cache=False)
     pixel = torch.randn(1, 3, 518, 518)
     native = model(**args, pixel_values=pixel)
+    again = model(**args, pixel_values=pixel)
+    assert torch.equal(native.patch_indices, again.patch_indices)
+    assert torch.equal(native.image_hidden_states, again.image_hidden_states)
     assert native.patch_indices.unique().numel() == 72
     assert torch.equal(native.logits, reference(**args).logits)
     media = native.image_hidden_states
@@ -122,3 +125,41 @@ def test_gated_single_request_native_vs_replay(instruct, weights):
     for raw, replay in zip(a.logits, b.logits, strict=True):
         assert torch.equal(raw, replay)
     assert model._media_state is None
+
+    def fail(*args):
+        raise RuntimeError("injected decoder error")
+    hook = model.language_model.register_forward_pre_hook(fail)
+    try:
+        with pytest.raises(RuntimeError, match="injected decoder"):
+            model.generate(**args, visual_tokens=media, **cfg)
+    finally:
+        hook.remove()
+    assert model._media_state is None
+    assert all(getattr(layer, "media", None) is None for layer in model.language_model.model.layers)
+
+
+def test_snapshot_rejects_ambiguous_files(tmp_path):
+    (tmp_path/"model.safetensors").touch()
+    with pytest.raises(ValueError, match="unexpected snapshot"):
+        d.verify_snapshot(tmp_path)
+
+
+def test_identical_raw_scores_can_hide_processor_drift(monkeypatch):
+    monkeypatch.setattr(d, "MARKER", 8)
+    monkeypatch.setattr(d, "STOPS", (6, 7))
+    logits = torch.zeros(1, 9)
+    logits[0, 0] = 1.
+    processed = logits.clone()
+    processed[0, 6], processed[0, 8] = 2., -torch.inf
+
+    class Fake:
+        def generate(self, **kwargs):
+            return SimpleNamespace(sequences=torch.tensor([[8, 6]]), logits=[logits], scores=[processed])
+
+        def __call__(self, **kwargs):
+            return SimpleNamespace(logits=logits[:, None])
+
+    _, trace, first, winner = d.compare(Fake(), torch.tensor([[8]]),
+                                         SimpleNamespace(decode=mock_decode), Frame(80, 40))
+    assert trace["changed_vectors"] == 0 and first is None
+    assert trace["different_winners"] == winner == 1

@@ -103,6 +103,15 @@ def evaluate_pair(model, processor, pixels, questions, budgets, dense=False):
     return records
 
 
+def require_full_evaluation_reader(protocol):
+    """Only the bounded single-image scalar runner can use engineering decoders."""
+    if any(protocol.get("llm_model_name") == LLM_NAMES[alias]
+           for alias in REFCOCO_LLMS if alias != DEFAULT_LLM):
+        raise ValueError(
+            "Engineering decoder requires the one-image, five-arm scalar RefCOCO smoke check"
+        )
+
+
 def checkpoint_spec(args, seed, arm, teacher_hash, *, update=None):
     folder = args.pilot / f"seed-{seed}"
     protocol = json.loads((folder / "protocol.json").read_text())
@@ -213,6 +222,7 @@ def main(argv=None):
         for connector in connectors:
             for arm in CONNECTORS[connector]:
                 spec = checkpoint_spec(args, seed, arm, teacher_hash)
+                require_full_evaluation_reader(spec[-1])
                 specs[seed, arm] = spec
                 evidence[f"{seed}/{arm}"] = digest(spec[1])
                 common = {k: v for k, v in spec[-1].items() if k not in ("study_id", "seed")}

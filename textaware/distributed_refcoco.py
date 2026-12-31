@@ -35,7 +35,7 @@ from lookwhere.dense_audit import digest as fingerprint
 from lookwhere.dense_hybrid_latency import owner_turn
 from textaware import evaluate_pathways as pathways
 from textaware import evaluate_refcoco as native
-from textaware.evaluate import checkpoint_spec, restore
+from textaware.evaluate import checkpoint_spec, require_full_evaluation_reader, restore
 from textaware.offline_profile import _seal, _together
 from textaware.refcoco import digest, iou, load_manifest, pixels, prompt
 from tools.replay_textaware import _consensus
@@ -336,6 +336,7 @@ def _register(args, data, decoder):
         for arm in args.arms:
             spec = checkpoint_spec(args, seed, arm, teacher, update=args.update)
             protocol = spec[-1]
+            require_full_evaluation_reader(protocol)
             if (protocol.get("dataset") != "refcoco" or protocol["manifest"] != audit
                     or protocol["engineering"] != (args.split == "engineering")):
                 raise ValueError("Wrong training split or dataset audit")

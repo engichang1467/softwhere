@@ -3,13 +3,18 @@
 import pytest
 
 from textaware.review_provider import reservation_nano
-from textaware.review_transport_loss import journal
+from textaware.review_transport_loss import incident_record, journal
 from tools.audit_machine_review import exposure_only, verify_log
 
 
 def reserve(book, name, req="fixed"):
     book.start(name, "luna", "locate", "/v1/responses", req, 20)
     return book.chain
+
+
+def witnessed(book, cause):
+    key, = book.pending
+    return incident_record(book.study, book.chain, book.pending[key], book.seal, cause)
 
 
 def settle(book, name):
@@ -26,16 +31,17 @@ def test_amendment_irreversible_and_unchanged(tmp_path):
         reserve(b, "first")
         settle(b, "first")
         head = reserve(b, "second")
+        proof = witnessed(b, "ConnectionResetError")
     with pytest.raises(ValueError), journal(folder, "pin"):
         pass
     for invalid in ("wrong", None):
         with pytest.raises(ValueError), journal(folder, "pin", cause="ConnectionResetError",
-                                               expected_head=invalid):
+                                               expected_head=invalid, evidence=proof):
             pass
     with pytest.raises(ValueError), journal(folder, "pin", cause="bad_answer",
-                                           expected_head=head):
+                                           expected_head=head, evidence=proof):
         pass
-    with journal(folder, "pin", cause="ConnectionResetError", expected_head=head) as b:
+    with journal(folder, "pin", cause="ConnectionResetError", expected_head=head, evidence=proof) as b:
         assert b.held == amount and b.permanent == amount
         assert b.outstanding() == {"second"} and set(b.history) == {"first"}
         with pytest.raises(ValueError):
@@ -64,10 +70,12 @@ def test_failed_replacement_cannot_be_reissued(tmp_path):
     folder = tmp_path / "journal"
     with journal(folder, "pilot", create=True) as b:
         head = reserve(b, "missing")
-    with journal(folder, "pilot", cause="ConnectionResetError", expected_head=head) as b:
+        proof = witnessed(b, "ConnectionResetError")
+    with journal(folder, "pilot", cause="ConnectionResetError", expected_head=head, evidence=proof) as b:
         second = reserve(b, "missing")
+        proof = witnessed(b, "ConnectionResetError")
     with pytest.raises(ValueError), journal(folder, "pilot", cause="ConnectionResetError",
-                                           expected_head=second):
+                                           expected_head=second, evidence=proof):
         pass
     with pytest.raises(ValueError), journal(folder, "pilot"):
         pass
@@ -78,12 +86,14 @@ def test_ten_is_a_lifetime_limit(tmp_path):
     folder = tmp_path / "journal"
     with journal(folder, "pilot", create=True) as b:
         head = reserve(b, "0")
+        proof = witnessed(b, "TimeoutError")
     for i in range(10):
-        with journal(folder, "pilot", cause="TimeoutError", expected_head=head) as b:
+        with journal(folder, "pilot", cause="TimeoutError", expected_head=head, evidence=proof) as b:
             reserve(b, str(i))
             settle(b, str(i))
             head = reserve(b, str(i+1))
+            proof = witnessed(b, "TimeoutError")
     with pytest.raises(ValueError), journal(folder, "pilot", cause="TimeoutError",
-                                           expected_head=head):
+                                           expected_head=head, evidence=proof):
         pass
     assert exposure_only(folder/"machine.sqlite")["permanent_nano"] == 10*1536000

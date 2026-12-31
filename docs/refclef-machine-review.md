@@ -19,3 +19,9 @@ python -m pytest -q tests/test_machine_review.py tests/test_review_transport_los
 ```
 
 Only aggregate results and plots are appropriate for the research discussion. Private examples, responses, credentials and operational procedures are excluded from this document.
+
+## Recovery boundary
+
+The launcher now records the specific interrupted reservation and quiescent journal head after the workers finish. Keep this evidence private and retain the original digest independently. Certification requires that digest and the exact incident record. A generic refusal message or a manual choice of error category cannot authorize a replacement. Missing evidence, multiple pending assignments and failed replacements leave the original reservation on hold. An explicit Verify refusal stays terminal.
+
+The completed study's existing certificates remain readable under their original rules. The new binding is prospective. It cannot authenticate old incidents retroactively. The six modules identifying the archived study are unchanged.

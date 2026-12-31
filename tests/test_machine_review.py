@@ -277,6 +277,8 @@ def test_verify_refusal_withhold_never_retry(tmp_path, monkeypatch):
     from textaware.review_wire import RefusalError
     from textaware.review_transport_loss import journal
 
+    from tools.refclef_machine_review import GuardedTransport, WitnessedReview, read_incident
+
     p, f = Tiny(), Fake()
     left = np.zeros((60, 100), dtype="uint8")
     left[1:8, 0:4] = 1
@@ -289,7 +291,7 @@ def test_verify_refusal_withhold_never_retry(tmp_path, monkeypatch):
     monkeypatch.setattr("textaware.review_panel.foreground", lambda row, side: row["masks"][side])
     folder = tmp_path / "run"
     with journal(folder, identity(p), create=True) as b:
-        r = Review(p, b, f)
+        r = WitnessedReview(p, b, GuardedTransport(f, b.stop))
         r.blind(1, silent)
         seal = b.seal
         orig = f.post
@@ -303,12 +305,14 @@ def test_verify_refusal_withhold_never_retry(tmp_path, monkeypatch):
         with pytest.raises(RefusalError):
             r.submit((0, "luna", "verify"))
         head = b.chain
+        pin = r.write_incident(folder)
+        evidence = read_incident(folder, head, pin)
         f.post = orig
     with pytest.raises(ValueError), journal(folder, identity(p), cause="RefusalError",
-                                           expected_head=head, expected_seal="invalid"):
+                                           expected_head=head, expected_seal="invalid", evidence=evidence):
         pass
     with journal(folder, identity(p), cause="RefusalError",
-                 expected_head=head, expected_seal=seal) as b:
+                 expected_head=head, expected_seal=seal, evidence=evidence) as b:
         assert not b.outstanding() and len(b.refusals) == 1
         r = Review(p, b, f)
         r.verify(2, silent)
@@ -331,3 +335,49 @@ def test_blind_refusal_cannot_close_a_slot(tmp_path):
         head = b.chain
     with pytest.raises(ValueError), journal(folder, "test", cause="RefusalError", expected_head=head):
         pass
+
+
+def test_witness_is_bound_to_paid_reservation(tmp_path):
+    from textaware.review_transport_loss import journal
+    from tools.refclef_machine_review import GuardedTransport, WitnessedReview, read_incident
+
+    p, f, folder = Tiny(), Fake(crash=True), tmp_path / "stopped"
+    with journal(folder, identity(p), create=True) as book:
+        review = WitnessedReview(p, book, GuardedTransport(f, book.stop))
+        with pytest.raises(TimeoutError):
+            review.submit((0, "luna", "describe"))
+        head = book.chain
+        pin = review.write_incident(folder)
+    with pytest.raises(ValueError):
+        read_incident(folder, head, "stale")
+    evidence = read_incident(folder, head, pin)
+    for changed in [None, {"hold": "TimeoutError"}] + [
+        dict(evidence, **{field: "different"}) for field in evidence
+    ]:
+        with pytest.raises(ValueError, match="evidence mismatch"), journal(
+            folder, identity(p), cause="TimeoutError", expected_head=head, evidence=changed
+        ):
+            pass
+    with journal(folder, identity(p), cause="TimeoutError", expected_head=head,
+                 evidence=evidence) as book:
+        assert book.outstanding() == {evidence["key"]}
+
+
+def test_count_error_is_not_dispatch_evidence(tmp_path):
+    from tools.refclef_machine_review import GuardedTransport, WitnessedReview
+
+    class BrokenCounter:
+        def post(self, endpoint, body):
+            assert endpoint.endswith("input_tokens")
+            raise TimeoutError()
+
+    p = Tiny()
+    folder = tmp_path / "counter"
+    with log.journal(folder, identity(p), create=True) as book:
+        review = WitnessedReview(p, book, GuardedTransport(BrokenCounter(), book.stop))
+        with pytest.raises(TimeoutError):
+            with pytest.MonkeyPatch.context() as mp:
+                mp.setattr("textaware.review_provider.time.sleep", lambda _: None)
+                review.submit((0, "luna", "locate"))
+        assert not book.pending and review.write_incident(folder) is None
+        assert not list(folder.glob("incident-*.json"))

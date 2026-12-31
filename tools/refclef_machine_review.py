@@ -6,11 +6,13 @@ import json
 import os
 from pathlib import Path
 import sys
+import threading
 
 from textaware.machine_review import Review, identity
-from textaware.review_transport_loss import INCIDENTS, journal
+from textaware.review_transport_loss import INCIDENTS, incident_record, journal
+from textaware.review_wire import RefusalError
 from textaware.review_panel import Panel
-from textaware.review_provider import OpenAI, _require, PilotHold
+from textaware.review_provider import OpenAI, _digest, _require, PilotHold
 
 
 def emit(data):
@@ -22,10 +24,72 @@ class GuardedTransport:
 
     def __init__(self, client, stop):
         self.client, self.stop = client, stop
+        self.observation = threading.local()
 
     def post(self, endpoint, body):
         _require(not self.stop.is_set(), "dispatch cancelled")
-        return self.client.post(endpoint, body)
+        self.observation.paid = None
+        try:
+            response = self.client.post(endpoint, body)
+        except Exception as exc:
+            if endpoint in ("/v1/responses", "/v1/decisions") and type(exc).__name__ in INCIDENTS:
+                self.observation.paid = (_digest([endpoint, body]), exc)
+            raise
+        if endpoint in ("/v1/responses", "/v1/decisions"):
+            self.observation.paid = (_digest([endpoint, body]), None)
+        return response
+
+
+class WitnessedReview(Review):
+    """Remember only the failed paid call, never a counter or local validation error."""
+
+    def submit(self, task):
+        observation = self.transport.observation
+        observation.paid = None
+        try:
+            super().submit(task)
+        except Exception as exc:
+            if observation.paid is not None:
+                fingerprint, failure = observation.paid
+                refused = failure is None and isinstance(exc, RefusalError) and task[2] == "verify"
+                if failure is exc or refused:
+                    with self.book.mutex:
+                        key = self.key(*task)
+                        pending = self.book.pending.get(key)
+                        if pending and pending["request"] == fingerprint:
+                            self.failed = (key, type(exc).__name__)
+            raise
+
+    def write_incident(self, directory):
+        # Called after the executor has joined, while holding the journal writer lock.
+        if not hasattr(self, "failed"):
+            return
+        key, cause = self.failed
+        book = self.book
+        if set(book.pending) != {key} or key in getattr(book, "lost", {}):
+            return
+        record = incident_record(book.study, book.chain, book.pending[key], book.seal, cause)
+        dest = directory / ("incident-" + book.chain + ".json")
+        with dest.open("x") as stream:
+            json.dump(record, stream, sort_keys=True)
+            stream.flush()
+            os.fsync(stream.fileno())
+        pin = _digest(record)
+        emit(dict(incident_sha256=pin, journal_head=book.chain))
+        return pin
+
+
+def read_incident(directory, expected_head, expected_pin):
+    _require(isinstance(expected_head, str) and len(expected_head) == 64 and
+             all(c in "0123456789abcdef" for c in expected_head), "invalid incident head")
+    src = directory / ("incident-" + expected_head + ".json")
+    _require(not src.is_symlink() and src.is_file() and src.stat().st_size <= 4096,
+             "missing reservation-bound incident")
+    record = json.loads(src.read_bytes())
+    _require(isinstance(record, dict) and record.get("cause") in INCIDENTS + ("RefusalError",),
+             "invalid incident")
+    _require(_digest(record) == expected_pin, "incident pin mismatch")
+    return record
 
 
 def run():
@@ -43,17 +107,21 @@ def run():
     ap.add_argument("--journal-head")
     ap.add_argument("--loss-cause", choices=INCIDENTS)
     ap.add_argument("--refusal-log", type=Path)
+    ap.add_argument("--incident-sha256")
     ap.add_argument("--aggregate", type=Path)
     args = ap.parse_args()
     action = args.action
     _require(args.aggregate is None or action in {"readback", "report"}, "aggregates offline only")
-    if args.refusal_log:
-        _require(action == "certify" and not args.loss_cause and args.blind_seal,
-                 "offline Verify refusal only")
-        last = args.refusal_log.read_bytes().splitlines()[-1]
-        _require(json.loads(last) == {"hold": "RefusalError"}, "missing refusal evidence")
-        args.loss_cause = "RefusalError"
-    _require((action == "certify") == bool(args.loss_cause), "wrong loss operation")
+    _require(not args.refusal_log, "generic refusal logs cannot certify a pending reservation")
+    evidence = None
+    if action == "certify":
+        evidence = read_incident(args.journal, args.journal_head, args.incident_sha256)
+        _require(not args.loss_cause or args.loss_cause == evidence["cause"], "cause mismatch")
+        args.loss_cause = evidence["cause"]
+        if args.loss_cause == "RefusalError":
+            _require(args.blind_seal, "missing Verify seal")
+    else:
+        _require(not args.loss_cause and not args.incident_sha256, "wrong loss operation")
     live = action in {"canary", "primary", "blind", "verify", "replace"}
     _require(1 <= args.workers <= 32, "worker count")
     _require(args.journal.resolve() != args.source.resolve(), "separate journal required")
@@ -89,9 +157,9 @@ def run():
     _require(args.study == study, "wrong run pin")
     with journal(args.journal, study, create=action == "initialize",
                  cause=args.loss_cause, expected_head=args.journal_head,
-                 expected_seal=args.blind_seal) as book:
-        review = Review(panel, book)
-        if args.refusal_log:
+                 expected_seal=args.blind_seal, evidence=evidence) as book:
+        review = WitnessedReview(panel, book)
+        if args.loss_cause == "RefusalError":
             _require(review.checked and book.seal == args.blind_seal, "check blind seal")
         if live:
             _require(args.journal_head == book.chain, "reconcile previous journal first")
@@ -105,15 +173,19 @@ def run():
             if book.history:
                 review.readback(args.workers)
             review.transport = GuardedTransport(OpenAI(args.private_env), book.stop)
-            if action == "replace":
-                key, = book.outstanding()
-                review.submit(review.keys[key])
-                _require(not book.outstanding(), "replacement hold")
-            elif action == "verify":
-                review.verify(args.workers, emit)
-            else:
-                review.blind(args.workers, emit, canary=action == "canary",
-                             primary=action == "primary")
+            try:
+                if action == "replace":
+                    key, = book.outstanding()
+                    review.submit(review.keys[key])
+                    _require(not book.outstanding(), "replacement hold")
+                elif action == "verify":
+                    review.verify(args.workers, emit)
+                else:
+                    review.blind(args.workers, emit, canary=action == "canary",
+                                 primary=action == "primary")
+            except Exception:
+                review.write_incident(args.journal)
+                raise
         elif action in {"readback", "report"}:
             review.readback(args.workers)
             from tools.audit_machine_review import audit

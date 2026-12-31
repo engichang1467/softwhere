@@ -90,18 +90,31 @@ class TransportBook(Book):
                     replacements=len(self.lost) - len(self.outstanding()))
 
 
-def certify(db, study, expected_head, cause, expected_seal=None):
+def incident_record(study, head, reservation, seal, cause):
+    """Bind a witnessed failure to one attempt. No payload or user text."""
+    return dict(version=1, study=study, journal_head=head, seal=seal, cause=cause,
+                key=reservation["key"], request=reservation["request"],
+                reservation=_digest(reservation))
+
+
+def certify(db, study, expected_head, cause, expected_seal=None, *, evidence):
     """Run offline on one checked, externally archived, quiescent journal only."""
     _require(cause in INCIDENTS + ("RefusalError",), "unsupported incident")
     pending = {}
+    current_seal = tip = None
     for n, raw, tip in db.execute("SELECT n,data,chain FROM events ORDER BY n"):
         item = json.loads(raw)
+        if item["event"] == "blind":
+            current_seal = item["commitment"]
         if item["event"] == "reserve":
             pending[item["key"]] = item
         if item["event"] in ("receipt", "transport_loss", "verify_refusal"):
             del pending[item["key"]]
     _require(len(pending) == 1 and expected_head == tip, "missing external pin or ambiguous loss")
     key, previous = next(iter(pending.items()))
+    expected = incident_record(study, tip, previous, current_seal, cause)
+    _require(evidence is not None and _bytes(evidence) == _bytes(expected),
+             "incident evidence mismatch")
     refusal = cause == "RefusalError"
     loss = dict(event="verify_refusal" if refusal else "transport_loss",
                 authorization=8226154198 if refusal else AMENDMENT, cause=cause,
@@ -117,7 +130,8 @@ def certify(db, study, expected_head, cause, expected_seal=None):
 
 
 @contextmanager
-def journal(directory: Path, study, *, create=False, cause=None, expected_head=None, expected_seal=None):
+def journal(directory: Path, study, *, create=False, cause=None, expected_head=None, expected_seal=None,
+            evidence=None):
     if create:
         _require(not cause, "cannot replace on creation")
         with original_journal(directory, study, create=True) as book:
@@ -136,7 +150,7 @@ def journal(directory: Path, study, *, create=False, cause=None, expected_head=N
             db.execute("PRAGMA synchronous=FULL")
             _require(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], "bad journal")
             if cause:
-                yield certify(db, study, expected_head, cause, expected_seal)
+                yield certify(db, study, expected_head, cause, expected_seal, evidence=evidence)
             else:
                 yield TransportBook(db, study)
         finally:

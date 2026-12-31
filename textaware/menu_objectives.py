@@ -24,7 +24,7 @@ class SiteScorer(nn.Module):
 
     def forward(self, preview: Tensor, expression: Tensor, sites: Tensor, *, image_only=False):
         batch = len(preview)
-        require(batch > 0 and preview.ndim == 4 and preview.shape[1] == self.project.out_features
+        require(batch > 0 and preview.ndim == 4 and preview.shape[-2:] == (11, 11) and preview.shape[1] == self.project.out_features
                 and expression.shape == (batch, self.project.in_features), "bad preview or query")
         require(sites.shape == (batch, 4, 4) and sites.dtype == torch.long
                 and ((sites >= 0) & (sites < GRID**2)).all()

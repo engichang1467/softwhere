@@ -4,7 +4,7 @@
 
 ## Scope
 
-The fixture uses 16 invented geometry and outcome records from Issue #75. They are indices 0, 17, …, 255. B42 and B43 are two artificial success tables. No reader weights, pictures, annotations or API judgments enter this command. The prospective readers are two independent Qwen3-4B-Instruct-2507 gated B fits. Neither is available here.
+The fixture uses 18 invented geometry and outcome records from Issue #75. They are indices 0, 17, …, 255 plus 18 and 237. The two additional records test disjoint success sets in opposite reader orders. B42 and B43 are two artificial success tables. No reader weights, pictures, annotations or API judgments enter this command. The prospective readers are two independent Qwen3-4B-Instruct-2507 gated B fits. Neither is available here.
 
 Each row sees 11 × 11 preview features, a single expression embedding and 16 candidate sites. The scorer upsamples the features to 37 × 37 and applies a shared MLP at each site. The score of an option is the mean of four site scores. The frozen core of 68 sites is common. A tied maximum selects the first option in the registered order. The image-only control zeros the projected query. No teacher information or companion answer enters this computation.
 

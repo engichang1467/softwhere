@@ -14,7 +14,7 @@ from textaware.synthetic_menu import READERS, synthetic_photo
 
 
 def exercise(reader, seed):
-    indices = list(range(0, 256, 17))
+    indices = sorted([*range(0, 256, 17), 18, 237])
     rows = [synthetic_photo(reader, i) for i in indices]
     targets = fixture_targets(rows, [fingerprint(p) for p in rows], indices,
                               reader=reader, excluded={1, 2, 3})
@@ -52,7 +52,11 @@ def exercise(reader, seed):
             raise ValueError("nonfinite fixture")
         diagnostics[mode] = dict(loss=loss.item(), score_gradient_norm=grad.norm().item(),
                                  clipped=None if clipped is None else clipped.item())
-    return dict(reader=reader, scorer_seed=seed, requests=selected.numel(), roundtrip=True,
+    hits = targets.success.bool()
+    conflicts = hits.any(-1).all(-1) & ~hits.all(1).any(-1)
+    if not conflicts.any():
+        raise ValueError("no conflicting successes")
+    return dict(disjoint_success_pairs=int(conflicts.sum()), reader=reader, scorer_seed=seed, requests=selected.numel(), roundtrip=True,
                 tied_maxima=int((ties > 1).sum()), all_reward_ties=int((reward_ties == 4).sum()),
                 all_reference_ties=int((reference_ties == 4).sum()),
                 different_choices=int((selected[:, 0] != selected[:, 1]).sum()), objectives=diagnostics)

@@ -118,6 +118,9 @@ def test_inference_is_single_request_and_permutation_equivariant():
         model(features, queries, sites * 0)
     with pytest.raises(ValueError):
         model(features, queries, sites + 37**2)
+    for size in (37, 518):
+        with pytest.raises(ValueError):
+            model(torch.zeros(2, 4, size, size), queries, sites)
     with pytest.raises(ValueError):
         model.bfloat16()(features, queries, sites)
 
@@ -125,5 +128,15 @@ def test_inference_is_single_request_and_permutation_equivariant():
 def test_smoke_repeats_without_fitting():
     report = exercise("B43", 42)
     assert report == exercise("B43", 42)
-    assert report["roundtrip"] and report["requests"] == 32
+    assert report["roundtrip"] and report["requests"] == 36 and report["disjoint_success_pairs"] == 1
     assert set(report["objectives"]) == set(OBJECTIVES)
+
+
+@pytest.mark.parametrize("reader,index", [("B42", 18), ("B43", 237)])
+def test_reward_gradients_prefer_opposite_groups(reader, index):
+    record = synthetic_photo(reader, index)
+    target = fixture_targets([record], [fingerprint(record)], [index], reader=reader, excluded=())
+    scores = torch.zeros_like(target.h, requires_grad=True)
+    grad, = torch.autograd.grad(objective(scores, target, "reward")[0], scores)
+    assert torch.equal(grad < 0, target.success.bool())
+    assert choose(-grad)[0].tolist() == [[0, 1]]

@@ -242,3 +242,41 @@ def test_separate_aggregate_readback(tmp_path):
     assert technical_check("".join(lines)) == 400
     with pytest.raises(ValueError):
         technical_check("".join(lines[:-1]+lines[:1]))
+
+
+def test_coordinated_resume_fails_closed(tmp_path):
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+
+    from tools.refclef_variance_stats import reader_scales
+    from tools.run_refclef_variance import coordinated_restore
+
+    calls = []
+
+    @contextmanager
+    def together(device, stage):
+        calls.append(("begin", stage))
+        try:
+            yield
+        except Exception:
+            calls.append(("failure", stage))
+            raise
+
+    ctx = SimpleNamespace(device="cpu")
+    driver = SimpleNamespace(_together=together, _consensus=lambda value, _: calls.append(value))
+    path = tmp_path / "summary.json"
+    assert coordinated_restore(path, "r", False, ctx, driver) is None
+    assert calls[-1] == [False, False]
+    path.write_text("truncated")
+    with pytest.raises(ValueError):
+        coordinated_restore(path, "r", True, ctx, driver)
+    assert calls[-1] == ("failure", "summary restore")
+    path.unlink()
+    raw = reader_scales([[(-1)**i, 1, -1] for i in range(200)])
+    record = dict(registration="r", scales=raw, layouts="s", integrity=commit(["r", raw, "s"]))
+    commit_once(path, record)
+    with pytest.raises(ValueError, match="explicit resume"):
+        coordinated_restore(path, "r", False, ctx, driver)
+    result = coordinated_restore(path, "r", True, ctx, driver)
+    assert calls[-1] == commit(result)
+    assert result == restore_summary(path, "r")

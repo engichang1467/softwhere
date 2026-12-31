@@ -142,6 +142,21 @@ def restore_summary(path, reg):
     return item
 
 
+def coordinated_restore(path, reg, resume, ctx, driver):
+    """Decide once per rank. A failed or inconsistent read must stop every peer."""
+    with driver._together(ctx.device, "summary lookup"):
+        present = path.exists()
+    driver._consensus([present, resume], ctx)
+    if not present:
+        return None
+    with driver._together(ctx.device, "summary restore"):
+        check(resume, "explicit resume required")
+        item = restore_summary(path, reg)
+        fingerprint = commit(item)
+    driver._consensus(fingerprint, ctx)
+    return item
+
+
 def score_reader(args, ctx, tag, pairs):
     import torch
     from device_utils import synchronize
@@ -160,10 +175,9 @@ def score_reader(args, ctx, tag, pairs):
         bank = args.bank.read_bytes()
     driver._consensus(reg, ctx)
     path = args.output / (tag + "-validated.json")
-    driver._consensus(path.exists(), ctx)
-    if path.exists():
-        check(args.resume, "explicit resume required")
-        return restore_summary(path, reg)
+    restored = coordinated_restore(path, reg, args.resume, ctx, driver)
+    if restored is not None:
+        return restored
 
     local, layouts = {}, []
     for turn, i in enumerate(range(rank, BLOCKS, 4)):

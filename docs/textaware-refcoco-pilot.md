@@ -4,12 +4,12 @@
 
 **Hold at update 2,000 on the paired RefCOCO development panel (0 of 4 primary MLP contrasts and 0 of 4 within-model matched-minus-swapped contrasts had positive adjusted lower bounds).**
 
-We executed the two-seed (`42`, `43`), five-arm (`A`, `B`, `C`, `D`, `X`) RefCOCO grounding pilot specified in [the RefCOCO migration plan](textaware-refcoco-plan.md) and [PR #66](https://github.com/engichang1467/softwhere/pull/66) on a two-GPU CUDA host (`2× NVIDIA RTX PRO 5000 72GB Blackwell`, `effective_batch=256`, K72, frozen DINOv2 + Qwen3-1.7B). All ten checkpoints completed the full 2,000-update schedule (`512,000` training exposures per arm) with [PR #67](https://github.com/engichang1467/softwhere/pull/67) FP32 trainable master weights and BF16 autocast, and were scored at update 2,000 across all **1,538 paired development images** (**5,068 pairs**, **10,136 recipient expressions**, five conditions per expression = **506,800 scored rows**) using greedy unpadded scalar decoding (`textaware.evaluate_refcoco`). Official `val`, `testA`, and `testB` remain sealed.
+We executed the two-seed (`42`, `43`), five-arm (`A`, `B`, `C`, `D`, `X`) RefCOCO grounding pilot specified in [the RefCOCO migration plan](textaware-refcoco-plan.md) and [PR #66](https://github.com/engichang1467/softwhere/pull/66) on a two-GPU CUDA host (`2× NVIDIA RTX PRO 5000 72GB Blackwell`, `effective_batch=256`, K72, frozen DINOv2 + Qwen3-1.7B). All ten checkpoints completed the 2,000-update schedule (`512,000` training exposures per arm) in two stages and were scored at update 2,000 across all **1,538 paired development images** (**5,068 pairs**, **10,136 recipient expressions**, five conditions per expression = **506,800 scored rows**) using greedy unpadded scalar decoding (`textaware.evaluate_refcoco`). Official `val`, `testA`, and `testB` remain sealed.
 
 - **Update-2,000 readout (`hold`)**: Across the completed 2,000-update runs, MLP `A` reached `27.12% / 29.99%` (`99.5–99.7%` valid boxes, `0.00%` text-only) and gated `B`/`D` reached **`41.02–42.84%`** (`IoU 0.402–0.414`, `99.9–100.0%` valid boxes), outperforming the separate gated `text_only` control (`15.88–18.32%`) by **`+24 to +25 pp`**. **Yet expression-conditioned site selection still failed to improve grounding:**
   - Primary MLP (`contrasts`): `42/C-A = −0.14 pp` (`98.75% CI [−1.65, +1.33]`), `42/C-swap = −0.05 pp` (`[−1.04, +0.92]`), `43/C-A = −5.58 pp` (`[−7.08, −4.05]`), `43/C-swap = +0.15 pp` (`[−0.74, +1.06]`). Donor-trained `X` matched `A` (`27.14% / 29.66%`) and beat `C` on swap (`C − X swap = −0.35 / −0.34 pp`).
   - Secondary gated (`gated_contrasts`): `D − B` flipped sign across seeds (`42/D-B = +1.59 pp [+0.19, +2.98]`; `43/D-B = −1.08 pp [−2.42, +0.24]`, tracking the `text_only` seed ordering `18.32% vs 17.34%` and `15.88% vs 17.12%`), while `D − swap` was negative in both seeds (`−0.34 pp [−1.21, +0.50]` and `−0.31 pp [−1.17, +0.54]`).
-- **No coverage bottleneck or learned target steering on RefCOCO at K72**: All `10,136` paired development targets meet the COCO `large` area threshold (`area ≥ 9,216 px²`; `9,196` also have both sides `≥ 96 px`, and `95` move into the medium bin after letterboxing). Image-only `A` already hits the target with at least one of its 72 patches on **`99.6–99.8%`** of expressions. Even after 2,000 updates (`512,000` training exposures), `C` and `D` still leave `target_fraction ≈ donor_fraction` to three decimal places (`42-C`: `0.257 / 0.257`; `43-C`: `0.270 / 0.270`; `42-D`: `0.263 / 0.262`; `43-D`: `0.258 / 0.258`) while changing `20–24%` of sites (`Jaccard 0.760–0.797`).
+- **No coverage bottleneck or learned target steering on RefCOCO at K72**: All `10,136` paired development targets meet the COCO `large` area threshold (`area ≥ 9,216 px²`; `9,196` also have both sides `≥ 96 px`, and `95` move into the medium bin after letterboxing). Image-only `A` already hits the target with at least one of its 72 patches on **`99.6–99.8%`** of expressions. Even after 2,000 updates (`512,000` training exposures), `C` and `D` still leave `target_fraction ≈ donor_fraction` to three decimal places (`42-C`: `0.257 / 0.257`; `43-C`: `0.270 / 0.270`; `42-D`: `0.263 / 0.262`; `43-D`: `0.258 / 0.258`) with site-set Jaccard similarity `0.760–0.797` (intersection divided by union).
 
 ## Protocol, inputs and digests
 
@@ -25,7 +25,7 @@ We executed the two-seed (`42`, `43`), five-arm (`A`, `B`, `C`, `D`, `X`) RefCOC
 | Seed 42 study / `selector.pt` | `b37bce59da734392995ea40e002b9ccc` / `412bbd0faf27674773126cf094141febe37dbc9c43cdc301c27e8b7d4adf0d97` (600 distill updates, KL `0.2404 → 0.1501`) |
 | Seed 43 study / `selector.pt` | `42cd332e8786420592490b05f4da7454` / `945ac75a7d7c50742565d826738438c690b92426283a425ce60df8eef355ef58` (600 distill updates, KL `0.2437 → 0.1551`) |
 
-Training completed the 2,000-update schedule on `2× RTX PRO 5000` with [PR #67](https://github.com/engichang1467/softwhere/pull/67) (`0940e4a` / merged as `418a181`) so trainable parameters stay in FP32 while autocast runs in BF16 (following the initial warm-up segment resumed from the PR #66 baseline; the archival early-checkpoint snapshot used by historical replication tooling remains preserved separately in `docs/snapshots/1296221/textaware-refcoco-pilot.md`).
+The CUDA runs used BF16 trainable weights and BF16 autocast through update 128 at [PR #66](https://github.com/engichang1467/softwhere/commit/8ea75f51f09bde5e7fd56ab97376ab739bd46122). Each arm resumed at update 129 with [PR #67](https://github.com/engichang1467/softwhere/pull/67) FP32 trainable masters and BF16 autocast (`0940e4a`, merged as `418a181`), retaining the same data order and 2,000-update schedule. The [earlier CUDA snapshot](snapshots/1296221/textaware-refcoco-pilot.md) preserves the early results. The independently recovered B42/B43 TPU readers in [PR #88](https://github.com/engichang1467/softwhere/pull/88) are distinct update-128 fits. Keep their hashes and outcomes separate from these CUDA results.
 
 ### Update-2,000 checkpoint digests
 
@@ -41,7 +41,7 @@ Merged update-2,000 report SHA-256 (`dev-report-u2000/report.json`): `103a84785e
 
 ## Training summary at update 2,000
 
-All ten arms passed answer-only selector gradient probes, question-projection gradient probes (`C`, `D`, `X`), attention-gate opening probes (`B`, `D`), and image-only prompt-invariance checks (`A`, `B`). Step times and peak memory are measured across the FP32-master-weight run on `2× RTX PRO 5000` (`2026-12-23 15:19 EST` → `2026-12-24 14:33 EST` for training; `2026-12-24 14:33 EST` → `2026-12-25 02:35 EST` for sharded paired `eval@2000`). Last-50 CE/KL cover updates 1,951–2,000; clip rates show both the full schedule (u1–2,000) and the final 200 updates (u1,801–2,000).
+All ten arms passed answer-only selector gradient probes, question-projection gradient probes (`C`, `D`, `X`), attention-gate opening probes (`B`, `D`), and image-only prompt-invariance checks (`A`, `B`). Step times and peak memory are measured over updates 129–2,000 of the FP32-master-weight continuation on `2× RTX PRO 5000` (`2026-12-23 15:19 EST` → `2026-12-24 14:33 EST` for training; `2026-12-24 14:33 EST` → `2026-12-25 02:35 EST` for sharded paired `eval@2000`). Last-50 CE/KL cover updates 1,951–2,000; clip rates show both the full schedule (u1–2,000) and the final 200 updates (u1,801–2,000).
 
 | Arm | Trainable params | Peak GPU (GiB) | Last-50 CE | Last-50 KL | Clip rate (u1–2k / last 200) | Median step (s) | Throughput (img/s) | Max `\|tanh(attn_gate)\|` (`u2000`) | Max `\|tanh(ff_gate)\|` (`u2000`) |
 | --- | ---: | ---: | ---: | ---: | --- | ---: | ---: | --- | --- |
@@ -104,7 +104,7 @@ Intervals use 20,000 shared whole-image bootstrap draws (`seed=42`) with a per-c
 ## Mechanism findings and limitations
 
 1. **Gated accuracy reached 41–43%, yet matched-versus-swapped selection did not establish useful routing.** `GatedCrossAttentionBlock.forward` (`textaware/flamingo.py`, lines 273–276) still executes `x = x + self.ff(x) * self.ff_gate.tanh()` when `media_valid=False`, allowing the ~266M gated FFN parameters to fit RefCOCO text priors (*left*, *right*, *front*). Note that the `text_only` prompt removes the visual marker and shifts token positions (so it does not by itself isolate visual-attention reliance without a fixed-marker wrong-image intervention, as analyzed in [PR #70](https://github.com/engichang1467/softwhere/pull/70) and [PR #72](https://github.com/engichang1467/softwhere/pull/72)). At update 2,000, gated `matched` accuracy reached **`41.02–42.84%`** (mean IoU `0.402–0.414`, `99.9–100.0%` valid boxes) versus `15.88–18.32%` `text_only`. Even so, `D − B` flipped sign across seeds (`+1.59 pp` vs `−1.08 pp`, tracking the `text_only` ordering) and `D − swap` was negative in both seeds (`−0.34 / −0.31 pp`).
-2. **No spatial coverage bottleneck or target steering on RefCOCO at K72, even after 2,000 updates.** All `10,136` recipient expressions in the paired development split meet the COCO `large` area threshold (`area ≥ 9,216 px²`; `9,196` also have both sides `≥ 96 px`, and `95` move into the medium bin after letterboxing). Without reading the expression, image-only `A` already hits the target box on **`99.6–99.8%`** of expressions. Across all 2,000 updates (`512,000` exposures), question-aware `C` and `D` change `20–24%` of sites (`Jaccard 0.760–0.797`), yet `target_fraction` and `donor_fraction` are nearly equal (`42-C`: `0.257 / 0.257`; `43-C`: `0.270 / 0.270`; `42-D`: `0.263 / 0.262`; `43-D`: `0.258 / 0.258`), and donor-trained `X` matches `A` (`27.14% / 29.66%`) while outperforming `C` on swap (`C − X swap = −0.35 / −0.34 pp`).
+2. **No spatial coverage bottleneck or target steering on RefCOCO at K72, even after 2,000 updates.** All `10,136` recipient expressions in the paired development split meet the COCO `large` area threshold (`area ≥ 9,216 px²`; `9,196` also have both sides `≥ 96 px`, and `95` move into the medium bin after letterboxing). Without reading the expression, image-only `A` already hits the target box on **`99.6–99.8%`** of expressions. Across all 2,000 updates (`512,000` exposures), question-aware `C` and `D` have site-set Jaccard similarity `0.760–0.797` between paired requests, yet `target_fraction` and `donor_fraction` are nearly equal (`42-C`: `0.257 / 0.257`; `43-C`: `0.270 / 0.270`; `42-D`: `0.263 / 0.262`; `43-D`: `0.258 / 0.258`), and donor-trained `X` matches `A` (`27.14% / 29.66%`) while outperforming `C` on swap (`C − X swap = −0.35 / −0.34 pp`).
 3. **Seed variance and output stability.** All ten arms reached `99.2–100.0%` valid boxes (`1.3–6.6%` padding) by update 2,000. However, `43-C` still trailed `43-A` by `−5.58 pp` (`24.41%` vs `29.99%`) with lower log-prob margin (`+2.072` vs `+2.520` nats) and higher training CE (`1.1752` vs `1.1445`), a seed-specific deficit that warrants checking optimization stability.
 4. **Decoder note.** All CUDA evaluations here use `textaware.evaluate_refcoco`'s greedy unpadded scalar decoding (no batched KV cache), matching the scalar reference standardized in [PR #72](https://github.com/engichang1467/softwhere/pull/72).
 
@@ -116,7 +116,7 @@ Intervals use 20,000 shared whole-image bootstrap draws (`seed=42`) with a per-c
 
 ## Reproduction
 
-Keep private RefCOCO images, expressions, checkpoints, and per-row JSONL evaluation outputs out of Git.
+Keep private RefCOCO images, expressions, checkpoints, and per-row JSONL evaluation outputs out of Git. For historical reproduction use separate clean `PR66_TREE` (`8ea75f5`) and `PR67_TREE` (the `0940e4a` change on that baseline) directories with their locked environments. Set `CUDA_OUTPUT` to a new empty absolute path and `MODEL_CACHE` to a shared absolute path. Both stages must see the same prepared data, base model and output root.
 
 ```bash
 # 1. Prepare UNC RefCOCO and verify token bounds
@@ -125,26 +125,45 @@ export COCO_TRAIN2014_DIR="$REFCOCO_DIR/train2014"
 make prepare-refcoco REFCOCO_FLAGS="--download --quarantine-cross-split"
 uv run --no-sync python -m tools.verify_refcoco_tokens --data-dir "$REFCOCO_DIR"
 
-# 2. Train both seeds (5 arms, effective batch 256 on 2 GPUs) for 2,000 updates
-#    (Uses PR #67 FP32 master weights on main >= 418a181.)
-common=(--data-dir "$REFCOCO_DIR" --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt
-        --cache-dir personal/hf --output-dir personal/textaware/refcoco
+# 2. Train both seeds (5 arms, effective batch 256 on 2 GPUs) to update 128, then continue to 2,000
+# Use separate clean checkouts of the two historical revisions. Set CUDA_OUTPUT and
+# MODEL_CACHE to absolute paths shared by both checkouts. Start with an empty output.
+: "${CUDA_OUTPUT:?shared absolute checkpoint directory required}"
+: "${MODEL_CACHE:?shared absolute model cache required}"
+test "${CUDA_OUTPUT#/}" != "$CUDA_OUTPUT" && test "${MODEL_CACHE#/}" != "$MODEL_CACHE" || exit 1
+teacher="$PWD/lookwhere/lookwhere_dinov2.pt"
+# Phase 1 ran with the PR #66 code at 8ea75f5.
+common=(--data-dir "$REFCOCO_DIR" --lookwhere-checkpoint "$teacher"
+        --cache-dir "$MODEL_CACHE" --output-dir "$CUDA_OUTPUT"
         --batch-size 8 --grad-acc-steps 32 --max-seq-len 128 --fixed-padding
-        --distill-steps 600 --max-steps 2000 --save-steps 256 --check-answer-every 32
+        --distill-steps 600 --max-steps 2000 --save-steps 32 --check-answer-every 32
         --num-workers 4 --wandb-mode offline)
+(cd "${PR66_TREE:?set the PR 66 checkout path}" || exit 1
+test "$(git rev-parse HEAD)" = "8ea75f51f09bde5e7fd56ab97376ab739bd46122" || exit 1
 for seed in 42 43; do
     arms=(A C X B D)
     if [ "$seed" = 43 ]; then arms=(D B X C A); fi
     uv run --no-sync torchrun --nproc_per_node=2 -m textaware.train \
-        "${common[@]}" --seed "$seed" --arms "${arms[@]}"
+        "${common[@]}" --seed "$seed" --arms "${arms[@]}" --stop-after-updates 128 || exit 1
 done
+) || exit 1
+# Phase 2 resumes the same ten checkpoints. Keep the order, seeds and data fixed.
+# Use the PR #67 precision change on the PR #66 baseline.
+(cd "${PR67_TREE:?set the checkout path with the precision fix}" || exit 1
+for seed in 42 43; do
+    arms=(A C X B D)
+    if [ "$seed" = 43 ]; then arms=(D B X C A); fi
+    uv run --no-sync torchrun --nproc_per_node=2 -m textaware.train \
+        "${common[@]}" --seed "$seed" --arms "${arms[@]}" --save-steps 256 || exit 1
+done
+) || exit 1
 
 # 3. Shard per-arm development evaluation across GPUs and merge into official report.json
 for seed in 42 43; do
     for arm in A B C D X; do
         uv run --no-sync python -m textaware.evaluate_refcoco \
             --data-dir "$REFCOCO_DIR" --lookwhere-checkpoint lookwhere/lookwhere_dinov2.pt \
-            --cache-dir personal/hf --pilot personal/textaware/refcoco \
+            --cache-dir "$MODEL_CACHE" --pilot "$CUDA_OUTPUT" \
             --output "personal/textaware/dev-eval-u2000/${seed}-${arm}" \
             --seeds "$seed" --arms "$arm" --update 2000
     done

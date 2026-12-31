@@ -20,7 +20,7 @@ def fixture(seed=42, accumulation=4, warmup=.1):
                   max_grad_norm=1., engineering=False)
     settings = dict(**common, llm=d.QWEN4B, arm="B", selection_mode="image_only",
                     connector_type="gated", trainable_precision="fp32", fixed_padding=True,
-                    head_digest=pins["selector"], nms_min_dist=2, softwhere_variant="v10",
+                    diversity_loss_weight=0., head_digest=pins["selector"], nms_min_dist=2, softwhere_variant="v10",
                     softwhere_agg="max", check_answer_every=8)
     p = dict(**common, **d.PINNED, llm_revision=d.QWEN4B_REVISION,
              teacher=pins["teacher"], manifest=pins["manifest"], device_type="tpu",
@@ -42,7 +42,7 @@ def fixture(seed=42, accumulation=4, warmup=.1):
     state = dict(llm_model_name=d.NAME, llm_revision=d.QWEN4B_REVISION,
                  pilot=dict(seed=seed, arm="B", selector_sha256=pins["selector"]),
                  step=128*accumulation, grad_acc_steps=accumulation,
-                 schedule=dict(p, dtype="torch.bfloat16", arm="B", selection="image_only",
+                 schedule=dict(p, diversity_loss_weight=0., dtype="torch.bfloat16", arm="B", selection="image_only",
                                audit=p["manifest"], head=pins["selector"], updates=128, fixed_padding=True),
                  trainable_precision=dict(master="fp32", origin="fresh", version=1, names=names),
                  optimizer=opts, lr_scheduler=scheduler,
@@ -114,8 +114,10 @@ def test_evidence_roundtrip_and_extra_checkpoint(tmp_path):
     files["protocol"].write_text(json.dumps(protocol))
     logs = []
     for i in range(1,129):
-        entry = {"train/step":i, "train/loss":1., "train/grad_norm":2., "train/lr":.01*1e-4,
+        entry = {"train/step":i, "train/loss":1., "train/grad_norm":2., "train/lr":d.logged_rate(i,protocol),
                  "train/visual_length":72, "train/trainable_parameters":20}
+        if i in (1,128):
+            entry["train/parameter_delta_l2"] = .1
         if i == 1 or i % 8 == 0:
             entry.update({"probe/attention_gate":1., "probe/answer_head_grad":1.})
         logs.append(json.dumps(entry)+"\n")
@@ -123,6 +125,15 @@ def test_evidence_roundtrip_and_extra_checkpoint(tmp_path):
     torch.save(state,files["checkpoint"])
     p.update({k:d._sha(path) for k,path in files.items()})
     assert len(d.audit_one(tmp_path,42,p)[1]) == 20
+    for j, update in ((34, {"train/lr":.01*1e-4}), (0, {"probe/attention_gate":0}),
+                      (127, {"train/parameter_delta_l2":0})):
+        invalid = logs.copy()
+        invalid[j] = json.dumps({**json.loads(invalid[j]), **update})+"\n"
+        files["history"].write_text("".join(invalid))
+        altered = dict(p,history=d._sha(files["history"]))
+        with pytest.raises(ValueError):
+            d.audit_one(tmp_path,42,altered)
+    files["history"].write_text("".join(logs))
     (arm/"checkpoint_513.pt").touch()
     with pytest.raises(ValueError,match="after cap"):
         d.audit_one(tmp_path,42,p)
@@ -158,3 +169,23 @@ def test_core_metrics_and_shape():
     assert d.verify_state(state,protocol,42,pins) != before
     with pytest.raises(ValueError):
         d.check_config({},protocol)
+
+
+@pytest.mark.parametrize("bad", ["microstep", "version", "diversity", "missing"])
+def test_reject_contradictory_provenance(bad):
+    pins, protocol, conf, s = fixture()
+    if bad == "microstep": s["step"] = float(s["step"])
+    if bad == "version": s["trainable_precision"]["version"] = True
+    if bad == "diversity": s["schedule"]["diversity_loss_weight"] = 1.
+    if bad == "missing": s["schedule"].pop("diversity_loss_weight")
+    with pytest.raises(ValueError):
+        d.verify_state(s,protocol,42,pins)
+    with pytest.raises(ValueError):
+        d.plan(protocol,dict(conf,diversity_loss_weight=1.),42,pins)
+
+
+def test_expected_rates_at_schedule_boundaries():
+    _, protocol, _, _ = fixture()
+    assert d.logged_rate(12,protocol) == pytest.approx(.0001)
+    assert d.logged_rate(70,protocol) == pytest.approx(.0000505)
+    assert d.logged_rate(128,protocol) == pytest.approx(.000001)

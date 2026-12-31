@@ -62,7 +62,7 @@ def plan(protocol, config, seed, pins):
     require(config["arm"] == "B" and config["connector_type"] == "gated"
             and config["selection_mode"] == "image_only" and config["llm"] == QWEN4B
             and config["trainable_precision"] == "fp32" and config["head_digest"] == pins["selector"]
-            and config["fixed_padding"] is True and config["engineering"] is False,
+            and config.get("diversity_loss_weight") == 0 and config["fixed_padding"] is True and config["engineering"] is False,
             "not a D3 B candidate")
     require(config.get("num_foveal_tokens") in (None,4) and config.get("topk_patches") in (None,72)
             and config["nms_min_dist"] == 2 and config["softwhere_variant"] == "v10"
@@ -101,7 +101,16 @@ def check_terminal(protocol, opt, scheduler):
             and group["maximize"] is False and group["initial_lr"] == lr, "AdamW settings drift")
 
 
-def check_log(path, cadence, terminal):
+def logged_rate(step, protocol):
+    peak = protocol["lr"]
+    warm = int(UPDATES*protocol["warmup_ratio"])
+    if step < warm:
+        return 1e-8 + (peak-1e-8)*step/warm
+    cosine = .5*(1+math.cos(math.pi*(step-warm)/(UPDATES-warm)))
+    return peak*.01 + peak*.99*cosine
+
+
+def check_log(path, cadence, terminal, protocol):
     require(cadence is None or (type(cadence) is int and cadence > 0), "probe cadence")
     for line in path.read_text().splitlines():
         entry = json.loads(line, object_pairs_hook=_unique_fields)
@@ -109,6 +118,14 @@ def check_log(path, cadence, terminal):
                  "train/trainable_parameters", "train/visual_length"} <= entry.keys()
                 and entry["train/visual_length"] == 72 and entry["train/grad_norm"] >= 0
                 and entry["train/trainable_parameters"] > 0, "invalid core metrics")
+        i = entry["train/step"]
+        require(math.isclose(entry["train/lr"], logged_rate(i, protocol), rel_tol=1e-8, abs_tol=1e-14),
+                "learning rate history")
+        if i in (1, UPDATES):
+            require(entry.get("train/parameter_delta_l2", 0) > 0, "no parameter change")
+        if i == 1 or (cadence and i % cadence == 0):
+            require(entry.get("probe/attention_gate", 0) > 0
+                    and entry.get("probe/answer_head_grad", 0) > 0, "inactive probe")
         if cadence:
             need = entry["train/step"] == 1 or entry["train/step"] % cadence == 0
             probes = {k for k in entry if k.startswith("probe/")}
@@ -120,7 +137,8 @@ def check_log(path, cadence, terminal):
 def verify_state(state, protocol, seed, pins):
     """Check recovery metadata and all stored FP32 trainables and AdamW moments."""
     accumulation = protocol["grad_acc_steps"]
-    require(state["step"] == UPDATES * accumulation and state["grad_acc_steps"] == accumulation
+    require(type(state["step"]) is int and type(state["grad_acc_steps"]) is int
+            and state["step"] == UPDATES * accumulation and state["grad_acc_steps"] == accumulation
             and state["llm_model_name"] == NAME and state["llm_revision"] == QWEN4B_REVISION
             and state["pilot"] == dict(arm="B", seed=seed, selector_sha256=pins["selector"]),
             "checkpoint boundary mismatch")
@@ -132,10 +150,11 @@ def verify_state(state, protocol, seed, pins):
               "sites", "maps", "distance", "aggregation", "variant", "lr", "weight_decay",
               "warmup_ratio", "max_grad_norm"):
         expected[k] = protocol[k]
+    require(schedule.get("diversity_loss_weight") == 0, "unexpected diversity objective")
     require(all(type(schedule.get(k)) is type(v) and schedule[k] == v for k, v in expected.items()),
             "changed checkpoint schedule")
     prec = state["trainable_precision"]
-    require((prec["version"], prec["master"], prec["origin"]) == (1, "fp32", "fresh"),
+    require(type(prec["version"]) is int and (prec["version"], prec["master"], prec["origin"]) == (1, "fp32", "fresh"),
             "missing or promoted FP32 masters")
     names = prec["names"]
     gates = {f"xattn_blocks.{i}.{gate}_gate" for i in range(9) for gate in ("attn", "ff")}
@@ -188,7 +207,7 @@ def audit_one(root, seed, pins):
         require(matched and int(matched[1]) <= steps, "unexpected checkpoint after cap")
     state = torch.load(files["checkpoint"], weights_only=True, mmap=True, map_location="cpu")
     signature = verify_state(state, protocol, seed, pins)
-    check_log(files["history"], config["args"]["check_answer_every"], state["lr_scheduler"]["_last_lr"][0])
+    check_log(files["history"], config["args"]["check_answer_every"], state["lr_scheduler"]["_last_lr"][0], protocol)
     for key, path in files.items():
         receipt(path, pins[key])
     return {k: v for k, v in protocol.items() if k not in ("seed", "study_id")}, signature

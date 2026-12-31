@@ -51,14 +51,15 @@ def test_unequal_pair_counts_and_alignment():
                             iou[0, 0] = .5
                         rows.append(Observation(reader, photo, pair, seed, direction,
                                                 np.ones_like(iou, dtype=bool), iou))
-    vectors = photo_vectors(rows)
+    expected = {(0, 0), (1, 0), (1, 1), (1, 2)}
+    vectors = photo_vectors(rows, expected_pairs=expected)
     assert vectors[:, :, 0].mean() == pytest.approx(1/12)
-    np.testing.assert_array_equal(vectors, photo_vectors(reversed(rows)))
-    for corrupted in (rows[:-1], rows + [rows[0]], [replace(rows[0], seed=45)] + rows[1:],
+    np.testing.assert_array_equal(vectors, photo_vectors(reversed(rows), expected_pairs=expected))
+    for corrupted in ([r for r in rows if r.pair != 2], rows[:-1], rows + [rows[0]], [replace(rows[0], seed=45)] + rows[1:],
                       [replace(rows[0], pair=8)] + rows[1:],
                       [replace(rows[0], iou=rows[0].iou * np.nan)] + rows[1:]):
         with pytest.raises(ValueError):
-            photo_vectors(corrupted)
+            photo_vectors(corrupted, expected_pairs=expected)
 
 
 def test_invalid_outputs_and_identical_layouts():
@@ -93,3 +94,29 @@ def test_holm_and_paired_draws():
     result = assess(examples("positive"))
     assert result["B42"] == result["B43"]
     assert all(r["raw_p"] > 0 for r in result["B42"]["matched"].values())
+
+
+def test_whole_missing_photo_is_not_inferred_from_survivors():
+    with pytest.raises(ValueError, match="roster"):
+        assess(row for row in examples("positive") if row.photo != 13)
+
+
+def test_roundoff_cannot_turn_constant_effect_into_support():
+    from textaware.synthetic_confirmation import _draws, _report
+    rows = []
+    for reader in READERS:
+        for photo, hits in enumerate(((1, 1, 3), (0, 0, 5))):
+            for seed, count in zip(SEEDS, hits):
+                for i in range(6):
+                    iou = np.zeros((len(ARMS), len(CELLS)))
+                    if i < count:
+                        iou[0, 0] = .5
+                    rows.append(Observation(reader, photo, i // 2, seed, i % 2,
+                                            np.ones_like(iou, dtype=bool), iou))
+    expected = {(p, i) for p in range(2) for i in range(3)}
+    vectors = photo_vectors(rows, expected_pairs=expected)
+    result = _report(vectors[0], _draws(vectors)[:, 0])
+    effect = result["effects"]["H_minus_ordinary"]
+    assert effect["estimate"] == pytest.approx(5/18)
+    assert effect["constant"] and not effect["passed"]
+    assert all(r["holm_p"] == 1 for r in result["matched"].values())

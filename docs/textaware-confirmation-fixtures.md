@@ -19,7 +19,7 @@ H uses the original patches. R replaces the high-resolution view with the enlarg
 
 The primary B42 decision is the intersection of six comparisons. They are H own versus ordinary and half replay, D on H, own H minus R, T, and T minus ordinary T. Attribution to the four additions also requires own H minus R4 and D on H minus D on R4. Report B43 separately. Never substitute one reader for another.
 
-Use 10,000 common bootstrap draws of whole photographs with seed 42, implemented as multinomial counts. The fifth percentiles are one-sided **marginal** lower bounds. Every required bound must be strictly positive. Flag constant photo contrasts as inconclusive in this implementation. The separate eight matched comparisons use centered one-sided bootstrap tails with a plus-one correction and Holm adjustment at 0.05. Results are fractions. Multiply differences by 100 for percentage points.
+Use 10,000 common bootstrap draws of whole photographs with seed 42, implemented as multinomial counts. The fifth percentiles are one-sided **marginal** lower bounds. Every required bound must be strictly positive. Check the complete scripted photo and pair roster independently of the supplied rows. Flag constant photo contrasts as inconclusive. Use an absolute tolerance of 1e−14 in fraction units for floating-point noise at equality, including zero lower bounds and ties. The separate eight matched comparisons use centered one-sided bootstrap tails with a plus-one correction and Holm adjustment at 0.05. Results are fractions. Multiply differences by 100 for percentage points.
 
 | Scripted case | Expected behavior |
 |---|---|

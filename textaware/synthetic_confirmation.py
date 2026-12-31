@@ -13,6 +13,8 @@ CELLS = ("H_own", "H_swap", "R_own", "R_swap", "R4_own", "R4_swap")
 EFFECTS = ("H_minus_ordinary", "H_minus_half", "D_H", "H_minus_R", "T",
            "T_minus_ordinary", "H_minus_R4", "D_H_minus_D_R4")
 DRAWS = 10_000
+EPS = 1e-14
+SCRIPTED = frozenset((i, 0) for i in range(100))
 
 
 @dataclass(frozen=True)
@@ -27,7 +29,7 @@ class Observation:
     iou: np.ndarray
 
 
-def _table(rows):
+def _table(rows, expected_pairs):
     by_key = {}
     roster = defaultdict(set)
     for row in rows:
@@ -46,6 +48,8 @@ def _table(rows):
         by_key[key] = row.valid & (row.iou >= .5)
     if len(roster) < 2:
         raise ValueError("need at least two artificial photos")
+    if {(photo, pair) for photo, pairs in roster.items() for pair in pairs} != expected_pairs:
+        raise ValueError("scripted roster mismatch")
     expected = sum(map(len, roster.values())) * 2 * len(READERS) * len(SEEDS)
     if len(by_key) != expected:
         raise ValueError("missing direction, seed or reader")
@@ -73,9 +77,9 @@ def _summaries(observation):
                            [ordinary[0]-ordinary[4], ordinary_four_t]])
 
 
-def photo_vectors(rows):
+def photo_vectors(rows, *, expected_pairs=SCRIPTED):
     """Reduce directions, then pairs per photo, then aligned scorer seeds per reader."""
-    records, roster = _table(rows)
+    records, roster = _table(rows, expected_pairs)
 
     def pair_vector(reader, photo, pair, seed):
         return np.mean([_summaries(records[reader, photo, pair, seed, d]) for d in (0, 1)], axis=0)
@@ -113,12 +117,12 @@ def _draws(values):
 def _report(values, draws):
     point = values.mean(0)
     lower = np.quantile(draws[:, :8], .05, axis=0)
-    constant = np.ptp(values[:, :16], axis=0) == 0
+    constant = np.ptp(values[:, :16], axis=0) <= EPS
     # Treat numerical noise at zero conservatively for this binary-outcome fixture.
-    lower[np.abs(lower) < 1e-14] = 0.
+    lower[np.abs(lower) <= EPS] = 0.
     passed = (lower > 0) & ~constant[:8]
     # Center each bootstrap distribution at zero under the null.
-    p = (1 + ((draws[:, 8:] - point[8:16]) >= point[8:16] - 1e-14).sum(0)) / (DRAWS + 1)
+    p = (1 + ((draws[:, 8:] - point[8:16]) >= point[8:16] - EPS).sum(0)) / (DRAWS + 1)
     p[constant[8:]] = 1.
     adjusted = holm(p)
     cells = point[16:16+len(ARMS)*6].reshape(len(ARMS), 6)
@@ -127,7 +131,7 @@ def _report(values, draws):
         six=bool(passed[:6].all()), eight=bool(passed.all()),
         effects={name: dict(estimate=float(point[i]), lower95=float(lower[i]),
                             constant=bool(constant[i]), passed=bool(passed[i]),
-                            discordant_photos=int(np.count_nonzero(values[:, i])))
+                            discordant_photos=int(np.count_nonzero(np.abs(values[:, i]) > EPS)))
                  for i, name in enumerate(EFFECTS)},
         matched={name: dict(delta=float(point[8+i]), raw_p=float(p[i]), holm_p=float(adjusted[i]),
                             constant=bool(constant[8+i]), supported=bool(adjusted[i] <= .05))

@@ -227,3 +227,23 @@ def test_private_binding_fails_closed(tmp_path, monkeypatch, defect):
     monkeypatch.setattr(parent, "read", lambda path: records[path.name])
     with pytest.raises(ValueError):
         audit.bind(tmp_path)
+
+
+def test_no_reconstruction_by_complement():
+    p, ref, size, seen = fixture([LEFT, RIGHT], n=41)
+    p[0, 0] = [LEFT, LEFT]
+    p[1:11] = p[1:11, :, ::-1].copy()
+    public = audit.breakdown(score(p, ref, size, seen))
+    assert [public[key] for key in ("win", "loss", "tie")] == [None] * 3
+    for key in ("win", "area_middle"):
+        r = clean()
+        r["secondary"]["owl"][key] = 20.0
+        with pytest.raises(ValueError, match="partial disclosure"):
+            audit.validate(r)
+
+
+def test_nested_ties_remain_private():
+    r = clean()
+    r["secondary"]["owl"]["zero_tie"] = 10.0
+    with pytest.raises(ValueError, match="nested tie disclosure"):
+        audit.validate(r)

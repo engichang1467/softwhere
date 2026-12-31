@@ -170,6 +170,15 @@ def breakdown(s):
     if vals["strict_only"] is None or vals["center_only"] is None:
         # A published strict-hit marginal plus center count can reveal a rare intersection.
         vals["strict_only"] = vals["center_only"] = vals["near_miss"] = None
+    # Publishing both tie rates would expose the rare difference by subtraction.
+    # Only the combined tie rate can leave the host.
+    vals["zero_tie"] = None
+    # The complete-photo marginal is already public. Any two cells would
+    # recover the third. Hide the entire partition if one cell is unsafe.
+    for fields in (("win", "loss", "tie"), ("area_below_half", "area_middle", "area_above_double")):
+        if any(vals[k] is None for k in fields):
+            for key in fields:
+                vals[key] = None
     return vals
 
 
@@ -263,6 +272,12 @@ def validate(r):
         )
     require(set(r["secondary"]) == set(NAMES), "detectors")
     for entry in r["secondary"].values():
+        require(entry.get("zero_tie") is None, "nested tie disclosure")
+        for fields in (
+            ("win", "loss", "tie"),
+            ("area_below_half", "area_middle", "area_above_double"),
+        ):
+            require(sum(entry.get(k) is None for k in fields) in (0, 3), "partial disclosure")
         require(
             set(entry) == set(FIELDS)
             and all(x is None or number(x, -100, 100) for x in entry.values()),

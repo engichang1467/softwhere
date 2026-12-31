@@ -53,6 +53,14 @@ def decode(model, tokenizer, inputs, visual, frame, target, *, diagnostic=False,
                   bad_syntax=error == "syntax", bad_extent=error == "nonpositive_extent",
                   outside_image=error == "outside_image")
     if track_thinking:
+        if not 0 < len(new) <= limit or not torch.equal(ids[:, :inputs["input_ids"].size(1)], inputs["input_ids"]):
+            raise ValueError("Invalid engineering generation sequence")
+        stops = getattr(getattr(model, "generation_config", None), "eos_token_id", ())
+        if isinstance(stops, int):
+            stops = (stops,)
+        ended = new[-1].item() in stops
+        result.update(early_stop=ended and len(new) < limit, generated_tokens=len(new),
+                      token_cutoff=not ended and len(new) == limit)
         raw_text = tokenizer.decode(new, skip_special_tokens=False)
         result["thinking_tag"] = "<think>" in raw_text or "</think>" in raw_text
     if diagnostic:
@@ -234,6 +242,11 @@ def main(argv=None):
                           teacher_sha256=teacher, tokenizer=protocol.get("tokenizer", dict(
                               name=config.llm_model_name, revision=config.llm_revision)))
             report.setdefault("connectors", {})[arm] = config.connector_type
+            if args.split == "engineering":
+                heads = report.setdefault("selector_sha256", {})
+                head = spec[2]["selector_sha256"]
+                if heads.setdefault(str(seed), head) != head:
+                    raise ValueError("Incompatible shared selectors for one seed")
     for seed in args.seeds:
         for arm in args.arms:
             spec = specs[seed, arm]

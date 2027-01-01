@@ -61,6 +61,9 @@ At each unpadded prefix, sum the shifted natural log probabilities of just
 the 17 canonical answer tokens including punctuation and excluding EOS.
 Repeat scoring with reversed candidate order and require exact equality.
 Each directional margin is the reference score minus the competing score.
+Each answer has four coordinates comprising 12 digits, plus five punctuation
+tokens. Reverse scoring checks execution repeatability only. The model
+never sees a list, so first-index preference cannot show presentation bias.
 The average across the two directions of a pair cancels an additive candidate
 preference shared by both questions. It can remain positive with one incorrect
 direction, so we also require both preferences to be correct. No candidate

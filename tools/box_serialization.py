@@ -77,15 +77,23 @@ def grade(tokens, limit, frame, gold, tok):
                  and base.MARKER not in seq, "invalid generated ids")
     stopped = seq[-1] in base.STOPS
     base.require(stopped or len(seq)==limit, "unexpected stop")
+    raw = set(tok.all_special_ids) - set(base.STOPS)
+    base.require(raw.isdisjoint(seq), "unexpected control token")
     response = tok.decode(seq,skip_special_tokens=True)
     box, reason = frame.parse(response)
-    raw = set(tok.all_special_ids) - set(base.STOPS)
     return dict(syntax=int(reason!="syntax"), valid=int(box is not None),
                 control_tokens=sum(t in raw for t in seq),
                 nonpositive_extent=int(reason=="nonpositive_extent"),
                 outside_image=int(reason=="outside_image"),
                 success=int(iou(box,gold)>=.5), cutoff=int(not stopped), tokens=len(seq),
                 geometry=int(reason in {"nonpositive_extent","outside_image"}))
+
+
+def verify_prefix(short, check, long, raw):
+    base.require(len(short)==len(check) and len(long)==len(raw) and short==long[:24],
+                 "shared prefix ID drift")
+    base.require(all(a.dtype==b.dtype and torch.equal(a,b)
+                     for a,b in zip(check,raw[:24],strict=True)), "shared prefix logit drift")
 
 
 def generate(model, x, cap, codes=None):
@@ -151,8 +159,7 @@ def run(cache, engineering):
                 base.require(x.size(1)+48 <= model.config.max_position_embeddings, "context bound")
                 free, raw = generate(model,x,48)
                 short, check = generate(model,x,24)
-                base.require(short==free[:24] and all(torch.equal(a,b) for a,b in
-                             zip(check,raw[:24],strict=True)), "shared prefix drift")
+                verify_prefix(short, check, free, raw)
                 checks["prefix_logits"] += len(short)
                 grammar, constrained = generate(model,x,24,codes)
                 for token, logit in zip(grammar, constrained, strict=True):
@@ -178,7 +185,7 @@ def run(cache, engineering):
             wins += int(min(deltas)>0)
             checks["preference_switches"] += int(deltas[0]*deltas[1]>0)
             margins.extend(deltas)
-        results[label] = dict(requests=6, checks=checks, coordinates_per_box=12, box_tokens=17, pairs=3, both_positive=wins, ties=margins.count(0),
+        results[label] = dict(requests=6, checks=checks, coordinates_per_box=4, coordinate_digits=12, box_tokens=17, pairs=3, both_positive=wins, ties=margins.count(0),
                               positive=sum(t>0 for t in margins),
                               mean_margin_nats=math.fsum(margins)/len(margins), **counts)
         print("Finished",label,flush=True)

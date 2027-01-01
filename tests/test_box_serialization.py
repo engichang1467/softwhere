@@ -63,3 +63,27 @@ def test_invalid_and_cutoff_are_different():
     assert box.grade(ids, 16, frame, gold, tok)["syntax"] == 0
     with pytest.raises(ValueError):
         box.grade([box.base.MARKER]+end,24,frame,gold,tok)
+
+
+def test_prefix_guards_against_both_winner_and_logit_drift():
+    logits = [torch.tensor([[0., 1.]])]
+    box.verify_prefix([1],logits,[1],logits)
+    with pytest.raises(ValueError,match="ID drift"):
+        box.verify_prefix([1],logits,[0],[torch.tensor([[1.,0.]])])
+    with pytest.raises(ValueError,match="logit drift"):
+        box.verify_prefix([1],logits,[1],[torch.tensor([[0.,1.001]])])
+
+
+def test_stop_at_cap_and_hidden_special():
+    end = box.base.STOPS[0]
+    seq = [32]*6 + list(map(ord,"[000,000,999,999]")) + [end]
+    assert len(seq)==24
+    tok = SimpleNamespace(all_special_ids=[*box.base.STOPS,98765],
+                          decode=lambda ids, **kw: "".join(chr(i) for i in ids if i < 128))
+    frame = Frame(518,518)
+    gold = [0,0,518,518]
+    result = box.grade(seq,24,frame,gold,tok)
+    assert result["valid"]==1 and result["cutoff"]==0
+    assert box.grade(seq,22,frame,gold,tok)["valid"]==0
+    with pytest.raises(ValueError,match="unexpected control"):
+        box.grade([98765]+seq[1:],24,frame,gold,tok)

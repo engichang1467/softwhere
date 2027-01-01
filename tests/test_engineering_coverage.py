@@ -46,3 +46,49 @@ def test_shortfall_and_equal_photo():
     assert inside["saturated"] and inside["shortfall"] and not outside["shortfall"]
     assert stats["object_mean"]["shortfall"] == 2/3
     assert stats["photo_mean"]["shortfall"] == .5
+
+
+def test_only_total_metrics_disclosed():
+    from tools.audit_engineering_coverage import public_summary
+    example,_ = probe(Frame(518,518),[1,1,3,4],range(68),range(68,72),range(72,76))
+    cells = public_summary({"all":[[example],[example]], "small_projected":[[example]],
+                            "larger_projected":[[example]]})
+    for k in ("small","larger","small_projected","larger_projected"):
+        assert cells[k].keys()=={"photos","targets"}
+    assert cells["all"]["targets"] == 2 and cells["small_projected"]["targets"] == 1
+
+
+def test_padding_only_and_raster_ties():
+    f = Frame(518,401)
+    sites = sorted(valid_sites(f))
+    unsupported, _ = probe(f,[0,0,4,1],sites[:68],sites[68:72],sites[72:76])
+    assert unsupported["no_overlap"] and not unsupported["saturated"] and unsupported["shortfall"]
+    f = Frame(518,518)
+    sites = sorted(valid_sites(f))
+    _, choice = probe(f,[.125,.125,84.25,84.25],sites[-68:],sites[:4],sites[4:8])
+    assert choice==(38,39,40,41)
+
+
+def test_support_boundary_saturation():
+    frame=Frame(518,518)
+    # 71 is prime and cannot form a rectangular site grid bounded by 37 per axis.
+    for cols,rows in ((10,7),(9,8)):
+        sites=sorted(y*37+x for y in range(rows) for x in range(cols))
+        core=sites[:68]
+        extra=sorted(set(valid_sites(frame))-set(core))
+        row,_=probe(frame,[0,0,14*cols,14*rows],core,extra[:4],extra[4:8])
+        assert row["available"]==rows*cols-68
+        assert row["independent_support"]==(rows*cols>=72)
+        assert row["shortfall"]==(rows*cols<72)
+
+
+def test_enumerated_control_mean():
+    from itertools import combinations
+    from statistics import fmean
+    frame=Frame(518,41)
+    sites=sorted(valid_sites(frame))
+    assert len(sites)==74
+    results=[probe(frame,[480,16,518,33],sites[:68],sites[-4:],choice)[0]
+             for choice in combinations(sites[68:],4)]
+    assert len(results)==15
+    assert fmean(r["random_gain"] for r in results)==pytest.approx(results[0]["expected_random"])

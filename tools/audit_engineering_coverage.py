@@ -68,6 +68,16 @@ def summary(rows):
                 object_mean=means, photo_mean=by_photo)
 
 
+def public_summary(groups):
+    # Suppress statistics in both arms of every size split. Otherwise subtraction
+    # could recover a singleton's measurements from the overall statistic.
+    result = {"all": summary(groups["all"])}
+    for k in ("small","larger","small_projected","larger_projected"):
+        group = groups.get(k, [])
+        result[k] = dict(photos=len(group), targets=sum(map(len,group)))
+    return result
+
+
 @torch.inference_mode()
 def run(data, teacher):
     require(digest(data/"audit.json")==AUDIT and digest(data/"engineering.jsonl")==MANIFEST,
@@ -113,10 +123,8 @@ def run(data, teacher):
             if iou(a["box"],b["box"])==0:
                 pair_counts["zero_overlap"] += 1
                 pair_counts["zero_overlap_distinct"] += int(not same)
-    results = {key:summary(data) for key,data in groups.items()}
+    results = public_summary(groups)
     require(results["all"]["targets"]==74 and pair_counts["pairs"]==85, "denominator drift")
-    for key in ("small","larger","small_projected","larger_projected"):
-        results.setdefault(key, dict(photos=0,targets=0))
     return dict(scope="previous engineering inputs only", seed=42, teacher=TEACHER,
                 panel_access=False, training_updates=0, reader_calls=0, release=False,
                 by_size=results, pair_counts=dict(pair_counts))

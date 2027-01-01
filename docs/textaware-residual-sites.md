@@ -62,8 +62,8 @@ geometry, not the fraction of visible foreground pixels.
   The 85 pairs cannot be treated as 85 independent photographs or as a new
   Issue #76 population.
 - No box fell below 9,216 square pixels at original resolution. A post hoc
-  check after projection found just one below that threshold, with 43
-  overlapping sites left. That single observation cannot settle the small-target
+  check after projection found just one below that threshold. Both projected subgroups disclose counts only.
+  This prevents reconstructing singleton measurements from a complement. That single observation cannot settle the small-target
   question.
 - In the earlier artificial corner fixture, 11 of 12 targets saturated and
   all 12 had shortfalls. The change in target size and placement prevents

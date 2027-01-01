@@ -81,6 +81,10 @@ def atomic_save(value, path):
 
 def distill(args, ctx, dataset, folder, protocol, study_id):
     """Resume only at optimizer boundaries. Publish a plain head after the final update."""
+    from textaware.train import _d3
+    if _d3(args):
+        from tools.d3_reader import guard
+        guard(args,ctx)
     seed_all(args.seed, ctx.device)
     raw = SpatialDistiller(build_model_config(args)).to(ctx.device)
     model = DDP(raw, device_ids=[ctx.local_rank] if ctx.device.type == "cuda" else None) if ctx.enabled else raw
@@ -93,6 +97,9 @@ def distill(args, ctx, dataset, folder, protocol, study_id):
         if state["protocol"] != protocol:
             raise ValueError("Incompatible distillation checkpoint")
         check_pilot_update(state["optimizer"], state["scheduler"], state["step"])
+        if _d3(args):
+            from tools.d3_reader import validate_restart
+            validate_restart(state,alignment=False)
         raw.head.load_state_dict(state["head"])
         optimizer.load_state_dict(state["optimizer"])
         scheduler.load_state_dict(state["scheduler"])
@@ -161,10 +168,12 @@ def distill(args, ctx, dataset, folder, protocol, study_id):
 
 def run_pilot(args, ctx):
     """One immutable protocol per output directory and training seed."""
-    d3 = getattr(args, "d3_approval", None) is not None
+    from textaware.train import _d3
+    d3 = _d3(args)
     if d3:
-        from tools.d3_reader import preflight, validate_preparation
+        from tools.d3_reader import guard, preflight, validate_preparation
         validate_preparation(args, ctx)
+        guard(args,ctx)
         preflight(args, ctx)
     if args.dataset == "refcoco":
         from textaware.refcoco import Images as RefImages
@@ -226,6 +235,9 @@ def run_pilot(args, ctx):
     if not (folder / "distill.pt").exists():
         raise ValueError("Missing shared distillation checkpoint")
     saved = load_state_dict_cpu(folder / "distill.pt")
+    if d3:
+        from tools.d3_reader import validate_restart
+        validate_restart(saved,alignment=False)
     weights = load_state_dict_cpu(head)
     check_pilot_update(saved["optimizer"], saved["scheduler"], saved["step"])
     if (saved["protocol"] != protocol or saved["step"] != args.distill_steps

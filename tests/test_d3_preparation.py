@@ -95,13 +95,13 @@ def test_wrong_seed_directory(proposed,tmp_path):
 
 def test_installed_comparison():
     tensor=torch.ones(2)
-    model=SimpleNamespace(resampler=torch.nn.Module(),xattn_blocks=torch.nn.Module(),
+    model=SimpleNamespace(training=False,resampler=torch.nn.Module(),xattn_blocks=torch.nn.Module(),
                           media_marker_delta=torch.nn.Parameter(tensor.clone()))
     state={"trainable_precision":{"names":["media_marker_delta"]},"media_marker_delta":tensor}
-    d.installed(model,state)
+    d.installed(model,state,torch.device("cpu"))
     for corrupt in (tensor+1,tensor.bfloat16()):
         with pytest.raises(ValueError, match="mismatch"):
-            d.installed(model,dict(state,media_marker_delta=corrupt))
+            d.installed(model,dict(state,media_marker_delta=corrupt),torch.device("cpu"))
 
 
 def test_no_legacy_implicit_recovery(proposed,tmp_path):
@@ -153,3 +153,141 @@ def test_collective_denial(monkeypatch):
     with pytest.raises(ValueError,match="preflight failed"):
         d.preflight(None,SimpleNamespace(device="cpu",world_size=4))
     assert votes==[0]
+
+
+@pytest.mark.parametrize("stamp", [None, "c"*64])
+@pytest.mark.parametrize("fn", ["distill","align","cold"])
+def test_direct_dispatch_without_approval(stamp,fn):
+    args=SimpleNamespace(seed=42, llm=d.QWEN4B, engineering=False)
+    if stamp:
+        args.d3_approval=stamp
+    with pytest.raises(ValueError,match="disabled"):
+        if fn=="distill":
+            pilot.distill(args,None,None,None,None,None)
+        elif fn=="align":
+            train.run_alignment(args,None)
+        else:
+            d.cold(None,42,{},None,None)
+
+
+def test_copied_plan_is_not_a_preparation_context(proposed):
+    args,ctx=proposed
+    with pytest.raises(ValueError,match="context"):
+        train.run_alignment(args,ctx)
+    with pytest.raises(ValueError,match="context"):
+        d.cold(None,42,{},None,ctx)
+
+
+def test_rank_digest_and_vote(monkeypatch):
+    ctx=SimpleNamespace(device="cpu",world_size=4)
+    monkeypatch.setattr(train,"all_reduce_sum",lambda x:4*x)
+    d.consensus(ctx,{"seed":42})
+    monkeypatch.setattr(train,"all_reduce_sum",lambda x:4*x-1 if x.ndim==0 else 4*x)
+    with pytest.raises(ValueError, match="rank commitment"):
+        d.consensus(ctx,{"seed":42})
+    monkeypatch.setattr(train,"all_reduce_sum",lambda x:4*x+1 if x.ndim==1 else 4*x)
+    with pytest.raises(ValueError, match="rank commitment"):
+        d.consensus(ctx,{"seed":43})
+
+
+def _fixture(step, alignment):
+    # Advance only the scalar scheduler, with no fitted model or gradient data.
+    import warnings
+    value=torch.nn.Parameter(torch.ones(2))
+    opt=torch.optim.AdamW([value],lr=1e-4,weight_decay=0.)
+    sched=train.build_lr_scheduler(opt,128 if alignment else 600,.03,1e-4)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore",UserWarning)
+        for _ in range(step):
+            sched.step()
+    optimized=opt.state_dict()
+    optimized["state"][0]=dict(step=torch.tensor(float(step)),exp_avg=torch.zeros(2),
+                               exp_avg_sq=torch.ones(2))
+    if not alignment:
+        return dict(step=step,optimizer=optimized,scheduler=sched.state_dict(),head={"a":value.detach()})
+    return dict(step=64*step,optimizer=optimized,lr_scheduler=sched.state_dict(),
+                trainable_precision=dict(version=1,master="fp32",origin="fresh",names=["media_marker_delta"]),
+                media_marker_delta=value.detach())
+
+
+@pytest.mark.parametrize(("alignment","step"),[(False,1),(False,18),(False,32),(False,600),
+                                              (True,1),(True,3),(True,32),(True,128)])
+def test_restart_validates_actual_schedules_and_moments(alignment,step):
+    from copy import deepcopy
+    valid=_fixture(step,alignment)
+    d.validate_restart(valid,alignment=alignment)
+    for fault in ("betas","decay","horizon","moment","clock"):
+        evil=deepcopy(valid)
+        group=evil["optimizer"]["param_groups"][0]
+        scheduler=evil["lr_scheduler" if alignment else "scheduler"]
+        if fault=="betas":
+            group["betas"]=(.8,.99)
+        if fault=="decay":
+            group["weight_decay"]=.1
+        if fault=="horizon":
+            scheduler["_schedulers"][1]["T_max"]+=1
+        if fault=="moment":
+            evil["optimizer"]["state"][0]["exp_avg_sq"][0]=-1
+        if fault=="clock":
+            scheduler["_schedulers"][0]["last_epoch"]+=1
+        with pytest.raises(ValueError):
+            d.validate_restart(evil,alignment=alignment)
+    if alignment:
+        valid["trainable_precision"]["origin"]="promoted"
+        with pytest.raises(ValueError,match="fresh FP32"):
+            d.validate_restart(valid,alignment=True)
+        del valid["trainable_precision"]
+        with pytest.raises(ValueError,match="fresh FP32"):
+            d.validate_restart(valid,alignment=True)
+
+
+def test_paired_cold_readback_and_cleanup(proposed,monkeypatch,tmp_path):
+    import textaware.evaluate as ev
+    _,ctx=proposed
+    ctx.device=torch.device("cpu")
+    ctx.is_main=True
+    monkeypatch.setattr(d,"topology",lambda context:None)
+    monkeypatch.setattr(train,"init_distributed",lambda dev:ctx)
+    monkeypatch.setattr(train,"all_reduce_sum",lambda x:x*4)
+    monkeypatch.setattr(train,"cleanup_distributed",lambda:None)
+    monkeypatch.setattr(pilot,"barrier",lambda *a:None)
+    monkeypatch.setenv("WORLD_SIZE","4")
+    monkeypatch.setenv("LOCAL_WORLD_SIZE","4")
+    got=[]
+    pins={}
+    for seed in (42,43):
+        state=_fixture(128,True)
+        state["schedule"]={"d3_approval":d.APPROVED_PLAN,"fit_digest":"a"*64}
+        file=tmp_path/f"{seed}.pt"
+        torch.save(state,file)
+        pins[str(seed)]={"teacher":d.TEACHER,"manifest":d.AUDIT,"checkpoint":d.digest(file),
+                         **{k:d.hashlib.sha256(f"{seed}-{k}".encode()).hexdigest()
+                            for k in ("protocol","config","history","selector")}}
+    pin_file=tmp_path/"pins.json"
+    pin_file.write_text(json.dumps(pins))
+    ns=SimpleNamespace(pins=pin_file,pins_sha256=d.digest(pin_file),output=tmp_path,teacher=None,
+                       cache=tmp_path,data=tmp_path)
+    monkeypatch.setattr(d,"candidate",lambda *a: "same_signature")
+    monkeypatch.setattr(d,"inputs",lambda *a: "a"*64)
+
+    def spec(args,seed,arm,teacher,*,update):
+        assert arm=="B" and teacher==d.TEACHER and update==128
+        return (SimpleNamespace(text_config=None),tmp_path/f"{seed}.pt",
+                {"selector_sha256":pins[str(seed)]["selector"]},8192,{"grad_acc_steps":64})
+
+    def restore(record,device,*,precision):
+        assert precision=="fp32"
+        got.append(record[1].name)
+        m=torch.nn.Module()
+        m.resampler=torch.nn.Module()
+        m.xattn_blocks=torch.nn.Module()
+        m.media_marker_delta=torch.nn.Parameter(torch.ones(2))
+        return m.eval(),None
+
+    monkeypatch.setattr(ev,"checkpoint_spec",spec)
+    monkeypatch.setattr(ev,"restore",restore)
+    d.verify(ns)
+    assert got==["42.pt","43.pt"] and d._ACTIVE.get() is None
+    ns.pins_sha256="0"*64
+    with pytest.raises(ValueError):
+        d.verify(ns)

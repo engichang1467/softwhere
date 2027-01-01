@@ -6,6 +6,8 @@ This module never scores photographs or grants gate eligibility.
 from __future__ import annotations
 
 import argparse
+from contextvars import ContextVar
+import math
 import hashlib
 import json
 import os
@@ -59,6 +61,98 @@ def authorized(seed):
     audit.require(os.environ.get("HF_HUB_OFFLINE")=="1" and
                   os.environ.get("TRANSFORMERS_OFFLINE")=="1", "offline model cache required")
     return APPROVED_PLAN
+
+
+# The execution guard binds one validated, four-rank invocation. A user-
+# provided Namespace alone cannot enable an optimizer or a cold restore.
+_ACTIVE = ContextVar("d3_execution", default=None)
+
+
+def consensus(ctx, fields):
+    """Compare fixed-length digests across workers without gathering any path strings."""
+    key = hashlib.sha256(canonical(fields).encode()).digest()
+    local = torch.tensor(list(key), device=ctx.device, dtype=torch.int32)
+    total = train.all_reduce_sum(local.clone())
+    same = torch.equal(total.cpu(), local.cpu()*ctx.world_size)
+    votes = train.all_reduce_sum(local.new_tensor(int(same)))
+    audit.require(same and votes.item()==ctx.world_size, "rank commitment mismatch")
+
+
+def guard(args, ctx, *, alignment=False):
+    approval = authorized(args.seed)
+    topology(ctx)
+    active = _ACTIVE.get()
+    audit.require(active is not None and active[0]=="prepare" and active[1] is ctx
+                  and getattr(args,"d3_approval",None)==approval, "missing D3 preparation context")
+    expected = json.loads(active[2])
+    if alignment:
+        folder = Path(expected["output_dir"])/f"seed-{args.seed}"
+        head = folder/"selector.pt"
+        record = audit.read(folder/"protocol.json")
+        expected.update(arm="B", selector_head=str(head), head_digest=digest(head),
+                        output_dir=str(folder), resume=f"{folder.name}-B",
+                        wandb_id=f"{record['study_id']}-B")
+    audit.require(canonical(vars(args))==canonical(expected), "unbound D3 execution")
+    consensus(ctx,expected)
+
+
+def validate_restart(state, *, alignment):
+    """Verify optimizer and LR policy before allowing either stage to resume."""
+    total = OPTIONS["max_steps" if alignment else "distill_steps"]
+    scale = OPTIONS["grad_acc_steps"] if alignment else 1
+    raw_step = state["step"]
+    audit.require(type(raw_step) is int and 0 < raw_step <= total*scale and raw_step%scale==0,
+                  "invalid resume step")
+    step = raw_step//scale
+    if alignment:
+        precision = state.get("trainable_precision") or {}
+        audit.require(precision.get("origin")=="fresh" and precision.get("master")=="fp32"
+                      and type(precision.get("version")) is int and precision["version"]==1,
+                      "require fresh FP32 masters")
+        names = precision["names"]
+        audit.require(bool(names) and len(set(names))==len(names), "bad master names")
+        values = [_saved(state, key) for key in names]
+    else:
+        values = list(state["head"].values())
+    audit.require(bool(values) and all(t.dtype==torch.float32 and torch.isfinite(t).all()
+                                     for t in values), "invalid FP32 restart tensor")
+    opt = state["optimizer"]
+    sched = state["lr_scheduler" if alignment else "scheduler"]
+    train.check_pilot_update(opt,sched,step)
+    audit.require(len(opt["param_groups"])==1, "unexpected parameter groups")
+    group = opt["param_groups"][0]
+    lr = OPTIONS["lr"]
+    defaults = dict(initial_lr=lr, betas=(.9,.999), eps=1e-8, weight_decay=OPTIONS["weight_decay"],
+                    amsgrad=False, maximize=False, foreach=None, capturable=False,
+                    differentiable=False, fused=None, decoupled_weight_decay=True)
+    audit.require(all(k in group and type(group[k]) is type(v) and group[k]==v
+                      for k,v in defaults.items()) and group["params"]==list(range(len(values))),
+                  "AdamW policy mismatch")
+    for i, value in enumerate(values):
+        row = opt["state"][i]
+        audit.require(set(row)=={"step","exp_avg","exp_avg_sq"}
+                      and torch.is_tensor(row["step"]) and row["step"].ndim==0
+                      and row["step"].item()==step, "bad AdamW state")
+        for key in ("exp_avg","exp_avg_sq"):
+            moment = row[key]
+            audit.require(moment.shape==value.shape and moment.dtype==torch.float32
+                          and torch.isfinite(moment).all()
+                          and (key=="exp_avg" or (moment>=0).all()), "bad AdamW moment")
+
+    warm = int(total*OPTIONS["warmup_ratio"])
+    audit.require(sched["_milestones"]==[warm] and len(sched["_schedulers"])==2, "warmup drift")
+    linear, cosine = sched["_schedulers"]
+    audit.require(linear["base_lrs"]==[lr] and linear["total_iters"]==warm
+                  and linear["start_factor"]==1e-8/lr and linear["end_factor"]==1
+                  and linear["last_epoch"]==min(step,warm-1), "linear mismatch")
+    audit.require(cosine["base_lrs"]==[lr] and cosine["T_max"]==total-warm
+                  and cosine["eta_min"]==lr*.01 and cosine["last_epoch"]==max(step-warm,-1),
+                  "cosine mismatch")
+    expected = (1e-8+(lr-1e-8)*step/warm if step<warm else
+                lr*.01 + lr*.99*.5*(1+math.cos(math.pi*(step-warm)/(total-warm))))
+    current = linear if step<warm else cosine
+    audit.require(current["_last_lr"]==sched["_last_lr"] and
+                  math.isclose(group["lr"],expected,rel_tol=1e-8,abs_tol=1e-14), "LR mismatch")
 
 
 def inputs(data, teacher, cache):
@@ -147,12 +241,13 @@ def preflight(args, ctx):
                   f"D3 preflight failed ({error or 'peer rank'})")
 
 
-def installed(model, state):
+def installed(model, state, device):
+    audit.require(not model.training, "expected evaluation mode")
     leaves = _leaves(model)
     audit.require(list(leaves)==state["trainable_precision"]["names"], "installed trainable order")
     for name, parameter in leaves.items():
         source = _saved(state,name)
-        audit.require(parameter.dtype==source.dtype==torch.float32
+        audit.require(parameter.device==device and parameter.dtype==source.dtype==torch.float32
                       and torch.equal(parameter.detach().cpu(), source), "cold restore mismatch")
 
 
@@ -165,7 +260,13 @@ def prepare(ns):
     ctx = train.init_distributed(args.device)
     try:
         from textaware.pilot import run_pilot
-        run_pilot(args, ctx)
+        topology(ctx)
+        consensus(ctx,vars(args))
+        ticket = _ACTIVE.set(("prepare",ctx,canonical(vars(args))))
+        try:
+            run_pilot(args,ctx)
+        finally:
+            _ACTIVE.reset(ticket)
     finally:
         train.cleanup_distributed()
 
@@ -188,7 +289,14 @@ def candidate(ns, seed, pins, fit):
     return signature
 
 
-def cold(ns, seed, pins, fit, device):
+def cold(ns, seed, pins, fit, ctx):
+    approval = authorized(seed)
+    topology(ctx)
+    active = _ACTIVE.get()
+    audit.require(active is not None and active[0]=="verify" and active[1] is ctx
+                  and active[2][str(seed)]==canonical(pins) and active[3]==fit
+                  and active[4]==ns.output, "missing verified D3 context")
+    consensus(ctx, dict(approval=approval, seed=seed, pins=pins, fit=fit, root=str(ns.output)))
     from textaware.evaluate import checkpoint_spec, restore
 
     args = argparse.Namespace(pilot=ns.output, lookwhere_checkpoint=ns.teacher, cache_dir=str(ns.cache))
@@ -200,8 +308,9 @@ def cold(ns, seed, pins, fit, device):
     state = torch.load(path, weights_only=True, mmap=True, map_location="cpu")
     audit.require(state["schedule"].get("d3_approval")==APPROVED_PLAN
                   and state["schedule"].get("fit_digest")==fit, "recovery recipe mismatch")
-    model, _ = restore(spec, device, precision="fp32")
-    installed(model,state)
+    validate_restart(state,alignment=True)
+    model, _ = restore(spec,ctx.device,precision="fp32")
+    installed(model,state,ctx.device)
     audit.receipt(path,pins["checkpoint"])
 
 
@@ -219,8 +328,14 @@ def verify(ns):
     ctx = train.init_distributed("tpu")
     try:
         topology(ctx)
-        for seed in audit.SEEDS:
-            cold(ns,seed,pins[str(seed)],fit,ctx.device)
+        consensus(ctx,dict(protocol=APPROVED_PLAN,output=str(ns.output), fit=fit,
+                           receipts=ns.pins_sha256, readers=pins))
+        ticket = _ACTIVE.set(("verify",ctx,{s:canonical(v) for s,v in pins.items()},fit,ns.output))
+        try:
+            for seed in audit.SEEDS:
+                cold(ns,seed,pins[str(seed)],fit,ctx)
+        finally:
+            _ACTIVE.reset(ticket)
         from textaware.pilot import barrier
         barrier(ctx)
         if ctx.is_main:
@@ -255,4 +370,6 @@ def main(argv=None):
 
 
 if __name__=="__main__":
-    main()
+    # The pilot imports this module by name. Share one ContextVar on -m launches.
+    from tools.d3_reader import main as entrypoint
+    entrypoint()

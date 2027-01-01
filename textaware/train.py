@@ -446,7 +446,16 @@ def _check_frozen(raw, optimizer):
     return frozen
 
 
+def _d3(args):
+    from textaware.config import QWEN4B
+    return (hasattr(args, "d3_approval") or
+            (getattr(args,"llm",None)==QWEN4B and not getattr(args,"engineering",False)))
+
+
 def run_alignment(args, dist_ctx, *, regions=None):
+    if _d3(args):
+        from tools.d3_reader import guard
+        guard(args,dist_ctx,alignment=True)
     from textaware.data import AlignmentDataset, FlamingoProcessor, collate_fn
     from textaware.model import TextAwareForConditionalGeneration
 
@@ -580,6 +589,9 @@ def run_alignment(args, dist_ctx, *, regions=None):
             if ckpt_path.name != f"checkpoint_{step}.pt":
                 raise ValueError("Pilot checkpoint filename and microbatch count disagree")
             check_pilot_update(ckpt["optimizer"], ckpt["lr_scheduler"], step // args.grad_acc_steps)
+        if _d3(args):
+            from tools.d3_reader import validate_restart
+            validate_restart(ckpt,alignment=True)
         load_trainable(model, ckpt, precision="fp32", optimizer=optimizer)
         # AdamW promotes each previously validated moment to its FP32
         # parameter, without resetting the step or changing parameter order.

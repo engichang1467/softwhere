@@ -73,6 +73,22 @@ use a historical constant for the filename.
    decoding without KV cache, and image-only selection invariance. Preserve
    paired teacher, model and selector commitments for both scientific gates.
 
+### Independent review checks
+
+An internal function call cannot use a forged command namespace as approval.
+The guarded dispatch must bind the exact active worker context, recipe, output
+root, seed and mode. Before each stage all ranks compare fixed-size metadata
+digests and reduce a second success vote. Cold verification also binds both
+receipt hashes and the fit split. Require evaluation mode and the expected
+device on installed trainables.
+
+Check the actual stage horizon and update-dependent learning rate, internal
+warmup and cosine clocks, AdamW parameters and finite, nonnegative second
+moments before reading a restart into the optimizer. Refuse unversioned or
+promoted alignment masters. Artificial controls exercise each horizon,
+rejection before model construction, a shared digest mismatch and a mocked
+two-seed tensor round trip. They do not enter a real model fit.
+
 The present fixtures exercise safeguards and artificial tensors only. They
 cannot establish hardware compatibility, actual restoration, output parity,
 scientific eligibility, or permission to train a selector.

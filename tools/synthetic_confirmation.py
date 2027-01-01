@@ -6,7 +6,8 @@ import numpy as np
 
 from textaware.synthetic_confirmation import DRAWS, READERS, SEEDS, Observation, assess
 
-CASES = ("positive", "zero_interaction", "no_four_detail", "swap_damage", "primary_failure")
+CASES = ("positive", "zero_interaction", "no_four_detail", "swap_damage", "primary_failure",
+         "r4_matched_null", "r4_interaction_null")
 
 
 def examples(case):
@@ -20,10 +21,16 @@ def examples(case):
             paired = [60, 55, 58, 53, 60, 55]
         elif case == "no_four_detail":
             paired[4:] = paired[:2]
+        elif case == "r4_matched_null":
+            paired[4:] = [85, 65]
+        elif case == "r4_interaction_null":
+            paired[4:] = [65, 25]
         elif case == "swap_damage":
             paired[0], paired[1] = ordinary[0], 10
         thresholds = np.array([paired, ordinary, [54, 45, 51, 46, 51, 46],
                                *[[46+i, 44, 45, 43, 43, 40] for i in range(8)]])
+        # Both image-only baselines use the same sites for both expressions.
+        thresholds[3:5, 1::2] = thresholds[3:5, ::2]
         for photo in range(100):
             for seed in SEEDS:
                 for side in (0, 1):

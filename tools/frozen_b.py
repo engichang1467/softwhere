@@ -205,6 +205,19 @@ def model_inputs(ns, head):
     return cfg
 
 
+def check_suffix(item, target, answer, tokenizer):
+    count = target.numel()
+    require(
+        1 <= count <= 24
+        and torch.equal(item["input_ids"][-count:], target)
+        and item["labels"][:-count].eq(-100).all()
+        and target.tolist() == tokenizer.encode(answer + "<|im_end|>\n", add_special_tokens=False)
+        and tokenizer.eos_token_id in target.tolist()
+        and tokenizer.decode(target, skip_special_tokens=True).strip() == answer,
+        "supervised suffix drift",
+    )
+
+
 def token_audit(ns):
     """Check both directed answer boundaries for all fit pairs. No model, images or training."""
     from textaware.data import FlamingoProcessor
@@ -225,7 +238,12 @@ def token_audit(ns):
     lengths = [0, 0]
     for i in range(len(data)):
         item = data.tokens(i)
-        supervised = int(item["labels"].ne(-100).sum())
+        image_index, recipient, _ = data.indices[i]
+        source = data.images.rows[image_index]
+        answer = Frame(*source["size"]).encode(source["expressions"][recipient]["box"])
+        target = item["labels"][item["labels"].ne(-100)]
+        supervised = target.numel()
+        check_suffix(item, target, answer, tokenizer)
         require(
             1 <= supervised <= 24 and not (item["question_mask"] & item["labels"].ne(-100)).any(),
             "bad answer mask",
@@ -239,6 +257,7 @@ def token_audit(ns):
         directions=len(data),
         max_input=lengths[0],
         max_supervised=lengths[1],
+        suffix_checks=len(data),
         selector_updates=0,
     )
 
@@ -461,7 +480,10 @@ def pin_reader(ns):
             and proof["reader_update"] == 0
             and proof["policy"] == expected["recipe"]
             and proof["gradients_ok"]
-            and proof["selector_updates"] == 0,
+            and proof["selector_updates"] == 0
+            and proof.get("parity") is True
+            and proof.get("scalar_checks") == 6
+            and proof.get("trainables") == 120,
             "smoke receipt drift",
         )
     start = record["start"]
@@ -643,6 +665,19 @@ def setup(ns, ctx):
             until=ns.until,
         ),
     )
+    result = coordinated(
+        ctx,
+        "model setup",
+        lambda: local_setup(ns, ctx, seed_all, TextAwareForConditionalGeneration, FlamingoProcessor),
+    )
+    raw, processor, named, expected = result
+    d3.consensus(ctx, dict(frozen=expected, shapes=[(k, list(p.shape)) for k, p in named.items()]))
+    initial = coordinated(ctx, "initial masters", lambda: parameter_digest(named))
+    d3.consensus(ctx, dict(initial=initial))
+    return raw, processor, named, expected, initial
+
+
+def local_setup(ns, ctx, seed_all, TextAwareForConditionalGeneration, FlamingoProcessor):
     seed_all(ns.seed, ctx.device)
     head = inputs(ns)
     cfg = model_inputs(ns, head)
@@ -666,7 +701,6 @@ def setup(ns, ctx):
         len(raw.xattn_blocks) == 9 and len(named) == 120 and fingerprint(raw.resampler.head) == expected,
         "unexpected reader layout or cast",
     )
-    d3.consensus(ctx, dict(frozen=expected, shapes=[(k, list(p.shape)) for k, p in named.items()]))
     return raw, processor, named, expected
 
 
@@ -679,7 +713,7 @@ def ensure_ready(ns):
         token["policy"] == expected
         and token["fit"] == FIT
         and token["images"] == 15262
-        and token["directions"] == 93434
+        and token["directions"] == token["suffix_checks"] == 93434
         and 0 < token["max_input"] <= 128
         and 0 < token["max_supervised"] <= 24,
         "invalid fit receipt",
@@ -716,8 +750,22 @@ def train_reader(ns, ctx):
         "missing four-chip smoke receipt",
     )
     d3.consensus(ctx, smoke)
-    raw, processor, named, head_hash = setup(ns, ctx)
-    require(head_hash == smoke["frozen_hash"], "changed selector")
+    raw, processor, named, head_hash, initial = setup(ns, ctx)
+    require(
+        head_hash == smoke["frozen_hash"]
+        and initial == smoke["initial"]
+        and smoke["parity"]
+        and smoke["scalar_checks"] == 6,
+        "changed selector or initialization",
+    )
+
+    def fixture_sites():
+        sample, _ = fixture_inputs(ns, ctx)
+        with torch.no_grad(), amp_autocast(ctx.device):
+            selected = raw.get_image_features(sample)
+        return sha(validate_sites(selected["patch_indices"]))
+
+    vote(ctx, coordinated(ctx, "fixture", fixture_sites) == smoke["site_commitment"])
     model = wrap(raw, ctx)
     optimizer = torch.optim.AdamW(list(named.values()), lr=1e-4, weight_decay=0.0)
     schedule = train.build_lr_scheduler(optimizer, STEPS, 0.03, 1e-4)
@@ -865,25 +913,30 @@ def parity(model, tok, inputs, image, media, frame):
     return dict(valid=parsed is not None, identity=sha(first), tokens=len(first))
 
 
+def fixture_inputs(ns, ctx):
+    from tools.diagnose_qwen4b import AUDIT, MANIFEST
+
+    receipt(ns.engineering / "audit.json", AUDIT)
+    receipt(ns.engineering / "engineering.jsonl", MANIFEST)
+    row = load_manifest(ns.engineering, "engineering")[0]
+    require(len(row["pairs"]) == 3, "wrong engineering fixture")
+    return pixels(ns.engineering, row)[None].to(ctx.device), row
+
+
 def engineering(ns, ctx):
     """Engineering only. No evaluation panel or selector update."""
     from device_utils import amp_autocast
-
-    from tools.diagnose_qwen4b import AUDIT, MANIFEST
 
     launch = coordinated(ctx, "approval", lambda: pin_reader(ns))
     require(ns.mode in ("smoke", "cold"), "wrong verification mode")
     d3.consensus(ctx, launch)
     root = coordinated(ctx, "readiness", lambda: ensure_ready(ns))
-    receipt(ns.engineering / "audit.json", AUDIT)
-    receipt(ns.engineering / "engineering.jsonl", MANIFEST)
-    raw, proc, named, frozen = setup(ns, ctx)
+    raw, proc, named, frozen, initial = setup(ns, ctx)
     step = 0
     if ns.mode == "cold":
         step = launch["start"]
         require(step == ns.until, "wrong requested update")
-    row = load_manifest(ns.engineering, "engineering")[0]
-    image = pixels(ns.engineering, row)[None].to(ctx.device)
+    image, row = coordinated(ctx, "fixture", lambda: fixture_inputs(ns, ctx))
     refs = [row["expressions"][i] for pair in row["pairs"] for i in pair]
     require(len(refs) == 6, "wrong engineering fixture")
     tok = proc.tokenizer
@@ -906,10 +959,14 @@ def engineering(ns, ctx):
         # No optimizer update. Projection gradients can be zero until gates open.
         model = wrap(raw, ctx)
         for j in range(2):
-            ref = refs[(ctx.rank + j) % len(refs)]
-            sample = prompt(proc, ref["text"], answer=frame.encode(ref["box"]))
-            sample["pixel_values"] = image[0].cpu()
-            batch = train._fixed_collate([sample], pad_token_id=tok.pad_token_id, length=128)
+
+            def smoke_batch():
+                ref = refs[(ctx.rank + j) % len(refs)]
+                sample = prompt(proc, ref["text"], answer=frame.encode(ref["box"]))
+                sample["pixel_values"] = image[0].cpu()
+                return train._fixed_collate([sample], pad_token_id=tok.pad_token_id, length=128)
+
+            batch = coordinated(ctx, "smoke collation", smoke_batch)
             with model.no_sync() if j == 0 else nullcontext():
                 with amp_autocast(ctx.device):
                     res = model(
@@ -936,7 +993,7 @@ def engineering(ns, ctx):
             sites = validate_sites(features["patch_indices"])
             require(ids0 is None or ids0 == sites, "image-only sites drifted")
             ids0 = sites
-            if ns.mode == "cold":
+            if ns.mode in ("smoke", "cold"):
                 prefix = {k: v[None].to(ctx.device) for k, v in prompt(proc, ref["text"]).items()}
                 native = raw(**prefix, pixel_values=image, use_cache=False)
                 replay = raw(**prefix, visual_tokens=features["media_tokens"], use_cache=False)
@@ -962,7 +1019,8 @@ def engineering(ns, ctx):
         selector_updates=0,
         code=source_digest(),
         checkpoint=launch.get("checkpoint"),
-        parity=ns.mode == "cold",
+        parity=len(evidence) == 6,
+        initial=initial,
         frozen_ok=True,
         frozen_hash=frozen,
         site_commitment=sha(ids0),
@@ -1007,7 +1065,7 @@ def main(argv=None):
         log_json(root / "tokens.json", result)
         print(d3.canonical(result))
         return
-    if ns.mode in ("cold", "smoke"):
+    if ns.mode in ("cold", "smoke", "fit"):
         require(ns.engineering is not None, "missing engineering data")
     pin_reader(ns)
     require(

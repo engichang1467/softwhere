@@ -211,6 +211,9 @@ def test_real_digest_cannot_skip_first_boundary(tmp_path, monkeypatch):
                 reader_update=0,
                 gradients_ok=True,
                 selector_updates=0,
+                parity=True,
+                scalar_checks=6,
+                trainables=120,
             )
         )
     )
@@ -358,3 +361,33 @@ def test_synthetic_two_update_restart(tmp_path):
     assert sched.state_dict() == sched_r.state_dict()
     for name, p in named.items():
         assert all(torch.equal(v, opt_r.state[other[name]][k]) for k, v in opt.state[p].items())
+
+
+def test_suffix_and_token_lock():
+    tok = SimpleNamespace(
+        eos_token_id=3, encode=lambda text, **kw: [2, 3, 4], decode=lambda target, **kw: "answer"
+    )
+    target = torch.tensor([2, 3, 4])
+    item = dict(input_ids=torch.tensor([0, 2, 3, 4]), labels=torch.tensor([-100, 2, 3, 4]))
+    fb.check_suffix(item, target, "answer", tok)
+    with pytest.raises(ValueError):
+        fb.check_suffix(item, target, "another", tok)
+    with pytest.raises(ValueError):
+        fb.check_suffix(item, torch.tensor([2, 4]), "answer", tok)
+
+
+def test_rank_local_setup_failure_is_collective(monkeypatch):
+    monkeypatch.setattr(fb.train, "all_reduce_sum", lambda value: value * 4)
+    ctx = SimpleNamespace(device="cpu", world_size=4)
+
+    def corrupt():
+        raise RuntimeError("fixture")
+
+    with pytest.raises(ValueError, match="setup failed"):
+        fb.coordinated(ctx, "setup", corrupt)
+
+
+def test_controller_record_is_independent():
+    ns = SimpleNamespace(mode="fit", clearance=None)
+    with pytest.raises(ValueError, match="independent"):
+        fb.pin_reader(ns)

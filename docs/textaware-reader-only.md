@@ -70,6 +70,10 @@ controller and does not establish a cryptographic identity for the operator.
 Use one workload on the existing four chips at a time. First require a
 training-mode, two-microbatch smoke with deferred and synchronized backward,
 finite gradients and a nonzero attention-gate gradient. It takes zero updates.
+Check the exact supervised suffix and EOS on all 93,434 fit directions.
+Before any reader update, the strengthened smoke must match native and replayed
+greedy sequences and their raw logits on the six engineering expressions.
+Require the same fresh master-weight and site commitments when entering a fit.
 A fresh fit must stop after one update. Require cold readback of that exact
 checkpoint before continuing. Reject stale pointers, later orphan files,
 foreign schedules, corrupt journals, altered moments or a changed selector.

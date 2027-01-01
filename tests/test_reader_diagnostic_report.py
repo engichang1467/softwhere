@@ -1,6 +1,7 @@
 """All inputs are invented. No reader, image files or historical receipts."""
 from hashlib import sha256
 import json
+from types import SimpleNamespace
 
 import numpy as np
 from PIL import Image
@@ -11,7 +12,7 @@ from tools import reader_diagnostic_report as report
 
 
 def photo(number, size, *, shape=(100, 100), pair_count=1, disjoint=1):
-    refs = [dict(box=[0, 0, 10, 10], text="private-canary") for _ in range(size)]
+    refs = [dict(ann_id=i, box=[0, 0, 10, 10], text="private-canary") for i in range(size)]
     pairs = [[2*i, 2*i+1] for i in range(min(size//2, pair_count))]
     for _, second in pairs[:disjoint]:
         refs[second]["box"] = [10, 0, 20, 10]  # touching means zero overlap
@@ -48,6 +49,7 @@ def test_exact_layout_position_and_foil_choice():
     assert panel.donors == {0: 2, 2: 0, 1: 3, 3: 1}
     assert panel.recorded == 7 and panel.disjoint == 6
     assert panel.multiple and panel.foils[0, 1] == 2 and panel.foils[0, 0] == 1
+    assert panel.foil_options[0][1] == [2, 0]
     rows[0]["pairs"].append([2, 1])
     with pytest.raises(ValueError, match="repeated"):
         report.panel_from_rows(rows)
@@ -94,6 +96,25 @@ def test_means_repetition_and_paired_resampling(tmp_path):
     assert effects["A-G"]["photo_mean"]["accuracy_pp"]["ci95"] == pytest.approx(
         np.quantile(oracle, [.025, .975]))
     assert 0 < effects["A-G"]["photo_mean"]["margin_nats"]["defined_draws"] < 10_000
+
+
+def test_margin_axis_covers_both_photo_means_with_unequal_counts(tmp_path):
+    panel = report.panel_from_rows([photo(0, 2), photo(1, 4, pair_count=2, disjoint=2)])
+    rows = list(generate(panel))
+    for row in rows:
+        # The two and four directed scores cancel only under expression weighting.
+        row["margin"] = (9.0 if row["photo"] == 0 else -4.5) * (1 if row["seed"] == 42 else -2)
+    path = tmp_path / "unequal.jsonl"
+    report.write_receipt(path, rows)
+    summary = report.summarize(panel, report.read_receipts([path], panel))
+    chart = report._arm_chart(summary, "margin")
+    for seed, value, axis in zip(("42", "43"), (2.25, -4.5), chart.axes, strict=True):
+        arm = summary["readers"][seed]["arms"]["A"]
+        assert arm["expression_mean"]["margin_nats"] == 0
+        assert arm["photo_mean"]["margin_nats"] == value
+        assert axis.get_xlim() == pytest.approx((-4.95, 4.95))
+        assert any(line.get_marker() == "o" and line.get_xdata()[0] == value for line in axis.lines)
+    chart.clear()
 
 
 def test_no_compatible_layouts_or_margins(tmp_path):
@@ -164,10 +185,16 @@ def test_atomic_private_receipt(tmp_path):
     assert path.read_bytes() == before and list(tmp_path.iterdir()) == [path]
 
 
-def test_end_to_end_only_synthetic_inputs(tmp_path, monkeypatch):
+@pytest.fixture
+def private_run(tmp_path, monkeypatch):
+    """Use the runner's real plan and receipt writer with invented metadata and gate values."""
+    from tools import reader_diagnostic as runner
+
     rows = [photo(i, 6 + (i < 13), shape=(518, 518 if i < 27 else 350),
                   pair_count=3 if i < 21 else 2, disjoint=2 if i < 2 else 1)
             for i in range(32)]
+    # Keep 34 disjoint pairs but let one expression have two recorded partners.
+    rows[0]["pairs"][1] = [1, 2]
     data = tmp_path / "engineering.jsonl"
     data.write_text("".join(json.dumps(row) + "\n" for row in rows))
     audit = tmp_path / "audit.json"
@@ -177,27 +204,106 @@ def test_end_to_end_only_synthetic_inputs(tmp_path, monkeypatch):
     monkeypatch.setattr(report, "AUDIT", report.digest(audit))
     monkeypatch.setattr(report, "MANIFEST", report.digest(data))
     panel = report.authenticated_panel(tmp_path)
-    assert panel.disjoint == 34 and len(panel.foils) == 68 and len(panel.blocks) == 15
-    rows = list(generate(panel))
-    paths = [tmp_path / f"private-rank-{i}.jsonl" for i in range(4)]
-    for i, path in enumerate(paths):
-        report.write_receipt(path, rows[i::4])
+    assert panel.disjoint == 34 and len(panel.foils) == 67 and len(panel.blocks) == 15
+    assert panel.foils[0, 1] == 0 and panel.foil_options[0][1] == [0, 2]
+    monkeypatch.setattr(runner.geometry, "AUDIT", report.AUDIT)
+    monkeypatch.setattr(runner.geometry, "MANIFEST", report.MANIFEST)
+    donors = runner.donor_map(rows)
+    foils = [runner.partners(row) for row in rows]
+    records = list(generate(panel))
+    paths, sidecars = [], []
+    stub = SimpleNamespace(gate_values=lambda: {str(i): 0.0 for i in range(18)})
+    for seed in report.SEEDS:
+        root = tmp_path / f"private-rank-{seed}"
+        root.mkdir()
+        for rank in range(4):
+            first, tasks = runner.plan(rows, donors, foils, rank, "measure")
+            info = runner.identity(SimpleNamespace(seed=seed, mode="measure"), rank,
+                                   stub, first, tasks, donors, foils)
+            book = runner.Receipts(root, rank, info, False)
+            for i, exprs in tasks:
+                batch = [r for r in records if r["seed"] == seed and r["photo"] == i]
+                runner.validate_photo(batch, seed, i, exprs, donors[i], foils[i])
+                book.append(i, batch, 1.)
+            book.write_sidecar(True)
+            paths.append(book.rows)
+            sidecars.append(book.sidecar)
+    args = ["--engineering", str(tmp_path), "--output", str(tmp_path / "public"),
+            "--inputs", *map(str, paths), "--sidecars", *map(str, sidecars)]
+    return args, sidecars, records[0]["prediction"]
+
+
+def test_cli_requires_complete_sidecars(private_run, tmp_path, monkeypatch):
+    args, sidecars, _ = private_run
+    monkeypatch.setattr(report, "summarize", lambda *_: pytest.fail("aggregated unverified inputs"))
+    with pytest.raises(SystemExit) as error:
+        report.main(args[:args.index("--sidecars")])
+    assert error.value.code == 2
+    with pytest.raises(ValueError, match="four rank files"):
+        report.main(args[:-1])
+    sidecars[-1].unlink()
+    with pytest.raises(ValueError, match="sidecar") as missing:
+        report.main(args)
+    assert str(tmp_path) not in str(missing.value)
+    assert not (tmp_path / "public").exists()
+
+
+@pytest.mark.parametrize("field", [
+    "terminal.pointer", "terminal.checkpoint", "selector", "recipe", "source",
+    "diagnostic", "geometry", "plan", "representative", "multiple_foils",
+])
+def test_cli_rejects_missing_or_consistently_wrong_pins(field, private_run, tmp_path, monkeypatch):
+    args, sidecars, _ = private_run
+    monkeypatch.setattr(report, "summarize", lambda *_: pytest.fail("aggregated unverified inputs"))
+    for missing in (False, True):
+        for path in sidecars:
+            data = json.loads(path.read_text())
+            obj = data["identity"]
+            if field.startswith("terminal."):
+                obj = obj["terminal"]
+            key = field.split(".")[-1]
+            if missing:
+                del obj[key]
+            else:
+                obj[key] = {"representative": [31, 7], "multiple_foils": 0}.get(key, "a" * 64)
+            path.write_text(json.dumps(data))
+        with pytest.raises(ValueError, match="sidecar"):
+            report.main(args)
+        assert not (tmp_path / "public").exists()
+
+
+def test_cli_rejects_reordered_photo_even_with_matching_digest(tmp_path, private_run, monkeypatch):
+    args, sidecars, _ = private_run
+    monkeypatch.setattr(report, "summarize", lambda *_: pytest.fail("aggregated unverified inputs"))
+    path = sidecars[0].with_suffix(".jsonl")
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    rows[0], rows[1] = rows[1], rows[0]
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    sidecar = json.loads(sidecars[0].read_text())
+    first = sidecar["photos"][0]
+    first["digest"] = report._commitment(rows[:first["n"]])
+    sidecars[0].write_text(json.dumps(sidecar))
+    with pytest.raises(ValueError, match="sidecar"):
+        report.main(args)
+    assert not (tmp_path / "public").exists()
+
+
+def test_end_to_end_only_synthetic_inputs(tmp_path, private_run):
+    args, _, prediction = private_run
     out = tmp_path / "public"
-    args = ["--engineering", str(tmp_path), "--inputs", *map(str, paths), "--output", str(out)]
-    with pytest.raises(ValueError):
-        report.main(args[:-3] + args[-2:])
-    assert not out.exists()
     report.main(args)
     assert {p.name for p in out.iterdir()} == {
         "summary.json", "validity_accuracy.png", "margin.png", "latency.png", "effects.png"}
     summary = json.loads((out / "summary.json").read_text())
+    assert summary["sidecars_verified"] is True
     assert summary["panel"]["expressions"] == 205
+    assert summary["panel"]["multiple_foils"] is True and summary["panel"]["margin_expressions"] == 67
     assert summary["panel"]["expected_rows_per_seed"] == 1604
     assert summary["readers"]["42"]["arms"]["B"]["expressions"] == 193
     assert summary["bootstrap"]["draws"] == 10_000 and summary["scientific_release"] is False
     for path in out.iterdir():
         content = path.read_bytes()
-        for canary in ("private-canary", "private-rank-", rows[0]["prediction"], str(tmp_path)):
+        for canary in ("private-canary", "private-rank-", prediction, str(tmp_path)):
             assert canary.encode() not in content
         if path.suffix == ".png":
             with Image.open(path) as image:

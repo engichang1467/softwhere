@@ -1,9 +1,9 @@
 """Validate private PR #140 reader receipts and export only full-arm aggregates.
 
-The runner may use write_receipt(path, rows) to commit one private JSONL per
-rank. Pass final files to --inputs and optionally their matching JSON sidecars
-in the same order to --sidecars. The manifest directory
-contains the pinned audit.json and engineering.jsonl. No pixel or model access.
+Run from the measurement checkout. Pass eight completed private rank JSONLs
+to --inputs and their matching JSON files to --sidecars in the same order.
+The manifest directory contains the pinned audit.json and engineering.jsonl.
+Verification uses source files and metadata only. No pixel or model access.
 """
 
 from __future__ import annotations
@@ -61,6 +61,8 @@ class Panel:
     recorded: int
     disjoint: int
     multiple: bool
+    # The runner commits every partner in recorded order, even when only the first is scored.
+    foil_options: tuple[dict[int, list[int]], ...] = ()
 
     @property
     def donors(self):
@@ -71,6 +73,7 @@ def panel_from_rows(rows):
     """Use manifest positions, never COCO numbers, for both pairing and lookup."""
     layouts = defaultdict(list)
     foils = {}
+    options = []
     recorded = disjoint = 0
     multiple = False
     sizes = []
@@ -79,6 +82,7 @@ def panel_from_rows(rows):
         refs = row["expressions"]
         require(bool(refs), "empty photograph")
         sizes.append(len(refs))
+        options.append({})
         seen = set()
         for i, j in row["pairs"]:
             require(all(type(k) is int and 0 <= k < len(refs) for k in (i, j)) and i != j,
@@ -94,9 +98,10 @@ def panel_from_rows(rows):
                 # Only the first recorded disjoint partner defines this score.
                 multiple |= (photo, a) in foils
                 foils.setdefault((photo, a), b)
+                options[photo].setdefault(a, []).append(b)
     blocks = sorted((a, b) for group in layouts.values()
                     for a, b in zip(group[::2], group[1::2]))
-    return Panel(tuple(sizes), tuple(blocks), foils, recorded, disjoint, multiple)
+    return Panel(tuple(sizes), tuple(blocks), foils, recorded, disjoint, multiple, tuple(options))
 
 
 def authenticated_panel(root):
@@ -180,10 +185,45 @@ def _records(path):
                 and before.st_mtime_ns == after.st_mtime_ns, "receipt changed during read")
 
 
-def _sidecar(path, batch, panel):
+def _commitment(value):
+    text = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return sha256(text.encode()).hexdigest()
+
+
+def _measurement_pins(panel):
+    """Rebuild expected private identities from the checkout and authenticated manifest."""
+    from tools import reader_diagnostic as runner
+
+    require(runner.geometry.AUDIT == AUDIT and runner.geometry.MANIFEST == MANIFEST
+            and runner.fb.WORLD == 4 and runner.fb.STEPS == 128, "runner fixture or topology drift")
+    source = runner.fb.source_digest()
+    diagnostic = digest(Path(runner.__file__))
+    geometry = digest(Path(runner.geometry.__file__))
+    mapping = panel.donors
+    donors = [mapping.get(p) for p in range(len(panel.sizes))]
+    foils = panel.foil_options
+    multiple = sum(len(v) > 1 for photo in foils for v in photo.values())
+    pins = {}
+    for rank in range(4):
+        local = list(range(rank, len(panel.sizes), 4))
+        tasks = [(p, list(range(panel.sizes[p]))) for p in local]
+        paired = [p for p in local if p in mapping]
+        first = next((p for p in paired if foils[p]), (paired or local)[0])
+        plan = _commitment([tasks, donors, foils])
+        for seed in SEEDS:
+            pins[seed, rank] = dict(
+                terminal=runner.TERMINAL[seed], selector=runner.SELECTORS[seed],
+                recipe=_commitment(runner.fb.policy(seed)), source=source,
+                diagnostic=diagnostic, geometry=geometry, plan=plan, multiple_foils=multiple,
+                representative=[first, min(foils[first], default=0)],
+            )
+    return pins
+
+
+def _sidecar(path, batch, panel, pins=None):
     """Verify the runner's completed photo commits. Keep all timing and gates private."""
-    require(path.suffix == ".json" and stat.S_ISREG(path.lstat().st_mode), "invalid sidecar")
     try:
+        require(path.suffix == ".json" and stat.S_ISREG(path.lstat().st_mode), "invalid sidecar")
         sidecar = json.loads(path.read_bytes(), object_pairs_hook=_unique)
         info = sidecar["identity"]
         rank, seed = info["rank"], info["seed"]
@@ -195,6 +235,14 @@ def _sidecar(path, batch, panel):
                 and info["scientific_release"] is False
                 and info["directed_margins"] == len(panel.foils)
                 and info["donor_photos"] == len(panel.donors), "wrong run identity")
+        if pins is not None:
+            expected = pins[seed, rank]
+            require(_commitment({k: info[k] for k in expected}) == _commitment(expected),
+                    "unbound reader or rank plan")
+            gates = info["gates"]
+            require(type(gates) is dict and len(gates) == 18
+                    and all(type(v) in (float, int) and math.isfinite(v) for v in gates.values()),
+                    "invalid gate readback")
         offset = 0
         for entry, p in zip(sidecar["photos"], range(rank, len(panel.sizes), 4), strict=True):
             n = panel.sizes[p] * (8 if p in panel.donors else 5)
@@ -202,19 +250,23 @@ def _sidecar(path, batch, panel):
             require(entry["photo"] == p and entry["n"] == n and len(rows) == n
                     and all(r["seed"] == seed and r["photo"] == p for r in rows),
                     "wrong rank ownership")
-            body = json.dumps(rows, sort_keys=True, separators=(",", ":"), allow_nan=False)
-            require(entry["digest"] == sha256(body.encode()).hexdigest(), "altered photo receipt")
+            if pins is not None:
+                arms = ARMS if p in panel.donors else "AEFGH"
+                require([(r["expr"], r["arm"]) for r in rows] ==
+                        [(j, arm) for j in range(panel.sizes[p]) for arm in arms], "rank plan order")
+            require(entry["digest"] == _commitment(rows), "altered photo receipt")
             offset += n
         require(offset == len(batch), "incomplete rank")
         code = tuple(info[k] for k in ("source", "geometry", "diagnostic"))
         reader = tuple(info[k] for k in ("terminal", "selector", "recipe", "gates"))
         return (seed, rank), code, reader
-    except (ValueError, TypeError, KeyError, RecursionError, OverflowError):
+    except (OSError, ValueError, TypeError, KeyError, RecursionError, OverflowError):
         raise ValueError("private sidecar failed verification") from None
 
 
-def read_receipts(paths, panel, sidecars=None):
-    """Demand exactly one record for each manifest-derived seed/photo/expression/arm."""
+def read_receipts(paths, panel, sidecars=None, *, pins=None):
+    """Validate records. Only synthetic callers may omit the CLI's sidecars and pins."""
+    require(pins is None or sidecars is not None, "missing private sidecars")
     donors = panel.donors
     expected = {
         (seed, p, e, arm)
@@ -241,7 +293,7 @@ def read_receipts(paths, panel, sidecars=None):
             records[key] = row
             batch.append(row)
         if sidecars is not None:
-            rank, code, reader = _sidecar(Path(sidecars[index]), batch, panel)
+            rank, code, reader = _sidecar(Path(sidecars[index]), batch, panel, pins)
             require(rank not in ranks and (sources is None or sources == code)
                     and readers.setdefault(rank[0], reader) == reader, "rank or reader drift")
             sources = code
@@ -481,7 +533,7 @@ def _arm_chart(report, kind):
                      "Reference minus foil log likelihood in nats, averaged within each eligible photo first. Positive values favor the reference.",
                      f"{panel['disjoint_pairs']} recorded disjoint pairs, both directions. "
                      "The last four rows use matched photos. A dash indicates no eligible scores.")
-        extent = max((abs(r["expression_mean"]["margin_nats"] or 0)
+        extent = max((abs(r["photo_mean"]["margin_nats"] or 0)
                       for seed in readers for r in seed.values() if r), default=0) or 1
         header, limits = "Nats   /   scores", (-1.1 * extent, 1.1 * extent)
     else:
@@ -580,13 +632,14 @@ def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     cli.add_argument("--engineering", type=Path, required=True, help="pinned engineering directory")
     cli.add_argument("--inputs", type=Path, nargs="+", required=True, help="completed rank JSONL files")
-    cli.add_argument("--sidecars", type=Path, nargs="+",
-                     help="optional private completion JSONs in the same order as --inputs")
+    cli.add_argument("--sidecars", type=Path, nargs="+", required=True,
+                     help="eight private completion JSONs in the same order as --inputs")
     cli.add_argument("--output", type=Path, required=True, help="fresh aggregate output directory")
     args = cli.parse_args(argv)
     panel = authenticated_panel(args.engineering)
-    report = summarize(panel, read_receipts(args.inputs, panel, args.sidecars))
-    report["sidecars_verified"] = args.sidecars is not None
+    records = read_receipts(args.inputs, panel, args.sidecars, pins=_measurement_pins(panel))
+    report = summarize(panel, records)
+    report["sidecars_verified"] = True
     export(report, args.output)
     print("Verified both readers. Wrote summary.json and four aggregate figures.")
 

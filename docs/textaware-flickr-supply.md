@@ -50,7 +50,7 @@ The last three rows are sensitivity analyses. In particular, the final two
 site thresholds implement the registered site sensitivity. The specific cuts
 use the four additions and the 68 + 4 budget. They were specified after the
 initial metadata count and before counting those strata. Punctuation, digits
-and a fixed list of common determiners do not count as lexical words. This
+and a fixed list of common determiners do not count as lexical words. Possessive fragments can count separately. This
 heuristic cannot establish correct semantics, a unique referent, accurate
 masks or a usable phrase outside its original caption. The site rule counts
 positive-area intersections with the box, including fractional patch overlap.
@@ -59,6 +59,11 @@ under any 68-site core and preferentially selects large boxes.
 
 The 190 unique original-ID exclusions include 100 matches to COCO training,
 89 to COCO unlabeled and 94 to the Visual Genome index. The sets overlap.
+The output distinguishes missing, unresolved, valid, unique and repeated IDs.
+Both COCO tables resolve all 118,287 and 123,403 rows respectively, without repeats.
+Of 108,077 Visual Genome rows, 5,000 lack an ID. The 103,077 resolved rows
+contain 102,501 unique IDs and 576 repeats. A resolved original ID cannot
+rule out a derivative or another photo of the same scene.
 These matches reflect possible prior exposure. The earlier Open Images
 exclusion file intentionally indexed all Flickr30k IDs. Reusing it verbatim
 would exclude the candidate dataset from itself. Preserve earlier retirements.
@@ -78,13 +83,17 @@ transfer before freezing any eligible population.
    outcomes. The tool in this PR performs no draw.
 3. Before unblinding, fix independent, outcome-blind rules for phrase usability,
    region evidence, rights and both directions of the donor. Treat incomplete
-   checks as failures. A block succeeds only if both photos and both directions
+   checks as operational failures for the pass decision. They remain unresolved
+   for underlying eligibility. Require even the optimistic count, with all
+   unresolved records treated as successes, to meet the stopping rule before
+   declaring a shortfall. A block succeeds only if both photos and both directions
    qualify. Do not use the evaluated reader as judge.
 4. Let N be the frozen block count and x the number of successes. For a
    residual demand D = 1,728, invert the hypergeometric distribution on 200 draws.
    Pass the supply screen when the probability of at least x under x + D − 1
-   total successes is at most 0.05. Stop when the probability of at most x
-   under x + D total successes is at most 0.05. Otherwise report inconclusive.
+   total successes is at most 0.05. For stopping only, let y count observed
+   successes plus unresolved blocks. Stop when the probability of at most y
+   under y + D total successes is at most 0.05. Otherwise report inconclusive.
    These are separate one-sided tests. Recompute cutoffs whenever N changes.
 5. For N = 8,094 the inconclusive band is 34–54. At N = 1,929 even a perfect
    sample has a one-sided residual lower bound of just 1,702. The 72-site

@@ -87,20 +87,54 @@ def pinned(path):
         old.require(file_digest(f,"sha256").hexdigest()==old.PINS[path.name],"changed metadata")
 
 
+def identities(values, *, url=False):
+    # Account for missing provenance independently of raw intersection sizes.
+    parsed, missing, invalid = [], 0, 0
+    for value in values:
+        if value is None or (isinstance(value,str) and not value.strip()):
+            missing += 1
+            continue
+        key = ""
+        if url and isinstance(value,str):
+            try:
+                key = identity.original(value)
+            except ValueError:
+                pass
+        elif not url and str(value).isdigit():
+            key = str(int(value))
+        if key and int(key)>0:
+            parsed.append(key)
+        else:
+            invalid += 1
+    ids = set(parsed)
+    return ids, dict(rows=missing+invalid+len(parsed), missing=missing, unresolved=invalid,
+                     valid=len(parsed), unique=len(ids), duplicate_rows=len(parsed)-len(ids))
+
+
 def prior_ids(root, history):
-    # Do not call oi_source_history.prior here. Its exclusions include every
-    # Flickr30k identity by design, which would exclude the source from itself.
+    # The earlier Open Images exclusion index includes every Flickr30k identity.
+    # Keep the underlying prior sources separate to avoid excluding this whole source.
     pinned(root/"image_data.json")
-    vg = {str(int(x["flickr_id"])) for x in json.loads(old.member(root,"image_data.json","image_data.json"))
-          if str(x.get("flickr_id")).isdigit() and int(x["flickr_id"])>0}
-    other = {}
+    vg = json.loads(old.member(root,"image_data.json","image_data.json"))
+    ids, totals = {}, {}
+    ids["visual_genome"], totals["visual_genome"] = identities(x.get("flickr_id") for x in vg)
     for name in ("coco","unlabeled"):
         photos = identity.archive(history, name)["images"]
-        ids = {identity.original(x["flickr_url"]) for x in photos}
-        ids.discard("")
-        old.require(ids, "no prior IDs")
-        other[name] = ids
-    return dict(visual_genome=vg, **other)
+        ids[name], totals[name] = identities((x.get("flickr_url") for x in photos), url=True)
+    old.require(all(ids.values()), "no prior IDs")
+    return ids, totals
+
+
+def supply_status(planning, success, unresolved):
+    """Sensitivity only. A missing check cannot authorize use or imply ineligibility."""
+    old.require(all(type(x) is int and x >= 0 for x in (success, unresolved))
+                and success+unresolved<=planning["sample"], "bad counts")
+    need = planning["minimum_successes"]
+    if need is not None and success >= need:
+        return "sufficient_operational_supply"
+    if success+unresolved <= planning["maximum_for_stop"]:
+        return "insufficient_even_if_resolved"
+    return "inconclusive"
 
 
 def counts(photos):
@@ -121,7 +155,7 @@ def audit(root,history):
                 == (29783,21,29762,16682,8186,310), "baseline drift")
     reject = {s.split()[0] for s in (root/"UNRELATED_CAPTIONS").read_text().splitlines()
               if s.strip() and not s.startswith("#")}
-    blocked = prior_ids(root, history)
+    blocked, totals = prior_ids(root, history)
     both = Counter()
     four, robust = [], []
     usable, residual, stricter = [], [], []
@@ -150,7 +184,7 @@ def audit(root,history):
     return dict(scope="training annotation metadata only",revision=old.FLICKR_REV,
                 training_ids=expected["train"],caption_exclusions=expected["caption_excluded"],
                 screened=expected["screened"],geometry=expected["disjoint_geometry"],
-                id_overlap={k:both[k] for k in blocked},union_excluded=len(usable)-len(residual),
+                identity_counts=totals, id_overlap={k:both[k] for k in blocked},union_excluded=len(usable)-len(residual),
                 stages=frames, planning={key:cutoff(v["blocks"]) for key,v in frames.items()},
                 images_opened=0,eligible_blocks=0,pilot_drawn=False,training=False,
                 masks_verified=False,near_duplicates_checked=False,release=False)

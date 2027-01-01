@@ -67,3 +67,19 @@ def test_support_boundary_excludes_touching_edges_and_padding():
     assert sites((13,13,15,15),square)==4
     assert sites((0,0,126,112),square)==72
     assert sites((0,0,1,1),Frame(518,401))==0
+
+
+def test_provenance_and_missingness():
+    from tools.flickr_supply import identities, supply_status
+    ids, info = identities([None,"",0,-1,"junk","123","00123", 24])
+    assert ids == {"123","24"}
+    assert info == dict(rows=8, missing=2, unresolved=3, valid=3, unique=2, duplicate_rows=1)
+    ids, info = identities(["https://example.org/a","https://x.staticflickr.com/a/40_q.jpg"], url=True)
+    assert ids=={"40"} and info["unresolved"]==1
+    design = cutoff(8094)
+    assert supply_status(design,54,100)=="inconclusive"
+    assert supply_status(design,55,20)=="sufficient_operational_supply"
+    assert supply_status(design,33,1)=="inconclusive"
+    assert supply_status(design,33,0)=="insufficient_even_if_resolved"
+    with pytest.raises(ValueError):
+        supply_status(design,1,200)

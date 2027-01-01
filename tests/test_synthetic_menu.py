@@ -44,7 +44,11 @@ def test_all_winner_sets_match_brute_force_and_public_histogram(positive):
             "base_H_R": {"sparse_encodes": 2048, "string_scores": 8192, "scalar_generations": 4096},
             "diagnostic_R4": {"sparse_encodes": 1024, "string_scores": 4096, "scalar_generations": 2048}}
         assert len(reader["bounds"]) == 5
-        assert all(v["n"] == 256 and v["passed"] for v in reader["bounds"].values())
+        for effect, result in reader["bounds"].items():
+            donor = effect == "image_margin_nats"
+            assert result["n"] == (128 if donor else 256)
+            assert result["unit"] == ("reciprocal_block" if donor else "whole_photo")
+            assert result["passed"]
         assert reader["synthetic_pass"]
     assert positive["synthetic_pass"]
 
@@ -101,8 +105,10 @@ def test_no_rescue_by_other_reader_or_controls(fixture, expected):
 def test_equality_at_every_threshold_fails(monkeypatch):
     thresholds = iter(list(sm.LIMITS.values()) * 2)
 
+    expected_sizes = iter([256, 256, 256, 128, 256] * 2)
+
     def at_boundary(values, *, seed, draws):
-        assert seed == 42 and draws == 20_000 and len(values) == 256
+        assert seed == 42 and draws == 20_000 and len(values) == next(expected_sizes)
         return dict(n=len(values), mean=sum(values) / len(values), lower95=next(thresholds))
 
     monkeypatch.setattr(sm, "paired_summary", at_boundary)
@@ -346,3 +352,16 @@ def test_evaluator_checks_expected_fixture_instead_of_trusting_photo(monkeypatch
     monkeypatch.setattr(sm, "synthetic_photo", swapped)
     with pytest.raises(ValueError, match="fixture"):
         sm._reader("B43", "one_reader_failure", 42, 32)
+
+
+def test_shared_donor_shock_is_resampled_as_one_unit(monkeypatch):
+    # Equal and opposite effects for the two linked recipients. Splitting
+    # the pair would spuriously give a nonzero spread around zero.
+    original = sm._photo_effects
+    def shock(photo):
+        delta = 1.0 if photo["index"] % 2 == 0 else -1.0
+        return dict(original(photo), image_margin_nats=delta)
+    monkeypatch.setattr(sm, "_photo_effects", shock)
+    stats = sm.evaluate_synthetic(draws=200)["readers"]["B42"]["bounds"]["image_margin_nats"]
+    assert stats["mean"] == stats["lower95"] == 0
+    assert stats["n"] == 128 and not stats["passed"]

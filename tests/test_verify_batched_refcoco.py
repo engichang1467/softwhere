@@ -177,3 +177,14 @@ def test_emits_aggregate_before_rejecting_text_drift(weights, tmp_path, monkeypa
     assert not cell["exact_generation"]
     assert cell["parity"]["text_mismatches"] == 1
     assert cell["parity"]["token_mismatches"] == cell["parity"]["iou_mismatches"] == 0
+
+
+@pytest.mark.parametrize("alias", ["qwen3-4b-instruct-2507", "nemotron3-nano-30b-a3b-bf16"])
+def test_reject_bounded_decoder_before_batched_restore(alias, tmp_path, monkeypatch):
+    from textaware.config import LLM_NAMES
+    args = smoke.parse([*_args(tmp_path), "--split", "engineering"])
+    protocol = dict(dataset="refcoco", manifest="audit", engineering=True, llm_model_name=LLM_NAMES[alias])
+    monkeypatch.setattr(smoke, "checkpoint_spec", lambda *_a, **_kw: (protocol,))
+    monkeypatch.setattr(smoke, "restore", lambda *_a, **_kw: pytest.fail("unexpected restore"))
+    with pytest.raises(ValueError, match="one-image"):
+        smoke._load(args, None, "C", "teacher", "audit")

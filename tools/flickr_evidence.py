@@ -254,7 +254,11 @@ def exact_cut(n):
     m, d = supply.RETIRED_PILOT, supply.REQUIRED
     require(type(n) is int and n >= 0, "bad population")
     if n <= m:
-        return dict(total=n, structurally_possible=False, minimum_successes=None, maximum_for_stop=None)
+        # Below m the pilot cannot be drawn. At m it exhausts the population.
+        return dict(
+            total=n, structurally_possible=False, minimum_successes=None,
+            maximum_for_stop=m if n == m else None,
+        )
     test = supply.cutoff(n)
     require(test["structurally_possible"] == (n - m >= d), "incorrect structural limit")
     if not test["structurally_possible"]:

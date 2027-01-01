@@ -151,9 +151,17 @@ def test_mask_support_is_per_mapped_oid_and_original_not_crosswalk_row(tmp_path,
         ev.mask_counts(StringIO("ImageID,Other\na,m1\n"), {"1"}, links)
 
 
-@pytest.mark.parametrize("n", [199, 200, 201, 1927, 1928, 1954, 1955])
+@pytest.mark.parametrize("n", [0, 1, 199, 200, 201, 1927, 1928, 1954, 1955])
 def test_exact_limits(n):
+    from tools.supply_operating_curve import cutoff
+
     row = ev.exact_cut(n)
+    expected = cutoff(n)
+    assert row["total"] == expected.total
+    assert row["maximum_for_stop"] == expected.maximum_for_stop
+    assert row["minimum_successes"] == expected.minimum_successes
+    if n <= 200:
+        assert row["maximum_for_stop"] == (200 if n == 200 else None)
     assert row["structurally_possible"] == (n >= 1928)
     assert (row["minimum_successes"] is not None) == (n >= 1955)
     if n == 1955:

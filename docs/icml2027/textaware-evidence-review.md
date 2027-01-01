@@ -18,7 +18,7 @@ requires a reproducible improvement in accuracy and measured inference speed.
 | [Historical replay disposition](https://github.com/engichang1467/softwhere/issues/74#issuecomment-8258755853) | The 396 saved receipts document an incomplete 5,072-receipt design | Complete registered coverage. Do not restart, impute, pool or treat the partial run as confirmation |
 | [Machine screen](https://github.com/engichang1467/softwhere/issues/86#issuecomment-8226889234) and [counts](https://github.com/engichang1467/softwhere/blob/941e21fd67e9ad9329a0bcba71913781757780ac/issue-86/refclef-machine-20261230/counts.json) | Model-conditioned retention and model disagreement | Human validity, population accuracy or independent ground truth |
 | [Retirements](https://github.com/engichang1467/softwhere/pull/124#issuecomment-8261055936) | 1,393 remaining machine-screened photos against 3,456 places | 2,063 more photos even before independent eligibility and pairing |
-| [4B decoder](https://github.com/engichang1467/softwhere/pull/122#issuecomment-8261057423) and [proposed controls](https://github.com/engichang1467/softwhere/issues/130) | Serialization, prompt and coordinate priors can be isolated on the unadapted text model | Original fitted 4B adapter or a separately authorized replication with visual evidence |
+| [4B decoder](https://github.com/engichang1467/softwhere/pull/122#issuecomment-8261057423) and [proposed controls](https://github.com/engichang1467/softwhere/issues/130) | Original prompts produced 0/12 valid boxes and explicit formatting produced 5/12. Both wording and length changed | Original fitted 4B adapter or a separately authorized replication with visual evidence |
 | [Reader record audit](https://github.com/engichang1467/softwhere/pull/123#issuecomment-8261058871) | Checks can reject corrupted or inconsistent records | Both real 4B readers, verified recovery, scalar repeatability and unchanged image-only patch choices |
 | [Synthetic confirmation](https://github.com/engichang1467/softwhere/pull/121#issuecomment-8259438533) | The analysis can reject an apparent advantage caused by damaging swapped outputs | Trained selectors, paired inference and independent confirmation |
 | [Independent data supply](https://github.com/engichang1467/softwhere/issues/129) | The training annotation index supports counting candidate geometries | New data terms, semantic checks, masks and independent duplicate-safe blocks |
@@ -48,6 +48,8 @@ the operational ledger. A receipt or confidence score cannot certify a label.
    reciprocal blocks. Per reader require the separate oracle to beat default
    and random by more than 1 percentage point and the best shared layout by
    more than zero. Require positive image-margin lift and targeted-addition gain.
+   Resample 128 blocks for image-margin lift and 256 whole photos for each
+   other effect. A valid box with IoU ≥ 0.5 is a hit. Invalid outputs score zero.
    All ten bounds must clear. For both issues keep 20,000 paired bootstrap
    draws, seed 42, prespecified units, one-sided 95% lower bounds, strict
    inequalities and invalid strings in the denominator.
@@ -55,6 +57,13 @@ the operational ledger. A receipt or confidence score cannot certify a label.
    [Issue #79](https://github.com/engichang1467/softwhere/issues/79).** Only after
    both passes consider a separately approved selector pilot. Freeze the menu,
    scoring rule, source and direction of every contrast before opening confirmation.
+   Require a signed plan, adequate independent data and at least 80% joint
+   power under the prespecified alternative or stop at exploration. Follow
+   [the confirmation decision](https://github.com/engichang1467/softwhere/issues/79#issuecomment-8151599196)
+   with B42 primary, B43 reported separately, six selection contrasts and
+   two additional four-patch contrasts for the stronger fine-detail claim.
+   Report power separately for six and eight components. Preserve the separate
+   eight-comparison Holm family and confirmation-specific resampling.
    Hold the answer question fixed when swapping patch selections. Report accuracy
    in each arm and gains against matched controls. A loss confined to the swapped
    arm cannot establish useful acquisition. Do not count seed repeats as new photos.

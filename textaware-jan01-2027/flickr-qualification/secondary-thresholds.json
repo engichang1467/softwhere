@@ -1,0 +1,1 @@
+{"lexical_blocks": {"alpha": 0.05, "maximum_for_stop": 191, "minimum_successes": 200, "remaining": 1766, "required": 1728, "sample": 200, "structurally_possible": true, "total": 1966}, "lexical_four_blocks": {"alpha": 0.05, "maximum_for_stop": 191, "minimum_successes": 200, "remaining": 1762, "required": 1728, "sample": 200, "structurally_possible": true, "total": 1962}}

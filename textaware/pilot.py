@@ -161,6 +161,11 @@ def distill(args, ctx, dataset, folder, protocol, study_id):
 
 def run_pilot(args, ctx):
     """One immutable protocol per output directory and training seed."""
+    d3 = getattr(args, "d3_approval", None) is not None
+    if d3:
+        from tools.d3_reader import preflight, validate_preparation
+        validate_preparation(args, ctx)
+        preflight(args, ctx)
     if args.dataset == "refcoco":
         from textaware.refcoco import Images as RefImages
         manifest = Path(args.data_dir) / "audit.json"
@@ -178,7 +183,7 @@ def run_pilot(args, ctx):
         if (ctx.world_size != 1 or get_amp_dtype(ctx.device) != NEMOTRON_DTYPE
                 or NEMOTRON_DTYPE == torch.bfloat16 and ctx.device.type != "cuda"):
             raise ValueError("Nemotron smoke requires one BF16 CUDA process")
-    if args.llm in (QWEN4B, NEMOTRON):
+    if args.llm in (QWEN4B, NEMOTRON) and not d3:
         if args.stop_after_updates is None and not (
                 (folder / "selector.pt").is_file() and (folder / "distill.pt").is_file()
                 and all((folder / f"seed-{args.seed}-{arm}" / "checkpoint_1.pt").is_file() for arm in ARMS)):
@@ -200,6 +205,8 @@ def run_pilot(args, ctx):
     }
     if args.dataset == "refcoco":
         protocol.update(dataset=args.dataset, engineering=args.engineering)
+    if d3:
+        protocol.update(d3_approval=args.d3_approval, fit_digest=args.fit_digest)
     record = folder / "protocol.json"
     head = folder / "selector.pt"
     if ctx.is_main:

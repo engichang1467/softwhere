@@ -36,8 +36,8 @@ from device_utils import (
 from wandb_xprof import StepPerfTracker, init_wandb_run, private_wandb_session
 
 
-def parse_args(argv=None):
-    from textaware.config import DEFAULT_LLM, LLM_NAMES, NEMOTRON, QWEN4B, REFCOCO_LLMS, reject_retired
+def _argument_parser():
+    from textaware.config import DEFAULT_LLM, LLM_NAMES, reject_retired
 
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dataset", choices=("refcoco", "llava-pretrain"), default="refcoco")
@@ -103,6 +103,13 @@ def parse_args(argv=None):
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--wandb-project", default="softwhere-textaware")
     p.add_argument("--wandb-mode", default=None)
+    return p
+
+
+def parse_args(argv=None):
+    from textaware.config import NEMOTRON, QWEN4B, REFCOCO_LLMS
+
+    p = _argument_parser()
     args = p.parse_args(argv)
     grounding = args.dataset == "refcoco"
     if args.batch_size is None:
@@ -553,6 +560,8 @@ def run_alignment(args, dist_ctx, *, regions=None):
     if nemotron:
         schedule.update(connector=args.connector_type, xattn_heads=args.xattn_heads,
                         xattn_head_dim=args.xattn_head_dim, cross_attn_every_n_layers=args.cross_attn_every_n_layers)
+    if getattr(args, "d3_approval", None) is not None:
+        schedule.update(d3_approval=args.d3_approval, fit_digest=args.fit_digest)
     pinned_schedule = schedule if args.fixed_padding or args.stop_after_updates else None
     step = 0  # micro-steps completed
     if ckpt_path is not None:
@@ -587,7 +596,8 @@ def run_alignment(args, dist_ctx, *, regions=None):
         if dist_ctx.is_main:
             print(f"resumed {ckpt_path} at micro-step {step}, master origin {raw._master_origin}")
 
-    frozen = _check_frozen(raw, optimizer) if args.engineering else None
+    strict = args.engineering or getattr(args, "d3_approval", None) is not None
+    frozen = _check_frozen(raw, optimizer) if strict else None
     metrics_path = run_dir / "metrics.jsonl"
     if args.arm and dist_ctx.is_main:
         trim_metrics(metrics_path, step // args.grad_acc_steps, arm=args.arm,
@@ -665,7 +675,7 @@ def run_alignment(args, dist_ctx, *, regions=None):
                 loss = ce + kl + args.diversity_loss_weight * div
                 if regions is not None:
                     regions.count(acc, batch, indices[step], ce.detach(), kl.detach())
-                if args.engineering and (
+                if strict and (
                     all_reduce_sum(torch.isfinite(loss.detach()).int()).item() != dist_ctx.world_size
                 ):
                     raise RuntimeError("Nonfinite engineering loss")

@@ -82,7 +82,7 @@ def atomic_save(value, path):
 def distill(args, ctx, dataset, folder, protocol, study_id):
     """Resume only at optimizer boundaries. Publish a plain head after the final update."""
     from textaware.train import _d3
-    if _d3(args):
+    if _d3(args, ctx):
         from tools.d3_reader import guard
         guard(args,ctx)
     seed_all(args.seed, ctx.device)
@@ -97,9 +97,9 @@ def distill(args, ctx, dataset, folder, protocol, study_id):
         if state["protocol"] != protocol:
             raise ValueError("Incompatible distillation checkpoint")
         check_pilot_update(state["optimizer"], state["scheduler"], state["step"])
-        if _d3(args):
+        if _d3(args, ctx):
             from tools.d3_reader import validate_restart
-            validate_restart(state,alignment=False)
+            validate_restart(state, alignment=False, live_head=raw.head)
         raw.head.load_state_dict(state["head"])
         optimizer.load_state_dict(state["optimizer"])
         scheduler.load_state_dict(state["scheduler"])
@@ -151,9 +151,11 @@ def distill(args, ctx, dataset, folder, protocol, study_id):
                     if run is not None:
                         run.log(log)
                     if step % args.save_steps == 0 or step == limit:
-                        atomic_save({"protocol": protocol, "step": step, "head": raw.head.state_dict(),
-                                     "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict()},
-                                    checkpoint)
+                        saved = {"protocol": protocol, "step": step, "head": raw.head.state_dict(),
+                                 "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict()}
+                        if _d3(args, ctx):
+                            saved["head_order"] = [name for name, _ in raw.head.named_parameters()]
+                        atomic_save(saved, checkpoint)
                 running.zero_()
                 perf.start_step()
                 if step == limit:
@@ -169,7 +171,7 @@ def distill(args, ctx, dataset, folder, protocol, study_id):
 def run_pilot(args, ctx):
     """One immutable protocol per output directory and training seed."""
     from textaware.train import _d3
-    d3 = _d3(args)
+    d3 = _d3(args, ctx)
     if d3:
         from tools.d3_reader import guard, preflight, validate_preparation
         validate_preparation(args, ctx)

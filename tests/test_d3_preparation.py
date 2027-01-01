@@ -204,7 +204,7 @@ def _fixture(step, alignment):
     optimized["state"][0]=dict(step=torch.tensor(float(step)),exp_avg=torch.zeros(2),
                                exp_avg_sq=torch.ones(2))
     if not alignment:
-        return dict(step=step,optimizer=optimized,scheduler=sched.state_dict(),head={"a":value.detach()})
+        return dict(step=step,optimizer=optimized,scheduler=sched.state_dict(),head={"a":value.detach()},head_order=["a"])
     return dict(step=64*step,optimizer=optimized,lr_scheduler=sched.state_dict(),
                 trainable_precision=dict(version=1,master="fp32",origin="fresh",names=["media_marker_delta"]),
                 media_marker_delta=value.detach())
@@ -291,3 +291,74 @@ def test_paired_cold_readback_and_cleanup(proposed,monkeypatch,tmp_path):
     ns.pins_sha256="0"*64
     with pytest.raises(ValueError):
         d.verify(ns)
+
+
+@pytest.mark.parametrize("mode",["pilot","distill","align"])
+def test_internal_false_smoke_rejected(proposed,monkeypatch,mode):
+    args,ctx=proposed
+    del args.d3_approval
+    args.engineering=True
+    ctx.world_size=1
+    monkeypatch.setenv("WORLD_SIZE","1")
+    with pytest.raises(ValueError,match="smoke schedule"):
+        if mode=="distill":
+            pilot.distill(args,ctx,None,None,None,None)
+        elif mode=="align":
+            train.run_alignment(args,ctx)
+        else:
+            pilot.run_pilot(args,ctx)
+
+
+def test_genuine_legacy_smoke_stays_available(monkeypatch):
+    monkeypatch.setenv("WORLD_SIZE","1")
+    args=train.parse_args(["--data-dir","unused","--llm",d.QWEN4B,
+                           "--lookwhere-checkpoint","lookwhere_dinov2.pt","--arms","A","B","C","D","X",
+                           "--distill-steps","2","--max-steps","2","--engineering","--batch-size","1",
+                           "--grad-acc-steps","1","--stop-after-updates","1"])
+    assert not train._d3(args,SimpleNamespace(world_size=1))
+    with pytest.raises(ValueError,match="smoke"):
+        train._d3(args,SimpleNamespace(world_size=4))
+
+
+def test_wrong_device_and_training_mode():
+    m=torch.nn.Module()
+    m.resampler=torch.nn.Module()
+    m.xattn_blocks=torch.nn.Module()
+    m.media_marker_delta=torch.nn.Parameter(torch.ones(2))
+    row=_fixture(128,True)
+    with pytest.raises(ValueError,match="evaluation"):
+        d.installed(m,row,torch.device("cpu"))
+    d.installed(m.eval(),row,torch.device("cpu:0"))
+    with pytest.raises(ValueError,match="mismatch"):
+        d.installed(m,row,torch.device("meta"))
+
+
+def test_reordered_head_moments_and_integral_counter():
+    import copy
+    state=_fixture(32,False)
+    model=torch.nn.Module()
+    model.a=torch.nn.Parameter(torch.ones(2))
+    model.b=torch.nn.Parameter(torch.zeros(2))
+    state["head"]["b"]=torch.zeros(2)
+    state["head_order"].append("b")
+    opt=state["optimizer"]
+    opt["param_groups"][0]["params"].append(1)
+    opt["state"][1]=copy.deepcopy(opt["state"][0])
+    opt["state"][1]["exp_avg"].fill_(1.)
+    d.validate_restart(state,alignment=False,live_head=model)
+    state["head"]=dict(reversed(state["head"].items()))
+    state["head_order"].reverse()
+    opt["state"][0], opt["state"][1] = opt["state"][1], opt["state"][0]
+    with pytest.raises(ValueError,match="live distillation"):
+        d.validate_restart(state,alignment=False,live_head=model)
+    for change in ("id","key","step"):
+        s=_fixture(32,False)
+        opt=s["optimizer"]
+        if change=="id":
+            opt["param_groups"][0]["params"]=[False]
+        if change=="key":
+            opt["state"]={0.:opt["state"][0]}
+        if change=="step":
+            opt["state"][0]["step"]=torch.tensor(32)
+        with pytest.raises(ValueError):
+            d.validate_restart(s,alignment=False)

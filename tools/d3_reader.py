@@ -96,7 +96,7 @@ def guard(args, ctx, *, alignment=False):
     consensus(ctx,expected)
 
 
-def validate_restart(state, *, alignment):
+def validate_restart(state, *, alignment, live_head=None):
     """Verify optimizer and LR policy before allowing either stage to resume."""
     total = OPTIONS["max_steps" if alignment else "distill_steps"]
     scale = OPTIONS["grad_acc_steps"] if alignment else 1
@@ -113,7 +113,14 @@ def validate_restart(state, *, alignment):
         audit.require(bool(names) and len(set(names))==len(names), "bad master names")
         values = [_saved(state, key) for key in names]
     else:
-        values = list(state["head"].values())
+        order = state.get("head_order")
+        audit.require(order and list(state["head"])==order, "unbound distillation order")
+        if live_head is not None:
+            actual = list(live_head.named_parameters())
+            audit.require([k for k,_ in actual]==order and all(
+                state["head"][k].shape==v.shape and v.dtype==torch.float32 for k,v in actual),
+                "live distillation order or shape")
+        values = [state["head"][k] for k in order]
     audit.require(bool(values) and all(t.dtype==torch.float32 and torch.isfinite(t).all()
                                      for t in values), "invalid FP32 restart tensor")
     opt = state["optimizer"]
@@ -128,10 +135,13 @@ def validate_restart(state, *, alignment):
     audit.require(all(k in group and type(group[k]) is type(v) and group[k]==v
                       for k,v in defaults.items()) and group["params"]==list(range(len(values))),
                   "AdamW policy mismatch")
+    audit.require(all(type(i) is int for i in group["params"])
+                  and all(type(i) is int for i in opt["state"]), "invalid optimizer IDs")
     for i, value in enumerate(values):
         row = opt["state"][i]
         audit.require(set(row)=={"step","exp_avg","exp_avg_sq"}
                       and torch.is_tensor(row["step"]) and row["step"].ndim==0
+                      and row["step"].dtype in (torch.float32,torch.float64)
                       and row["step"].item()==step, "bad AdamW state")
         for key in ("exp_avg","exp_avg_sq"):
             moment = row[key]
@@ -243,6 +253,9 @@ def preflight(args, ctx):
 
 def installed(model, state, device):
     audit.require(not model.training, "expected evaluation mode")
+    # Distributed TPU contexts can omit the local device index. Resolve it on
+    # this rank rather than trusting the installed parameter to identify itself.
+    device = torch.empty((),device=device).device
     leaves = _leaves(model)
     audit.require(list(leaves)==state["trainable_precision"]["names"], "installed trainable order")
     for name, parameter in leaves.items():

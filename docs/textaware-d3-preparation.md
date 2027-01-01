@@ -82,6 +82,12 @@ digests and reduce a second success vote. Cold verification also binds both
 receipt hashes and the fit split. Require evaluation mode and the expected
 device on installed trainables.
 
+Require the public two-update smoke limits again on internal calls. Resolve
+an unindexed TPU device using an allocation on the current rank. For
+distillation, check ordered parameter names and shapes against the live head
+before applying positional optimizer state. Require integer parameter IDs
+and floating, scalar AdamW step tensors in both stages.
+
 Check the actual stage horizon and update-dependent learning rate, internal
 warmup and cosine clocks, AdamW parameters and finite, nonnegative second
 moments before reading a restart into the optimizer. Refuse unversioned or

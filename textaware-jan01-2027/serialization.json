@@ -14,7 +14,8 @@
         "second_box_wins": 3,
         "unchanged": 6
       },
-      "coordinates_per_box": 12,
+      "coordinate_digits": 12,
+      "coordinates_per_box": 4,
       "free24": {
         "control_tokens": 0,
         "cutoff": 4,
@@ -68,7 +69,8 @@
         "second_box_wins": 2,
         "unchanged": 6
       },
-      "coordinates_per_box": 12,
+      "coordinate_digits": 12,
+      "coordinates_per_box": 4,
       "free24": {
         "control_tokens": 0,
         "cutoff": 3,
@@ -122,7 +124,8 @@
         "second_box_wins": 0,
         "unchanged": 6
       },
-      "coordinates_per_box": 12,
+      "coordinate_digits": 12,
+      "coordinates_per_box": 4,
       "free24": {
         "control_tokens": 0,
         "cutoff": 6,
@@ -176,7 +179,8 @@
         "second_box_wins": 0,
         "unchanged": 6
       },
-      "coordinates_per_box": 12,
+      "coordinate_digits": 12,
+      "coordinates_per_box": 4,
       "free24": {
         "control_tokens": 0,
         "cutoff": 6,

@@ -59,7 +59,15 @@ def decode(model, tokenizer, inputs, visual, frame, target, *, diagnostic=False,
         stops = getattr(getattr(model, "generation_config", None), "eos_token_id", ())
         if isinstance(stops, int):
             stops = (stops,)
+        stops = stops or ()
         ended = new[-1].item() in stops
+        if stops:
+            body = new[:-1] if ended else new
+            reserved = set(stops)
+            if "<image>" in getattr(tokenizer, "additional_special_tokens", ()):
+                reserved.add(tokenizer.convert_tokens_to_ids("<image>"))
+            if (len(new) < limit and not ended) or any(i in reserved for i in body.tolist()):
+                raise ValueError("Invalid engineering generation boundary")
         result.update(early_stop=ended and len(new) < limit, generated_tokens=len(new),
                       token_cutoff=not ended and len(new) == limit)
         raw_text = tokenizer.decode(new, skip_special_tokens=False)

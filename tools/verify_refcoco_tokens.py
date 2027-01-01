@@ -12,7 +12,7 @@ from textaware.refcoco import Alignment, Frame, INSTRUCTION, digest, prompt
 from textaware.train import _fixed_collate
 
 
-def main(argv=None):
+def verify(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--engineering", action="store_true")
@@ -114,10 +114,14 @@ def main(argv=None):
                 or any(not tokens[k].equal(v) for k, v in recipient_tokens.items())
                 or any(not tokens["selector_"+k].equal(v) for k, v in selector.items())):
             raise ValueError(f"Inconsistent donor isolation at index {i}")
-    print(json.dumps(dict(split=split, expressions=len(data), donor_checks=len(donors), max_length=maximum, max_answer_length=answer_max,
+    return dict(split=split, expressions=len(data), donor_checks=len(donors), max_length=maximum, max_answer_length=answer_max,
                           model=config.llm_model_name, tokenizer=config.llm_revision,
                           template_sha256=template_sha256,
-                          marker=marker, pad=tok.pad_token_id, stop_ids=stops, audit=digest(args.data_dir/"audit.json"))))
+                          marker=marker, pad=tok.pad_token_id, stop_ids=stops, audit=digest(args.data_dir/"audit.json"))
+
+
+def main(argv=None):
+    print(json.dumps(verify(argv)))
 
 
 if __name__ == "__main__":

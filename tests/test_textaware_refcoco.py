@@ -84,7 +84,7 @@ def test_leaks_and_tampering(tmp_path, prepared):
 
 def tokenizer(*args, vocab_size=10, **kwargs):
     vocab = ["[PAD]", "[UNK]", "user", "assistant", "red", "bus", "blue", "car",
-             "[000,250,375,749]", "[624,250,999,749]"]
+             *(Frame(80, 40).encode([x, 0, x + 30, 40]) for x in (0, 50))]
     vocab.extend(f"unused_{i}" for i in range(len(vocab), vocab_size))
     backend = Tokenizer(models.WordLevel(dict(zip(vocab, range(len(vocab)))), unk_token="[UNK]"))
     backend.pre_tokenizer = pre_tokenizers.WhitespaceSplit()
@@ -230,3 +230,13 @@ def test_decode_failure_categories():
     assert frame.parse("[010,025,009,030]") == (None, "nonpositive_extent")
     assert frame.parse("[010,025,090,030]") == (None, "outside_image")
     assert frame.parse("[010,300,090,500]")[1] is None
+
+
+@pytest.mark.parametrize("size", [10, 208])
+def test_fixture_boxes_have_distinct_non_unknown_tokens(size):
+    tok = tokenizer(vocab_size=size)
+    answers = [Frame(80, 40).encode([x, 0, x+30, 40]) for x in (0, 50)]
+    assert answers == ["[000,249,375,748]", "[624,249,999,748]"]
+    ids = [tok.encode(s, add_special_tokens=False) for s in answers]
+    assert ids[0] != ids[1] and all(len(z)==1 and tok.unk_token_id not in z for z in ids)
+    assert [tok.decode(z) for z in ids] == answers

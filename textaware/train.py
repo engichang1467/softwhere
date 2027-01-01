@@ -36,8 +36,8 @@ from device_utils import (
 from wandb_xprof import StepPerfTracker, init_wandb_run, private_wandb_session
 
 
-def parse_args(argv=None):
-    from textaware.config import DEFAULT_LLM, LLM_NAMES, NEMOTRON, QWEN4B, REFCOCO_LLMS, reject_retired
+def _argument_parser():
+    from textaware.config import DEFAULT_LLM, LLM_NAMES, reject_retired
 
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dataset", choices=("refcoco", "llava-pretrain"), default="refcoco")
@@ -103,6 +103,29 @@ def parse_args(argv=None):
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--wandb-project", default="softwhere-textaware")
     p.add_argument("--wandb-mode", default=None)
+    return p
+
+
+def _bounded_smoke(args):
+    """One recipe check for parsing and internal 4B entry points."""
+    return (
+        args.engineering is True and args.dataset == "refcoco" and not args.distill_only
+        and sorted(args.arms or []) == list("ABCDX") and args.epochs == 1
+        and (args.seed, args.batch_size, args.grad_acc_steps, args.max_seq_len) == (42, 1, 1, 128)
+        and (args.distill_steps, args.max_steps) == (2, 2)
+        and args.stop_after_updates in (None, 1) and not args.distill_stop_after_updates
+        and int(os.environ.get("WORLD_SIZE", "1")) == 1 and args.fixed_padding is True
+        and args.topk_patches in (None, 72) and args.num_foveal_tokens in (None, 4)
+        and (args.softwhere_variant, args.softwhere_agg, args.nms_min_dist) == ("v10", "max", 2)
+        and args.resampler == "softwhere" and bool(args.lookwhere_checkpoint)
+        and args.diversity_loss_weight == 0
+    )
+
+
+def parse_args(argv=None):
+    from textaware.config import NEMOTRON, QWEN4B, REFCOCO_LLMS
+
+    p = _argument_parser()
     args = p.parse_args(argv)
     grounding = args.dataset == "refcoco"
     if args.batch_size is None:
@@ -155,12 +178,7 @@ def parse_args(argv=None):
         if args.seed not in (42, 43):
             p.error("Use development seed 42 or confirmation seed 43")
     if args.llm in (QWEN4B, NEMOTRON):
-        if (args.distill_only or not args.engineering or sorted(args.arms or []) != list("ABCDX")
-                or (args.seed, args.batch_size, args.grad_acc_steps, args.max_seq_len) != (42, 1, 1, 128)
-                or (args.distill_steps, args.max_steps) != (2, 2) or args.stop_after_updates not in (None, 1)
-                or args.distill_stop_after_updates or int(os.environ.get("WORLD_SIZE", "1")) != 1
-                or args.topk_patches not in (None, 72) or args.num_foveal_tokens not in (None, 4)
-                or (args.softwhere_variant, args.softwhere_agg, args.nms_min_dist) != ("v10", "max", 2)):
+        if not _bounded_smoke(args):
             p.error(f"{args.llm} requires the bounded five-arm engineering smoke schedule in README")
         if args.llm == NEMOTRON:
             args.trainable_precision = "fp32"
@@ -439,7 +457,23 @@ def _check_frozen(raw, optimizer):
     return frozen
 
 
+def _d3(args, ctx):
+    from textaware.config import QWEN4B
+    if hasattr(args, "d3_approval"):
+        return True
+    if getattr(args, "llm", None) != QWEN4B:
+        return False
+    if not getattr(args, "engineering", False):
+        return True
+    if getattr(ctx, "world_size", None) != 1 or not _bounded_smoke(args):
+        raise ValueError("Invalid internal 4B smoke schedule")
+    return False
+
+
 def run_alignment(args, dist_ctx, *, regions=None):
+    if _d3(args, dist_ctx):
+        from tools.d3_reader import guard
+        guard(args,dist_ctx,alignment=True)
     from textaware.data import AlignmentDataset, FlamingoProcessor, collate_fn
     from textaware.model import TextAwareForConditionalGeneration
 
@@ -553,6 +587,8 @@ def run_alignment(args, dist_ctx, *, regions=None):
     if nemotron:
         schedule.update(connector=args.connector_type, xattn_heads=args.xattn_heads,
                         xattn_head_dim=args.xattn_head_dim, cross_attn_every_n_layers=args.cross_attn_every_n_layers)
+    if getattr(args, "d3_approval", None) is not None:
+        schedule.update(d3_approval=args.d3_approval, fit_digest=args.fit_digest)
     pinned_schedule = schedule if args.fixed_padding or args.stop_after_updates else None
     step = 0  # micro-steps completed
     if ckpt_path is not None:
@@ -571,6 +607,9 @@ def run_alignment(args, dist_ctx, *, regions=None):
             if ckpt_path.name != f"checkpoint_{step}.pt":
                 raise ValueError("Pilot checkpoint filename and microbatch count disagree")
             check_pilot_update(ckpt["optimizer"], ckpt["lr_scheduler"], step // args.grad_acc_steps)
+        if _d3(args, dist_ctx):
+            from tools.d3_reader import validate_restart
+            validate_restart(ckpt,alignment=True)
         load_trainable(model, ckpt, precision="fp32", optimizer=optimizer)
         # AdamW promotes each previously validated moment to its FP32
         # parameter, without resetting the step or changing parameter order.
@@ -587,7 +626,8 @@ def run_alignment(args, dist_ctx, *, regions=None):
         if dist_ctx.is_main:
             print(f"resumed {ckpt_path} at micro-step {step}, master origin {raw._master_origin}")
 
-    frozen = _check_frozen(raw, optimizer) if args.engineering else None
+    strict = args.engineering or getattr(args, "d3_approval", None) is not None
+    frozen = _check_frozen(raw, optimizer) if strict else None
     metrics_path = run_dir / "metrics.jsonl"
     if args.arm and dist_ctx.is_main:
         trim_metrics(metrics_path, step // args.grad_acc_steps, arm=args.arm,
@@ -665,7 +705,7 @@ def run_alignment(args, dist_ctx, *, regions=None):
                 loss = ce + kl + args.diversity_loss_weight * div
                 if regions is not None:
                     regions.count(acc, batch, indices[step], ce.detach(), kl.detach())
-                if args.engineering and (
+                if strict and (
                     all_reduce_sum(torch.isfinite(loss.detach()).int()).item() != dist_ctx.world_size
                 ):
                     raise RuntimeError("Nonfinite engineering loss")

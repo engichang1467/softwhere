@@ -1,0 +1,228 @@
+{
+  "conditions": {
+    "format_marker": {
+      "both_positive": 0,
+      "box_tokens": 17,
+      "checks": {
+        "changed_box": 0,
+        "first_box_wins": 3,
+        "gained": 0,
+        "interventions": 4,
+        "lost": 0,
+        "preference_switches": 1,
+        "prefix_logits": 132,
+        "second_box_wins": 3,
+        "unchanged": 6
+      },
+      "coordinates_per_box": 12,
+      "free24": {
+        "control_tokens": 0,
+        "cutoff": 4,
+        "geometry": 0,
+        "nonpositive_extent": 0,
+        "outside_image": 0,
+        "success": 0,
+        "syntax": 2,
+        "tokens": 132,
+        "valid": 2
+      },
+      "free48": {
+        "control_tokens": 0,
+        "cutoff": 0,
+        "geometry": 0,
+        "nonpositive_extent": 0,
+        "outside_image": 0,
+        "success": 0,
+        "syntax": 2,
+        "tokens": 172,
+        "valid": 2
+      },
+      "grammar24": {
+        "control_tokens": 0,
+        "cutoff": 0,
+        "geometry": 0,
+        "nonpositive_extent": 0,
+        "outside_image": 0,
+        "success": 0,
+        "syntax": 6,
+        "tokens": 108,
+        "valid": 6
+      },
+      "mean_margin_nats": -1.6619911193847656,
+      "pairs": 3,
+      "positive": 2,
+      "requests": 6,
+      "ties": 0
+    },
+    "format_text": {
+      "both_positive": 0,
+      "box_tokens": 17,
+      "checks": {
+        "changed_box": 0,
+        "first_box_wins": 4,
+        "gained": 0,
+        "interventions": 3,
+        "lost": 0,
+        "preference_switches": 2,
+        "prefix_logits": 126,
+        "second_box_wins": 2,
+        "unchanged": 6
+      },
+      "coordinates_per_box": 12,
+      "free24": {
+        "control_tokens": 0,
+        "cutoff": 3,
+        "geometry": 0,
+        "nonpositive_extent": 0,
+        "outside_image": 0,
+        "success": 1,
+        "syntax": 3,
+        "tokens": 126,
+        "valid": 3
+      },
+      "free48": {
+        "control_tokens": 0,
+        "cutoff": 0,
+        "geometry": 0,
+        "nonpositive_extent": 0,
+        "outside_image": 0,
+        "success": 1,
+        "syntax": 3,
+        "tokens": 156,
+        "valid": 3
+      },
+      "grammar24": {
+        "control_tokens": 0,
+        "cutoff": 0,
+        "geometry": 0,
+        "nonpositive_extent": 0,
+        "outside_image": 0,
+        "success": 1,
+        "syntax": 6,
+        "tokens": 108,
+        "valid": 6
+      },
+      "mean_margin_nats": -1.7114111582438152,
+      "pairs": 3,
+      "positive": 1,
+      "requests": 6,
+      "ties": 0
+    },
+    "original_marker": {
+      "both_positive": 0,
+      "box_tokens": 17,
+      "checks": {
+        "changed_box": 0,
+        "first_box_wins": 6,
+        "gained": 0,
+        "interventions": 7,
+        "lost": 0,
+        "preference_switches": 0,
+        "prefix_logits": 144,
+        "second_box_wins": 0,
+        "unchanged": 6
+      },
+      "coordinates_per_box": 12,
+      "free24": {
+        "control_tokens": 0,
+        "cutoff": 6,
+        "geometry": 0,
+        "nonpositive_extent": 0,
+        "outside_image": 0,
+        "success": 0,
+        "syntax": 0,
+        "tokens": 144,
+        "valid": 0
+      },
+      "free48": {
+        "control_tokens": 0,
+        "cutoff": 5,
+        "geometry": 0,
+        "nonpositive_extent": 0,
+        "outside_image": 0,
+        "success": 0,
+        "syntax": 0,
+        "tokens": 269,
+        "valid": 0
+      },
+      "grammar24": {
+        "control_tokens": 0,
+        "cutoff": 0,
+        "geometry": 1,
+        "nonpositive_extent": 0,
+        "outside_image": 1,
+        "success": 0,
+        "syntax": 6,
+        "tokens": 108,
+        "valid": 5
+      },
+      "mean_margin_nats": -0.6080093383789062,
+      "pairs": 3,
+      "positive": 3,
+      "requests": 6,
+      "ties": 0
+    },
+    "original_text": {
+      "both_positive": 0,
+      "box_tokens": 17,
+      "checks": {
+        "changed_box": 0,
+        "first_box_wins": 6,
+        "gained": 0,
+        "interventions": 9,
+        "lost": 0,
+        "preference_switches": 0,
+        "prefix_logits": 144,
+        "second_box_wins": 0,
+        "unchanged": 6
+      },
+      "coordinates_per_box": 12,
+      "free24": {
+        "control_tokens": 0,
+        "cutoff": 6,
+        "geometry": 0,
+        "nonpositive_extent": 0,
+        "outside_image": 0,
+        "success": 0,
+        "syntax": 0,
+        "tokens": 144,
+        "valid": 0
+      },
+      "free48": {
+        "control_tokens": 0,
+        "cutoff": 6,
+        "geometry": 0,
+        "nonpositive_extent": 0,
+        "outside_image": 0,
+        "success": 0,
+        "syntax": 0,
+        "tokens": 288,
+        "valid": 0
+      },
+      "grammar24": {
+        "control_tokens": 0,
+        "cutoff": 0,
+        "geometry": 0,
+        "nonpositive_extent": 0,
+        "outside_image": 0,
+        "success": 0,
+        "syntax": 6,
+        "tokens": 108,
+        "valid": 6
+      },
+      "mean_margin_nats": -0.49110666910807294,
+      "pairs": 3,
+      "positive": 3,
+      "requests": 6,
+      "ties": 0
+    }
+  },
+  "pairs": 3,
+  "photos": 1,
+  "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+  "same_prefix_24_from_48": true,
+  "scientific_release": false,
+  "scope": "text_only_engineering",
+  "training_updates": 0,
+  "visual_features": false
+}
